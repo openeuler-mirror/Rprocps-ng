@@ -81,3 +81,16 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
     }
     Ok(())
 }
+
+pub fn format_free_line_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
+    if human_readable {
+        let swap_use = humanize_kib(stats.swap_used, si);
+        let cach_use = humanize_kib(stats.buff_cache, si);
+        let mem_use = humanize_kib(stats.used, si);
+        let mem_free = humanize_kib(stats.free, si);
+        write!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}\n", swap_use, cach_use, mem_use, mem_free)?;
+    } else {
+        write!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}\n", stats.swap_used, stats.buff_cache, stats.used, stats.free)?;
+    }
+    Ok(())
+}
