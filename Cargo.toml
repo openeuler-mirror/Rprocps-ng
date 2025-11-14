@@ -2,14 +2,5 @@
 members = [
     "crates/libprocps-rs",
     "crates/free-rs",
-    "crates/uptime-rs",
-    "crates/ps-rs",
-    "crates/top-rs",
-    "crates/vmstat-rs",
-    "crates/slabtop-rs",
-    "crates/w-rs",
-    "crates/kill-rs",
-    "crates/pgrep-rs",
-    "crates/pidof-rs",
 ]
 resolver = "2"
