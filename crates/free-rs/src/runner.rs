@@ -65,7 +65,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                 let hu = ht.saturating_sub(hf);
                 lohi = Some(LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
             }
-            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref());
+            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total);
         }
     }
 }

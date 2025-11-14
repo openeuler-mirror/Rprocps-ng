@@ -39,7 +39,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool) -> std::io::Result<()> {
     write!(w, "               total        used        free      shared  buff/cache   available\n")?;
     if human_readable {
         let t = humanize_kib(stats.total, si);
@@ -63,6 +63,12 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
         let su = humanize_kib(stats.swap_used, si);
         let sf = humanize_kib(stats.swap_free, si);
         write!(w, "Swap:   {:>12}{:>12}{:>12}\n", st, su, sf)?;
+        if show_total {
+            let tt = humanize_kib(stats.total.saturating_add(stats.swap_total), si);
+            let tu = humanize_kib(stats.used.saturating_add(stats.swap_used), si);
+            let tf = humanize_kib(stats.free.saturating_add(stats.swap_free), si);
+            write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+        }
     } else {
         write!(
             w,
@@ -78,6 +84,12 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
             "Swap:   {:>12}{:>12}{:>12}\n",
             stats.swap_total, stats.swap_used, stats.swap_free
         )?;
+        if show_total {
+            let tt = stats.total.saturating_add(stats.swap_total);
+            let tu = stats.used.saturating_add(stats.swap_used);
+            let tf = stats.free.saturating_add(stats.swap_free);
+            write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+        }
     }
     Ok(())
 }
