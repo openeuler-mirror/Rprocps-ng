@@ -35,14 +35,16 @@ fn build_stats(cli: &Cli) -> Option<libprocps_rs::sysinfo::memory::MemoryStats> 
         }
     };
     let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
-    let unit = units::selected_unit(cli);
-    units::apply_unit(&mut stats, unit);
+    if !cli.human_readable {
+        let unit = units::selected_unit(cli);
+        units::apply_unit(&mut stats, unit);
+    }
     Some(stats)
 }
 
 fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
     if let Some(stats) = build_stats(cli) {
-        let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable);
+        let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si);
     }
 }
 
