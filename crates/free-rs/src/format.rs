@@ -1,5 +1,14 @@
 use libprocps_rs::sysinfo::memory::MemoryStats;
 
+pub struct LowHigh {
+    pub low_total: u64,
+    pub low_used: u64,
+    pub low_free: u64,
+    pub high_total: u64,
+    pub high_used: u64,
+    pub high_free: u64,
+}
+
 fn humanize_kib(v_kib: u64, si: bool) -> String {
     if v_kib == 0 { return "0".to_string(); }
     let bytes = v_kib.saturating_mul(1024);
@@ -30,7 +39,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>) -> std::io::Result<()> {
     write!(w, "               total        used        free      shared  buff/cache   available\n")?;
     if human_readable {
         let t = humanize_kib(stats.total, si);
@@ -40,6 +49,16 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
         let b = humanize_kib(stats.buff_cache, si);
         let a = humanize_kib(stats.available, si);
         write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, a)?;
+        if let Some(lh) = lohi {
+            let lt = humanize_kib(lh.low_total, si);
+            let lu = humanize_kib(lh.low_used, si);
+            let lf = humanize_kib(lh.low_free, si);
+            write!(w, "Low:    {:>12}{:>12}{:>12}\n", lt, lu, lf)?;
+            let ht = humanize_kib(lh.high_total, si);
+            let hu = humanize_kib(lh.high_used, si);
+            let hf = humanize_kib(lh.high_free, si);
+            write!(w, "High:   {:>12}{:>12}{:>12}\n", ht, hu, hf)?;
+        }
         let st = humanize_kib(stats.swap_total, si);
         let su = humanize_kib(stats.swap_used, si);
         let sf = humanize_kib(stats.swap_free, si);
@@ -50,6 +69,10 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
             "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
             stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
         )?;
+        if let Some(lh) = lohi {
+            write!(w, "Low:    {:>12}{:>12}{:>12}\n", lh.low_total, lh.low_used, lh.low_free)?;
+            write!(w, "High:   {:>12}{:>12}{:>12}\n", lh.high_total, lh.high_used, lh.high_free)?;
+        }
         write!(
             w,
             "Swap:   {:>12}{:>12}{:>12}\n",
