@@ -12,7 +12,8 @@ pub fn run(cli: &cli::Cli) {
             let stdout = std::io::stdout();
             let mut out = stdout.lock();
             match cli.count {
-                Some(n) => {
+                Some(n_i64) => {
+                    let n = n_i64 as u64;
                     for i in 0..n {
                         render_once_to(&mut buf, cli);
                         let _ = out.write_all(&buf);
@@ -36,11 +37,12 @@ pub fn run(cli: &cli::Cli) {
             return;
         }
     }
-    if let Some(n) = cli.count {
-        if n > 1 {
+    if let Some(n_i64) = cli.count {
+        if n_i64 > 1 {
             let mut buf = Vec::with_capacity(256);
             let stdout = std::io::stdout();
             let mut out = stdout.lock();
+            let n = n_i64 as u64;
             for i in 0..n {
                 render_once_to(&mut buf, cli);
                 let _ = out.write_all(&buf);
