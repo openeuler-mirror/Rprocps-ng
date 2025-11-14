@@ -122,6 +122,31 @@ pub fn apply_unit(stats: &mut MemoryStats, unit: Option<Unit>) {
             stats.swap_used /= 1024 * 1024;
             stats.swap_free /= 1024 * 1024;
         }
+        Some(Unit::Tebi) => {
+            let denom = 1024 * 1024 * 1024;
+            stats.total /= denom;
+            stats.used /= denom;
+            stats.free /= denom;
+            stats.shared /= denom;
+            stats.buff_cache /= denom;
+            stats.available /= denom;
+            stats.swap_total /= denom;
+            stats.swap_used /= denom;
+            stats.swap_free /= denom;
+        }
+        Some(Unit::Pebi) => {
+            let denom = 1024_u64 * 1024 * 1024 * 1024;
+            let denom = denom * 1024;
+            stats.total /= denom;
+            stats.used /= denom;
+            stats.free /= denom;
+            stats.shared /= denom;
+            stats.buff_cache /= denom;
+            stats.available /= denom;
+            stats.swap_total /= denom;
+            stats.swap_used /= denom;
+            stats.swap_free /= denom;
+        }
         _ => {}
     }
 }
