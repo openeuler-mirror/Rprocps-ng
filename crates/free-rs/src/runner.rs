@@ -17,7 +17,18 @@ pub fn run(cli: &Cli) {
                     return;
                 }
             };
-            let stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+            let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+            if cli.bytes {
+                stats.total = stats.total.saturating_mul(1024);
+                stats.used = stats.used.saturating_mul(1024);
+                stats.free = stats.free.saturating_mul(1024);
+                stats.shared = stats.shared.saturating_mul(1024);
+                stats.buff_cache = stats.buff_cache.saturating_mul(1024);
+                stats.available = stats.available.saturating_mul(1024);
+                stats.swap_total = stats.swap_total.saturating_mul(1024);
+                stats.swap_used = stats.swap_used.saturating_mul(1024);
+                stats.swap_free = stats.swap_free.saturating_mul(1024);
+            }
             buf.clear();
             {
                 let mut cursor = std::io::Cursor::new(&mut buf);
@@ -37,7 +48,18 @@ pub fn run(cli: &Cli) {
                 return;
             }
         };
-        let stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+        let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+        if cli.bytes {
+            stats.total = stats.total.saturating_mul(1024);
+            stats.used = stats.used.saturating_mul(1024);
+            stats.free = stats.free.saturating_mul(1024);
+            stats.shared = stats.shared.saturating_mul(1024);
+            stats.buff_cache = stats.buff_cache.saturating_mul(1024);
+            stats.available = stats.available.saturating_mul(1024);
+            stats.swap_total = stats.swap_total.saturating_mul(1024);
+            stats.swap_used = stats.swap_used.saturating_mul(1024);
+            stats.swap_free = stats.swap_free.saturating_mul(1024);
+        }
         let stdout = std::io::stdout();
         let mut out = stdout.lock();
         let _ = crate::format::format_free_output(&mut out, &stats, cli.human_readable);
