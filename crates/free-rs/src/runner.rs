@@ -78,6 +78,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
         } else {
             let mut lohi: Option<LowHigh> = None;
             let mut committed: Option<CommitStats> = None;
+            let mut wide: Option<crate::format::WideMem> = None;
             if cli.lohi {
                 let mut lt = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
                 let mut lf = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
@@ -94,6 +95,16 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                 let hu = ht.saturating_sub(hf);
                 lohi = Some(LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
             }
+            if cli.wide {
+                let mut buffers = mi.buffers;
+                let mut cache = mi.cached.saturating_add(mi.sreclaimable);
+                if !cli.human_readable {
+                    let unit = units::selected_unit(cli);
+                    buffers = units::scale_value_kib(buffers, unit.clone());
+                    cache = units::scale_value_kib(cache, unit.clone());
+                }
+                wide = Some(crate::format::WideMem { buffers, cache });
+            }
             if cli.committed {
                 let mut limit = mi.commit_limit;
                 let mut used = mi.committed_as;
@@ -105,7 +116,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                 let free = limit.saturating_sub(used);
                 committed = Some(CommitStats { limit, committed: used, free });
             }
-            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref());
+            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref());
         }
     }
 }
