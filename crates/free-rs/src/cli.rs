@@ -40,10 +40,10 @@ pub struct Cli {
     pub committed: bool,
     #[arg(short = 'L', long = "line")]
     pub line: bool,
-    #[arg(short = 's', long = "seconds")]
+    #[arg(short = 's', long = "seconds", allow_hyphen_values = true, allow_negative_numbers = true)]
     pub refresh_interval: Option<f64>,
-    #[arg(short = 'c', long = "count")]
-    pub count: Option<u64>,
+    #[arg(short = 'c', long = "count", allow_hyphen_values = true, allow_negative_numbers = true)]
+    pub count: Option<i64>,
     #[arg(long = "help")]
     pub help: bool,
     #[arg(short = 'V', long = "version")]

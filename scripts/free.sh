@@ -74,11 +74,15 @@ diff <(free --si -s 1 -c 3 -t -w -l) <(./target/debug/free-rs --si -s 1 -c 3 -t 
 
 diff <(free -s 0) <(./target/debug/free-rs -s 0)
 
+diff <(free -s -1) <(./target/debug/free-rs -s -1)
+
+diff <(free -c -1) <(./target/debug/free-rs -c -1)
+
 diff <(free -s 0 -c 1) <(./target/debug/free-rs -s 0 -c 1)
 
 diff <(free -c 0) <(./target/debug/free-rs -c 0)
 
-diff <(free -s 1 -c 1) <(./target/debug/free-rs -s 1 -c 0)
+diff <(free -s 1 -c 0) <(./target/debug/free-rs -s 1 -c 0)
 
 diff <(free -h --si -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -h --si -s 1 -c 3 -t -w -l)
 
