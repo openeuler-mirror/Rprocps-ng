@@ -1,6 +1,6 @@
 use crate::cli::Cli;
 use crate::units;
-use crate::format::LowHigh;
+use crate::format::{LowHigh, CommitStats};
 use std::io::Write;
 
 pub fn run(cli: &Cli) {
@@ -49,6 +49,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
             let _ = crate::format::format_free_line_output(&mut w, &stats, cli.human_readable, cli.si);
         } else {
             let mut lohi: Option<LowHigh> = None;
+            let mut committed: Option<CommitStats> = None;
             if cli.lohi {
                 let mut lt = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
                 let mut lf = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
@@ -65,7 +66,18 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                 let hu = ht.saturating_sub(hf);
                 lohi = Some(LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
             }
-            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total);
+            if cli.committed {
+                let mut limit = mi.commit_limit;
+                let mut used = mi.committed_as;
+                if !cli.human_readable {
+                    let unit = units::selected_unit(cli);
+                    limit = units::scale_value_kib(limit, unit.clone());
+                    used = units::scale_value_kib(used, unit.clone());
+                }
+                let free = limit.saturating_sub(used);
+                committed = Some(CommitStats { limit, committed: used, free });
+            }
+            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref());
         }
     }
 }
