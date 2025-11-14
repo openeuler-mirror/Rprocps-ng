@@ -150,3 +150,19 @@ pub fn apply_unit(stats: &mut MemoryStats, unit: Option<Unit>) {
         _ => {}
     }
 }
+
+pub fn scale_value_kib(v: u64, unit: Option<Unit>) -> u64 {
+    match unit {
+        Some(Unit::Bytes) => v.saturating_mul(1024),
+        Some(Unit::Kilo) => v.saturating_mul(1024) / 1000,
+        Some(Unit::Mega) => v.saturating_mul(1024) / 1_000_000,
+        Some(Unit::Giga) => v.saturating_mul(1024) / 1_000_000_000,
+        Some(Unit::Tera) => v.saturating_mul(1024) / 1_000_000_000_000,
+        Some(Unit::Peta) => v.saturating_mul(1024) / 1_000_000_000_000_000,
+        Some(Unit::Mebi) => v / 1024,
+        Some(Unit::Gibi) => v / (1024 * 1024),
+        Some(Unit::Tebi) => v / (1024 * 1024 * 1024),
+        Some(Unit::Pebi) => v / (1024_u64 * 1024 * 1024 * 1024 * 1024),
+        _ => v,
+    }
+}
