@@ -28,6 +28,16 @@ pub fn run(cli: &Cli) {
                 stats.swap_total = stats.swap_total.saturating_mul(1024);
                 stats.swap_used = stats.swap_used.saturating_mul(1024);
                 stats.swap_free = stats.swap_free.saturating_mul(1024);
+            } else if cli.mebi {
+                stats.total = stats.total / 1024;
+                stats.used = stats.used / 1024;
+                stats.free = stats.free / 1024;
+                stats.shared = stats.shared / 1024;
+                stats.buff_cache = stats.buff_cache / 1024;
+                stats.available = stats.available / 1024;
+                stats.swap_total = stats.swap_total / 1024;
+                stats.swap_used = stats.swap_used / 1024;
+                stats.swap_free = stats.swap_free / 1024;
             }
             buf.clear();
             {
@@ -59,6 +69,16 @@ pub fn run(cli: &Cli) {
             stats.swap_total = stats.swap_total.saturating_mul(1024);
             stats.swap_used = stats.swap_used.saturating_mul(1024);
             stats.swap_free = stats.swap_free.saturating_mul(1024);
+        } else if cli.mebi {
+            stats.total = stats.total / 1024;
+            stats.used = stats.used / 1024;
+            stats.free = stats.free / 1024;
+            stats.shared = stats.shared / 1024;
+            stats.buff_cache = stats.buff_cache / 1024;
+            stats.available = stats.available / 1024;
+            stats.swap_total = stats.swap_total / 1024;
+            stats.swap_used = stats.swap_used / 1024;
+            stats.swap_free = stats.swap_free / 1024;
         }
         let stdout = std::io::stdout();
         let mut out = stdout.lock();
