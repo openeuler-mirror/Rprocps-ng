@@ -83,20 +83,24 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
             let mut wide: Option<format::WideMem> = None;
             let mut totals: Option<format::Totals> = None;
             if cli.lohi {
-                let mut lt = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
-                let mut lf = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
-                let mut ht = mi.high_total;
-                let mut hf = mi.high_free;
+                let lt_k = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
+                let lf_k = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
+                let ht_k = mi.high_total;
+                let hf_k = mi.high_free;
+                let lu_k = lt_k.saturating_sub(lf_k);
+                let hu_k = ht_k.saturating_sub(hf_k);
                 if !cli.human_readable {
                     let unit = units::selected_unit(cli);
-                    lt = units::scale_value_kib(lt, unit.clone());
-                    lf = units::scale_value_kib(lf, unit.clone());
-                    ht = units::scale_value_kib(ht, unit.clone());
-                    hf = units::scale_value_kib(hf, unit.clone());
+                    let lt = units::scale_value_kib(lt_k, unit.clone());
+                    let lf = units::scale_value_kib(lf_k, unit.clone());
+                    let lu = units::scale_value_kib(lu_k, unit.clone());
+                    let ht = units::scale_value_kib(ht_k, unit.clone());
+                    let hf = units::scale_value_kib(hf_k, unit.clone());
+                    let hu = units::scale_value_kib(hu_k, unit);
+                    lohi = Some(format::LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
+                } else {
+                    lohi = Some(format::LowHigh { low_total: lt_k, low_used: lu_k, low_free: lf_k, high_total: ht_k, high_used: hu_k, high_free: hf_k });
                 }
-                let lu = lt.saturating_sub(lf);
-                let hu = ht.saturating_sub(hf);
-                lohi = Some(format::LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
             }
             if cli.wide {
                 let mut buffers = mi.buffers;
