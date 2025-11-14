@@ -15,6 +15,11 @@ pub struct CommitStats {
     pub free: u64,
 }
 
+pub struct WideMem {
+    pub buffers: u64,
+    pub cache: u64,
+}
+
 fn humanize_kib(v_kib: u64, si: bool) -> String {
     if v_kib == 0 { return "0".to_string(); }
     let bytes = v_kib.saturating_mul(1024);
@@ -45,16 +50,31 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>) -> std::io::Result<()> {
-    write!(w, "               total        used        free      shared  buff/cache   available\n")?;
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>) -> std::io::Result<()> {
+    if wide.is_some() {
+        write!(w, "               total        used        free      shared     buffers       cache   available\n")?;
+    } else {
+        write!(w, "               total        used        free      shared  buff/cache   available\n")?;
+    }
     if human_readable {
         let t = humanize_kib(stats.total, si);
         let u = humanize_kib(stats.used, si);
         let f = humanize_kib(stats.free, si);
         let s = humanize_kib(stats.shared, si);
-        let b = humanize_kib(stats.buff_cache, si);
+        let b = match wide {
+            Some(wm) => humanize_kib(wm.buffers, si),
+            None => humanize_kib(stats.buff_cache, si),
+        };
+        let c = match wide {
+            Some(wm) => humanize_kib(wm.cache, si),
+            None => String::new(),
+        };
         let a = humanize_kib(stats.available, si);
-        write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, a)?;
+        if wide.is_some() {
+            write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, c, a)?;
+        } else {
+            write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, a)?;
+        }
         if let Some(lh) = lohi {
             let lt = humanize_kib(lh.low_total, si);
             let lu = humanize_kib(lh.low_used, si);
@@ -82,11 +102,19 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
             write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
         }
     } else {
-        write!(
-            w,
-            "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
-            stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
-        )?;
+        if let Some(wm) = wide {
+            write!(
+                w,
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
+                stats.total, stats.used, stats.free, stats.shared, wm.buffers, wm.cache, stats.available
+            )?;
+        } else {
+            write!(
+                w,
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
+                stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
+            )?;
+        }
         if let Some(lh) = lohi {
             write!(w, "Low:    {:>12}{:>12}{:>12}\n", lh.low_total, lh.low_used, lh.low_free)?;
             write!(w, "High:   {:>12}{:>12}{:>12}\n", lh.high_total, lh.high_used, lh.high_free)?;
