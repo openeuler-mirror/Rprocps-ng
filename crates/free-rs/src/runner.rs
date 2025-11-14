@@ -11,20 +11,41 @@ pub fn run(cli: &Cli) {
             let mut out = stdout.lock();
             match cli.count {
                 Some(n) => {
-                    for _ in 0..n {
+                    for i in 0..n {
                         render_once_to(&mut buf, cli);
                         let _ = out.write_all(&buf);
-                        if !cli.line { let _ = writeln!(out); }
-                        std::thread::sleep(std::time::Duration::from_secs_f64(s));
+                        let _ = out.flush();
+                        if i + 1 < n {
+                            if !cli.line { let _ = writeln!(out); }
+                            std::thread::sleep(std::time::Duration::from_secs_f64(s));
+                        }
                     }
                 }
                 None => {
                     loop {
                         render_once_to(&mut buf, cli);
                         let _ = out.write_all(&buf);
+                        let _ = out.flush();
                         if !cli.line { let _ = writeln!(out); }
                         std::thread::sleep(std::time::Duration::from_secs_f64(s));
                     }
+                }
+            }
+            return;
+        }
+    }
+    if let Some(n) = cli.count {
+        if n > 1 {
+            let mut buf = Vec::with_capacity(256);
+            let stdout = std::io::stdout();
+            let mut out = stdout.lock();
+            for i in 0..n {
+                render_once_to(&mut buf, cli);
+                let _ = out.write_all(&buf);
+                let _ = out.flush();
+                if i + 1 < n {
+                    if !cli.line { let _ = writeln!(out); }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
                 }
             }
             return;
