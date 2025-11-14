@@ -1,4 +1,5 @@
 use crate::cli::Cli;
+use libprocps_rs::sysinfo::memory::MemoryStats;
 
 #[derive(Clone, Debug)]
 pub enum Unit {
@@ -28,4 +29,55 @@ pub fn selected_unit(cli: &Cli) -> Option<Unit> {
     else if cli.tebi { Some(Unit::Tebi) }
     else if cli.pebi { Some(Unit::Pebi) }
     else { None }
+}
+
+pub fn apply_unit(stats: &mut MemoryStats, unit: Option<Unit>) {
+    fn scale(v: u64, num: u64, den: u64) -> u64 { v.saturating_mul(num) / den }
+    match unit {
+        Some(Unit::Bytes) => {
+            stats.total = scale(stats.total, 1024, 1);
+            stats.used = scale(stats.used, 1024, 1);
+            stats.free = scale(stats.free, 1024, 1);
+            stats.shared = scale(stats.shared, 1024, 1);
+            stats.buff_cache = scale(stats.buff_cache, 1024, 1);
+            stats.available = scale(stats.available, 1024, 1);
+            stats.swap_total = scale(stats.swap_total, 1024, 1);
+            stats.swap_used = scale(stats.swap_used, 1024, 1);
+            stats.swap_free = scale(stats.swap_free, 1024, 1);
+        }
+        Some(Unit::Kilo) => {
+            stats.total = scale(stats.total, 1024, 1000);
+            stats.used = scale(stats.used, 1024, 1000);
+            stats.free = scale(stats.free, 1024, 1000);
+            stats.shared = scale(stats.shared, 1024, 1000);
+            stats.buff_cache = scale(stats.buff_cache, 1024, 1000);
+            stats.available = scale(stats.available, 1024, 1000);
+            stats.swap_total = scale(stats.swap_total, 1024, 1000);
+            stats.swap_used = scale(stats.swap_used, 1024, 1000);
+            stats.swap_free = scale(stats.swap_free, 1024, 1000);
+        }
+        Some(Unit::Mebi) => {
+            stats.total /= 1024;
+            stats.used /= 1024;
+            stats.free /= 1024;
+            stats.shared /= 1024;
+            stats.buff_cache /= 1024;
+            stats.available /= 1024;
+            stats.swap_total /= 1024;
+            stats.swap_used /= 1024;
+            stats.swap_free /= 1024;
+        }
+        Some(Unit::Gibi) => {
+            stats.total /= 1024 * 1024;
+            stats.used /= 1024 * 1024;
+            stats.free /= 1024 * 1024;
+            stats.shared /= 1024 * 1024;
+            stats.buff_cache /= 1024 * 1024;
+            stats.available /= 1024 * 1024;
+            stats.swap_total /= 1024 * 1024;
+            stats.swap_used /= 1024 * 1024;
+            stats.swap_free /= 1024 * 1024;
+        }
+        _ => {}
+    }
 }

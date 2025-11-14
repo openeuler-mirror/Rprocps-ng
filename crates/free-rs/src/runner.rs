@@ -1,4 +1,5 @@
 use crate::cli::Cli;
+use crate::units;
 use std::io::Write;
 
 pub fn run(cli: &Cli) {
@@ -11,59 +12,7 @@ pub fn run(cli: &Cli) {
         let stdout = std::io::stdout();
         let mut out = stdout.lock();
         for _ in 0..iterations {
-            let mi = match libprocps_rs::procfs::meminfo::read_meminfo() {
-                Ok(m) => m,
-                Err(_) => {
-                    return;
-                }
-            };
-            let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
-            if cli.bytes {
-                stats.total = stats.total.saturating_mul(1024);
-                stats.used = stats.used.saturating_mul(1024);
-                stats.free = stats.free.saturating_mul(1024);
-                stats.shared = stats.shared.saturating_mul(1024);
-                stats.buff_cache = stats.buff_cache.saturating_mul(1024);
-                stats.available = stats.available.saturating_mul(1024);
-                stats.swap_total = stats.swap_total.saturating_mul(1024);
-                stats.swap_used = stats.swap_used.saturating_mul(1024);
-                stats.swap_free = stats.swap_free.saturating_mul(1024);
-            } else if cli.kilo {
-                stats.total = stats.total.saturating_mul(1024) / 1000;
-                stats.used = stats.used.saturating_mul(1024) / 1000;
-                stats.free = stats.free.saturating_mul(1024) / 1000;
-                stats.shared = stats.shared.saturating_mul(1024) / 1000;
-                stats.buff_cache = stats.buff_cache.saturating_mul(1024) / 1000;
-                stats.available = stats.available.saturating_mul(1024) / 1000;
-                stats.swap_total = stats.swap_total.saturating_mul(1024) / 1000;
-                stats.swap_used = stats.swap_used.saturating_mul(1024) / 1000;
-                stats.swap_free = stats.swap_free.saturating_mul(1024) / 1000;
-            } else if cli.mebi {
-                stats.total = stats.total / 1024;
-                stats.used = stats.used / 1024;
-                stats.free = stats.free / 1024;
-                stats.shared = stats.shared / 1024;
-                stats.buff_cache = stats.buff_cache / 1024;
-                stats.available = stats.available / 1024;
-                stats.swap_total = stats.swap_total / 1024;
-                stats.swap_used = stats.swap_used / 1024;
-                stats.swap_free = stats.swap_free / 1024;
-            } else if cli.gibi {
-                stats.total = stats.total / (1024 * 1024);
-                stats.used = stats.used / (1024 * 1024);
-                stats.free = stats.free / (1024 * 1024);
-                stats.shared = stats.shared / (1024 * 1024);
-                stats.buff_cache = stats.buff_cache / (1024 * 1024);
-                stats.available = stats.available / (1024 * 1024);
-                stats.swap_total = stats.swap_total / (1024 * 1024);
-                stats.swap_used = stats.swap_used / (1024 * 1024);
-                stats.swap_free = stats.swap_free / (1024 * 1024);
-            }
-            buf.clear();
-            {
-                let mut cursor = std::io::Cursor::new(&mut buf);
-                let _ = crate::format::format_free_output(&mut cursor, &stats, cli.human_readable);
-            }
+            render_once_to(&mut buf, cli);
             let _ = out.write_all(&buf);
             if let Some(s) = cli.refresh_interval {
                 if s > 0.0 {
@@ -72,56 +21,33 @@ pub fn run(cli: &Cli) {
             }
         }
     } else {
-        let mi = match libprocps_rs::procfs::meminfo::read_meminfo() {
-            Ok(m) => m,
-            Err(_) => {
-                return;
-            }
-        };
-        let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
-        if cli.bytes {
-            stats.total = stats.total.saturating_mul(1024);
-            stats.used = stats.used.saturating_mul(1024);
-            stats.free = stats.free.saturating_mul(1024);
-            stats.shared = stats.shared.saturating_mul(1024);
-            stats.buff_cache = stats.buff_cache.saturating_mul(1024);
-            stats.available = stats.available.saturating_mul(1024);
-            stats.swap_total = stats.swap_total.saturating_mul(1024);
-            stats.swap_used = stats.swap_used.saturating_mul(1024);
-            stats.swap_free = stats.swap_free.saturating_mul(1024);
-        } else if cli.kilo {
-            stats.total = stats.total.saturating_mul(1024) / 1000;
-            stats.used = stats.used.saturating_mul(1024) / 1000;
-            stats.free = stats.free.saturating_mul(1024) / 1000;
-            stats.shared = stats.shared.saturating_mul(1024) / 1000;
-            stats.buff_cache = stats.buff_cache.saturating_mul(1024) / 1000;
-            stats.available = stats.available.saturating_mul(1024) / 1000;
-            stats.swap_total = stats.swap_total.saturating_mul(1024) / 1000;
-            stats.swap_used = stats.swap_used.saturating_mul(1024) / 1000;
-            stats.swap_free = stats.swap_free.saturating_mul(1024) / 1000;
-        } else if cli.mebi {
-            stats.total = stats.total / 1024;
-            stats.used = stats.used / 1024;
-            stats.free = stats.free / 1024;
-            stats.shared = stats.shared / 1024;
-            stats.buff_cache = stats.buff_cache / 1024;
-            stats.available = stats.available / 1024;
-            stats.swap_total = stats.swap_total / 1024;
-            stats.swap_used = stats.swap_used / 1024;
-            stats.swap_free = stats.swap_free / 1024;
-        } else if cli.gibi {
-            stats.total = stats.total / (1024 * 1024);
-            stats.used = stats.used / (1024 * 1024);
-            stats.free = stats.free / (1024 * 1024);
-            stats.shared = stats.shared / (1024 * 1024);
-            stats.buff_cache = stats.buff_cache / (1024 * 1024);
-            stats.available = stats.available / (1024 * 1024);
-            stats.swap_total = stats.swap_total / (1024 * 1024);
-            stats.swap_used = stats.swap_used / (1024 * 1024);
-            stats.swap_free = stats.swap_free / (1024 * 1024);
-        }
         let stdout = std::io::stdout();
-        let mut out = stdout.lock();
-        let _ = crate::format::format_free_output(&mut out, &stats, cli.human_readable);
+        let out = stdout.lock();
+        render_once(out, cli);
     }
+}
+
+fn build_stats(cli: &Cli) -> Option<libprocps_rs::sysinfo::memory::MemoryStats> {
+    let mi = match libprocps_rs::procfs::meminfo::read_meminfo() {
+        Ok(m) => m,
+        Err(_) => {
+            return None;
+        }
+    };
+    let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+    let unit = units::selected_unit(cli);
+    units::apply_unit(&mut stats, unit);
+    Some(stats)
+}
+
+fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
+    if let Some(stats) = build_stats(cli) {
+        let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable);
+    }
+}
+
+fn render_once_to(buf: &mut Vec<u8>, cli: &Cli) {
+    buf.clear();
+    let mut cursor = std::io::Cursor::new(buf);
+    render_once(&mut cursor, cli);
 }
