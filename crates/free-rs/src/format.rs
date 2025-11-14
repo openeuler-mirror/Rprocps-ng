@@ -30,11 +30,11 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         const T: f64 = 1_000_000_000_000.0;
         const P: f64 = 1_000_000_000_000_000.0;
         let b = bytes as f64;
-        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}P", (v*10.0).round()/10.0) } else { format!("{:.0}P", v.round()) }; }
-        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}T", (v*10.0).round()/10.0) } else { format!("{:.0}T", v.round()) }; }
-        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}G", (v*10.0).round()/10.0) } else { format!("{:.0}G", v.round()) }; }
-        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}M", (v*10.0).round()/10.0) } else { format!("{:.0}M", v.round()) }; }
-        let v = b / K; return if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.round()) };
+        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}P", (v*10.0).round()/10.0) } else { format!("{:.0}P", v.floor()) }; }
+        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}T", (v*10.0).round()/10.0) } else { format!("{:.0}T", v.floor()) }; }
+        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}G", (v*10.0).round()/10.0) } else { format!("{:.0}G", v.floor()) }; }
+        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}M", (v*10.0).round()/10.0) } else { format!("{:.0}M", v.floor()) }; }
+        let v = b / K; return if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.floor()) };
     } else {
         const K: f64 = 1024.0;
         const M: f64 = 1024.0 * 1024.0;
@@ -42,11 +42,11 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         const T: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0;
         const P: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0;
         let b = bytes as f64;
-        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}Pi", (v*10.0).round()/10.0) } else { format!("{:.0}Pi", v.round()) }; }
-        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}Ti", (v*10.0).round()/10.0) } else { format!("{:.0}Ti", v.round()) }; }
-        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}Gi", (v*10.0).round()/10.0) } else { format!("{:.0}Gi", v.round()) }; }
-        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}Mi", (v*10.0).round()/10.0) } else { format!("{:.0}Mi", v.round()) }; }
-        let v = b / K; return if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.round()) };
+        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}Pi", (v*10.0).round()/10.0) } else { format!("{:.0}Pi", v.floor()) }; }
+        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}Ti", (v*10.0).round()/10.0) } else { format!("{:.0}Ti", v.floor()) }; }
+        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}Gi", (v*10.0).round()/10.0) } else { format!("{:.0}Gi", v.floor()) }; }
+        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}Mi", (v*10.0).round()/10.0) } else { format!("{:.0}Mi", v.floor()) }; }
+        let v = b / K; return if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.floor()) };
     }
 }
 
