@@ -1,16 +1,60 @@
 use libprocps_rs::sysinfo::memory::MemoryStats;
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, _human_readable: bool) -> std::io::Result<()> {
+fn humanize_kib(v_kib: u64, si: bool) -> String {
+    if v_kib == 0 { return "0".to_string(); }
+    let bytes = v_kib.saturating_mul(1024);
+    if si {
+        const K: f64 = 1_000.0;
+        const M: f64 = 1_000_000.0;
+        const G: f64 = 1_000_000_000.0;
+        const T: f64 = 1_000_000_000_000.0;
+        const P: f64 = 1_000_000_000_000_000.0;
+        let b = bytes as f64;
+        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}P", (v*10.0).round()/10.0) } else { format!("{:.0}P", v.round()) }; }
+        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}T", (v*10.0).round()/10.0) } else { format!("{:.0}T", v.round()) }; }
+        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}G", (v*10.0).round()/10.0) } else { format!("{:.0}G", v.round()) }; }
+        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}M", (v*10.0).round()/10.0) } else { format!("{:.0}M", v.round()) }; }
+        let v = b / K; return if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.round()) };
+    } else {
+        const K: f64 = 1024.0;
+        const M: f64 = 1024.0 * 1024.0;
+        const G: f64 = 1024.0 * 1024.0 * 1024.0;
+        const T: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0;
+        const P: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0;
+        let b = bytes as f64;
+        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}Pi", (v*10.0).round()/10.0) } else { format!("{:.0}Pi", v.round()) }; }
+        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}Ti", (v*10.0).round()/10.0) } else { format!("{:.0}Ti", v.round()) }; }
+        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}Gi", (v*10.0).round()/10.0) } else { format!("{:.0}Gi", v.round()) }; }
+        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}Mi", (v*10.0).round()/10.0) } else { format!("{:.0}Mi", v.round()) }; }
+        let v = b / K; return if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.round()) };
+    }
+}
+
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
     write!(w, "               total        used        free      shared  buff/cache   available\n")?;
-    write!(
-        w,
-        "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
-        stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
-    )?;
-    write!(
-        w,
-        "Swap:   {:>12}{:>12}{:>12}\n",
-        stats.swap_total, stats.swap_used, stats.swap_free
-    )?;
+    if human_readable {
+        let t = humanize_kib(stats.total, si);
+        let u = humanize_kib(stats.used, si);
+        let f = humanize_kib(stats.free, si);
+        let s = humanize_kib(stats.shared, si);
+        let b = humanize_kib(stats.buff_cache, si);
+        let a = humanize_kib(stats.available, si);
+        write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, a)?;
+        let st = humanize_kib(stats.swap_total, si);
+        let su = humanize_kib(stats.swap_used, si);
+        let sf = humanize_kib(stats.swap_free, si);
+        write!(w, "Swap:   {:>12}{:>12}{:>12}\n", st, su, sf)?;
+    } else {
+        write!(
+            w,
+            "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
+            stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
+        )?;
+        write!(
+            w,
+            "Swap:   {:>12}{:>12}{:>12}\n",
+            stats.swap_total, stats.swap_used, stats.swap_free
+        )?;
+    }
     Ok(())
 }
