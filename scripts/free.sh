@@ -1,95 +1,65 @@
-diff <(free -c 3 -t) <(./target/debug/free-rs -c 3 -t)
+#!/usr/bin/env bash
 
-diff <(free -c 3 -w) <(./target/debug/free-rs -c 3 -w)
+run_test() {
+  local left="$1"
+  local right="$2"
+  echo "执行: diff <($left) <($right)"
+  local diffout
+  diffout=$(diff <($left) <($right) 2>&1 || true)
+  if [[ -z "$diffout" ]]; then
+    echo "结果: 通过"
+  else
+    echo "$diffout"
+    echo "结果: 不通过"
+  fi
+  echo
+}
 
-diff <(free -c 3 -l) <(./target/debug/free-rs -c 3 -l)
-
-diff <(free -s 1 -c 3 -t) <(./target/debug/free-rs -s 1 -c 3 -t)
-
-diff <(free -s 1 -c 3 -w) <(./target/debug/free-rs -s 1 -c 3 -w)
-
-diff <(free -s 1 -c 3 -l) <(./target/debug/free-rs -s 1 -c 3 -l)
-
-diff <(free -b -s 1 -c 3) <(./target/debug/free-rs -b -s 1 -c 3)
-
-diff <(free -k -s 1 -c 3) <(./target/debug/free-rs -k -s 1 -c 3)
-
-diff <(free -m -s 1 -c 3) <(./target/debug/free-rs -m -s 1 -c 3)
-
-diff <(free -g -s 1 -c 3) <(./target/debug/free-rs -g -s 1 -c 3)
-
-diff <(free -h -s 1 -c 3) <(./target/debug/free-rs -h -s 1 -c 3)
-
-diff <(free --si -s 1 -c 3) <(./target/debug/free-rs --si -s 1 -c 3)
-
-diff <(free -t -w -l) <(./target/debug/free-rs -t -w -l)
-
-diff <(free -c 3 -t -w) <(./target/debug/free-rs -c 3 -t -w)
-
-diff <(free -c 3 -t -l) <(./target/debug/free-rs -c 3 -t -l)
-
-diff <(free -c 3 -w -l) <(./target/debug/free-rs -c 3 -w -l)
-
-diff <(free -s 1 -c 3 -t -w) <(./target/debug/free-rs -s 1 -c 3 -t -w)
-
-diff <(free -s 1 -c 3 -t -l) <(./target/debug/free-rs -s 1 -c 3 -t -l)
-
-diff <(free -s 1 -c 3 -w -l) <(./target/debug/free-rs -s 1 -c 3 -w -l)
-
-diff <(free -b -t -w -l) <(./target/debug/free-rs -b -t -w -l)
-
-diff <(free -k -t -w -l) <(./target/debug/free-rs -k -t -w -l)
-
-diff <(free -m -t -w -l) <(./target/debug/free-rs -m -t -w -l)
-
-diff <(free -g -t -w -l) <(./target/debug/free-rs -g -t -w -l)
-
-diff <(free -h -t -w -l) <(./target/debug/free-rs -h -t -w -l)
-
-diff <(free --si -t -w -l) <(./target/debug/free-rs --si -t -w -l)
-
-diff <(free -b -s 1 -c 3 -t) <(./target/debug/free-rs -b -s 1 -c 3 -t)
-
-diff <(free -b -s 1 -c 3 -w) <(./target/debug/free-rs -b -s 1 -c 3 -w)
-
-diff <(free -b -s 1 -c 3 -l) <(./target/debug/free-rs -b -s 1 -c 3 -l)
-
-diff <(free -b -s 1 -c 3 -t -w) <(./target/debug/free-rs -b -s 1 -c 3 -t -w)
-
-diff <(free -b -s 1 -c 3 -t -l) <(./target/debug/free-rs -b -s 1 -c 3 -t -l)
-
-diff <(free -b -s 1 -c 3 -w -l) <(./target/debug/free-rs -b -s 1 -c 3 -w -l)
-
-diff <(free -b -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -b -s 1 -c 3 -t -w -l)
-
-diff <(free -k -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -k -s 1 -c 3 -t -w -l)
-
-diff <(free -m -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -m -s 1 -c 3 -t -w -l)
-
-diff <(free -g -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -g -s 1 -c 3 -t -w -l)
-
-diff <(free -h -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -h -s 1 -c 3 -t -w -l)
-
-diff <(free --si -s 1 -c 3 -t -w -l) <(./target/debug/free-rs --si -s 1 -c 3 -t -w -l)
-
-diff <(free -s 0) <(./target/debug/free-rs -s 0)
-
-diff <(free -s -1) <(./target/debug/free-rs -s -1)
-
-diff <(free -c -1) <(./target/debug/free-rs -c -1)
-
-diff <(free -s 0 -c 1) <(./target/debug/free-rs -s 0 -c 1)
-
-diff <(free -c 0) <(./target/debug/free-rs -c 0)
-
-diff <(free -s 1 -c 0) <(./target/debug/free-rs -s 1 -c 0)
-
-diff <(free -h --si -s 1 -c 3 -t -w -l) <(./target/debug/free-rs -h --si -s 1 -c 3 -t -w -l)
-
-diff <(free --version) <(./target/debug/free-rs --version)
-
-diff <(free --help -h) <(./target/debug/free-rs --help -h)
-
-diff <(free --version -t) <(./target/debug/free-rs --version -t)
-
-diff <(free --help --version) <(./target/debug/free-rs --help --version)
+run_test "free -c 3 -t" "./target/debug/free-rs -c 3 -t"
+run_test "free -c 3 -w" "./target/debug/free-rs -c 3 -w"
+run_test "free -c 3 -l" "./target/debug/free-rs -c 3 -l"
+run_test "free -s 1 -c 3 -t" "./target/debug/free-rs -s 1 -c 3 -t"
+run_test "free -s 1 -c 3 -w" "./target/debug/free-rs -s 1 -c 3 -w"
+run_test "free -s 1 -c 3 -l" "./target/debug/free-rs -s 1 -c 3 -l"
+run_test "free -b -s 1 -c 3" "./target/debug/free-rs -b -s 1 -c 3"
+run_test "free -k -s 1 -c 3" "./target/debug/free-rs -k -s 1 -c 3"
+run_test "free -m -s 1 -c 3" "./target/debug/free-rs -m -s 1 -c 3"
+run_test "free -g -s 1 -c 3" "./target/debug/free-rs -g -s 1 -c 3"
+run_test "free -h -s 1 -c 3" "./target/debug/free-rs -h -s 1 -c 3"
+run_test "free --si -s 1 -c 3" "./target/debug/free-rs --si -s 1 -c 3"
+run_test "free -t -w -l" "./target/debug/free-rs -t -w -l"
+run_test "free -c 3 -t -w" "./target/debug/free-rs -c 3 -t -w"
+run_test "free -c 3 -t -l" "./target/debug/free-rs -c 3 -t -l"
+run_test "free -c 3 -w -l" "./target/debug/free-rs -c 3 -w -l"
+run_test "free -s 1 -c 3 -t -w" "./target/debug/free-rs -s 1 -c 3 -t -w"
+run_test "free -s 1 -c 3 -t -l" "./target/debug/free-rs -s 1 -c 3 -t -l"
+run_test "free -s 1 -c 3 -w -l" "./target/debug/free-rs -s 1 -c 3 -w -l"
+run_test "free -b -t -w -l" "./target/debug/free-rs -b -t -w -l"
+run_test "free -k -t -w -l" "./target/debug/free-rs -k -t -w -l"
+run_test "free -m -t -w -l" "./target/debug/free-rs -m -t -w -l"
+run_test "free -g -t -w -l" "./target/debug/free-rs -g -t -w -l"
+run_test "free -h -t -w -l" "./target/debug/free-rs -h -t -w -l"
+run_test "free --si -t -w -l" "./target/debug/free-rs --si -t -w -l"
+run_test "free -b -s 1 -c 3 -t" "./target/debug/free-rs -b -s 1 -c 3 -t"
+run_test "free -b -s 1 -c 3 -w" "./target/debug/free-rs -b -s 1 -c 3 -w"
+run_test "free -b -s 1 -c 3 -l" "./target/debug/free-rs -b -s 1 -c 3 -l"
+run_test "free -b -s 1 -c 3 -t -w" "./target/debug/free-rs -b -s 1 -c 3 -t -w"
+run_test "free -b -s 1 -c 3 -t -l" "./target/debug/free-rs -b -s 1 -c 3 -t -l"
+run_test "free -b -s 1 -c 3 -w -l" "./target/debug/free-rs -b -s 1 -c 3 -w -l"
+run_test "free -b -s 1 -c 3 -t -w -l" "./target/debug/free-rs -b -s 1 -c 3 -t -w -l"
+run_test "free -k -s 1 -c 3 -t -w -l" "./target/debug/free-rs -k -s 1 -c 3 -t -w -l"
+run_test "free -m -s 1 -c 3 -t -w -l" "./target/debug/free-rs -m -s 1 -c 3 -t -w -l"
+run_test "free -g -s 1 -c 3 -t -w -l" "./target/debug/free-rs -g -s 1 -c 3 -t -w -l"
+run_test "free -h -s 1 -c 3 -t -w -l" "./target/debug/free-rs -h -s 1 -c 3 -t -w -l"
+run_test "free --si -s 1 -c 3 -t -w -l" "./target/debug/free-rs --si -s 1 -c 3 -t -w -l"
+run_test "free -s 0" "./target/debug/free-rs -s 0"
+run_test "free -s -1" "./target/debug/free-rs -s -1"
+run_test "free -c -1" "./target/debug/free-rs -c -1"
+run_test "free -s 0 -c 1" "./target/debug/free-rs -s 0 -c 1"
+run_test "free -c 0" "./target/debug/free-rs -c 0"
+run_test "free -s 1 -c 0" "./target/debug/free-rs -s 1 -c 0"
+run_test "free -h --si -s 1 -c 3 -t -w -l" "./target/debug/free-rs -h --si -s 1 -c 3 -t -w -l"
+run_test "free --version" "./target/debug/free-rs --version"
+run_test "free --help -h" "./target/debug/free-rs --help -h"
+run_test "free --version -t" "./target/debug/free-rs --version -t"
+run_test "free --help --version" "./target/debug/free-rs --help --version"
