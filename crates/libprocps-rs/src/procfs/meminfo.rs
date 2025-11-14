@@ -26,6 +26,24 @@ pub struct MemInfo {
     pub mapped: u64,
     pub slab: u64,
     pub page_tables: u64,
+    pub hugepages_total: u64,
+    pub hugepages_free: u64,
+    pub hugepages_rsvd: u64,
+    pub hugepages_surp: u64,
+    pub high_total: u64,
+    pub high_free: u64,
+    pub low_total: u64,
+    pub low_free: u64,
+    pub sunreclaim: u64,
+    pub kernel_stack: u64,
+    pub unevictable: u64,
+    pub mlocked: u64,
+    pub kreclaimable: u64,
+    pub hugetlb: u64,
+    pub hugepagesize: u64,
+    pub anon_huge_pages: u64,
+    pub file_huge_pages: u64,
+    pub file_pmd_mapped: u64,
 }
 
 pub fn read_meminfo() -> Result<MemInfo> {
@@ -81,6 +99,24 @@ fn field_slot<'a>(mi: &'a mut MemInfo, key: &str) -> Option<&'a mut u64> {
         "Mapped" => Some(&mut mi.mapped),
         "Slab" => Some(&mut mi.slab),
         "PageTables" => Some(&mut mi.page_tables),
+        "HugePages_Total" => Some(&mut mi.hugepages_total),
+        "HugePages_Free" => Some(&mut mi.hugepages_free),
+        "HugePages_Rsvd" => Some(&mut mi.hugepages_rsvd),
+        "HugePages_Surp" => Some(&mut mi.hugepages_surp),
+        "HighTotal" => Some(&mut mi.high_total),
+        "HighFree" => Some(&mut mi.high_free),
+        "LowTotal" => Some(&mut mi.low_total),
+        "LowFree" => Some(&mut mi.low_free),
+        "SUnreclaim" => Some(&mut mi.sunreclaim),
+        "KernelStack" => Some(&mut mi.kernel_stack),
+        "Unevictable" => Some(&mut mi.unevictable),
+        "Mlocked" => Some(&mut mi.mlocked),
+        "KReclaimable" => Some(&mut mi.kreclaimable),
+        "Hugetlb" => Some(&mut mi.hugetlb),
+        "Hugepagesize" => Some(&mut mi.hugepagesize),
+        "AnonHugePages" => Some(&mut mi.anon_huge_pages),
+        "FileHugePages" => Some(&mut mi.file_huge_pages),
+        "FilePmdMapped" => Some(&mut mi.file_pmd_mapped),
         _ => None,
     }
 }
@@ -206,5 +242,35 @@ mod tests {
         assert_eq!(mi.active_anon, 202);
         assert_eq!(mi.inactive_file, 303);
         assert_eq!(mi.inactive_anon, 404);
+    }
+
+    #[test]
+    fn parse_hugepages_and_low_high() {
+        let sample = "HugePages_Total: 16\nHugePages_Free: 4\nHugePages_Rsvd: 2\nHugePages_Surp: 1\nHighTotal: 512000 kB\nHighFree: 128000 kB\nLowTotal: 4096000 kB\nLowFree: 1024000 kB\n";
+        let mi = parse_meminfo_str(sample).unwrap();
+        assert_eq!(mi.hugepages_total, 16);
+        assert_eq!(mi.hugepages_free, 4);
+        assert_eq!(mi.hugepages_rsvd, 2);
+        assert_eq!(mi.hugepages_surp, 1);
+        assert_eq!(mi.high_total, 512000);
+        assert_eq!(mi.high_free, 128000);
+        assert_eq!(mi.low_total, 4096000);
+        assert_eq!(mi.low_free, 1024000);
+    }
+
+    #[test]
+    fn parse_kernel_related_keys() {
+        let sample = "SUnreclaim: 53744 kB\nKernelStack: 5988 kB\nUnevictable: 16 kB\nMlocked: 16 kB\nKReclaimable: 35008 kB\nHugetlb: 0 kB\nHugepagesize: 2048 kB\nAnonHugePages: 0 kB\nFileHugePages: 0 kB\nFilePmdMapped: 0 kB\n";
+        let mi = parse_meminfo_str(sample).unwrap();
+        assert_eq!(mi.sunreclaim, 53744);
+        assert_eq!(mi.kernel_stack, 5988);
+        assert_eq!(mi.unevictable, 16);
+        assert_eq!(mi.mlocked, 16);
+        assert_eq!(mi.kreclaimable, 35008);
+        assert_eq!(mi.hugetlb, 0);
+        assert_eq!(mi.hugepagesize, 2048);
+        assert_eq!(mi.anon_huge_pages, 0);
+        assert_eq!(mi.file_huge_pages, 0);
+        assert_eq!(mi.file_pmd_mapped, 0);
     }
 }
