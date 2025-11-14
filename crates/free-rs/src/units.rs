@@ -17,18 +17,28 @@ pub enum Unit {
 }
 
 pub fn selected_unit(cli: &Cli) -> Option<Unit> {
-    if cli.bytes { Some(Unit::Bytes) }
-    else if cli.kibi { Some(Unit::Kibi) }
-    else if cli.mebi { Some(Unit::Mebi) }
-    else if cli.gibi { Some(Unit::Gibi) }
-    else if cli.kilo { Some(Unit::Kilo) }
-    else if cli.mega { Some(Unit::Mega) }
-    else if cli.giga { Some(Unit::Giga) }
-    else if cli.tera { Some(Unit::Tera) }
-    else if cli.peta { Some(Unit::Peta) }
-    else if cli.tebi { Some(Unit::Tebi) }
-    else if cli.pebi { Some(Unit::Pebi) }
-    else { None }
+    if cli.bytes { return Some(Unit::Bytes); }
+    if cli.kilo { return Some(Unit::Kilo); }
+    if cli.mega { return Some(Unit::Mega); }
+    if cli.giga { return Some(Unit::Giga); }
+    if cli.tera { return Some(Unit::Tera); }
+    if cli.peta { return Some(Unit::Peta); }
+
+    if cli.si {
+        if cli.kibi { return Some(Unit::Kilo); }
+        if cli.mebi { return Some(Unit::Mega); }
+        if cli.gibi { return Some(Unit::Giga); }
+        if cli.tebi { return Some(Unit::Tera); }
+        if cli.pebi { return Some(Unit::Peta); }
+    }
+
+    if cli.kibi { return Some(Unit::Kibi); }
+    if cli.mebi { return Some(Unit::Mebi); }
+    if cli.gibi { return Some(Unit::Gibi); }
+    if cli.tebi { return Some(Unit::Tebi); }
+    if cli.pebi { return Some(Unit::Pebi); }
+
+    None
 }
 
 pub fn apply_unit(stats: &mut memory::MemoryStats, unit: Option<Unit>) {
@@ -100,6 +110,7 @@ pub fn apply_unit(stats: &mut memory::MemoryStats, unit: Option<Unit>) {
             stats.swap_used = scale(stats.swap_used, 1024, 1_000_000_000_000_000);
             stats.swap_free = scale(stats.swap_free, 1024, 1_000_000_000_000_000);
         }
+        Some(Unit::Kibi) => {}
         Some(Unit::Mebi) => {
             stats.total /= 1024;
             stats.used /= 1024;
@@ -159,6 +170,7 @@ pub fn scale_value_kib(v: u64, unit: Option<Unit>) -> u64 {
         Some(Unit::Giga) => v.saturating_mul(1024) / 1_000_000_000,
         Some(Unit::Tera) => v.saturating_mul(1024) / 1_000_000_000_000,
         Some(Unit::Peta) => v.saturating_mul(1024) / 1_000_000_000_000_000,
+        Some(Unit::Kibi) => v,
         Some(Unit::Mebi) => v / 1024,
         Some(Unit::Gibi) => v / (1024 * 1024),
         Some(Unit::Tebi) => v / (1024 * 1024 * 1024),
