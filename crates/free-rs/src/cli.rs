@@ -1,7 +1,7 @@
 use clap::{ArgGroup, Parser};
 
 #[derive(Clone, Debug, Parser)]
-#[command(name = "free-rs", version, disable_help_flag = true)]
+#[command(name = "free-rs", disable_help_flag = true, disable_version_flag = true)]
 #[command(group(ArgGroup::new("unit").multiple(false)))]
 pub struct Cli {
     #[arg(short = 'b', long = "bytes", group = "unit")]
@@ -46,6 +46,8 @@ pub struct Cli {
     pub count: Option<u64>,
     #[arg(long = "help")]
     pub help: bool,
+    #[arg(short = 'V', long = "version")]
+    pub version: bool,
 }
 
 pub fn parse() -> Cli {
@@ -86,4 +88,8 @@ pub fn print_upstream_help() {
         "For more details see free(1).",
     ];
     for l in lines { println!("{}", l); }
+}
+
+pub fn print_upstream_version() {
+    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
