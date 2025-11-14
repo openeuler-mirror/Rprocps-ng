@@ -20,6 +20,12 @@ pub struct WideMem {
     pub cache: u64,
 }
 
+pub struct Totals {
+    pub tt: u64,
+    pub tu: u64,
+    pub tf: u64,
+}
+
 fn humanize_kib(v_kib: u64, si: bool) -> String {
     if v_kib == 0 { return "0".to_string(); }
     let bytes = v_kib.saturating_mul(1024);
@@ -50,7 +56,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>, totals: Option<&Totals>) -> std::io::Result<()> {
     if wide.is_some() {
         write!(w, "               total        used        free      shared     buffers       cache   available\n")?;
     } else {
@@ -128,10 +134,14 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
             write!(w, "Comm:   {:>12}{:>12}{:>12}\n", c.limit, c.committed, c.free)?;
         }
         if show_total {
-            let tt = stats.total.saturating_add(stats.swap_total);
-            let tu = stats.used.saturating_add(stats.swap_used);
-            let tf = stats.free.saturating_add(stats.swap_free);
-            write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+            if let Some(t) = totals {
+                write!(w, "Total:  {:>12}{:>12}{:>12}\n", t.tt, t.tu, t.tf)?;
+            } else {
+                let tt = stats.total.saturating_add(stats.swap_total);
+                let tu = stats.used.saturating_add(stats.swap_used);
+                let tf = stats.free.saturating_add(stats.swap_free);
+                write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+            }
         }
     }
     Ok(())
