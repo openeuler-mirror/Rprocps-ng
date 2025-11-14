@@ -27,7 +27,7 @@ pub struct Totals {
 }
 
 fn humanize_kib(v_kib: u64, si: bool) -> String {
-    if v_kib == 0 { return "0".to_string(); }
+    if v_kib == 0 { return "0B".to_string(); }
     let bytes = v_kib.saturating_mul(1024);
     if si {
         const K: f64 = 1_000.0;
