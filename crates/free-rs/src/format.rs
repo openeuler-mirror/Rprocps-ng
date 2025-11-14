@@ -9,6 +9,12 @@ pub struct LowHigh {
     pub high_free: u64,
 }
 
+pub struct CommitStats {
+    pub limit: u64,
+    pub committed: u64,
+    pub free: u64,
+}
+
 fn humanize_kib(v_kib: u64, si: bool) -> String {
     if v_kib == 0 { return "0".to_string(); }
     let bytes = v_kib.saturating_mul(1024);
@@ -39,7 +45,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>) -> std::io::Result<()> {
     write!(w, "               total        used        free      shared  buff/cache   available\n")?;
     if human_readable {
         let t = humanize_kib(stats.total, si);
@@ -63,6 +69,12 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
         let su = humanize_kib(stats.swap_used, si);
         let sf = humanize_kib(stats.swap_free, si);
         write!(w, "Swap:   {:>12}{:>12}{:>12}\n", st, su, sf)?;
+        if let Some(c) = committed {
+            let cl = humanize_kib(c.limit, si);
+            let cu = humanize_kib(c.committed, si);
+            let cf = humanize_kib(c.free, si);
+            write!(w, "Comm:   {:>12}{:>12}{:>12}\n", cl, cu, cf)?;
+        }
         if show_total {
             let tt = humanize_kib(stats.total.saturating_add(stats.swap_total), si);
             let tu = humanize_kib(stats.used.saturating_add(stats.swap_used), si);
@@ -84,6 +96,9 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
             "Swap:   {:>12}{:>12}{:>12}\n",
             stats.swap_total, stats.swap_used, stats.swap_free
         )?;
+        if let Some(c) = committed {
+            write!(w, "Comm:   {:>12}{:>12}{:>12}\n", c.limit, c.committed, c.free)?;
+        }
         if show_total {
             let tt = stats.total.saturating_add(stats.swap_total);
             let tu = stats.used.saturating_add(stats.swap_used);
