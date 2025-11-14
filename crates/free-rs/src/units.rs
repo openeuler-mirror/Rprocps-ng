@@ -38,6 +38,7 @@ pub fn selected_unit(cli: &Cli) -> Option<Unit> {
     if cli.tebi { return Some(Unit::Tebi); }
     if cli.pebi { return Some(Unit::Pebi); }
 
+    if cli.si { return Some(Unit::Kilo); }
     None
 }
 
