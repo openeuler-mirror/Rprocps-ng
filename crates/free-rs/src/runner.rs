@@ -28,6 +28,16 @@ pub fn run(cli: &Cli) {
                 stats.swap_total = stats.swap_total.saturating_mul(1024);
                 stats.swap_used = stats.swap_used.saturating_mul(1024);
                 stats.swap_free = stats.swap_free.saturating_mul(1024);
+            } else if cli.kilo {
+                stats.total = stats.total.saturating_mul(1024) / 1000;
+                stats.used = stats.used.saturating_mul(1024) / 1000;
+                stats.free = stats.free.saturating_mul(1024) / 1000;
+                stats.shared = stats.shared.saturating_mul(1024) / 1000;
+                stats.buff_cache = stats.buff_cache.saturating_mul(1024) / 1000;
+                stats.available = stats.available.saturating_mul(1024) / 1000;
+                stats.swap_total = stats.swap_total.saturating_mul(1024) / 1000;
+                stats.swap_used = stats.swap_used.saturating_mul(1024) / 1000;
+                stats.swap_free = stats.swap_free.saturating_mul(1024) / 1000;
             } else if cli.mebi {
                 stats.total = stats.total / 1024;
                 stats.used = stats.used / 1024;
@@ -79,6 +89,16 @@ pub fn run(cli: &Cli) {
             stats.swap_total = stats.swap_total.saturating_mul(1024);
             stats.swap_used = stats.swap_used.saturating_mul(1024);
             stats.swap_free = stats.swap_free.saturating_mul(1024);
+        } else if cli.kilo {
+            stats.total = stats.total.saturating_mul(1024) / 1000;
+            stats.used = stats.used.saturating_mul(1024) / 1000;
+            stats.free = stats.free.saturating_mul(1024) / 1000;
+            stats.shared = stats.shared.saturating_mul(1024) / 1000;
+            stats.buff_cache = stats.buff_cache.saturating_mul(1024) / 1000;
+            stats.available = stats.available.saturating_mul(1024) / 1000;
+            stats.swap_total = stats.swap_total.saturating_mul(1024) / 1000;
+            stats.swap_used = stats.swap_used.saturating_mul(1024) / 1000;
+            stats.swap_free = stats.swap_free.saturating_mul(1024) / 1000;
         } else if cli.mebi {
             stats.total = stats.total / 1024;
             stats.used = stats.used / 1024;
