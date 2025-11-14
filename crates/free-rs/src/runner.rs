@@ -81,6 +81,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
             let mut lohi: Option<format::LowHigh> = None;
             let mut committed: Option<format::CommitStats> = None;
             let mut wide: Option<format::WideMem> = None;
+            let mut totals: Option<format::Totals> = None;
             if cli.lohi {
                 let mut lt = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
                 let mut lf = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
@@ -118,7 +119,20 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
                 let free = limit.saturating_sub(used);
                 committed = Some(format::CommitStats { limit, committed: used, free });
             }
-            let _ = format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref());
+            if cli.total && !cli.human_readable {
+                let unit = units::selected_unit(cli);
+                let mem_used = if mi.mem_available > 0 {
+                    mi.mem_total.saturating_sub(mi.mem_available)
+                } else {
+                    mi.mem_total.saturating_sub(mi.mem_free).saturating_sub(mi.buffers.saturating_add(mi.cached).saturating_add(mi.sreclaimable))
+                };
+                let swap_used = mi.swap_total.saturating_sub(mi.swap_free);
+                let tt = units::scale_value_kib(mi.mem_total.saturating_add(mi.swap_total), unit.clone());
+                let tu = units::scale_value_kib(mem_used.saturating_add(swap_used), unit.clone());
+                let tf = units::scale_value_kib(mi.mem_free.saturating_add(mi.swap_free), unit.clone());
+                totals = Some(format::Totals { tt, tu, tf });
+            }
+            let _ = format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref(), totals.as_ref());
         }
     }
 }
