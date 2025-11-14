@@ -1,9 +1,11 @@
-use crate::cli::Cli;
+use crate::cli;
 use crate::units;
-use crate::format::{LowHigh, CommitStats};
+use crate::format;
+use libprocps_rs::sysinfo::memory;
+use libprocps_rs::procfs::meminfo;
 use std::io::Write;
 
-pub fn run(cli: &Cli) {
+pub fn run(cli: &cli::Cli) {
     if let Some(s) = cli.refresh_interval {
         if s > 0.0 {
             let mut buf = Vec::with_capacity(256);
@@ -56,14 +58,14 @@ pub fn run(cli: &Cli) {
     render_once(out, cli);
 }
 
-fn build_stats(cli: &Cli) -> Option<(libprocps_rs::sysinfo::memory::MemoryStats, libprocps_rs::procfs::meminfo::MemInfo)> {
-    let mi = match libprocps_rs::procfs::meminfo::read_meminfo() {
+fn build_stats(cli: &cli::Cli) -> Option<(memory::MemoryStats, meminfo::MemInfo)> {
+    let mi = match meminfo::read_meminfo() {
         Ok(m) => m,
         Err(_) => {
             return None;
         }
     };
-    let mut stats = libprocps_rs::sysinfo::memory::compute_memory_stats(&mi);
+    let mut stats = memory::compute_memory_stats(&mi);
     if !cli.human_readable {
         let unit = units::selected_unit(cli);
         units::apply_unit(&mut stats, unit);
@@ -71,14 +73,14 @@ fn build_stats(cli: &Cli) -> Option<(libprocps_rs::sysinfo::memory::MemoryStats,
     Some((stats, mi))
 }
 
-fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
+fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
     if let Some((stats, mi)) = build_stats(cli) {
         if cli.line {
-            let _ = crate::format::format_free_line_output(&mut w, &stats, cli.human_readable, cli.si);
+            let _ = format::format_free_line_output(&mut w, &stats, cli.human_readable, cli.si);
         } else {
-            let mut lohi: Option<LowHigh> = None;
-            let mut committed: Option<CommitStats> = None;
-            let mut wide: Option<crate::format::WideMem> = None;
+            let mut lohi: Option<format::LowHigh> = None;
+            let mut committed: Option<format::CommitStats> = None;
+            let mut wide: Option<format::WideMem> = None;
             if cli.lohi {
                 let mut lt = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
                 let mut lf = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
@@ -93,7 +95,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                 }
                 let lu = lt.saturating_sub(lf);
                 let hu = ht.saturating_sub(hf);
-                lohi = Some(LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
+                lohi = Some(format::LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
             }
             if cli.wide {
                 let mut buffers = mi.buffers;
@@ -103,7 +105,7 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                     buffers = units::scale_value_kib(buffers, unit.clone());
                     cache = units::scale_value_kib(cache, unit.clone());
                 }
-                wide = Some(crate::format::WideMem { buffers, cache });
+                wide = Some(format::WideMem { buffers, cache });
             }
             if cli.committed {
                 let mut limit = mi.commit_limit;
@@ -114,14 +116,14 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &Cli) {
                     used = units::scale_value_kib(used, unit.clone());
                 }
                 let free = limit.saturating_sub(used);
-                committed = Some(CommitStats { limit, committed: used, free });
+                committed = Some(format::CommitStats { limit, committed: used, free });
             }
-            let _ = crate::format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref());
+            let _ = format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref());
         }
     }
 }
 
-fn render_once_to(buf: &mut Vec<u8>, cli: &Cli) {
+fn render_once_to(buf: &mut Vec<u8>, cli: &cli::Cli) {
     buf.clear();
     let mut cursor = std::io::Cursor::new(buf);
     render_once(&mut cursor, cli);

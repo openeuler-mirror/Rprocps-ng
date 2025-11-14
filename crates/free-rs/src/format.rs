@@ -1,4 +1,4 @@
-use libprocps_rs::sysinfo::memory::MemoryStats;
+use libprocps_rs::sysinfo::memory;
 
 pub struct LowHigh {
     pub low_total: u64,
@@ -50,7 +50,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>) -> std::io::Result<()> {
     if wide.is_some() {
         write!(w, "               total        used        free      shared     buffers       cache   available\n")?;
     } else {
@@ -137,7 +137,7 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, huma
     Ok(())
 }
 
-pub fn format_free_line_output<W: std::io::Write>(mut w: W, stats: &MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
+pub fn format_free_line_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
     if human_readable {
         let swap_use = humanize_kib(stats.swap_used, si);
         let cach_use = humanize_kib(stats.buff_cache, si);

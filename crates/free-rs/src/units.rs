@@ -1,5 +1,5 @@
 use crate::cli::Cli;
-use libprocps_rs::sysinfo::memory::MemoryStats;
+use libprocps_rs::sysinfo::memory;
 
 #[derive(Clone, Debug)]
 pub enum Unit {
@@ -31,7 +31,7 @@ pub fn selected_unit(cli: &Cli) -> Option<Unit> {
     else { None }
 }
 
-pub fn apply_unit(stats: &mut MemoryStats, unit: Option<Unit>) {
+pub fn apply_unit(stats: &mut memory::MemoryStats, unit: Option<Unit>) {
     fn scale(v: u64, num: u64, den: u64) -> u64 { v.saturating_mul(num) / den }
     match unit {
         Some(Unit::Bytes) => {
