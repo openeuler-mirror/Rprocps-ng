@@ -13,6 +13,37 @@ pub struct MemoryStats {
     pub swap_free: u64,
 }
 
-pub fn compute_memory_stats(_m: &MemInfo) -> MemoryStats {
-    MemoryStats::default()
+pub fn compute_memory_stats(m: &MemInfo) -> MemoryStats {
+    let total = m.mem_total;
+    let free = m.mem_free;
+    let shared = m.shmem;
+    let buff_cache = m.buffers + m.cached + m.sreclaimable;
+    let available = if m.mem_available > 0 {
+        m.mem_available
+    } else {
+        // Fallback approximation for older kernels
+        let mut avail = free + buff_cache;
+        if avail > total { avail = total; }
+        avail
+    };
+    let used = if m.mem_available > 0 {
+        total.saturating_sub(m.mem_available)
+    } else {
+        total.saturating_sub(free).saturating_sub(buff_cache)
+    };
+    let swap_total = m.swap_total;
+    let swap_free = m.swap_free;
+    let swap_used = swap_total.saturating_sub(swap_free);
+
+    MemoryStats {
+        total,
+        used,
+        free,
+        shared,
+        buff_cache,
+        available,
+        swap_total,
+        swap_used,
+        swap_free,
+    }
 }
