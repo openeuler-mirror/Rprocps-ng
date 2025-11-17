@@ -1,7 +1,7 @@
 use clap::Parser;
 
 #[derive(Clone, Debug, Parser)]
-#[command(name = "ps-rs", disable_help_flag = true, disable_version_flag = true)]
+#[command(name = "ps", disable_help_flag = true, disable_version_flag = true)]
 pub struct Cli {
     #[arg(short = 'h', long = "help", value_name = "section", num_args = 0..=1, default_missing_value = "UPSTREAM")]
     pub help: Option<String>,
