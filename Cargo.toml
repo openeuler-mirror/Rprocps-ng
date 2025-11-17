@@ -3,6 +3,6 @@ members = [
     "crates/libprocps-rs",
     "crates/free-rs",
     "crates/uptime-rs",
-    "crates/ps-rs",
+    "crates/ps",
 ]
 resolver = "2"
