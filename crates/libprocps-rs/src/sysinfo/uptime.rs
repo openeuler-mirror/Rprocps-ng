@@ -1,0 +1,47 @@
+use crate::errors::{Error, Result};
+
+#[derive(Clone, Debug, Default)]
+pub struct Uptime {
+    pub uptime_secs: f64,
+    pub idle_secs: f64,
+}
+
+pub fn read_uptime() -> Result<Uptime> {
+    let s = std::fs::read_to_string("/proc/uptime").map_err(|_| Error::Io)?;
+    let mut it = s.split_whitespace();
+    let up = it.next().ok_or(Error::Parse)?;
+    let id = it.next().ok_or(Error::Parse)?;
+    let uptime_secs = up.parse::<f64>().map_err(|_| Error::Parse)?;
+    let idle_secs = id.parse::<f64>().map_err(|_| Error::Parse)?;
+    Ok(Uptime { uptime_secs, idle_secs })
+}
+
+pub fn read_container_uptime() -> Result<f64> {
+    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
+    if hz <= 0.0 { return Err(Error::Parse); }
+    let stat = std::fs::read_to_string("/proc/1/stat").map_err(|_| Error::Io)?;
+    let fields: Vec<&str> = stat.split_whitespace().collect();
+    if fields.len() < 22 { return Err(Error::Parse); }
+    let starttime_ticks = fields[21].parse::<u64>().map_err(|_| Error::Parse)?;
+    let start_secs = (starttime_ticks as f64) / hz;
+    let up = read_uptime()?;
+    let elapsed = up.uptime_secs - start_secs;
+    if elapsed < 0.0 { return Ok(0.0); }
+    Ok(elapsed)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct LoadAvg {
+    pub av1: f64,
+    pub av5: f64,
+    pub av15: f64,
+}
+
+pub fn read_loadavg() -> Result<LoadAvg> {
+    let s = std::fs::read_to_string("/proc/loadavg").map_err(|_| Error::Io)?;
+    let mut it = s.split_whitespace();
+    let av1 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
+    let av5 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
+    let av15 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
+    Ok(LoadAvg { av1, av5, av15 })
+}
