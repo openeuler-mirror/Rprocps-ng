@@ -139,6 +139,9 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     }
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
                         if let Ok(name) = read_proc_tty_name(pid) { st.tty_name = name; }
+                        if st.tty_name.is_none() {
+                            if let Some(nr) = st.tty_nr { st.tty_name = tty_name_from_nr(nr); }
+                        }
                     }
                 }
             }
@@ -154,6 +157,16 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
             Some(st)
         }
     }
+}
+
+pub fn tty_name_from_nr(tty_nr: i32) -> Option<String> {
+    if tty_nr == 0 { return None; }
+    let dev = tty_nr as u64;
+    let major = (dev >> 8) & 0xfff;
+    let minor = (dev & 0xff) | ((dev >> 12) & 0xfffff00);
+    if major == 136 { Some(format!("pts/{}", minor)) }
+    else if major == 4 { Some(format!("tty{}", minor)) }
+    else { None }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -198,7 +211,32 @@ pub fn read_proc_cmdline(pid: i32) -> Result<Vec<String>> {
 
 pub fn read_proc_comm(pid: i32) -> Result<String> {
     let s = std::fs::read_to_string(format!("/proc/{}/comm", pid)).map_err(|_| Error::Io)?;
-    Ok(parse_comm_str(&s))
+    let mut comm = parse_comm_str(&s);
+    let is_zombie = match read_proc_status(pid) {
+        Ok(status) => {
+            let mut z = false;
+            for line in status.lines() {
+                if let Some(rest) = line.strip_prefix("State:") {
+                    let rest = rest.trim_start();
+                    if rest.starts_with('Z') { z = true; }
+                    break;
+                }
+            }
+            z
+        }
+        Err(_) => {
+            match std::fs::read_to_string(format!("/proc/{}/stat", pid)) {
+                Ok(stat) => {
+                    let close = stat.rfind(')').unwrap_or(0);
+                    let rest = stat[close + 1..].trim_start();
+                    if let Some(ch) = rest.chars().next() { ch == 'Z' } else { false }
+                }
+                Err(_) => false,
+            }
+        }
+    };
+    if is_zombie { comm.push_str(" <defunct>"); }
+    Ok(comm)
 }
 
 pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
@@ -206,7 +244,9 @@ pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
     match std::fs::read_link(&link) {
         Ok(p) => {
             let s = p.to_string_lossy();
-            if s.starts_with("/dev/") { Ok(Some(s.to_string())) } else { Ok(None) }
+            if s == "/dev/null" { Ok(None) }
+            else if s.starts_with("/dev/") { Ok(Some(s.to_string())) }
+            else { Ok(None) }
         }
         Err(_) => Ok(None),
     }

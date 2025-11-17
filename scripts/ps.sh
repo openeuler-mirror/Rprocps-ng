@@ -16,6 +16,8 @@ run_test() {
 
 run_test "ps --help" "./target/debug/ps --help"
 run_test "ps" "./target/debug/ps"
+run_test "ps -A" "./target/debug/ps -A"
+run_test "ps -e" "./target/debug/ps -e"
 run_test "ps --help simple" "./target/debug/ps --help simple"
 run_test "ps --help list" "./target/debug/ps --help list"
 run_test "ps --help output" "./target/debug/ps --help output"

@@ -2,7 +2,7 @@ use crate::cli;
 use crate::format::{self, Row};
 use libproc::procfs::pids::{self, FetchType, PidItem};
 
-pub fn run(_cli: &cli::Cli) {
+pub fn run(cli: &cli::Cli) {
     let self_pid = std::process::id() as i32;
     let self_stat = match pids::read_proc_stat(self_pid) { Ok(s) => s, Err(_) => pids::StatInfo::default() };
     let self_tty_nr = self_stat.tty_nr;
@@ -12,18 +12,30 @@ pub fn run(_cli: &cli::Cli) {
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
-        let mut on_same_tty = false;
-        if self_tty_nr != 0 {
-            if let Some(nr) = st.tty_nr { on_same_tty = nr == self_tty_nr; }
-        } else if let Some(ref mytty) = self_tty_name {
-            if let Some(ref tty) = st.tty_name { on_same_tty = *tty == mytty.clone(); }
+        let mut keep = true;
+        if !(cli.all_a || cli.all_e) {
+            let mut on_same_tty = false;
+            if self_tty_nr != 0 {
+                if let Some(nr) = st.tty_nr { on_same_tty = nr == self_tty_nr; }
+            } else if let Some(ref mytty) = self_tty_name {
+                if let Some(ref tty) = st.tty_name { on_same_tty = *tty == mytty.clone(); }
+            }
+            keep = on_same_tty;
         }
-        if !on_same_tty { continue; }
+        if !keep { continue; }
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
         let time = st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string());
-        let cmd = st.comm.clone().unwrap_or_else(|| "?".to_string());
+        let cmd = match st.comm.clone() {
+            Some(s) => s,
+            None => {
+                match st.cmdline.as_ref().and_then(|v| v.get(0)) {
+                    Some(s) => s.clone(),
+                    None => "?".to_string(),
+                }
+            }
+        };
         rows.push(Row { pid, tty, time, cmd });
     }
     format::print_default(&rows);
