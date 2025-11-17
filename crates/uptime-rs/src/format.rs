@@ -37,3 +37,23 @@ pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) 
         h, m, s, up, users_text, av1, av5, av15
     )
 }
+
+pub fn format_pretty(uptime_secs: f64) -> String {
+    let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 { uptime_secs as u64 } else { 0 };
+    let days = secs / 86_400;
+    let rem = secs % 86_400;
+    let hours = rem / 3_600;
+    let minutes = (rem % 3_600) / 60;
+    let mut parts = Vec::new();
+    if days > 0 {
+        if days == 1 { parts.push("1 day".to_string()); } else { parts.push(format!("{} days", days)); }
+    }
+    if hours > 0 {
+        if hours == 1 { parts.push("1 hour".to_string()); } else { parts.push(format!("{} hours", hours)); }
+    }
+    if minutes > 0 {
+        if minutes == 1 { parts.push("1 minute".to_string()); } else { parts.push(format!("{} minutes", minutes)); }
+    }
+    if parts.is_empty() { return "up less than a minute".to_string(); }
+    format!("up {}", parts.join(", "))
+}
