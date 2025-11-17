@@ -15,3 +15,15 @@ run_test() {
 }
 
 run_test "ps --help" "./target/debug/ps-rs --help"
+run_test "ps --help simple" "./target/debug/ps-rs --help simple"
+run_test "ps --help list" "./target/debug/ps-rs --help list"
+run_test "ps --help output" "./target/debug/ps-rs --help output"
+run_test "ps --help threads" "./target/debug/ps-rs --help threads"
+run_test "ps --help misc" "./target/debug/ps-rs --help misc"
+run_test "ps --help all" "./target/debug/ps-rs --help all"
+run_test "ps --help s" "./target/debug/ps-rs --help s"
+run_test "ps --help l" "./target/debug/ps-rs --help l"
+run_test "ps --help o" "./target/debug/ps-rs --help o"
+run_test "ps --help t" "./target/debug/ps-rs --help t"
+run_test "ps --help m" "./target/debug/ps-rs --help m"
+run_test "ps --help a" "./target/debug/ps-rs --help a"
