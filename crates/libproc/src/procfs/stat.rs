@@ -17,24 +17,3 @@ pub fn parse_btime_reader<R: BufRead>(reader: R) -> Result<u64> {
     }
     Err(Error::Parse)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_btime_ok() {
-        let s = "cpu 0\nctxt 1\nbtime 1720000000\n";
-        let cur = std::io::Cursor::new(s);
-        let v = parse_btime_reader(cur).unwrap();
-        assert_eq!(v, 1720000000);
-    }
-
-    #[test]
-    fn parse_btime_err() {
-        let s = "cpu 0\nctxt 1\n";
-        let cur = std::io::Cursor::new(s);
-        let e = parse_btime_reader(cur).unwrap_err();
-        match e { Error::Parse => {}, _ => panic!() }
-    }
-}

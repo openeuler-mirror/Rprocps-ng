@@ -1,5 +1,5 @@
 use crate::cli::Cli;
-use libprocps_rs::sysinfo::memory;
+use libproc::sysinfo::memory;
 
 #[derive(Clone, Debug)]
 pub enum Unit {

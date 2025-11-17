@@ -1,6 +1,6 @@
 use crate::cli;
 use crate::format::{self, Row};
-use libprocps_rs::procfs::pids::{self, FetchType, PidItem};
+use libproc::procfs::pids::{self, FetchType, PidItem};
 
 pub fn run(_cli: &cli::Cli) {
     let self_pid = std::process::id() as i32;

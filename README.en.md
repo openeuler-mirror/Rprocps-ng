@@ -5,13 +5,13 @@ Rprocps-ng is a Rust-based refactor of the native procps-ng toolset. The goal is
 ## Project Goals
 - Compatibility first: CLI options, outputs, exit codes, and error messages exactly match upstream procps-ng.
 - Faithful refactor: follow the original C code’s data structures, algorithms, and syscalls without changing behavior.
-- Naming convention: each tool is named like `free-rs`, `uptime-rs`, `ps-rs`, `top-rs`.
+- Naming convention: tools use native names: `free`, `uptime`, `ps`, `top`.
 - Progressive refactor: finish the core tools first, then expand to the full suite.
 
 ## Tool Priority
-- Core tools: `free-rs`, `uptime-rs`, `ps-rs`, `top-rs`
-- System monitoring: `vmstat-rs`, `slabtop-rs`, `w-rs`
-- Process management: `kill-rs`, `pgrep-rs`, `pidof-rs`
+- Core tools: `free`, `uptime`, `ps`, `top`
+- System monitoring: `vmstat`, `slabtop`, `w`
+- Process management: `kill`, `pgrep`, `pidof`
 
 ## Compatibility and Behavior Constraints
 - Option parsing: support and strictly align with all upstream flags, short/long options, mutual exclusions, and defaults.
@@ -28,38 +28,38 @@ This project will be organized as a Rust workspace. Each tool is an independent 
 Rprocps-ng/
   Cargo.toml                  # workspace declaration (to be added)
   crates/
-    libprocps-rs/            # shared lib: procfs reading, parsing, compatibility 
+    libproc/                 # shared lib: procfs reading, parsing, compatibility 
       src/
-    free-rs/
+    free/
       src/main.rs            # implementation corresponding to upstream free.c
-    uptime-rs/
+    uptime/
       src/main.rs            # corresponding to upstream uptime.c
-    ps-rs/
+    ps/
       src/main.rs            # corresponding to upstream ps/* (modularized)
-    top-rs/
+    top/
       src/main.rs            # corresponding to upstream top/* (UI/renderer/sampling)
-    vmstat-rs/
+    vmstat/
       src/main.rs
-    slabtop-rs/
+    slabtop/
       src/main.rs
-    w-rs/
+    w/
       src/main.rs
-    kill-rs/
+    kill/
       src/main.rs
-    pgrep-rs/
+    pgrep/
       src/main.rs
-    pidof-rs/
+    pidof/
       src/main.rs
 ```
 
 ## Mapping to Upstream C Code
 - Source mapping:
-  - `free-rs` ↔ `free.c`
-  - `uptime-rs` ↔ `uptime.c`
-  - `ps-rs` ↔ modules under `ps/` (option parsing, column definitions, sorting/filtering, etc.)
-  - `top-rs` ↔ modules under `top/` (sampling, statistics, sorting, interactive rendering)
-  - `vmstat-rs` ↔ `vmstat.c`, `slabtop-rs` ↔ `slabtop.c`, `w-rs` ↔ `w.c`
-  - `kill-rs` ↔ `kill.c`, `pgrep-rs` ↔ `pgrep.c`, `pidof-rs` ↔ `pidof.c`
+  - `free` ↔ `free.c`
+  - `uptime` ↔ `uptime.c`
+  - `ps` ↔ modules under `ps/` (option parsing, column definitions, sorting/filtering, etc.)
+  - `top` ↔ modules under `top/` (sampling, statistics, sorting, interactive rendering)
+  - `vmstat` ↔ `vmstat.c`, `slabtop` ↔ `slabtop.c`, `w` ↔ `w.c`
+  - `kill` ↔ `kill.c`, `pgrep` ↔ `pgrep.c`, `pidof` ↔ `pidof.c`
 - Data structures: keep the Rust `struct`/`enum` closely isomorphic to upstream; use `#[repr(C)]` when layout compatibility is required.
 - Syscalls and `/proc` reads: prefer direct file I/O and Rust stdlib; use `libc` bindings when necessary and strictly follow upstream file paths and field parsing rules.
 
@@ -70,16 +70,16 @@ Rprocps-ng/
 - Build (once the workspace is ready):
   - `cargo build --workspace --release`
 - Run examples (with options identical to upstream):
-  - `target/release/free-rs -h`
-  - `target/release/uptime-rs`
-  - `target/release/ps-rs aux`
-  - `target/release/top-rs` (interactive)
+  - `target/release/free -h`
+  - `target/release/uptime`
+  - `target/release/ps aux`
+  - `target/release/top` (interactive)
 
 ## Compatibility Verification
 - Quick diffs:
-  - `diff -u <(free) <(target/release/free-rs)`
-  - `diff -u <(uptime) <(target/release/uptime-rs)`
-  - `ps aux | diff -u - <(target/release/ps-rs aux)`
+  - `diff -u <(free) <(target/release/free)`
+  - `diff -u <(uptime) <(target/release/uptime)`
+  - `ps aux | diff -u - <(target/release/ps aux)`
 - Golden tests: generate upstream outputs for standard argument sets as regression baselines.
 - Locale checks: verify consistency under different `LC_ALL`/`LANG` settings.
 - Exit code checks: construct failure scenarios (permission denied/no process/invalid args) and compare exit codes and error texts.
@@ -101,12 +101,12 @@ Rprocps-ng/
 - In containers/minimal systems, degrade gracefully based on available `/proc` fields while keeping the output structure consistent.
 
 ## Roadmap
-1. Implement `free-rs` core features and compatibility tests
-2. Implement `uptime-rs` and establish shared library `libprocps-rs`
-3. Advance `ps-rs` (column definitions, sorting, filtering, output layouts)
-4. Implement `top-rs` sampling, rendering, and interactive loop
-5. Extend to `vmstat-rs`, `slabtop-rs`, `w-rs`
-6. Complete `kill-rs`, `pgrep-rs`, `pidof-rs` and perform suite-wide validation
+1. Implement `free` core features and compatibility tests
+2. Implement `uptime` and establish shared library `libproc`
+3. Advance `ps` (column definitions, sorting, filtering, output layouts)
+4. Implement `top` sampling, rendering, and interactive loop
+5. Extend to `vmstat`, `slabtop`, `w`
+6. Complete `kill`, `pgrep`, `pidof` and perform suite-wide validation
 
 ## Contribution Guide
 - Workflow: Fork → create branch → develop and test → open Pull Request.

@@ -1,4 +1,4 @@
-use libprocps_rs::sysinfo::memory;
+use libproc::sysinfo::memory;
 
 pub struct LowHigh {
     pub low_total: u64,
