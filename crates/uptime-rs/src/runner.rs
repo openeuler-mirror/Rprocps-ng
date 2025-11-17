@@ -10,6 +10,17 @@ pub fn run(cli: &cli::Cli) {
     } else {
         match libprocps_rs::sysinfo::uptime::read_uptime() { Ok(u) => u.uptime_secs, Err(_) => 0.0 }
     };
+    if cli.raw {
+        let epoch = crate::format::now_epoch();
+        let (av1, av5, av15) = match libprocps_rs::sysinfo::uptime::read_loadavg() {
+            Ok(l) => (l.av1, l.av5, l.av15),
+            Err(_) => (0.0, 0.0, 0.0),
+        };
+        let users = match libprocps_rs::sysinfo::users::users() { Ok(n) => n, Err(_) => 0 };
+        let s = crate::format::format_raw(epoch, uptime_secs, users, av1, av5, av15);
+        println!("{}", s);
+        return;
+    }
     if cli.pretty {
         let s = crate::format::format_pretty(uptime_secs);
         println!("{}", s);
