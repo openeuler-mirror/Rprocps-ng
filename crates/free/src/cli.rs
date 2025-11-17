@@ -1,7 +1,7 @@
 use clap::{ArgGroup, Parser};
 
 #[derive(Clone, Debug, Parser)]
-#[command(name = "free-rs", disable_help_flag = true, disable_version_flag = true)]
+#[command(name = "free", disable_help_flag = true, disable_version_flag = true)]
 #[command(group(ArgGroup::new("unit").multiple(false)))]
 pub struct Cli {
     #[arg(short = 'b', long = "bytes", group = "unit")]

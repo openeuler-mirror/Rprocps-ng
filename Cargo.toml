@@ -1,7 +1,7 @@
 [workspace]
 members = [
     "crates/libprocps-rs",
-    "crates/free-rs",
+    "crates/free",
     "crates/uptime",
     "crates/ps",
 ]
