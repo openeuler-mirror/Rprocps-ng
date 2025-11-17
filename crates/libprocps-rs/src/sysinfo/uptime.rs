@@ -12,12 +12,15 @@ pub fn read_uptime() -> Result<Uptime> {
 }
 
 pub fn read_container_uptime() -> Result<f64> {
-    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
-    if hz <= 0.0 { return Err(Error::Parse); }
+    let mut hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
+    if hz <= 0.0 { hz = 100.0; }
+    if hz < 10.0 { hz = 100.0; }
     let stat = std::fs::read_to_string("/proc/1/stat").map_err(|_| Error::Io)?;
-    let fields: Vec<&str> = stat.split_whitespace().collect();
-    if fields.len() < 22 { return Err(Error::Parse); }
-    let starttime_ticks = fields[21].parse::<u64>().map_err(|_| Error::Parse)?;
+    let close = match stat.rfind(')') { Some(i) => i, None => return Err(Error::Parse) };
+    let rest = stat[close + 1..].trim_start();
+    let toks: Vec<&str> = rest.split_whitespace().collect();
+    if toks.len() < 20 { return Err(Error::Parse); }
+    let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
     let start_secs = (starttime_ticks as f64) / hz;
     let up = read_uptime()?;
     let elapsed = up.uptime_secs - start_secs;
