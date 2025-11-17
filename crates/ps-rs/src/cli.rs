@@ -116,6 +116,23 @@ pub fn print_help_output() {
     for l in lines { println!("{}", l); }
 }
 
+pub fn print_help_threads() {
+    let lines = [
+        "",
+        "Usage:",
+        " ps [options]",
+        "",
+        "Show threads:",
+        "  H                   as if they were processes",
+        " -L                   possibly with LWP and NLWP columns",
+        " -m, m                after processes",
+        " -T                   possibly with SPID column",
+        "",
+        "For more details see ps(1).",
+    ];
+    for l in lines { println!("{}", l); }
+}
+
 pub fn print_upstream_version() {
     println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
