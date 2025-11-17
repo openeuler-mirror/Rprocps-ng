@@ -18,6 +18,52 @@ pub struct Cli {
 }
 
 pub fn parse() -> Cli {
+    let mut invalid_short: Option<char> = None;
+    let mut invalid_any: Option<String> = None;
+    let mut has_positional: bool = false;
+    let mut args = std::env::args();
+    let _prog = args.next();
+    for a in args {
+        if a.is_empty() { has_positional = true; continue; }
+        if a.starts_with("--") {
+            match a.as_str() {
+                "--help" | "--version" | "--container" | "--pretty" | "--raw" | "--since" => {}
+                _ => { invalid_any = Some(a); break; }
+            }
+        } else if a.starts_with('-') {
+            let s = a.as_str();
+            if s.len() >= 2 {
+                let tail = &s[1..];
+                if tail.len() == 1 {
+                    match tail.chars().next().unwrap() {
+                        'h' | 'V' | 'c' | 'p' | 'r' | 's' => {}
+                        ch => { invalid_short = Some(ch); break; }
+                    }
+                } else {
+                    for ch in tail.chars() {
+                        match ch {
+                            'h' | 'V' | 'c' | 'p' | 'r' | 's' => {}
+                            x => { invalid_short = Some(x); break; }
+                        }
+                    }
+                    if invalid_short.is_some() { break; }
+                }
+            } else {
+                has_positional = true;
+            }
+        } else {
+            has_positional = true;
+        }
+    }
+    if let Some(ch) = invalid_short {
+        println!("uptime: invalid option -- '{}'", ch);
+        print_upstream_help();
+        std::process::exit(1);
+    }
+    if invalid_any.is_some() || has_positional {
+        print_upstream_help();
+        std::process::exit(1);
+    }
     Cli::parse()
 }
 

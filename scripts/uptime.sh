@@ -31,3 +31,5 @@ run_test "uptime -p -r" "./target/debug/uptime-rs -p -r"
 run_test "uptime -c -s" "./target/debug/uptime-rs -c -s"
 run_test "uptime -p -r -s" "./target/debug/uptime-rs -p -r -s"
 run_test "uptime -c -p -r -s" "./target/debug/uptime-rs -c -p -r -s"
+run_test "uptime -x" "./target/debug/uptime-rs -x"
+run_test 'uptime ""' './target/debug/uptime-rs ""'
