@@ -1,10 +1,10 @@
 [package]
-name = "free-rs"
+name = "free"
 version = "0.1.0"
 edition = "2021"
 
 [[bin]]
-name = "free-rs"
+name = "free"
 path = "src/main.rs"
 
 [dependencies]
