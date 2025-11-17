@@ -73,3 +73,18 @@ pub fn format_raw(epoch_secs: i64, uptime_secs: f64, users: u32, av1: f64, av5: 
         av15
     )
 }
+
+pub fn format_since(epoch_secs: u64) -> String {
+    unsafe {
+        let t: time_t = epoch_secs as time_t;
+        let mut tm: libc::tm = std::mem::zeroed();
+        localtime_r(&t, &mut tm);
+        let year = tm.tm_year + 1900;
+        let mon = tm.tm_mon + 1;
+        let day = tm.tm_mday;
+        let h = tm.tm_hour;
+        let m = tm.tm_min;
+        let s = tm.tm_sec;
+        format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", year, mon, day, h, m, s)
+    }
+}
