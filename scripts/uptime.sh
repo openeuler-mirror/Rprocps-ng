@@ -17,3 +17,6 @@ run_test() {
 
 run_test "uptime --help" "./target/debug/uptime-rs --help"
 run_test "uptime" "./target/debug/uptime-rs"
+# 已经在容器中验证过
+run_test "uptime -c" "./target/debug/uptime-rs -c"
+run_test "uptime -p" "./target/debug/uptime-rs -p"
