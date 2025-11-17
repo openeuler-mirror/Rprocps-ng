@@ -11,6 +11,7 @@ fn main() {
             "simple" | "s" => { cli::print_help_simple(); return; }
             "list" | "l" => { cli::print_help_list(); return; }
             "output" | "o" => { cli::print_help_output(); return; }
+            "threads" | "t" => { cli::print_help_threads(); return; }
             _ => { cli::print_upstream_help(); return; }
         }
     }
