@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+run_test() {
+  local left="$1"
+  local right="$2"
+  echo "执行: diff <($left) <($right)"
+  local diffout
+  diffout=$(diff <($left) <($right) 2>&1 || true)
+  if [[ -z "$diffout" ]]; then
+    echo "结果: 通过"
+  else
+    echo "$diffout"
+    echo "结果: 不通过"
+  fi
+  echo
+}
+
+run_test "uptime --help" "./target/debug/uptime-rs --help"
