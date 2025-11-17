@@ -1,7 +1,7 @@
 use clap::Parser;
 
 #[derive(Clone, Debug, Parser)]
-#[command(name = "uptime-rs", disable_help_flag = true, disable_version_flag = true)]
+#[command(name = "uptime", disable_help_flag = true, disable_version_flag = true)]
 pub struct Cli {
     #[arg(short = 'h', long = "help")]
     pub help: bool,
