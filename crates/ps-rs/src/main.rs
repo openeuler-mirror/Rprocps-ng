@@ -9,6 +9,7 @@ fn main() {
         match section {
             "UPSTREAM" => { cli::print_upstream_help(); return; }
             "simple" | "s" => { cli::print_help_simple(); return; }
+            "list" | "l" => { cli::print_help_list(); return; }
             _ => { cli::print_upstream_help(); return; }
         }
     }
