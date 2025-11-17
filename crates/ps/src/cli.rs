@@ -7,6 +7,10 @@ pub struct Cli {
     pub help: Option<String>,
     #[arg(short = 'V', long = "version")]
     pub version: bool,
+    #[arg(short = 'A')]
+    pub all_a: bool,
+    #[arg(short = 'e')]
+    pub all_e: bool,
 }
 
 pub fn parse() -> Cli { Cli::parse() }
