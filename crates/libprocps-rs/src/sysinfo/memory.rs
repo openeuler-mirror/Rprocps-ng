@@ -47,3 +47,55 @@ pub fn compute_memory_stats(m: &MemInfo) -> MemoryStats {
         swap_free,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::procfs::meminfo::MemInfo;
+
+    #[test]
+    fn compute_with_mem_available() {
+        let m = MemInfo {
+            mem_total: 1000,
+            mem_free: 100,
+            mem_available: 400,
+            buffers: 20,
+            cached: 30,
+            sreclaimable: 5,
+            swap_total: 200,
+            swap_free: 50,
+            shmem: 10,
+            ..Default::default()
+        };
+        let s = compute_memory_stats(&m);
+        assert_eq!(s.total, 1000);
+        assert_eq!(s.used, 600);
+        assert_eq!(s.free, 100);
+        assert_eq!(s.shared, 10);
+        assert_eq!(s.buff_cache, 55);
+        assert_eq!(s.available, 400);
+        assert_eq!(s.swap_total, 200);
+        assert_eq!(s.swap_free, 50);
+        assert_eq!(s.swap_used, 150);
+    }
+
+    #[test]
+    fn compute_without_mem_available() {
+        let m = MemInfo {
+            mem_total: 1000,
+            mem_free: 200,
+            mem_available: 0,
+            buffers: 100,
+            cached: 50,
+            sreclaimable: 0,
+            swap_total: 0,
+            swap_free: 0,
+            shmem: 0,
+            ..Default::default()
+        };
+        let s = compute_memory_stats(&m);
+        assert_eq!(s.used, 1000 - 200 - (100 + 50));
+        assert_eq!(s.buff_cache, 150);
+        assert_eq!(s.available, 200 + 150);
+    }
+}
