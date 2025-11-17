@@ -1,4 +1,5 @@
 use crate::errors::{Error, Result};
+use crate::compat;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -108,6 +109,8 @@ pub struct PidsStack {
     pub starttime_ticks: Option<u64>,
     pub comm: Option<String>,
     pub cmdline: Option<Vec<String>>,
+    pub time_fmt: Option<String>,
+    pub tty_name: Option<String>,
 }
 
 pub fn pids_new(items: &[PidItem]) -> PidsInfo {
@@ -129,6 +132,14 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si.utime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si.stime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StarttimeTicks)) { st.starttime_ticks = Some(si.starttime_ticks); }
+                    if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks)) {
+                        let ut = st.utime_ticks.unwrap_or(0);
+                        let stt = st.stime_ticks.unwrap_or(0);
+                        st.time_fmt = Some(compat::format_cputime_ticks(ut, stt));
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
+                        if let Ok(name) = read_proc_tty_name(pid) { st.tty_name = name; }
+                    }
                 }
             }
             if info.items.iter().any(|i| matches!(i, PidItem::Comm)) {
@@ -188,6 +199,17 @@ pub fn read_proc_cmdline(pid: i32) -> Result<Vec<String>> {
 pub fn read_proc_comm(pid: i32) -> Result<String> {
     let s = std::fs::read_to_string(format!("/proc/{}/comm", pid)).map_err(|_| Error::Io)?;
     Ok(parse_comm_str(&s))
+}
+
+pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
+    let link = format!("/proc/{}/fd/0", pid);
+    match std::fs::read_link(&link) {
+        Ok(p) => {
+            let s = p.to_string_lossy();
+            if s.starts_with("/dev/") { Ok(Some(s.to_string())) } else { Ok(None) }
+        }
+        Err(_) => Ok(None),
+    }
 }
 
 #[cfg(test)]
