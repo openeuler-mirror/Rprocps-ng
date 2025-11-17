@@ -13,6 +13,7 @@ fn main() {
             "output" | "o" => { cli::print_help_output(); return; }
             "threads" | "t" => { cli::print_help_threads(); return; }
             "misc" | "m" => { cli::print_help_misc(); return; }
+            "all" | "a" => { cli::print_help_all(); return; }
             _ => { cli::print_upstream_help(); return; }
         }
     }
