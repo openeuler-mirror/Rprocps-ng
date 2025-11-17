@@ -1,1 +1,39 @@
+use libc::{time, localtime_r, time_t};
 
+pub fn now_hms() -> (i32, i32, i32) {
+    unsafe {
+        let t: time_t = time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        localtime_r(&t, &mut tm);
+        (tm.tm_hour, tm.tm_min, tm.tm_sec)
+    }
+}
+
+pub fn format_uptime(uptime_secs: f64) -> String {
+    let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 { uptime_secs as u64 } else { 0 };
+    let days = secs / 86_400;
+    let rem = secs % 86_400;
+    let hours = rem / 3_600;
+    let minutes = (rem % 3_600) / 60;
+    if days > 0 {
+        if days == 1 {
+            format!("up {} day, {:>2}:{:02}", days, hours, minutes)
+        } else {
+            format!("up {} days, {:>2}:{:02}", days, hours, minutes)
+        }
+    } else if hours > 0 {
+        format!("up {:>2}:{:02}", hours, minutes)
+    } else {
+        format!("up {} min", minutes)
+    }
+}
+
+pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
+    let (h, m, s) = now_hms();
+    let up = format_uptime(uptime_secs);
+    let users_text = if users == 1 { "1 user".to_string() } else { format!("{} users", users) };
+    format!(
+        " {:02}:{:02}:{:02} {},  {},  load average: {:.2}, {:.2}, {:.2}",
+        h, m, s, up, users_text, av1, av5, av15
+    )
+}

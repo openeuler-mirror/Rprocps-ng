@@ -16,3 +16,4 @@ run_test() {
 }
 
 run_test "uptime --help" "./target/debug/uptime-rs --help"
+run_test "uptime" "./target/debug/uptime-rs"
