@@ -6,7 +6,7 @@ pub fn run(_cli: &cli::Cli) {
     let self_pid = std::process::id() as i32;
     let self_stat = match pids::read_proc_stat(self_pid) { Ok(s) => s, Err(_) => pids::StatInfo::default() };
     let self_tty_nr = self_stat.tty_nr;
-    let self_tty_name = match pids::read_proc_tty_name(self_pid) { Ok(v) => v, Err(_) => None };
+    let self_tty_name: Option<String> = match pids::read_proc_tty_name(self_pid) { Ok(v) => v, Err(_) => None };
 
     let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::Comm, PidItem::Cmdline];
     let mut info = pids::pids_new(&items);
