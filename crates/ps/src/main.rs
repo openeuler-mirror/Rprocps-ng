@@ -3,7 +3,7 @@ mod format;
 mod runner;
 
 fn main() {
-    libprocps_rs::init();
+    libproc::init();
     let cli = cli::parse();
     if let Some(section) = cli.help.as_deref() {
         match section {

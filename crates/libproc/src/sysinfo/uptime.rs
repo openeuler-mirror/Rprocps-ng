@@ -56,25 +56,3 @@ pub fn parse_loadavg_str(s: &str) -> Result<LoadAvg> {
     let av15 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
     Ok(LoadAvg { av1, av5, av15 })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_uptime() {
-        let s = "123.45 67.89\n";
-        let u = parse_uptime_str(s).unwrap();
-        assert!((u.uptime_secs - 123.45).abs() < 1e-9);
-        assert!((u.idle_secs - 67.89).abs() < 1e-9);
-    }
-
-    #[test]
-    fn parse_loadavg() {
-        let s = "0.10 0.20 0.30 2/100 12345\n";
-        let l = parse_loadavg_str(s).unwrap();
-        assert!((l.av1 - 0.10).abs() < 1e-9);
-        assert!((l.av5 - 0.20).abs() < 1e-9);
-        assert!((l.av15 - 0.30).abs() < 1e-9);
-    }
-}

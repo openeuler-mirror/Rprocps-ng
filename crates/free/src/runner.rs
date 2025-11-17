@@ -1,8 +1,8 @@
 use crate::cli;
 use crate::units;
 use crate::format;
-use libprocps_rs::sysinfo::memory;
-use libprocps_rs::procfs::meminfo;
+use libproc::sysinfo::memory;
+use libproc::procfs::meminfo;
 use std::io::Write;
 
 pub fn run(cli: &cli::Cli) {

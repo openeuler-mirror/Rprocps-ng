@@ -103,7 +103,7 @@ name = "free"
 version = "0.1.0"
 dependencies = [
  "clap",
- "libprocps-rs",
+ "libproc",
 ]
 
 [[package]]
@@ -125,7 +125,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2874a2af47a2325c2001a6e6fad9b16a53b802102b528163885171cf92b15976"
 
 [[package]]
-name = "libprocps-rs"
+name = "libproc"
 version = "0.1.0"
 dependencies = [
  "libc",
@@ -151,7 +151,7 @@ name = "ps"
 version = "0.1.0"
 dependencies = [
  "clap",
- "libprocps-rs",
+ "libproc",
 ]
 
 [[package]]
@@ -192,7 +192,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "libc",
- "libprocps-rs",
+ "libproc",
 ]
 
 [[package]]

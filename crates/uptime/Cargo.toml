@@ -8,6 +8,6 @@ name = "uptime"
 path = "src/main.rs"
 
 [dependencies]
-libprocps-rs = { path = "../libprocps-rs" }
+libproc = { path = "../libproc" }
 clap = { version = "4.5", features = ["derive"] }
 libc = "0.2"

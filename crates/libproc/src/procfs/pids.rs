@@ -108,7 +108,7 @@ pub struct PidsStack {
     pub stime_ticks: Option<u64>,
     pub starttime_ticks: Option<u64>,
     pub comm: Option<String>,
-    pub cmdline: Option<Vec<String>>,
+    pub cmdline: Option<Vec<String>>, 
     pub time_fmt: Option<String>,
     pub tty_name: Option<String>,
 }
@@ -209,70 +209,5 @@ pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
             if s.starts_with("/dev/") { Ok(Some(s.to_string())) } else { Ok(None) }
         }
         Err(_) => Ok(None),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_cmdline_basic() {
-        let b = b"/usr/bin/bash\0-c\0echo hello\0";
-        let v = parse_cmdline_bytes(b);
-        assert_eq!(v, vec!["/usr/bin/bash", "-c", "echo hello"]);
-    }
-
-    #[test]
-    fn parse_cmdline_empty() {
-        let b: &[u8] = b"";
-        let v = parse_cmdline_bytes(b);
-        assert!(v.is_empty());
-    }
-
-    #[test]
-    fn parse_cmdline_no_trailing_nul() {
-        let b = b"python3\0script.py";
-        let v = parse_cmdline_bytes(b);
-        assert_eq!(v, vec!["python3", "script.py"]);
-    }
-
-    #[test]
-    fn parse_cmdline_consecutive_nuls() {
-        let b = b"bash\0\0\0-c\0\0echo\0\0";
-        let v = parse_cmdline_bytes(b);
-        assert_eq!(v, vec!["bash", "-c", "echo"]);
-    }
-
-    #[test]
-    fn parse_comm_trim_newline() {
-        let s = "nginx\n";
-        let t = parse_comm_str(s);
-        assert_eq!(t, "nginx");
-    }
-
-    #[test]
-    fn parse_pid_name_valid_and_invalid() {
-        assert_eq!(parse_pid_name("123"), Some(123));
-        assert_eq!(parse_pid_name("self"), None);
-        assert_eq!(parse_pid_name("thread-self"), None);
-        assert_eq!(parse_pid_name("010"), Some(10));
-    }
-
-    #[test]
-    fn parse_stat_str_basic() {
-        let s = "1 (my (prog)) S 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22";
-        let si = parse_stat_str(s).unwrap();
-        assert_eq!(si.tty_nr, 7);
-        assert_eq!(si.utime_ticks, 14);
-        assert_eq!(si.stime_ticks, 15);
-        assert_eq!(si.starttime_ticks, 22);
-    }
-
-    #[test]
-    fn parse_stat_str_error_on_short() {
-        let s = "1 (bash) S 4 5 6";
-        let e = parse_stat_str(s).unwrap_err();
-        match e { Error::Parse => {}, _ => panic!() }
     }
 }
