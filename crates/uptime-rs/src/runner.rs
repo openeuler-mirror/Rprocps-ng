@@ -17,11 +17,14 @@ fn decide_mode_info() -> (Mode, Option<usize>, bool) {
             _ => {}
         }
     }
-    let mode = match (last_raw, last_since) {
-        (Some(ir), Some(is)) => if ir > is { Mode::Raw } else { Mode::Since },
-        (Some(_), None) => Mode::Raw,
-        (None, Some(_)) => Mode::Since,
-        (None, None) => if last_pretty.is_some() { Mode::Pretty } else { Mode::Default },
+    let mode = if last_raw.is_some() {
+        Mode::Raw
+    } else if last_since.is_some() {
+        Mode::Since
+    } else if last_pretty.is_some() {
+        Mode::Pretty
+    } else {
+        Mode::Default
     };
     let mode_pos = match mode { Mode::Raw => last_raw, Mode::Since => last_since, _ => None };
     let mut container_before_mode = std::env::var_os("PROCPS_CONTAINER").is_some();
