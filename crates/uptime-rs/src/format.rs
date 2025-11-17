@@ -9,6 +9,10 @@ pub fn now_hms() -> (i32, i32, i32) {
     }
 }
 
+pub fn now_epoch() -> i64 {
+    unsafe { time(std::ptr::null_mut()) as i64 }
+}
+
 pub fn format_uptime(uptime_secs: f64) -> String {
     let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 { uptime_secs as u64 } else { 0 };
     let days = secs / 86_400;
@@ -56,4 +60,16 @@ pub fn format_pretty(uptime_secs: f64) -> String {
     }
     if parts.is_empty() { return "up less than a minute".to_string(); }
     format!("up {}", parts.join(", "))
+}
+
+pub fn format_raw(epoch_secs: i64, uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
+    format!(
+        "{} {:.6} {} {:.2} {:.2} {:.2}",
+        epoch_secs,
+        if uptime_secs.is_finite() { uptime_secs } else { 0.0 },
+        users,
+        av1,
+        av5,
+        av15
+    )
 }
