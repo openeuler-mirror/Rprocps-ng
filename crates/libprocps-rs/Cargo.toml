@@ -10,3 +10,4 @@ path = "src/lib.rs"
 default = []
 
 [dependencies]
+libc = "0.2"
