@@ -21,12 +21,15 @@ pub struct Cli {
     pub extras: Vec<String>,
     #[clap(skip)]
     pub a_positional: bool,
+    #[clap(skip)]
+    pub r_positional: bool,
 }
 
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     for s in &c.extras {
         if s == "a" { c.a_positional = true; }
+        if s == "r" { c.r_positional = true; }
     }
     c
 }
