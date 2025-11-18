@@ -111,3 +111,9 @@ run_test "ps -q 1,2" "./target/debug/ps -q 1,2"
 run_test "ps q 1" "./target/debug/ps q 1"
 run_test "ps q 1 2" "./target/debug/ps q 1 2"
 run_test "ps q 1,2" "./target/debug/ps q 1,2"
+
+# -s, --sid <session>  session id
+run_test "ps -s 1" "./target/debug/ps -s 1"
+run_test "ps -s 1 2" "./target/debug/ps -s 1 2"
+run_test "ps --sid 1,2" "./target/debug/ps --sid 1,2"
+run_test "ps --sid 1 2" "./target/debug/ps --sid 1 2"
