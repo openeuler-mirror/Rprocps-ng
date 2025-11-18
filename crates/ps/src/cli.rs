@@ -23,6 +23,8 @@ pub struct Cli {
     pub by_rgid: Vec<String>,
     #[arg(short = 'g', long = "group", value_name = "group", num_args = 1, value_delimiter = ',')]
     pub by_group: Vec<String>,
+    #[arg(short = 'p', long = "pid", value_name = "PID", num_args = 1.., value_delimiter = ',')]
+    pub by_pid: Vec<i32>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -35,11 +37,26 @@ pub struct Cli {
     pub x_positional: bool,
     #[clap(skip)]
     pub unsupported_bsd: bool,
+    #[clap(skip)]
+    pub p_blank_list: bool,
 }
 
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
-    for s in &c.extras {
+    let raw: Vec<String> = std::env::args().collect();
+    let mut saw_p = false;
+    let mut comma_in_next = false;
+    for i in 0..raw.len() {
+        if raw[i] == "-p" || raw[i] == "--pid" { saw_p = true; continue; }
+        if saw_p {
+            if raw[i].starts_with('-') { break; }
+            if raw[i].contains(',') { comma_in_next = true; }
+        }
+    }
+    if saw_p && !comma_in_next { c.p_blank_list = true; }
+    let mut i = 0usize;
+    while i < c.extras.len() {
+        let s = &c.extras[i];
         let only_flags = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x');
         if only_flags {
             for ch in s.chars() {
@@ -48,16 +65,32 @@ pub fn parse() -> Cli {
                 if ch == 'T' { c.t_positional = true; }
                 if ch == 'x' { c.x_positional = true; }
             }
-        } else {
-            if s == "a" { c.a_positional = true; }
-            if s == "r" { c.r_positional = true; }
-            if s == "T" { c.t_positional = true; }
-            if s == "x" { c.x_positional = true; }
-            if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-                let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x');
-                if !known { c.unsupported_bsd = true; }
-            }
+            i += 1;
+            continue;
         }
+        if s == "a" { c.a_positional = true; i += 1; continue; }
+        if s == "r" { c.r_positional = true; i += 1; continue; }
+        if s == "T" { c.t_positional = true; i += 1; continue; }
+        if s == "x" { c.x_positional = true; i += 1; continue; }
+        if s == "p" {
+            i += 1;
+            c.p_blank_list = true;
+            while i < c.extras.len() {
+                let t = &c.extras[i];
+                if t.chars().all(|ch| ch.is_ascii_alphabetic()) { break; }
+                for part in t.split(',') {
+                    if part.is_empty() { continue; }
+                    if let Ok(n) = part.parse::<i32>() { c.by_pid.push(n); }
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p');
+            if !known { c.unsupported_bsd = true; }
+        }
+        i += 1;
     }
     c
 }

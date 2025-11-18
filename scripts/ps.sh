@@ -90,3 +90,11 @@ run_test "ps -g root" "./target/debug/ps -g root"
 run_test "ps -g 1" "./target/debug/ps -g 1"
 run_test "ps -g root,0" "./target/debug/ps -g root,0"
 run_test "ps -g root sshd" "./target/debug/ps -g root sshd"
+
+# -p pid selection
+run_test "ps -p 1" "./target/debug/ps -p 1"
+run_test "ps -p 1 2" "./target/debug/ps -p 1 2"
+run_test "ps -p 1,2" "./target/debug/ps -p 1,2"
+run_test "ps p 1" "./target/debug/ps p 1"
+run_test "ps p 1 2" "./target/debug/ps p 1 2"
+run_test "ps p 1,2" "./target/debug/ps p 1,2"
