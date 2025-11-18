@@ -10,6 +10,17 @@ fn main() {
         cli::print_upstream_help_stderr();
         return;
     }
+    if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
+        if cli.q_used_count > 1 {
+            eprintln!("q/-q/--quick-pid can only be used once.");
+            return;
+        }
+        let combined = cli.deselect || cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !cli.by_rgid.is_empty() || !cli.by_group.is_empty() || !cli.by_pid.is_empty() || !cli.by_ppid.is_empty();
+        if combined || cli.q_blank_list {
+            eprintln!("q/-q/--quick-pid cannot be combined with other selection options.");
+            return;
+        }
+    }
     if cli.opt_a && cli.x_positional {
         eprintln!("error: process selection options conflict ");
         cli::print_upstream_help_stderr();

@@ -103,3 +103,11 @@ run_test "ps p 1,2" "./target/debug/ps p 1,2"
 run_test "ps --ppid 1" "./target/debug/ps --ppid 1"
 run_test "ps --ppid 1 2" "./target/debug/ps --ppid 1 2"
 run_test "ps --ppid 1,2" "./target/debug/ps --ppid 1,2"
+
+# -q quick-pid selection
+run_test "ps -q 1" "./target/debug/ps -q 1"
+run_test "ps -q 1 2" "./target/debug/ps -q 1 2"
+run_test "ps -q 1,2" "./target/debug/ps -q 1,2"
+run_test "ps q 1" "./target/debug/ps q 1"
+run_test "ps q 1 2" "./target/debug/ps q 1 2"
+run_test "ps q 1,2" "./target/debug/ps q 1,2"

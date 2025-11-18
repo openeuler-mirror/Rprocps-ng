@@ -129,6 +129,10 @@ pub fn pids_new(items: &[PidItem]) -> PidsInfo {
     PidsInfo { items: items.to_vec(), pids, idx: 0 }
 }
 
+pub fn pids_new_from_list(items: &[PidItem], list: &[i32]) -> PidsInfo {
+    PidsInfo { items: items.to_vec(), pids: list.to_vec(), idx: 0 }
+}
+
 pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
     match fetch {
         FetchType::Next => {
