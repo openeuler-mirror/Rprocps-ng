@@ -67,7 +67,7 @@ pub fn run(cli: &cli::Cli) {
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
-        let after_t = if cli.t_positional { after_r && on_same_tty } else { after_r };
+        let after_t = if cli.t_positional && !cli.a_positional { after_r && on_same_tty } else { after_r };
         let after_x = if cli.x_positional { after_t } else { after_t };
         let keep = if cli.deselect { !after_x } else { after_x };
         if !keep { continue; }
