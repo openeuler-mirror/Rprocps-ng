@@ -25,6 +25,8 @@ pub struct Cli {
     pub by_group: Vec<String>,
     #[arg(short = 'p', long = "pid", value_name = "PID", num_args = 1.., value_delimiter = ',')]
     pub by_pid: Vec<i32>,
+    #[arg(long = "ppid", value_name = "PPID", num_args = 1.., value_delimiter = ',')]
+    pub by_ppid: Vec<i32>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -39,21 +41,41 @@ pub struct Cli {
     pub unsupported_bsd: bool,
     #[clap(skip)]
     pub p_blank_list: bool,
+    #[clap(skip)]
+    pub ppid_blank_list: bool,
 }
 
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     let raw: Vec<String> = std::env::args().collect();
-    let mut saw_p = false;
-    let mut comma_in_next = false;
-    for i in 0..raw.len() {
-        if raw[i] == "-p" || raw[i] == "--pid" { saw_p = true; continue; }
-        if saw_p {
-            if raw[i].starts_with('-') { break; }
-            if raw[i].contains(',') { comma_in_next = true; }
+    let mut i = 0usize;
+    while i < raw.len() {
+        if raw[i] == "-p" || raw[i] == "--pid" {
+            i += 1;
+            let mut count = 0usize;
+            let mut any_comma = false;
+            while i < raw.len() && !raw[i].starts_with('-') {
+                if raw[i].contains(',') { any_comma = true; }
+                count += 1;
+                i += 1;
+            }
+            if count >= 2 && !any_comma { c.p_blank_list = true; }
+            continue;
         }
+        if raw[i] == "--ppid" {
+            i += 1;
+            let mut count = 0usize;
+            let mut any_comma = false;
+            while i < raw.len() && !raw[i].starts_with('-') {
+                if raw[i].contains(',') { any_comma = true; }
+                count += 1;
+                i += 1;
+            }
+            if count >= 2 && !any_comma { c.ppid_blank_list = true; }
+            continue;
+        }
+        i += 1;
     }
-    if saw_p && !comma_in_next { c.p_blank_list = true; }
     let mut i = 0usize;
     while i < c.extras.len() {
         let s = &c.extras[i];

@@ -98,3 +98,8 @@ run_test "ps -p 1,2" "./target/debug/ps -p 1,2"
 run_test "ps p 1" "./target/debug/ps p 1"
 run_test "ps p 1 2" "./target/debug/ps p 1 2"
 run_test "ps p 1,2" "./target/debug/ps p 1,2"
+
+# --ppid parent process id selection
+run_test "ps --ppid 1" "./target/debug/ps --ppid 1"
+run_test "ps --ppid 1 2" "./target/debug/ps --ppid 1 2"
+run_test "ps --ppid 1,2" "./target/debug/ps --ppid 1,2"
