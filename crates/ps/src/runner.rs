@@ -88,6 +88,9 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
+        let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
+        let stat_missing = st.stat.is_none();
+        if unknown_cmd && stat_missing { continue; }
         let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
