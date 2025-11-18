@@ -87,6 +87,7 @@ pub enum PidItem {
     Session,
     Comm,
     Cmdline,
+    Euid,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -114,6 +115,7 @@ pub struct PidsStack {
     pub cmdline: Option<Vec<String>>, 
     pub time_fmt: Option<String>,
     pub tty_name: Option<String>,
+    pub euid: Option<u32>,
 }
 
 pub fn pids_new(items: &[PidItem]) -> PidsInfo {
@@ -157,6 +159,19 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
             if info.items.iter().any(|i| matches!(i, PidItem::Cmdline)) {
                 if let Ok(v) = read_proc_cmdline(pid) { st.cmdline = Some(v); }
             }
+            if info.items.iter().any(|i| matches!(i, PidItem::Euid)) {
+                if let Ok(status) = read_proc_status(pid) {
+                    for line in status.lines() {
+                        if let Some(rest) = line.strip_prefix("Uid:") {
+                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                            if toks.len() >= 2 {
+                                if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); }
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
             if info.items.iter().any(|i| matches!(i, PidItem::Pid)) {
                 let _ = st.pid;
             }
@@ -185,6 +200,9 @@ pub struct StatInfo {
     pub stime_ticks: u64,
     pub starttime_ticks: u64,
     pub session: i32,
+    pub priority: i32,
+    pub nice: i32,
+    pub num_threads: i32,
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
@@ -205,14 +223,43 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let utime_ticks = toks[11].parse::<u64>().map_err(|_| Error::Parse)?;
     let stime_ticks = toks[12].parse::<u64>().map_err(|_| Error::Parse)?;
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
-    Ok(StatInfo { state, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session })
+    let priority = toks[15].parse::<i32>().map_err(|_| Error::Parse)?;
+    let nice = toks[16].parse::<i32>().map_err(|_| Error::Parse)?;
+    let num_threads = toks[17].parse::<i32>().map_err(|_| Error::Parse)?;
+    Ok(StatInfo { state, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads })
 }
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
     let mut s = String::new();
-    s.push(si.state);
+    let mut base = si.state;
+    if let Ok(status) = read_proc_status(pid) {
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("State:") {
+                let rest = rest.trim_start();
+                if let Some(ch) = rest.chars().next() {
+                    if ch == 'I' { base = 'I'; }
+                }
+                break;
+            }
+        }
+    }
+    s.push(base);
+    if si.nice < 0 { s.push('<'); }
+    if si.nice > 0 { s.push('N'); }
+    if let Ok(status) = read_proc_status(pid) {
+        for line in status.lines() {
+            if let Some(rest) = line.strip_prefix("VmLck:") {
+                let digits: String = rest.chars().filter(|c| c.is_ascii_digit()).collect();
+                if let Ok(val) = digits.parse::<u64>() {
+                    if val > 0 { s.push('L'); }
+                }
+                break;
+            }
+        }
+    }
     if let Some(sess) = session { if sess == pid { s.push('s'); } }
     if has_tty && si.tpgid >= 0 && si.tpgid == si.pgrp { s.push('+'); }
+    if si.num_threads > 1 { s.push('l'); }
     s
 }
 
@@ -262,14 +309,12 @@ pub fn read_proc_comm(pid: i32) -> Result<String> {
 }
 
 pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
-    let link = format!("/proc/{}/fd/0", pid);
-    match std::fs::read_link(&link) {
-        Ok(p) => {
+    for fd in [0, 1, 2] {
+        let link = format!("/proc/{}/fd/{}", pid, fd);
+        if let Ok(p) = std::fs::read_link(&link) {
             let s = p.to_string_lossy();
-            if s == "/dev/null" { Ok(None) }
-            else if s.starts_with("/dev/") { Ok(Some(s.to_string())) }
-            else { Ok(None) }
+            if s.starts_with("/dev/") && s != "/dev/null" { return Ok(Some(s.to_string())); }
         }
-        Err(_) => Ok(None),
     }
+    Ok(None)
 }

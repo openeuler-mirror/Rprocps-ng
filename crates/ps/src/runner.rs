@@ -7,8 +7,22 @@ pub fn run(cli: &cli::Cli) {
     let self_stat = match pids::read_proc_stat(self_pid) { Ok(s) => s, Err(_) => pids::StatInfo::default() };
     let self_tty_nr = self_stat.tty_nr;
     let self_tty_name: Option<String> = match pids::read_proc_tty_name(self_pid) { Ok(v) => v, Err(_) => None };
+    let self_euid: u32 = match pids::read_proc_status(self_pid) {
+        Ok(s) => {
+            let mut uid: u32 = 0;
+            for line in s.lines() {
+                if let Some(rest) = line.strip_prefix("Uid:") {
+                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                    if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { uid = e; } }
+                    break;
+                }
+            }
+            uid
+        }
+        Err(_) => 0,
+    };
 
-    let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline];
+    let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid];
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
@@ -18,6 +32,11 @@ pub fn run(cli: &cli::Cli) {
         } else if let Some(ref mytty) = self_tty_name {
             if let Some(ref tty) = st.tty_name { on_same_tty = *tty == mytty.clone(); }
         }
+        let has_tty = match (st.tty_nr, &st.tty_name) {
+            (Some(nr), _) if nr != 0 => true,
+            (_, Some(_)) => true,
+            _ => false,
+        };
 
         let keep_base = if cli.all_a || cli.all_e {
             true
@@ -28,11 +47,6 @@ pub fn run(cli: &cli::Cli) {
                 _ => false,
             }
         } else if cli.opt_a {
-            let has_tty = match (st.tty_nr, &st.tty_name) {
-                (Some(nr), _) if nr != 0 => true,
-                (_, Some(_)) => true,
-                _ => false,
-            };
             let is_session_leader = match st.session {
                 Some(s) => s == st.pid,
                 None => false,
@@ -44,18 +58,21 @@ pub fn run(cli: &cli::Cli) {
                 None => false,
             };
             !is_session_leader
+        } else if cli.x_positional {
+            st.euid.unwrap_or(u32::MAX) == self_euid
         } else {
             on_same_tty
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
         let after_t = if cli.t_positional { after_r && on_same_tty } else { after_r };
-        let keep = if cli.deselect { !after_t } else { after_t };
+        let after_x = if cli.x_positional { after_t } else { after_t };
+        let keep = if cli.deselect { !after_x } else { after_x };
         if !keep { continue; }
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        let time = if cli.a_positional || cli.r_positional || cli.t_positional {
+        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -65,7 +82,7 @@ pub fn run(cli: &cli::Cli) {
         } else {
             st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
         };
-        let cmd = match st.comm.clone() {
+        let mut cmd = match st.comm.clone() {
             Some(s) => s,
             None => {
                 match st.cmdline.as_ref().and_then(|v| v.get(0)) {
@@ -74,19 +91,47 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
-        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional {
+        let kernel_style = match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
+        if kernel_style {
+            if st.stat.is_some() {
+                if let Some(idx) = cmd.find(" <defunct>") {
+                    let base = cmd[..idx].to_string();
+                    cmd = format!("[{}] <defunct>", base);
+                } else {
+                    cmd = format!("[{}]", cmd);
+                }
+            } else {
+                cmd = format!("[{}]", cmd);
+            }
+        }
+        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
                     if let Some(stat) = st.stat.as_ref() { if stat.starts_with('Z') { c.push_str(" <defunct>"); } }
                     Some(c)
                 }
-                _ => None,
+                _ => {
+                    let mut base = st.comm.clone().unwrap_or_else(|| "?".to_string());
+                    if let Some(stat) = st.stat.as_deref() {
+                        if let Some(idx) = base.find(" <defunct>") {
+                            let name_only = base[..idx].to_string();
+                            base = format!("[{}] <defunct>", name_only);
+                        } else if stat.starts_with('Z') {
+                            base = format!("[{}] <defunct>", base);
+                        } else {
+                            base = format!("[{}]", base);
+                        }
+                    } else {
+                        base = format!("[{}]", base);
+                    }
+                    Some(base)
+                },
             }
         } else { None };
         rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
-    if cli.a_positional || cli.r_positional || cli.t_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {
