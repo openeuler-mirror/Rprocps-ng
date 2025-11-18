@@ -13,9 +13,19 @@ pub struct Cli {
     pub all_e: bool,
     #[arg(short = 'a')]
     pub opt_a: bool,
+    #[arg()]
+    pub extras: Vec<String>,
+    #[clap(skip)]
+    pub a_positional: bool,
 }
 
-pub fn parse() -> Cli { Cli::parse() }
+pub fn parse() -> Cli {
+    let mut c = Cli::parse();
+    for s in &c.extras {
+        if s == "a" { c.a_positional = true; }
+    }
+    c
+}
 
 pub fn print_upstream_help() {
     let lines = [

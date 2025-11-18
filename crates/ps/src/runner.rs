@@ -14,6 +14,13 @@ pub fn run(cli: &cli::Cli) {
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
         let keep = if cli.all_a || cli.all_e {
             true
+        } else if cli.a_positional {
+            let has_tty = match (st.tty_nr, &st.tty_name) {
+                (Some(nr), _) if nr != 0 => true,
+                (_, Some(_)) => true,
+                _ => false,
+            };
+            has_tty
         } else if cli.opt_a {
             let has_tty = match (st.tty_nr, &st.tty_name) {
                 (Some(nr), _) if nr != 0 => true,
@@ -38,7 +45,16 @@ pub fn run(cli: &cli::Cli) {
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        let time = st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string());
+        let time = if cli.a_positional {
+            let ut = st.utime_ticks.unwrap_or(0);
+            let stt = st.stime_ticks.unwrap_or(0);
+            let hz = libproc::compat::hz();
+            let secs = ((ut.saturating_add(stt) as f64) / hz).floor() as u64;
+            let mins = (secs / 60) % 60 + (secs / 3600) * 60;
+            format!("{}:{:02}", mins, secs % 60)
+        } else {
+            st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
+        };
         let cmd = match st.comm.clone() {
             Some(s) => s,
             None => {
@@ -48,9 +64,19 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
-        rows.push(Row { pid, tty, time, cmd });
+        let cmd_full = if cli.a_positional {
+            match st.cmdline.as_ref() {
+                Some(v) if !v.is_empty() => {
+                    let mut c = v.join(" ");
+                    if let Some(stat) = st.stat.as_ref() { if stat.starts_with('Z') { c.push_str(" <defunct>"); } }
+                    Some(c)
+                }
+                _ => None,
+            }
+        } else { None };
+        rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
-    format::print_default(&rows);
+    if cli.a_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {

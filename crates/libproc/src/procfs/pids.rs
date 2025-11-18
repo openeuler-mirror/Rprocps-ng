@@ -109,6 +109,7 @@ pub struct PidsStack {
     pub stime_ticks: Option<u64>,
     pub starttime_ticks: Option<u64>,
     pub session: Option<i32>,
+    pub stat: Option<String>,
     pub comm: Option<String>,
     pub cmdline: Option<Vec<String>>, 
     pub time_fmt: Option<String>,
@@ -146,6 +147,8 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                             if let Some(nr) = st.tty_nr { st.tty_name = tty_name_from_nr(nr); }
                         }
                     }
+                    let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
+                    st.stat = Some(stat_string(&si, pid, has_tty, st.session));
                 }
             }
             if info.items.iter().any(|i| matches!(i, PidItem::Comm)) {
@@ -174,6 +177,9 @@ pub fn tty_name_from_nr(tty_nr: i32) -> Option<String> {
 
 #[derive(Clone, Debug, Default)]
 pub struct StatInfo {
+    pub state: char,
+    pub pgrp: i32,
+    pub tpgid: i32,
     pub tty_nr: i32,
     pub utime_ticks: u64,
     pub stime_ticks: u64,
@@ -191,12 +197,23 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let rest = s[close + 1..].trim_start();
     let toks: Vec<&str> = rest.split_whitespace().collect();
     if toks.len() < 20 { return Err(Error::Parse); }
+    let state = toks[0].chars().next().ok_or(Error::Parse)?;
+    let pgrp = toks[2].parse::<i32>().map_err(|_| Error::Parse)?;
+    let session = toks[3].parse::<i32>().map_err(|_| Error::Parse)?;
     let tty_nr = toks[4].parse::<i32>().map_err(|_| Error::Parse)?;
+    let tpgid = toks[5].parse::<i32>().map_err(|_| Error::Parse)?;
     let utime_ticks = toks[11].parse::<u64>().map_err(|_| Error::Parse)?;
     let stime_ticks = toks[12].parse::<u64>().map_err(|_| Error::Parse)?;
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
-    let session = toks[3].parse::<i32>().map_err(|_| Error::Parse)?;
-    Ok(StatInfo { tty_nr, utime_ticks, stime_ticks, starttime_ticks, session })
+    Ok(StatInfo { state, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session })
+}
+
+fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
+    let mut s = String::new();
+    s.push(si.state);
+    if let Some(sess) = session { if sess == pid { s.push('s'); } }
+    if has_tty && si.tpgid >= 0 && si.tpgid == si.pgrp { s.push('+'); }
+    s
 }
 
 pub fn read_proc_status(pid: i32) -> Result<String> {
