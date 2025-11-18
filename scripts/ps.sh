@@ -84,3 +84,9 @@ run_test "ps -G root" "./target/debug/ps -G root"
 run_test "ps -G 0" "./target/debug/ps -G 0"
 run_test "ps -G root,sshd" "./target/debug/ps -G root,sshd"
 run_test "ps -G root sshd" "./target/debug/ps -G root sshd"
+
+# -g selection by session or effective group name
+run_test "ps -g root" "./target/debug/ps -g root"
+run_test "ps -g 1" "./target/debug/ps -g 1"
+run_test "ps -g root,0" "./target/debug/ps -g root,0"
+run_test "ps -g root sshd" "./target/debug/ps -g root sshd"

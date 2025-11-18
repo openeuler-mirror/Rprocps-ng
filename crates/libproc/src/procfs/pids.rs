@@ -89,6 +89,7 @@ pub enum PidItem {
     Cmdline,
     Euid,
     Rgid,
+    Egid,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -118,6 +119,7 @@ pub struct PidsStack {
     pub tty_name: Option<String>,
     pub euid: Option<u32>,
     pub rgid: Option<u32>,
+    pub egid: Option<u32>,
 }
 
 pub fn pids_new(items: &[PidItem]) -> PidsInfo {
@@ -174,14 +176,13 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     }
                 }
             }
-            if info.items.iter().any(|i| matches!(i, PidItem::Rgid)) {
+            if info.items.iter().any(|i| matches!(i, PidItem::Rgid | PidItem::Egid)) {
                 if let Ok(status) = read_proc_status(pid) {
                     for line in status.lines() {
                         if let Some(rest) = line.strip_prefix("Gid:") {
                             let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                            if toks.len() >= 1 {
-                                if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); }
-                            }
+                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                            if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
                             break;
                         }
                     }

@@ -21,6 +21,8 @@ pub struct Cli {
     pub by_comm: Vec<String>,
     #[arg(short = 'G', long = "Group", value_name = "GID", num_args = 1, value_delimiter = ',')]
     pub by_rgid: Vec<String>,
+    #[arg(short = 'g', long = "group", value_name = "group", num_args = 1, value_delimiter = ',')]
+    pub by_group: Vec<String>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
