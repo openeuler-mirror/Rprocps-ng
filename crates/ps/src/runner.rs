@@ -38,43 +38,31 @@ pub fn run(cli: &cli::Cli) {
             _ => false,
         };
 
-        let bsd_mode = cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional;
-        let keep_base = if bsd_mode {
-            if cli.a_positional && cli.x_positional {
-                true
-            } else if cli.a_positional {
-                match (st.tty_nr, &st.tty_name) {
-                    (Some(nr), _) if nr != 0 => true,
-                    (_, Some(_)) => true,
-                    _ => false,
-                }
-            } else if cli.x_positional {
-                st.euid.unwrap_or(u32::MAX) == self_euid
-            } else {
-                on_same_tty
-            }
-        } else {
-            if cli.all_a || cli.all_e {
-                true
-            } else if cli.opt_a {
-                let is_session_leader = match st.session {
-                    Some(s) => s == st.pid,
-                    None => false,
-                };
-                has_tty && !is_session_leader
-            } else if cli.opt_d {
-                let is_session_leader = match st.session {
-                    Some(s) => s == st.pid,
-                    None => false,
-                };
-                !is_session_leader
-            } else {
-                on_same_tty
-            }
-        };
+        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional;
+        let mut keep_union = false;
+        if cli.all_a || cli.all_e { keep_union = true; }
+        if cli.opt_a {
+            let is_session_leader = match st.session { Some(s) => s == st.pid, None => false };
+            keep_union |= has_tty && !is_session_leader;
+        }
+        if cli.opt_d {
+            let is_session_leader = match st.session { Some(s) => s == st.pid, None => false };
+            keep_union |= !is_session_leader;
+        }
+        // BSD personality options are additive
+        if cli.a_positional && cli.x_positional { keep_union = true; }
+        else {
+            if cli.a_positional { keep_union |= has_tty; }
+            if cli.x_positional { keep_union |= st.euid.unwrap_or(u32::MAX) == self_euid; }
+            if cli.t_positional { keep_union |= on_same_tty; }
+        }
+        let keep_base = if any_selection { keep_union } else { on_same_tty };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
-        let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
-        let after_t = if cli.t_positional && !cli.a_positional && !cli.all_a && !cli.all_e { after_r && on_same_tty } else { after_r };
+        let after_r = if cli.r_positional {
+            let base_for_r = if !cli.a_positional && !cli.all_a && !cli.all_e { on_same_tty } else { keep_base };
+            base_for_r && is_running
+        } else { keep_base };
+        let after_t = after_r;
         let after_x = if cli.x_positional { after_t } else { after_t };
         let keep = if cli.deselect { !after_x } else { after_x };
         if !keep { continue; }
