@@ -23,6 +23,8 @@ pub struct Cli {
     pub a_positional: bool,
     #[clap(skip)]
     pub r_positional: bool,
+    #[clap(skip)]
+    pub t_positional: bool,
 }
 
 pub fn parse() -> Cli {
@@ -30,6 +32,7 @@ pub fn parse() -> Cli {
     for s in &c.extras {
         if s == "a" { c.a_positional = true; }
         if s == "r" { c.r_positional = true; }
+        if s == "T" { c.t_positional = true; }
     }
     c
 }
