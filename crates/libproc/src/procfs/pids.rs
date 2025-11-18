@@ -84,6 +84,7 @@ pub enum PidItem {
     UtimeTicks,
     StimeTicks,
     StarttimeTicks,
+    Session,
     Comm,
     Cmdline,
 }
@@ -107,6 +108,7 @@ pub struct PidsStack {
     pub utime_ticks: Option<u64>,
     pub stime_ticks: Option<u64>,
     pub starttime_ticks: Option<u64>,
+    pub session: Option<i32>,
     pub comm: Option<String>,
     pub cmdline: Option<Vec<String>>, 
     pub time_fmt: Option<String>,
@@ -125,13 +127,14 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
             let pid = info.pids[info.idx];
             info.idx += 1;
             let mut st = PidsStack { pid, ..Default::default() };
-            let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks));
+            let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session));
             if need_stat {
                 if let Ok(si) = read_proc_stat(pid) {
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si.tty_nr); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si.utime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si.stime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StarttimeTicks)) { st.starttime_ticks = Some(si.starttime_ticks); }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Session)) { st.session = Some(si.session); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks)) {
                         let ut = st.utime_ticks.unwrap_or(0);
                         let stt = st.stime_ticks.unwrap_or(0);
@@ -175,6 +178,7 @@ pub struct StatInfo {
     pub utime_ticks: u64,
     pub stime_ticks: u64,
     pub starttime_ticks: u64,
+    pub session: i32,
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
@@ -191,7 +195,8 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let utime_ticks = toks[11].parse::<u64>().map_err(|_| Error::Parse)?;
     let stime_ticks = toks[12].parse::<u64>().map_err(|_| Error::Parse)?;
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
-    Ok(StatInfo { tty_nr, utime_ticks, stime_ticks, starttime_ticks })
+    let session = toks[3].parse::<i32>().map_err(|_| Error::Parse)?;
+    Ok(StatInfo { tty_nr, utime_ticks, stime_ticks, starttime_ticks, session })
 }
 
 pub fn read_proc_status(pid: i32) -> Result<String> {

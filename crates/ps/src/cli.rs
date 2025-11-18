@@ -11,6 +11,8 @@ pub struct Cli {
     pub all_a: bool,
     #[arg(short = 'e')]
     pub all_e: bool,
+    #[arg(short = 'a')]
+    pub opt_a: bool,
 }
 
 pub fn parse() -> Cli { Cli::parse() }
