@@ -231,18 +231,20 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
     let mut s = String::new();
-    let mut base = si.state;
-    if let Ok(status) = read_proc_status(pid) {
-        for line in status.lines() {
-            if let Some(rest) = line.strip_prefix("State:") {
-                let rest = rest.trim_start();
-                if let Some(ch) = rest.chars().next() {
-                    if ch == 'I' { base = 'I'; }
+    let base = match read_proc_status(pid) {
+        Ok(status) => {
+            let mut ch = si.state;
+            for line in status.lines() {
+                if let Some(rest) = line.strip_prefix("State:") {
+                    let rest = rest.trim_start();
+                    if let Some(c) = rest.chars().next() { ch = c; }
+                    break;
                 }
-                break;
             }
+            ch
         }
-    }
+        Err(_) => si.state,
+    };
     s.push(base);
     if si.nice < 0 { s.push('<'); }
     if si.nice > 0 { s.push('N'); }
