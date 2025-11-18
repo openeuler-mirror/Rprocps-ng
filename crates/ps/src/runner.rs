@@ -38,32 +38,39 @@ pub fn run(cli: &cli::Cli) {
             _ => false,
         };
 
-        let keep_base = if cli.all_a || cli.all_e {
-            true
-        } else if cli.a_positional && cli.x_positional {
-            true
-        } else if cli.a_positional {
-            match (st.tty_nr, &st.tty_name) {
-                (Some(nr), _) if nr != 0 => true,
-                (_, Some(_)) => true,
-                _ => false,
+        let bsd_mode = cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional;
+        let keep_base = if bsd_mode {
+            if cli.a_positional && cli.x_positional {
+                true
+            } else if cli.a_positional {
+                match (st.tty_nr, &st.tty_name) {
+                    (Some(nr), _) if nr != 0 => true,
+                    (_, Some(_)) => true,
+                    _ => false,
+                }
+            } else if cli.x_positional {
+                st.euid.unwrap_or(u32::MAX) == self_euid
+            } else {
+                on_same_tty
             }
-        } else if cli.opt_a {
-            let is_session_leader = match st.session {
-                Some(s) => s == st.pid,
-                None => false,
-            };
-            has_tty && !is_session_leader
-        } else if cli.opt_d {
-            let is_session_leader = match st.session {
-                Some(s) => s == st.pid,
-                None => false,
-            };
-            !is_session_leader
-        } else if cli.x_positional {
-            st.euid.unwrap_or(u32::MAX) == self_euid
         } else {
-            on_same_tty
+            if cli.all_a || cli.all_e {
+                true
+            } else if cli.opt_a {
+                let is_session_leader = match st.session {
+                    Some(s) => s == st.pid,
+                    None => false,
+                };
+                has_tty && !is_session_leader
+            } else if cli.opt_d {
+                let is_session_leader = match st.session {
+                    Some(s) => s == st.pid,
+                    None => false,
+                };
+                !is_session_leader
+            } else {
+                on_same_tty
+            }
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
