@@ -32,10 +32,20 @@ pub struct Cli {
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     for s in &c.extras {
-        if s == "a" { c.a_positional = true; }
-        if s == "r" { c.r_positional = true; }
-        if s == "T" { c.t_positional = true; }
-        if s == "x" { c.x_positional = true; }
+        let only_flags = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x');
+        if only_flags {
+            for ch in s.chars() {
+                if ch == 'a' { c.a_positional = true; }
+                if ch == 'r' { c.r_positional = true; }
+                if ch == 'T' { c.t_positional = true; }
+                if ch == 'x' { c.x_positional = true; }
+            }
+        } else {
+            if s == "a" { c.a_positional = true; }
+            if s == "r" { c.r_positional = true; }
+            if s == "T" { c.t_positional = true; }
+            if s == "x" { c.x_positional = true; }
+        }
     }
     c
 }

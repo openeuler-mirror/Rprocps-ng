@@ -40,6 +40,8 @@ pub fn run(cli: &cli::Cli) {
 
         let keep_base = if cli.all_a || cli.all_e {
             true
+        } else if cli.a_positional && cli.x_positional {
+            true
         } else if cli.a_positional {
             match (st.tty_nr, &st.tty_name) {
                 (Some(nr), _) if nr != 0 => true,
