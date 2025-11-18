@@ -5,6 +5,11 @@ mod runner;
 fn main() {
     libproc::init();
     let cli = cli::parse();
+    if cli.unsupported_bsd {
+        eprintln!("error: unsupported option (BSD syntax) ");
+        cli::print_upstream_help_stderr();
+        return;
+    }
     if cli.opt_a && cli.x_positional {
         eprintln!("error: process selection options conflict ");
         cli::print_upstream_help_stderr();

@@ -38,7 +38,7 @@ pub fn run(cli: &cli::Cli) {
             _ => false,
         };
 
-        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional;
+        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty();
         let mut keep_union = false;
         if cli.all_a || cli.all_e { keep_union = true; }
         if cli.opt_a {
@@ -55,6 +55,19 @@ pub fn run(cli: &cli::Cli) {
             if cli.a_positional { keep_union |= has_tty; }
             if cli.x_positional { keep_union |= st.euid.unwrap_or(u32::MAX) == self_euid; }
             if cli.t_positional { keep_union |= on_same_tty; }
+        }
+        if !cli.by_comm.is_empty() {
+            let mut base_name = st.comm.clone().unwrap_or_else(|| "".to_string());
+            if let Some(idx) = base_name.find(" <defunct>") { base_name.truncate(idx); }
+            let name15: String = base_name.chars().take(15).collect();
+            let name16: String = base_name.chars().take(16).collect();
+            let mut matched = false;
+            for f in &cli.by_comm {
+                let f15: String = f.chars().take(15).collect();
+                let f16: String = f.chars().take(16).collect();
+                if base_name == *f || base_name == f15 || base_name == f16 || name15 == *f || name16 == *f { matched = true; break; }
+            }
+            keep_union |= matched;
         }
         let keep_base = if any_selection { keep_union } else { on_same_tty };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
