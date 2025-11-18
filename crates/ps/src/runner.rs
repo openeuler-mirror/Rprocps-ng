@@ -67,7 +67,7 @@ pub fn run(cli: &cli::Cli) {
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
-        let after_t = if cli.t_positional && !cli.a_positional { after_r && on_same_tty } else { after_r };
+        let after_t = if cli.t_positional && !cli.a_positional && !cli.all_a && !cli.all_e { after_r && on_same_tty } else { after_r };
         let after_x = if cli.x_positional { after_t } else { after_t };
         let keep = if cli.deselect { !after_x } else { after_x };
         if !keep { continue; }
@@ -84,7 +84,7 @@ pub fn run(cli: &cli::Cli) {
         } else {
             st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
         };
-        let mut cmd = match st.comm.clone() {
+        let cmd = match st.comm.clone() {
             Some(s) => s,
             None => {
                 match st.cmdline.as_ref().and_then(|v| v.get(0)) {
@@ -93,19 +93,6 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
-        let kernel_style = match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
-        if kernel_style {
-            if st.stat.is_some() {
-                if let Some(idx) = cmd.find(" <defunct>") {
-                    let base = cmd[..idx].to_string();
-                    cmd = format!("[{}] <defunct>", base);
-                } else {
-                    cmd = format!("[{}]", cmd);
-                }
-            } else {
-                cmd = format!("[{}]", cmd);
-            }
-        }
         let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
