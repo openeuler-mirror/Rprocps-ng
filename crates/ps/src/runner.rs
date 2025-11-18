@@ -12,15 +12,14 @@ pub fn run(cli: &cli::Cli) {
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
-        let keep = if cli.all_a || cli.all_e {
+        let keep_base = if cli.all_a || cli.all_e {
             true
         } else if cli.a_positional {
-            let has_tty = match (st.tty_nr, &st.tty_name) {
+            match (st.tty_nr, &st.tty_name) {
                 (Some(nr), _) if nr != 0 => true,
                 (_, Some(_)) => true,
                 _ => false,
-            };
-            has_tty
+            }
         } else if cli.opt_a {
             let has_tty = match (st.tty_nr, &st.tty_name) {
                 (Some(nr), _) if nr != 0 => true,
@@ -47,6 +46,7 @@ pub fn run(cli: &cli::Cli) {
             }
             on_same_tty
         };
+        let keep = if cli.deselect { !keep_base } else { keep_base };
         if !keep { continue; }
 
         let pid = st.pid;

@@ -15,6 +15,8 @@ pub struct Cli {
     pub opt_a: bool,
     #[arg(short = 'd')]
     pub opt_d: bool,
+    #[arg(short = 'N', long = "deselect")]
+    pub deselect: bool,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
