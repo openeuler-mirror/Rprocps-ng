@@ -5,6 +5,11 @@ mod runner;
 fn main() {
     libproc::init();
     let cli = cli::parse();
+    if cli.opt_a && cli.x_positional {
+        eprintln!("error: process selection options conflict ");
+        cli::print_upstream_help_stderr();
+        return;
+    }
     if let Some(section) = cli.help.as_deref() {
         match section {
             "UPSTREAM" => { cli::print_upstream_help(); return; }
