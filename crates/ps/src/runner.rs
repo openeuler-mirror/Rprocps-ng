@@ -46,17 +46,19 @@ pub fn run(cli: &cli::Cli) {
             }
             on_same_tty
         };
-        let keep = if cli.deselect { !keep_base } else { keep_base };
+        let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
+        let keep_after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
+        let keep = if cli.deselect { !keep_after_r } else { keep_after_r };
         if !keep { continue; }
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        let time = if cli.a_positional {
+        let time = if cli.a_positional || cli.r_positional {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
             let secs = ((ut.saturating_add(stt) as f64) / hz).floor() as u64;
-            let mins = (secs / 60) % 60 + (secs / 3600) * 60;
+            let mins = secs / 60;
             format!("{}:{:02}", mins, secs % 60)
         } else {
             st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
@@ -70,7 +72,7 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
-        let cmd_full = if cli.a_positional {
+        let cmd_full = if cli.a_positional || cli.r_positional {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -82,7 +84,7 @@ pub fn run(cli: &cli::Cli) {
         } else { None };
         rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
-    if cli.a_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.a_positional || cli.r_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {
