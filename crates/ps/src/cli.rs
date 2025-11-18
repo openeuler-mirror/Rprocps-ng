@@ -19,6 +19,8 @@ pub struct Cli {
     pub deselect: bool,
     #[arg(short = 'C', value_name = "command", num_args = 1, value_delimiter = ',')]
     pub by_comm: Vec<String>,
+    #[arg(short = 'G', long = "Group", value_name = "GID", num_args = 1, value_delimiter = ',')]
+    pub by_rgid: Vec<String>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]

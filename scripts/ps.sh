@@ -78,3 +78,9 @@ run_test "ps -N a x" "./target/debug/ps -N a x"
 run_test "ps -C bash" "./target/debug/ps -C bash"
 run_test "ps -C bash,sshd" "./target/debug/ps -C bash,sshd"
 run_test "ps -C bash sshd" "./target/debug/ps -C bash sshd"
+
+# -G group selection by real gid or name
+run_test "ps -G root" "./target/debug/ps -G root"
+run_test "ps -G 0" "./target/debug/ps -G 0"
+run_test "ps -G root,sshd" "./target/debug/ps -G root,sshd"
+run_test "ps -G root sshd" "./target/debug/ps -G root sshd"

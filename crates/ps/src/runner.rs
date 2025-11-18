@@ -22,9 +22,22 @@ pub fn run(cli: &cli::Cli) {
         Err(_) => 0,
     };
 
-    let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid];
+    let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Rgid];
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
+    let mut rgid_filters: Vec<u32> = Vec::new();
+    if !cli.by_rgid.is_empty() {
+        for f in &cli.by_rgid {
+            if let Ok(n) = f.parse::<u32>() { rgid_filters.push(n); }
+            else if let Some(n) = libproc::compat::gid_by_name(f) { rgid_filters.push(n); }
+            else {
+                eprintln!("ps: No group named '{}'", f);
+                return;
+            }
+        }
+        rgid_filters.sort_unstable();
+        rgid_filters.dedup();
+    }
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
         let mut on_same_tty = false;
         if self_tty_nr != 0 {
@@ -38,7 +51,7 @@ pub fn run(cli: &cli::Cli) {
             _ => false,
         };
 
-        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty();
+        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty();
         let mut keep_union = false;
         if cli.all_a || cli.all_e { keep_union = true; }
         if cli.opt_a {
@@ -68,6 +81,9 @@ pub fn run(cli: &cli::Cli) {
                 if base_name == *f || base_name == f15 || base_name == f16 || name15 == *f || name16 == *f { matched = true; break; }
             }
             keep_union |= matched;
+        }
+        if !rgid_filters.is_empty() {
+            if let Some(g) = st.rgid { if rgid_filters.binary_search(&g).is_ok() { keep_union = true; } }
         }
         let keep_base = if any_selection { keep_union } else { on_same_tty };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
