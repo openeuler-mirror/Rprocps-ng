@@ -22,7 +22,7 @@ pub fn run(cli: &cli::Cli) {
         Err(_) => 0,
     };
 
-    let items = [PidItem::Pid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Rgid, PidItem::Egid];
+    let items = [PidItem::Pid, PidItem::Ppid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Rgid, PidItem::Egid];
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
     let mut pid_filters: Vec<i32> = Vec::new();
@@ -30,6 +30,12 @@ pub fn run(cli: &cli::Cli) {
         pid_filters = cli.by_pid.clone();
         pid_filters.sort_unstable();
         pid_filters.dedup();
+    }
+    let mut ppid_filters: Vec<i32> = Vec::new();
+    if !cli.by_ppid.is_empty() {
+        ppid_filters = cli.by_ppid.clone();
+        ppid_filters.sort_unstable();
+        ppid_filters.dedup();
     }
     let mut rgid_filters: Vec<u32> = Vec::new();
     if !cli.by_rgid.is_empty() {
@@ -71,7 +77,7 @@ pub fn run(cli: &cli::Cli) {
             _ => false,
         };
 
-        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !pid_filters.is_empty();
+        let any_selection = cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !pid_filters.is_empty() || !ppid_filters.is_empty();
         let mut keep_union = false;
         if cli.all_a || cli.all_e { keep_union = true; }
         if cli.opt_a {
@@ -111,6 +117,21 @@ pub fn run(cli: &cli::Cli) {
         if !pid_filters.is_empty() {
             if pid_filters.binary_search(&st.pid).is_ok() { keep_union = true; }
         }
+        if !ppid_filters.is_empty() {
+            if let Some(pp) = st.ppid {
+                if ppid_filters.binary_search(&pp).is_ok() {
+                    let mut include = true;
+                    if cli.ppid_blank_list {
+                        let has_two = ppid_filters.binary_search(&2).is_ok();
+                        if has_two && pp == 2 {
+                            let is_kernel = st.cmdline.as_ref().map_or(true, |v| v.is_empty());
+                            if is_kernel && st.pid != 2 { include = false; }
+                        }
+                    }
+                    if include { keep_union = true; }
+                }
+            }
+        }
         let keep_base = if any_selection { keep_union } else { on_same_tty };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional {
@@ -124,7 +145,7 @@ pub fn run(cli: &cli::Cli) {
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list {
+        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -146,7 +167,7 @@ pub fn run(cli: &cli::Cli) {
         let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
         let stat_missing = st.stat.is_none();
         if unknown_cmd && stat_missing { continue; }
-        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list {
+        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -173,7 +194,7 @@ pub fn run(cli: &cli::Cli) {
         } else { None };
         rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
-    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {

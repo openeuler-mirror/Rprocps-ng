@@ -80,6 +80,7 @@ pub fn parse_pid_name(s: &str) -> Option<i32> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PidItem {
     Pid,
+    Ppid,
     TtyNr,
     UtimeTicks,
     StimeTicks,
@@ -107,6 +108,7 @@ pub struct PidsInfo {
 #[derive(Clone, Debug, Default)]
 pub struct PidsStack {
     pub pid: i32,
+    pub ppid: Option<i32>,
     pub tty_nr: Option<i32>,
     pub utime_ticks: Option<u64>,
     pub stime_ticks: Option<u64>,
@@ -134,9 +136,10 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
             let pid = info.pids[info.idx];
             info.idx += 1;
             let mut st = PidsStack { pid, ..Default::default() };
-            let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session));
+            let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session | PidItem::Ppid));
             if need_stat {
                 if let Ok(si) = read_proc_stat(pid) {
+                    if info.items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si.ppid); }
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si.tty_nr); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si.utime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si.stime_ticks); }
@@ -209,6 +212,7 @@ pub fn tty_name_from_nr(tty_nr: i32) -> Option<String> {
 #[derive(Clone, Debug, Default)]
 pub struct StatInfo {
     pub state: char,
+    pub ppid: i32,
     pub pgrp: i32,
     pub tpgid: i32,
     pub tty_nr: i32,
@@ -232,6 +236,7 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let toks: Vec<&str> = rest.split_whitespace().collect();
     if toks.len() < 20 { return Err(Error::Parse); }
     let state = toks[0].chars().next().ok_or(Error::Parse)?;
+    let ppid = toks[1].parse::<i32>().map_err(|_| Error::Parse)?;
     let pgrp = toks[2].parse::<i32>().map_err(|_| Error::Parse)?;
     let session = toks[3].parse::<i32>().map_err(|_| Error::Parse)?;
     let tty_nr = toks[4].parse::<i32>().map_err(|_| Error::Parse)?;
@@ -242,7 +247,7 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let priority = toks[15].parse::<i32>().map_err(|_| Error::Parse)?;
     let nice = toks[16].parse::<i32>().map_err(|_| Error::Parse)?;
     let num_threads = toks[17].parse::<i32>().map_err(|_| Error::Parse)?;
-    Ok(StatInfo { state, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads })
+    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads })
 }
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
