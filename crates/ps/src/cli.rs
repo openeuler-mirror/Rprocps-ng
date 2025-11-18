@@ -17,6 +17,8 @@ pub struct Cli {
     pub opt_d: bool,
     #[arg(short = 'N', long = "deselect")]
     pub deselect: bool,
+    #[arg(short = 'C', value_name = "command", num_args = 1, value_delimiter = ',')]
+    pub by_comm: Vec<String>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -27,6 +29,8 @@ pub struct Cli {
     pub t_positional: bool,
     #[clap(skip)]
     pub x_positional: bool,
+    #[clap(skip)]
+    pub unsupported_bsd: bool,
 }
 
 pub fn parse() -> Cli {
@@ -45,6 +49,10 @@ pub fn parse() -> Cli {
             if s == "r" { c.r_positional = true; }
             if s == "T" { c.t_positional = true; }
             if s == "x" { c.x_positional = true; }
+            if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
+                let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x');
+                if !known { c.unsupported_bsd = true; }
+            }
         }
     }
     c
