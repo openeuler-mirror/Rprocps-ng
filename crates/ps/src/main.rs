@@ -10,6 +10,11 @@ fn main() {
         cli::print_upstream_help_stderr();
         return;
     }
+    if cli.opt_d && (cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional) {
+        eprintln!("error: process selection options conflict ");
+        cli::print_upstream_help_stderr();
+        return;
+    }
     if let Some(section) = cli.help.as_deref() {
         match section {
             "UPSTREAM" => { cli::print_upstream_help(); return; }
