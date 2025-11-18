@@ -29,6 +29,8 @@ pub struct Cli {
     pub by_ppid: Vec<i32>,
     #[arg(short = 'q', long = "quick-pid", value_name = "PID", num_args = 1.., value_delimiter = ',')]
     pub quick_pid: Vec<i32>,
+    #[arg(short = 's', long = "sid", value_name = "session", num_args = 1.., value_delimiter = ',')]
+    pub by_sid: Vec<i32>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -51,6 +53,8 @@ pub struct Cli {
     pub q_used_count: i32,
     #[clap(skip)]
     pub q_bsd_personality: bool,
+    #[clap(skip)]
+    pub sid_blank_list: bool,
 }
 
 pub fn parse() -> Cli {
@@ -80,6 +84,22 @@ pub fn parse() -> Cli {
                 i += 1;
             }
             if count >= 2 && !any_comma { c.ppid_blank_list = true; }
+            continue;
+        }
+        if raw[i] == "-s" || raw[i] == "--sid" {
+            i += 1;
+            let mut count = 0usize;
+            let mut any_comma = false;
+            while i < raw.len() && !raw[i].starts_with('-') {
+                if raw[i].contains(',') { any_comma = true; }
+                for part in raw[i].split(',') {
+                    if part.is_empty() { continue; }
+                    if let Ok(n) = part.parse::<i32>() { c.by_sid.push(n); }
+                }
+                count += 1;
+                i += 1;
+            }
+            if count >= 2 && !any_comma { c.sid_blank_list = true; }
             continue;
         }
         if raw[i] == "-q" || raw[i] == "--quick-pid" {
