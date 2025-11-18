@@ -32,6 +32,12 @@ pub fn run(cli: &cli::Cli) {
                 None => false,
             };
             has_tty && !is_session_leader
+        } else if cli.opt_d {
+            let is_session_leader = match st.session {
+                Some(s) => s == st.pid,
+                None => false,
+            };
+            !is_session_leader
         } else {
             let mut on_same_tty = false;
             if self_tty_nr != 0 {

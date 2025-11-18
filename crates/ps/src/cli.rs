@@ -13,6 +13,8 @@ pub struct Cli {
     pub all_e: bool,
     #[arg(short = 'a')]
     pub opt_a: bool,
+    #[arg(short = 'd')]
+    pub opt_d: bool,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
