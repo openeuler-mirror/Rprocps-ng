@@ -12,6 +12,13 @@ pub fn run(cli: &cli::Cli) {
     let mut info = pids::pids_new(&items);
     let mut rows: Vec<Row> = Vec::new();
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
+        let mut on_same_tty = false;
+        if self_tty_nr != 0 {
+            if let Some(nr) = st.tty_nr { on_same_tty = nr == self_tty_nr; }
+        } else if let Some(ref mytty) = self_tty_name {
+            if let Some(ref tty) = st.tty_name { on_same_tty = *tty == mytty.clone(); }
+        }
+
         let keep_base = if cli.all_a || cli.all_e {
             true
         } else if cli.a_positional {
@@ -38,22 +45,17 @@ pub fn run(cli: &cli::Cli) {
             };
             !is_session_leader
         } else {
-            let mut on_same_tty = false;
-            if self_tty_nr != 0 {
-                if let Some(nr) = st.tty_nr { on_same_tty = nr == self_tty_nr; }
-            } else if let Some(ref mytty) = self_tty_name {
-                if let Some(ref tty) = st.tty_name { on_same_tty = *tty == mytty.clone(); }
-            }
             on_same_tty
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
-        let keep_after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
-        let keep = if cli.deselect { !keep_after_r } else { keep_after_r };
+        let after_r = if cli.r_positional { keep_base && is_running } else { keep_base };
+        let after_t = if cli.t_positional { after_r && on_same_tty } else { after_r };
+        let keep = if cli.deselect { !after_t } else { after_t };
         if !keep { continue; }
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        let time = if cli.a_positional || cli.r_positional {
+        let time = if cli.a_positional || cli.r_positional || cli.t_positional {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -72,7 +74,7 @@ pub fn run(cli: &cli::Cli) {
                 }
             }
         };
-        let cmd_full = if cli.a_positional || cli.r_positional {
+        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -84,7 +86,7 @@ pub fn run(cli: &cli::Cli) {
         } else { None };
         rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
-    if cli.a_positional || cli.r_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.a_positional || cli.r_positional || cli.t_positional { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {
