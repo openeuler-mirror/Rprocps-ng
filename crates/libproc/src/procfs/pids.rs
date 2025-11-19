@@ -74,7 +74,7 @@ pub fn parse_comm_str(s: &str) -> String {
 }
 
 pub fn parse_pid_name(s: &str) -> Option<i32> {
-    match s.parse::<i32>() { Ok(pid) => Some(pid), Err(_) => None }
+    s.parse::<i32>().ok()
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -138,7 +138,7 @@ pub struct PidsStack {
 }
 
 pub fn pids_new(items: &[PidItem]) -> PidsInfo {
-    let pids = match list_pids() { Ok(v) => v, Err(_) => Vec::new() };
+    let pids = list_pids().unwrap_or_default();
     PidsInfo { items: items.to_vec(), pids, idx: 0 }
 }
 
@@ -155,7 +155,7 @@ pub struct ThreadsInfo {
 
 pub fn threads_new(items: &[PidItem]) -> ThreadsInfo {
     let mut pairs: Vec<(i32, i32)> = Vec::new();
-    let pids = match list_pids() { Ok(v) => v, Err(_) => Vec::new() };
+    let pids = list_pids().unwrap_or_default();
     for pid in pids {
         let path = format!("/proc/{}/task", pid);
         if let Ok(rd) = std::fs::read_dir(&path) {
@@ -225,13 +225,13 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
                 if let Ok(status) = read_task_status(pid, tid) {
                     for line in status.lines() {
                         if let Some(rest) = line.strip_prefix("Uid:") {
-                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
+                            let toks: Vec<&str> = rest.split_whitespace().collect();
+                            if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
                             if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); } }
                         }
                         if let Some(rest) = line.strip_prefix("Gid:") {
-                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                            let toks: Vec<&str> = rest.split_whitespace().collect();
+                            if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
                             if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
                         }
                     }
@@ -302,13 +302,13 @@ pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsSta
         if let Ok(status) = read_task_status(pid, tid) {
             for line in status.lines() {
                 if let Some(rest) = line.strip_prefix("Uid:") {
-                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                    if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
+                    let toks: Vec<&str> = rest.split_whitespace().collect();
+                    if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
                     if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); } }
                 }
                 if let Some(rest) = line.strip_prefix("Gid:") {
-                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                    if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                    let toks: Vec<&str> = rest.split_whitespace().collect();
+                    if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
                     if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
                 }
             }
@@ -409,8 +409,8 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                 if let Ok(status) = read_proc_status(pid) {
                     for line in status.lines() {
                         if let Some(rest) = line.strip_prefix("Uid:") {
-                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
+                            let toks: Vec<&str> = rest.split_whitespace().collect();
+                            if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
                             if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); } }
                             break;
                         }
@@ -421,8 +421,8 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                 if let Ok(status) = read_proc_status(pid) {
                     for line in status.lines() {
                         if let Some(rest) = line.strip_prefix("Gid:") {
-                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
-                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                            let toks: Vec<&str> = rest.split_whitespace().collect();
+                            if !toks.is_empty() { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
                             if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
                             break;
                         }

@@ -4,15 +4,15 @@ use libproc::procfs::pids::{self, FetchType, PidItem};
 
 pub fn run(cli: &cli::Cli) {
     let self_pid = std::process::id() as i32;
-    let self_stat = match pids::read_proc_stat(self_pid) { Ok(s) => s, Err(_) => pids::StatInfo::default() };
+    let self_stat = pids::read_proc_stat(self_pid).unwrap_or_default();
     let self_tty_nr = self_stat.tty_nr;
-    let self_tty_name: Option<String> = match pids::read_proc_tty_name(self_pid) { Ok(v) => v, Err(_) => None };
+    let self_tty_name: Option<String> = pids::read_proc_tty_name(self_pid).unwrap_or_default();
     let self_euid: u32 = match pids::read_proc_status(self_pid) {
         Ok(s) => {
             let mut uid: u32 = 0;
             for line in s.lines() {
                 if let Some(rest) = line.strip_prefix("Uid:") {
-                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                    let toks: Vec<&str> = rest.split_whitespace().collect();
                     if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { uid = e; } }
                     break;
                 }
@@ -174,9 +174,8 @@ pub fn run(cli: &cli::Cli) {
         if !ruid_filters.is_empty() {
             if let Some(u) = st.ruid { if ruid_filters.binary_search(&u).is_ok() { keep_union = true; } }
         }
-        if !pid_filters.is_empty() {
-            if pid_filters.binary_search(&st.pid).is_ok() { keep_union = true; }
-        }
+        if !pid_filters.is_empty()
+            && pid_filters.binary_search(&st.pid).is_ok() { keep_union = true; }
         if !ppid_filters.is_empty() {
             if let Some(pp) = st.ppid {
                 if ppid_filters.binary_search(&pp).is_ok() {
@@ -184,7 +183,7 @@ pub fn run(cli: &cli::Cli) {
                     if cli.ppid_blank_list {
                         let has_two = ppid_filters.binary_search(&2).is_ok();
                         if has_two && pp == 2 {
-                            let is_kernel = st.cmdline.as_ref().map_or(true, |v| v.is_empty());
+                            let is_kernel = st.cmdline.as_ref().is_none_or(|v| v.is_empty());
                             if is_kernel && st.pid != 2 { include = false; }
                         }
                     }
@@ -207,9 +206,7 @@ pub fn run(cli: &cli::Cli) {
                 keep_union = true;
             }
         }
-        let keep_base = if quick_mode { true } else if any_selection { keep_union } else {
-            if cli.bsd_long_personality || cli.true_command_name || cli.env_after_command || cli.show_numeric_uid_wchan || cli.s_bsd_personality || !cli.sort_keys.is_empty() { has_tty } else { on_same_tty }
-        };
+        let keep_base = if quick_mode { true } else if any_selection { keep_union } else if cli.bsd_long_personality || cli.true_command_name || cli.env_after_command || cli.show_numeric_uid_wchan || cli.s_bsd_personality || !cli.sort_keys.is_empty() { has_tty } else { on_same_tty };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional && !quick_mode {
             let base_for_r = if !cli.a_positional && !cli.all_a && !cli.all_e { on_same_tty } else { keep_base };
@@ -222,12 +219,11 @@ pub fn run(cli: &cli::Cli) {
 
         let pid = st.pid;
         let tty = tty_display(&st.tty_name);
-        if tty != "?" {
-            if available_ttys.binary_search(&tty).is_err() {
+        if tty != "?"
+            && available_ttys.binary_search(&tty).is_err() {
                 available_ttys.push(tty.clone());
                 available_ttys.sort_unstable();
             }
-        }
         let time = if cli.bsd_long_personality || cli.true_command_name || cli.env_after_command || cli.show_numeric_uid_wchan || cli.s_bsd_personality || !cli.sort_keys.is_empty() {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
@@ -279,7 +275,7 @@ pub fn run(cli: &cli::Cli) {
             }
         }
         let sz_pages = st.vsize_bytes.map(|b| (b as usize / libproc::compat::pagesize()) as u64);
-        let vsz_kib = st.vsize_bytes.map(|b| (b / 1024) as u64);
+        let vsz_kib = st.vsize_bytes.map(|b| b / 1024);
         let rss_kib = match libproc::procfs::pids::read_proc_statm(pid) {
             Ok(s) => {
                 let mut parts = s.split_whitespace();
@@ -294,7 +290,7 @@ pub fn run(cli: &cli::Cli) {
         let cmd = match st.comm.clone() {
             Some(s) => s,
             None => {
-                match st.cmdline.as_ref().and_then(|v| v.get(0)) {
+                match st.cmdline.as_ref().and_then(|v| v.first()) {
                     Some(s) => s.clone(),
                     None => "?".to_string(),
                 }
@@ -329,14 +325,12 @@ pub fn run(cli: &cli::Cli) {
             }
         } else { None };
         if cli.env_after_command {
-            let envs = match libproc::procfs::pids::read_proc_environ(pid) { Ok(v) => v, Err(_) => Vec::new() };
+            let envs = libproc::procfs::pids::read_proc_environ(pid).unwrap_or_default();
             if !envs.is_empty() {
                 let base = cmd_full.clone().unwrap_or_else(|| cmd.clone());
                 let env_str = envs.join(" ");
                 cmd_full = Some(format!("{} {}", base, env_str));
-            } else {
-                if cmd_full.is_none() { cmd_full = Some(cmd.clone()); }
-            }
+            } else if cmd_full.is_none() { cmd_full = Some(cmd.clone()); }
         }
         let cls = if cli.opt_long_l && cli.opt_c_sched { libproc::compat::sched_class_code(pid) } else { None };
         rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, pri: st.pri, ni: st.ni, cls, flags: st.flags, state_char, uid: st.euid, ppid: st.ppid, c_pcpu, addr: Some("-".to_string()), sz_pages, vsz_kib, rss_kib, wchan, tty, stat: st.stat.clone(), time, cmd, cmd_full, is_thread: false });
@@ -382,14 +376,12 @@ pub fn run(cli: &cli::Cli) {
                             }
                         } else { None };
                         if cli.env_after_command {
-                            let envs = match libproc::procfs::pids::read_proc_environ(pid) { Ok(v) => v, Err(_) => Vec::new() };
+                            let envs = libproc::procfs::pids::read_proc_environ(pid).unwrap_or_default();
                             if !envs.is_empty() {
                                 let base = cmd_full2.clone().unwrap_or_else(|| cmd2.clone());
                                 let env_str = envs.join(" ");
                                 cmd_full2 = Some(format!("{} {}", base, env_str));
-                            } else {
-                                if cmd_full2.is_none() { cmd_full2 = Some(cmd2.clone()); }
-                            }
+                            } else if cmd_full2.is_none() { cmd_full2 = Some(cmd2.clone()); }
                         }
                         rows.push(Row { pid, lwp: tst.lwp, nlwp: tst.nlwp, pri: tst.pri, ni: tst.ni, cls: None, flags: tst.flags, state_char: tst.state_char, uid: tst.euid, ppid: tst.ppid, c_pcpu: None, addr: Some("-".to_string()), sz_pages: None, vsz_kib: None, rss_kib: None, wchan: None, tty: tty2, stat: tst.stat.clone(), time: time2, cmd: cmd2, cmd_full: cmd_full2, is_thread: true });
                     }
@@ -414,9 +406,7 @@ pub fn run(cli: &cli::Cli) {
     if cli.opt_long_l {
         if cli.bsd_long_personality {
             if cli.opt_c_sched { format::print_bsd_long_c(&rows); } else { format::print_bsd_long(&rows); }
-        } else {
-            if cli.opt_c_sched { format::print_long_c(&rows); } else { format::print_long(&rows); }
-        }
+        } else if cli.opt_c_sched { format::print_long_c(&rows); } else { format::print_long(&rows); }
     } else if cli.l_threads {
         if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list { format::print_threads_l(&rows); }
         else { format::print_threads_default(&rows); }
@@ -475,7 +465,7 @@ fn apply_sort(rows: &mut Vec<Row>, keys: &[String]) {
 
 fn time_secs(r: &Row) -> Option<u64> {
     // Prefer numeric time if available; otherwise attempt parse from string
-    if let Some(ts) = parse_time(&r.time) { Some(ts) } else { None }
+    parse_time(&r.time)
 }
 
 fn parse_time(s: &str) -> Option<u64> {

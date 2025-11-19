@@ -40,7 +40,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}T", (v*10.0).round()/10.0) } else { format!("{:.0}T", v.floor()) }; }
         if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}G", (v*10.0).round()/10.0) } else { format!("{:.0}G", v.floor()) }; }
         if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}M", (v*10.0).round()/10.0) } else { format!("{:.0}M", v.floor()) }; }
-        let v = b / K; return if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.floor()) };
+        let v = b / K; if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.floor()) }
     } else {
         const K: f64 = 1024.0;
         const M: f64 = 1024.0 * 1024.0;
@@ -52,7 +52,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}Ti", (v*10.0).round()/10.0) } else { format!("{:.0}Ti", v.floor()) }; }
         if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}Gi", (v*10.0).round()/10.0) } else { format!("{:.0}Gi", v.floor()) }; }
         if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}Mi", (v*10.0).round()/10.0) } else { format!("{:.0}Mi", v.floor()) }; }
-        let v = b / K; return if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.floor()) };
+        let v = b / K; if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.floor()) }
     }
 }
 
