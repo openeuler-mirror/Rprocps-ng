@@ -132,3 +132,11 @@ run_test "ps -u root,sshd" "./target/debug/ps -u root,sshd"
 run_test "ps -u root sshd" "./target/debug/ps -u root sshd"
 run_test "ps U root" "./target/debug/ps U root"
 run_test "ps U root,sshd" "./target/debug/ps U root,sshd"
+
+# -U, --User <UID> real user id or name
+run_test "ps -U root" "./target/debug/ps -U root"
+run_test "ps -U 0" "./target/debug/ps -U 0"
+run_test "ps -U root,sshd" "./target/debug/ps -U root,sshd"
+run_test "ps -U root sshd" "./target/debug/ps -U root sshd"
+run_test "ps --User root" "./target/debug/ps --User root"
+run_test "ps --User root,sshd" "./target/debug/ps --User root,sshd"

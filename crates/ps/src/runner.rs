@@ -22,7 +22,7 @@ pub fn run(cli: &cli::Cli) {
         Err(_) => 0,
     };
 
-    let items = [PidItem::Pid, PidItem::Ppid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Rgid, PidItem::Egid];
+    let items = [PidItem::Pid, PidItem::Ppid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Ruid, PidItem::Rgid, PidItem::Egid];
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
         pids::pids_new_from_list(&items, &cli.quick_pid)
     } else {
@@ -96,6 +96,19 @@ pub fn run(cli: &cli::Cli) {
         euid_filters.sort_unstable();
         euid_filters.dedup();
     }
+    let mut ruid_filters: Vec<u32> = Vec::new();
+    if !cli.by_ruid.is_empty() {
+        for f in &cli.by_ruid {
+            if let Ok(n) = f.parse::<u32>() { ruid_filters.push(n); }
+            else if let Some(n) = libproc::compat::uid_by_name(f) { ruid_filters.push(n); }
+            else {
+                eprintln!("ps: No user named '{}'", f);
+                return;
+            }
+        }
+        ruid_filters.sort_unstable();
+        ruid_filters.dedup();
+    }
     while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
         let mut on_same_tty = false;
         if self_tty_nr != 0 {
@@ -110,7 +123,7 @@ pub fn run(cli: &cli::Cli) {
         };
 
         let quick_mode = !cli.quick_pid.is_empty() || cli.q_used_count > 0;
-        let any_selection = if quick_mode { true } else { cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !euid_filters.is_empty() || !pid_filters.is_empty() || !ppid_filters.is_empty() || !sid_filters.is_empty() || !tty_filters.is_empty() };
+        let any_selection = if quick_mode { true } else { cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !euid_filters.is_empty() || !ruid_filters.is_empty() || !pid_filters.is_empty() || !ppid_filters.is_empty() || !sid_filters.is_empty() || !tty_filters.is_empty() };
         let mut keep_union = false;
         if cli.all_a || cli.all_e { keep_union = true; }
         if cli.opt_a {
@@ -149,6 +162,9 @@ pub fn run(cli: &cli::Cli) {
         }
         if !euid_filters.is_empty() {
             if let Some(u) = st.euid { if euid_filters.binary_search(&u).is_ok() { keep_union = true; } }
+        }
+        if !ruid_filters.is_empty() {
+            if let Some(u) = st.ruid { if ruid_filters.binary_search(&u).is_ok() { keep_union = true; } }
         }
         if !pid_filters.is_empty() {
             if pid_filters.binary_search(&st.pid).is_ok() { keep_union = true; }
