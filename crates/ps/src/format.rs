@@ -24,10 +24,10 @@ pub struct Row {
 }
 
 pub fn print_default(rows: &[Row]) {
-    println!("{:>7} {:<7} {:>9} {}", "PID", "TTY", "TIME", "CMD");
+    println!("{:>7} {:<7} {:>9} CMD", "PID", "TTY", "TIME");
     for r in rows {
         if r.is_thread {
-            println!("{:>7} {:<7} {:>9} {}", "-", "-", r.time, "-");
+            println!("{:>7} {:<7} {:>9} -", "-", "-", r.time);
         } else {
             println!("{:>7} {:<7} {:>9} {}", r.pid, r.tty, r.time, r.cmd);
         }
@@ -35,7 +35,7 @@ pub fn print_default(rows: &[Row]) {
 }
 
 pub fn print_bsd_a(rows: &[Row]) {
-    println!("{:>7} {:<8} {:<4} {:>6} {}", "PID", "TTY", "STAT", "TIME", "COMMAND");
+    println!("{:>7} {:<8} {:<4} {:>6} COMMAND", "PID", "TTY", "STAT", "TIME");
     let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         let stat = r.stat.as_deref().unwrap_or("");
@@ -49,7 +49,7 @@ pub fn print_bsd_a(rows: &[Row]) {
 }
 
 pub fn print_threads_l(rows: &[Row]) {
-    println!("{:>7} {:>5} {:>5} {:<8} {:<4} {:>6} {}", "PID", "LWP", "NLWP", "TTY", "STAT", "TIME", "COMMAND");
+    println!("{:>7} {:>5} {:>5} {:<8} {:<4} {:>6} COMMAND", "PID", "LWP", "NLWP", "TTY", "STAT", "TIME");
     for r in rows {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
@@ -60,7 +60,7 @@ pub fn print_threads_l(rows: &[Row]) {
 }
 
 pub fn print_threads_default(rows: &[Row]) {
-    println!("{:>7} {:>7} {:<7} {:>9} {}", "PID", "LWP", "TTY", "TIME", "CMD");
+    println!("{:>7} {:>7} {:<7} {:>9} CMD", "PID", "LWP", "TTY", "TIME");
     for r in rows {
         let lwp = r.lwp.unwrap_or(r.pid);
         println!("{:>7} {:>7} {:<7} {:>9} {}", r.pid, lwp, r.tty, r.time, r.cmd);
@@ -68,7 +68,7 @@ pub fn print_threads_default(rows: &[Row]) {
 }
 
 pub fn print_threads_spid_default(rows: &[Row]) {
-    println!("{:>7} {:>7} {:<7} {:>9} {}", "PID", "SPID", "TTY", "TIME", "CMD");
+    println!("{:>7} {:>7} {:<7} {:>9} CMD", "PID", "SPID", "TTY", "TIME");
     for r in rows {
         let spid = r.lwp.unwrap_or(r.pid);
         println!("{:>7} {:>7} {:<7} {:>9} {}", r.pid, spid, r.tty, r.time, r.cmd);
@@ -76,7 +76,7 @@ pub fn print_threads_spid_default(rows: &[Row]) {
 }
 
 pub fn print_threads_spid(rows: &[Row]) {
-    println!("{:>7} {:>7} {:<8} {:<4} {:>6} {}", "PID", "SPID", "TTY", "STAT", "TIME", "COMMAND");
+    println!("{:>7} {:>7} {:<8} {:<4} {:>6} COMMAND", "PID", "SPID", "TTY", "STAT", "TIME");
     for r in rows {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);

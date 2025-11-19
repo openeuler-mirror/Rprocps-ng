@@ -40,14 +40,14 @@ pub fn run(cli: &cli::Cli) {
     let (mode, _pos, container_before_mode) = decide_mode_info();
     if mode == Mode::Since {
         if container_before_mode {
-            let cu = match libproc::sysinfo::uptime::read_container_uptime() { Ok(v) => v, Err(_) => 0.0 };
+            let cu = libproc::sysinfo::uptime::read_container_uptime().unwrap_or(0.0);
             let epoch = crate::format::now_epoch();
             let since_epoch = (epoch as f64 - cu).max(0.0) as u64;
             let s = crate::format::format_since(since_epoch);
             println!("{}", s);
             return;
         } else {
-            let btime = match libproc::procfs::stat::read_btime() { Ok(v) => v, Err(_) => 0 };
+            let btime = libproc::procfs::stat::read_btime().unwrap_or_default();
             let s = crate::format::format_since(btime);
             println!("{}", s);
             return;
@@ -59,7 +59,7 @@ pub fn run(cli: &cli::Cli) {
             Ok(l) => (l.av1, l.av5, l.av15),
             Err(_) => (0.0, 0.0, 0.0),
         };
-        let users = match libproc::sysinfo::users::users() { Ok(n) => n, Err(_) => 0 };
+        let users = libproc::sysinfo::users::users().unwrap_or_default();
         let s = crate::format::format_raw(epoch, sys_uptime_secs, users, av1, av5, av15);
         println!("{}", s);
         return;
@@ -81,7 +81,7 @@ pub fn run(cli: &cli::Cli) {
         Ok(l) => (l.av1, l.av5, l.av15),
         Err(_) => (0.0, 0.0, 0.0),
     };
-    let users = match libproc::sysinfo::users::users() { Ok(n) => n, Err(_) => 0 };
+    let users = libproc::sysinfo::users::users().unwrap_or_default();
     let line = crate::format::format_line(uptime_secs, users, av1, av5, av15);
     println!("{}", line);
 }
