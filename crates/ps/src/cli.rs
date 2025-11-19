@@ -73,6 +73,8 @@ pub struct Cli {
     pub threads_l: bool,
     #[clap(skip)]
     pub l_threads: bool,
+    #[arg(short = 'm')]
+    pub threads_m: bool,
     #[clap(skip)]
     pub user_blank_list: bool,
 }
@@ -270,8 +272,9 @@ pub fn parse() -> Cli {
             continue;
         }
         if s == "H" { c.h_threads = true; i += 1; continue; }
+        if s == "m" { c.threads_m = true; i += 1; continue; }
         if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H');
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H' || ch == 'm');
             if !known { c.unsupported_bsd = true; }
         }
         i += 1;

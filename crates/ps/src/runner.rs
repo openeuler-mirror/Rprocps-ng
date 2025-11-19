@@ -273,7 +273,53 @@ pub fn run(cli: &cli::Cli) {
                 },
             }
         } else { None };
-        rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, tty, stat: st.stat.clone(), time, cmd, cmd_full });
+        rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, tty, stat: st.stat.clone(), time, cmd, cmd_full, is_thread: false });
+        if cli.threads_m && threads_info.is_none() {
+            if let Ok(tids) = libproc::procfs::pids::list_task_tids(pid) {
+                for tid in tids {
+                    if let Some(tst) = libproc::procfs::pids::thread_stack_for(pid, tid, &items) {
+                        let tty2 = "-".to_string();
+                        let time2 = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+                            let ut = tst.utime_ticks.unwrap_or(0);
+                            let stt = tst.stime_ticks.unwrap_or(0);
+                            let hz = libproc::compat::hz();
+                            let secs = ((ut.saturating_add(stt) as f64) / hz).floor() as u64;
+                            let mins = secs / 60;
+                            format!("{}:{:02}", mins, secs % 60)
+                        } else {
+                            tst.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
+                        };
+                        let cmd2 = "-".to_string();
+                        let cmd_full2 = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+                            match tst.cmdline.as_ref() {
+                                Some(v) if !v.is_empty() => {
+                                    let mut c = v.join(" ");
+                                    if let Some(stat) = tst.stat.as_ref() { if stat.starts_with('Z') { c.push_str(" <defunct>"); } }
+                                    Some(c)
+                                }
+                                _ => {
+                                    let mut base = tst.comm.clone().unwrap_or_else(|| "?".to_string());
+                                    if let Some(stat) = tst.stat.as_deref() {
+                                        if let Some(idx) = base.find(" <defunct>") {
+                                            let name_only = base[..idx].to_string();
+                                            base = format!("[{}] <defunct>", name_only);
+                                        } else if stat.starts_with('Z') {
+                                            base = format!("[{}] <defunct>", base);
+                                        } else {
+                                            base = format!("[{}]", base);
+                                        }
+                                    } else {
+                                        base = format!("[{}]", base);
+                                    }
+                                    Some(base)
+                                },
+                            }
+                        } else { None };
+                        rows.push(Row { pid, lwp: tst.lwp, nlwp: tst.nlwp, tty: tty2, stat: tst.stat.clone(), time: time2, cmd: cmd2, cmd_full: cmd_full2, is_thread: true });
+                    }
+                }
+            }
+        }
     }
     if !tty_filters.is_empty() && !cli.t_bsd_personality {
         for f in &tty_filters {
