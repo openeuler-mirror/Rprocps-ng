@@ -2,6 +2,12 @@ use crate::compat;
 use crate::errors::{Error, Result};
 use std::path::PathBuf;
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TaskId {
+    Proc(i32),
+    Thread { pid: i32, tid: i32 },
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Process {
     pub pid: i32,
@@ -215,6 +221,20 @@ pub fn threads_new(items: &[PidItem]) -> ThreadsInfo {
         items: items.to_vec(),
         pairs,
         idx: 0,
+    }
+}
+
+impl Iterator for PidsInfo {
+    type Item = PidsStack;
+    fn next(&mut self) -> Option<Self::Item> {
+        pids_get(self, FetchType::Next)
+    }
+}
+
+impl Iterator for ThreadsInfo {
+    type Item = PidsStack;
+    fn next(&mut self) -> Option<Self::Item> {
+        threads_get(self, FetchType::Next)
     }
 }
 
@@ -919,6 +939,34 @@ fn derive_tty_name_for(pid: i32, tty_nr: Option<i32>) -> Option<String> {
         return tty_name_from_nr(nr);
     }
     None
+}
+
+pub fn read_stat_for(task: &TaskId) -> Result<StatInfo> {
+    match *task {
+        TaskId::Proc(pid) => read_proc_stat(pid),
+        TaskId::Thread { pid, tid } => read_task_stat(pid, tid),
+    }
+}
+
+pub fn read_status_for(task: &TaskId) -> Result<String> {
+    match *task {
+        TaskId::Proc(pid) => read_proc_status(pid),
+        TaskId::Thread { pid, tid } => read_task_status(pid, tid),
+    }
+}
+
+pub fn read_comm_for(task: &TaskId) -> Result<String> {
+    match *task {
+        TaskId::Proc(pid) => read_proc_comm(pid),
+        TaskId::Thread { pid, tid } => read_task_comm(pid, tid),
+    }
+}
+
+pub fn read_cmdline_for(task: &TaskId) -> Result<Vec<String>> {
+    match *task {
+        TaskId::Proc(pid) => read_proc_cmdline(pid),
+        TaskId::Thread { pid, .. } => read_proc_cmdline(pid),
+    }
 }
 
 fn has_tty(tty_nr: Option<i32>, tty_name: &Option<String>) -> bool {
