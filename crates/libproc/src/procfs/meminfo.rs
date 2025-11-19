@@ -1,3 +1,7 @@
+//! 解析 `/proc/meminfo` 为结构化 `MemInfo`
+//!
+//! 字段映射遵循原生 procps-ng，单位统一为 KiB（按上游约定）。
+//! 读取采用缓冲行迭代，解析容错：未知字段忽略。
 use crate::errors::{Error, Result};
 
 #[derive(Clone, Debug, Default)]

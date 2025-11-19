@@ -1,3 +1,10 @@
+//! sysinfo::uptime 模块：系统运行时长与负载信息
+//!
+//! - `read_uptime()`：读取 `/proc/uptime`，返回总运行秒与空闲秒
+//! - `read_container_uptime()`：容器内进程 1 的运行时长（基于 `starttime`）
+//! - `read_loadavg()`：读取 `/proc/loadavg`，返回 1/5/15 分钟平均负载
+//!
+//! 解析与错误：I/O 使用 `IoPath`，解析细化到字段级 `ParseField { field, message }`。
 use crate::errors::{Error, Result};
 
 #[derive(Clone, Debug, Default)]

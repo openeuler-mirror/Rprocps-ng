@@ -16,9 +16,14 @@
 //! - `sysinfo`：系统信息汇总（如 `uptime`、`memory`、`users`）
 //!
 //! 使用方式（示例）
-//! ```rust,ignore
+//! ```rust,no_run
 //! // 在各二进制工具入口尽早调用，以完成兼容性探测/预热
 //! libproc::init();
+//!
+//! // 统一任务标识的读取
+//! use libproc::procfs::{TaskId, read_stat_for};
+//! let task = TaskId::Proc(1);
+//! let _stat = read_stat_for(&task).unwrap();
 //! ```
 pub mod compat;
 pub mod errors;
