@@ -68,6 +68,8 @@ pub struct Cli {
     #[clap(skip)]
     pub u_bsd_personality: bool,
     #[clap(skip)]
+    pub h_threads: bool,
+    #[clap(skip)]
     pub user_blank_list: bool,
 }
 
@@ -261,8 +263,9 @@ pub fn parse() -> Cli {
             if count >= 2 && !any_comma { c.user_blank_list = true; }
             continue;
         }
+        if s == "H" { c.h_threads = true; i += 1; continue; }
         if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U');
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H');
             if !known { c.unsupported_bsd = true; }
         }
         i += 1;

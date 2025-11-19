@@ -25,9 +25,13 @@ pub fn run(cli: &cli::Cli) {
     let items = [PidItem::Pid, PidItem::Ppid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Ruid, PidItem::Rgid, PidItem::Egid];
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
         pids::pids_new_from_list(&items, &cli.quick_pid)
+    } else if cli.h_threads {
+        // Placeholder container; we'll use threads_info below
+        pids::pids_new(&items)
     } else {
         pids::pids_new(&items)
     };
+    let mut threads_info = if cli.h_threads { Some(pids::threads_new(&items)) } else { None };
     let mut rows: Vec<Row> = Vec::new();
     let mut pid_filters: Vec<i32> = Vec::new();
     if !cli.by_pid.is_empty() {
@@ -109,7 +113,10 @@ pub fn run(cli: &cli::Cli) {
         ruid_filters.sort_unstable();
         ruid_filters.dedup();
     }
-    while let Some(st) = pids::pids_get(&mut info, FetchType::Next) {
+    // Iterate processes or threads depending on H
+    loop {
+        let maybe = if let Some(ref mut ti) = threads_info { pids::threads_get(ti, FetchType::Next) } else { pids::pids_get(&mut info, FetchType::Next) };
+        let st = match maybe { Some(s) => s, None => break };
         let mut on_same_tty = false;
         if self_tty_nr != 0 {
             if let Some(nr) = st.tty_nr { on_same_tty = nr == self_tty_nr; }
@@ -123,7 +130,7 @@ pub fn run(cli: &cli::Cli) {
         };
 
         let quick_mode = !cli.quick_pid.is_empty() || cli.q_used_count > 0;
-        let any_selection = if quick_mode { true } else { cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !euid_filters.is_empty() || !ruid_filters.is_empty() || !pid_filters.is_empty() || !ppid_filters.is_empty() || !sid_filters.is_empty() || !tty_filters.is_empty() };
+        let any_selection = if quick_mode { true } else { cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || cli.h_threads || !cli.by_comm.is_empty() || !rgid_filters.is_empty() || !egid_filters.is_empty() || !euid_filters.is_empty() || !ruid_filters.is_empty() || !pid_filters.is_empty() || !ppid_filters.is_empty() || !sid_filters.is_empty() || !tty_filters.is_empty() };
         let mut keep_union = false;
         if cli.all_a || cli.all_e { keep_union = true; }
         if cli.opt_a {
@@ -140,6 +147,7 @@ pub fn run(cli: &cli::Cli) {
             if cli.a_positional { keep_union |= has_tty; }
             if cli.x_positional { keep_union |= st.euid.unwrap_or(u32::MAX) == self_euid; }
             if cli.t_positional { keep_union |= on_same_tty; }
+            if cli.h_threads { keep_union |= has_tty; }
         }
         if !cli.by_comm.is_empty() {
             let mut base_name = st.comm.clone().unwrap_or_else(|| "".to_string());
@@ -218,7 +226,7 @@ pub fn run(cli: &cli::Cli) {
                 available_ttys.sort_unstable();
             }
         }
-        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list {
+        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -240,7 +248,7 @@ pub fn run(cli: &cli::Cli) {
         let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
         let stat_missing = st.stat.is_none();
         if unknown_cmd && stat_missing { continue; }
-        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list {
+        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -277,7 +285,7 @@ pub fn run(cli: &cli::Cli) {
             }
         }
     }
-    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {
