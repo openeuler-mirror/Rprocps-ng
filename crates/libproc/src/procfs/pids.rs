@@ -122,6 +122,8 @@ pub struct PidsStack {
     pub tty_nr: Option<i32>,
     pub utime_ticks: Option<u64>,
     pub stime_ticks: Option<u64>,
+    pub cutime_ticks: Option<u64>,
+    pub cstime_ticks: Option<u64>,
     pub starttime_ticks: Option<u64>,
     pub session: Option<i32>,
     pub stat: Option<String>,
@@ -375,6 +377,9 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si.tty_nr); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si.utime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si.stime_ticks); }
+                    // child times are useful for cumulative output; set them unconditionally
+                    st.cutime_ticks = Some(si.cutime_ticks);
+                    st.cstime_ticks = Some(si.cstime_ticks);
                     if info.items.iter().any(|i| matches!(i, PidItem::StarttimeTicks)) { st.starttime_ticks = Some(si.starttime_ticks); }
                     if info.items.iter().any(|i| matches!(i, PidItem::Session)) { st.session = Some(si.session); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks)) {
@@ -452,6 +457,8 @@ pub struct StatInfo {
     pub flags: i32,
     pub utime_ticks: u64,
     pub stime_ticks: u64,
+    pub cutime_ticks: u64,
+    pub cstime_ticks: u64,
     pub starttime_ticks: u64,
     pub session: i32,
     pub priority: i32,
@@ -480,13 +487,15 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let flags = toks[6].parse::<i32>().map_err(|_| Error::Parse)?;
     let utime_ticks = toks[11].parse::<u64>().map_err(|_| Error::Parse)?;
     let stime_ticks = toks[12].parse::<u64>().map_err(|_| Error::Parse)?;
+    let cutime_ticks = toks.get(13).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let cstime_ticks = toks.get(14).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
     let priority = toks[15].parse::<i32>().map_err(|_| Error::Parse)?;
     let nice = toks[16].parse::<i32>().map_err(|_| Error::Parse)?;
     let num_threads = toks[17].parse::<i32>().map_err(|_| Error::Parse)?;
     let vsize_bytes = toks.get(20).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
     let wchan_addr = toks.get(32).map(|x| x.to_string());
-    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, flags, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads, vsize_bytes, wchan_addr })
+    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, flags, utime_ticks, stime_ticks, cutime_ticks, cstime_ticks, starttime_ticks, session, priority, nice, num_threads, vsize_bytes, wchan_addr })
 }
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
