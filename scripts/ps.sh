@@ -190,3 +190,9 @@ run_test "ps L" "./target/debug/ps L"
 run_test "ps n" "./target/debug/ps n"
 run_test "ps -l n" "./target/debug/ps -l n"
 run_test "ps l n" "./target/debug/ps l n"
+ 
+# S cumulative child times
+run_test "ps S" "./target/debug/ps S"
+run_test "ps --cumulative" "./target/debug/ps --cumulative"
+run_test "ps -l S" "./target/debug/ps -l S"
+run_test "ps l S" "./target/debug/ps l S"
