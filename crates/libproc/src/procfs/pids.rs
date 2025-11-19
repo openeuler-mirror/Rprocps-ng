@@ -472,8 +472,7 @@ pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsSta
 }
 
 pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
-    let path = format!("/proc/{}/task/{}/stat", pid, tid);
-    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    let s = read_task_stat_raw(pid, tid)?;
     parse_stat_str(&s)
 }
 
@@ -652,8 +651,7 @@ pub struct StatInfo {
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
-    let path = format!("/proc/{}/stat", pid);
-    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    let s = read_proc_stat_raw(pid)?;
     parse_stat_str(&s)
 }
 
@@ -764,14 +762,12 @@ pub fn read_proc_statm(pid: i32) -> Result<String> {
 }
 
 pub fn read_proc_cmdline(pid: i32) -> Result<Vec<String>> {
-    let path = format!("/proc/{}/cmdline", pid);
-    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    let b = read_proc_cmdline_bytes(pid)?;
     Ok(parse_cmdline_bytes(&b))
 }
 
 pub fn read_proc_environ(pid: i32) -> Result<Vec<String>> {
-    let path = format!("/proc/{}/environ", pid);
-    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    let b = read_proc_environ_bytes(pid)?;
     Ok(parse_cmdline_bytes(&b))
 }
 
@@ -783,6 +779,66 @@ pub fn read_proc_comm(pid: i32) -> Result<String> {
         comm.push_str(" <defunct>");
     }
     Ok(comm)
+}
+
+pub fn read_proc_stat_raw(pid: i32) -> Result<String> {
+    let path = format!("/proc/{}/stat", pid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    Ok(s)
+}
+
+pub fn read_task_stat_raw(pid: i32, tid: i32) -> Result<String> {
+    let path = format!("/proc/{}/task/{}/stat", pid, tid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    Ok(s)
+}
+
+pub fn read_proc_cmdline_bytes(pid: i32) -> Result<Vec<u8>> {
+    let path = format!("/proc/{}/cmdline", pid);
+    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    Ok(b)
+}
+
+pub fn read_proc_environ_bytes(pid: i32) -> Result<Vec<u8>> {
+    let path = format!("/proc/{}/environ", pid);
+    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
+    Ok(b)
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StatmInfo {
+    pub size_pages: u64,
+    pub resident_pages: u64,
+    pub shared_pages: u64,
+    pub text_pages: u64,
+    pub lib_pages: u64,
+    pub data_pages: u64,
+    pub dt: u64,
+}
+
+pub fn parse_statm_str(s: &str) -> Result<StatmInfo> {
+    let mut it = s.split_whitespace();
+    let size_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let resident_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let shared_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let text_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let lib_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let data_pages = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    let dt = it.next().and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    Ok(StatmInfo {
+        size_pages,
+        resident_pages,
+        shared_pages,
+        text_pages,
+        lib_pages,
+        data_pages,
+        dt,
+    })
+}
+
+pub fn read_proc_statm_info(pid: i32) -> Result<StatmInfo> {
+    let s = read_proc_statm(pid)?;
+    parse_statm_str(&s)
 }
 
 pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
