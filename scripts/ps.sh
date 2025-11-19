@@ -125,6 +125,10 @@ run_test "ps -t pts/0 pts/1" "./target/debug/ps -t pts/0 pts/1"
 run_test "ps --tty pts/0,pts/1" "./target/debug/ps --tty pts/0,pts/1"
 run_test "ps t pts/0" "./target/debug/ps t pts/0"
 
+# H show threads as if they were processes
+run_test "ps H" "./target/debug/ps H"
+run_test "ps -A H" "./target/debug/ps -A H"
+
 # -u, U, --user <UID> effective user id or name
 run_test "ps -u root" "./target/debug/ps -u root"
 run_test "ps -u 0" "./target/debug/ps -u 0"

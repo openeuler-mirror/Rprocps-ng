@@ -135,6 +135,125 @@ pub fn pids_new_from_list(items: &[PidItem], list: &[i32]) -> PidsInfo {
     PidsInfo { items: items.to_vec(), pids: list.to_vec(), idx: 0 }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct ThreadsInfo {
+    pub items: Vec<PidItem>,
+    pub pairs: Vec<(i32, i32)>,
+    pub idx: usize,
+}
+
+pub fn threads_new(items: &[PidItem]) -> ThreadsInfo {
+    let mut pairs: Vec<(i32, i32)> = Vec::new();
+    let pids = match list_pids() { Ok(v) => v, Err(_) => Vec::new() };
+    for pid in pids {
+        let path = format!("/proc/{}/task", pid);
+        if let Ok(rd) = std::fs::read_dir(&path) {
+            for ent in rd.flatten() {
+                let ft = match ent.file_type() { Ok(f) => f, Err(_) => continue };
+                if !ft.is_dir() { continue; }
+                let name = ent.file_name();
+                let s = name.to_string_lossy();
+                if let Some(tid) = parse_pid_name(&s) { pairs.push((pid, tid)); }
+            }
+        }
+    }
+    pairs.sort_unstable();
+    ThreadsInfo { items: items.to_vec(), pairs, idx: 0 }
+}
+
+pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack> {
+    match fetch {
+        FetchType::Next => {
+            if info.idx >= info.pairs.len() { return None; }
+            let (pid, tid) = info.pairs[info.idx];
+            info.idx += 1;
+            let mut st = PidsStack { pid, ..Default::default() };
+            let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session | PidItem::Ppid));
+            if need_stat {
+                let mut si_task_opt: Option<StatInfo> = None;
+                if let Ok(si_task) = read_task_stat(pid, tid) { si_task_opt = Some(si_task); }
+                if let Ok(si_proc) = read_proc_stat(pid) {
+                    if info.items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si_proc.ppid); }
+                    if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si_proc.tty_nr); }
+                    if let Some(si_task) = si_task_opt.as_ref() {
+                        if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si_task.utime_ticks); }
+                        if info.items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si_task.stime_ticks); }
+                        if info.items.iter().any(|i| matches!(i, PidItem::StarttimeTicks)) { st.starttime_ticks = Some(si_task.starttime_ticks); }
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Session)) { st.session = Some(si_proc.session); }
+                    if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks)) {
+                        let ut = st.utime_ticks.unwrap_or(0);
+                        let stt = st.stime_ticks.unwrap_or(0);
+                        st.time_fmt = Some(compat::format_cputime_ticks(ut, stt));
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
+                        if let Ok(name) = read_proc_tty_name(pid) { st.tty_name = name; }
+                        if st.tty_name.is_none() {
+                            if let Some(nr) = st.tty_nr { st.tty_name = tty_name_from_nr(nr); }
+                        }
+                    }
+                    let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
+                    st.stat = Some(stat_string(&si_proc, pid, has_tty, st.session));
+                }
+            }
+            if info.items.iter().any(|i| matches!(i, PidItem::Comm)) {
+                if let Ok(c) = read_task_comm(pid, tid) { st.comm = Some(c); }
+            }
+            if info.items.iter().any(|i| matches!(i, PidItem::Cmdline)) {
+                if let Ok(v) = read_proc_cmdline(pid) { st.cmdline = Some(v); }
+            }
+            if info.items.iter().any(|i| matches!(i, PidItem::Euid | PidItem::Ruid | PidItem::Rgid | PidItem::Egid)) {
+                if let Ok(status) = read_task_status(pid, tid) {
+                    for line in status.lines() {
+                        if let Some(rest) = line.strip_prefix("Uid:") {
+                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
+                            if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); } }
+                        }
+                        if let Some(rest) = line.strip_prefix("Gid:") {
+                            let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                            if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                            if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
+                        }
+                    }
+                }
+            }
+            Some(st)
+        }
+    }
+}
+
+pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
+    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/stat", pid, tid)).map_err(|_| Error::Io)?;
+    parse_stat_str(&s)
+}
+
+pub fn read_task_status(pid: i32, tid: i32) -> Result<String> {
+    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/status", pid, tid)).map_err(|_| Error::Io)?;
+    Ok(s)
+}
+
+pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
+    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/comm", pid, tid)).map_err(|_| Error::Io)?;
+    let mut comm = parse_comm_str(&s);
+    let is_zombie = match read_task_status(pid, tid) {
+        Ok(status) => {
+            let mut z = false;
+            for line in status.lines() {
+                if let Some(rest) = line.strip_prefix("State:") {
+                    let rest = rest.trim_start();
+                    if rest.starts_with('Z') { z = true; }
+                    break;
+                }
+            }
+            z
+        }
+        Err(_) => false,
+    };
+    if is_zombie { comm.push_str(" <defunct>"); }
+    Ok(comm)
+}
+
 pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
     match fetch {
         FetchType::Next => {
