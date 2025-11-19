@@ -58,9 +58,9 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
 
 pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>, totals: Option<&Totals>) -> std::io::Result<()> {
     if wide.is_some() {
-        write!(w, "               total        used        free      shared     buffers       cache   available\n")?;
+        writeln!(w, "               total        used        free      shared     buffers       cache   available")?;
     } else {
-        write!(w, "               total        used        free      shared  buff/cache   available\n")?;
+        writeln!(w, "               total        used        free      shared  buff/cache   available")?;
     }
     if human_readable {
         let t = humanize_kib(stats.total, si);
@@ -77,70 +77,66 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
         };
         let a = humanize_kib(stats.available, si);
         if wide.is_some() {
-            write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, c, a)?;
+            writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, c, a)?;
         } else {
-            write!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n", t, u, f, s, b, a)?;
+            writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, a)?;
         }
         if let Some(lh) = lohi {
             let lt = humanize_kib(lh.low_total, si);
             let lu = humanize_kib(lh.low_used, si);
             let lf = humanize_kib(lh.low_free, si);
-            write!(w, "Low:    {:>12}{:>12}{:>12}\n", lt, lu, lf)?;
+            writeln!(w, "Low:    {:>12}{:>12}{:>12}", lt, lu, lf)?;
             let ht = humanize_kib(lh.high_total, si);
             let hu = humanize_kib(lh.high_used, si);
             let hf = humanize_kib(lh.high_free, si);
-            write!(w, "High:   {:>12}{:>12}{:>12}\n", ht, hu, hf)?;
+            writeln!(w, "High:   {:>12}{:>12}{:>12}", ht, hu, hf)?;
         }
         let st = humanize_kib(stats.swap_total, si);
         let su = humanize_kib(stats.swap_used, si);
         let sf = humanize_kib(stats.swap_free, si);
-        write!(w, "Swap:   {:>12}{:>12}{:>12}\n", st, su, sf)?;
+        writeln!(w, "Swap:   {:>12}{:>12}{:>12}", st, su, sf)?;
         if let Some(c) = committed {
             let cl = humanize_kib(c.limit, si);
             let cu = humanize_kib(c.committed, si);
             let cf = humanize_kib(c.free, si);
-            write!(w, "Comm:   {:>12}{:>12}{:>12}\n", cl, cu, cf)?;
+            writeln!(w, "Comm:   {:>12}{:>12}{:>12}", cl, cu, cf)?;
         }
         if show_total {
             let tt = humanize_kib(stats.total.saturating_add(stats.swap_total), si);
             let tu = humanize_kib(stats.used.saturating_add(stats.swap_used), si);
             let tf = humanize_kib(stats.free.saturating_add(stats.swap_free), si);
-            write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+            writeln!(w, "Total:  {:>12}{:>12}{:>12}", tt, tu, tf)?;
         }
     } else {
         if let Some(wm) = wide {
-            write!(
+            writeln!(
                 w,
-                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
                 stats.total, stats.used, stats.free, stats.shared, wm.buffers, wm.cache, stats.available
             )?;
         } else {
-            write!(
+            writeln!(
                 w,
-                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}\n",
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
                 stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
             )?;
         }
         if let Some(lh) = lohi {
-            write!(w, "Low:    {:>12}{:>12}{:>12}\n", lh.low_total, lh.low_used, lh.low_free)?;
-            write!(w, "High:   {:>12}{:>12}{:>12}\n", lh.high_total, lh.high_used, lh.high_free)?;
+            writeln!(w, "Low:    {:>12}{:>12}{:>12}", lh.low_total, lh.low_used, lh.low_free)?;
+            writeln!(w, "High:   {:>12}{:>12}{:>12}", lh.high_total, lh.high_used, lh.high_free)?;
         }
-        write!(
-            w,
-            "Swap:   {:>12}{:>12}{:>12}\n",
-            stats.swap_total, stats.swap_used, stats.swap_free
-        )?;
+        writeln!(w, "Swap:   {:>12}{:>12}{:>12}", stats.swap_total, stats.swap_used, stats.swap_free)?;
         if let Some(c) = committed {
-            write!(w, "Comm:   {:>12}{:>12}{:>12}\n", c.limit, c.committed, c.free)?;
+            writeln!(w, "Comm:   {:>12}{:>12}{:>12}", c.limit, c.committed, c.free)?;
         }
         if show_total {
             if let Some(t) = totals {
-                write!(w, "Total:  {:>12}{:>12}{:>12}\n", t.tt, t.tu, t.tf)?;
+                writeln!(w, "Total:  {:>12}{:>12}{:>12}", t.tt, t.tu, t.tf)?;
             } else {
                 let tt = stats.total.saturating_add(stats.swap_total);
                 let tu = stats.used.saturating_add(stats.swap_used);
                 let tf = stats.free.saturating_add(stats.swap_free);
-                write!(w, "Total:  {:>12}{:>12}{:>12}\n", tt, tu, tf)?;
+                writeln!(w, "Total:  {:>12}{:>12}{:>12}", tt, tu, tf)?;
             }
         }
     }
@@ -153,9 +149,9 @@ pub fn format_free_line_output<W: std::io::Write>(mut w: W, stats: &memory::Memo
         let cach_use = humanize_kib(stats.buff_cache, si);
         let mem_use = humanize_kib(stats.used, si);
         let mem_free = humanize_kib(stats.free, si);
-        write!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}\n", swap_use, cach_use, mem_use, mem_free)?;
+        writeln!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}", swap_use, cach_use, mem_use, mem_free)?;
     } else {
-        write!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}\n", stats.swap_used, stats.buff_cache, stats.used, stats.free)?;
+        writeln!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}", stats.swap_used, stats.buff_cache, stats.used, stats.free)?;
     }
     Ok(())
 }
