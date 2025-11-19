@@ -138,6 +138,10 @@ run_test "ps -m" "./target/debug/ps -m"
 run_test "ps m" "./target/debug/ps m"
 run_test "ps -A -m" "./target/debug/ps -A -m"
 
+# -T threads with SPID column
+run_test "ps -T" "./target/debug/ps -T"
+run_test "ps -A -T" "./target/debug/ps -A -T"
+
 # -u, U, --user <UID> effective user id or name
 run_test "ps -u root" "./target/debug/ps -u root"
 run_test "ps -u 0" "./target/debug/ps -u 0"
