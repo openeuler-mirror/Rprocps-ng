@@ -8,8 +8,10 @@ pub struct Process {
 }
 
 pub fn list_pids() -> Result<Vec<i32>> {
-    let rd = std::fs::read_dir("/proc")
-        .map_err(|e| Error::IoPath { source: e, path: "/proc".to_string() })?;
+    let rd = std::fs::read_dir("/proc").map_err(|e| Error::IoPath {
+        source: e,
+        path: "/proc".to_string(),
+    })?;
     let mut v: Vec<i32> = Vec::new();
     for ent in rd {
         let ent = ent.map_err(|_| Error::Io)?;
@@ -39,29 +41,37 @@ impl Process {
 
     pub fn read_comm(&self) -> Result<String> {
         let path = self.base().join("comm");
-        let s = std::fs::read_to_string(&path)
-            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
+        let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
+            source: e,
+            path: path.to_string_lossy().into(),
+        })?;
         Ok(parse_comm_str(&s))
     }
 
     pub fn read_stat(&self) -> Result<String> {
         let path = self.base().join("stat");
-        let s = std::fs::read_to_string(&path)
-            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
+        let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
+            source: e,
+            path: path.to_string_lossy().into(),
+        })?;
         Ok(s)
     }
 
     pub fn read_status(&self) -> Result<String> {
         let path = self.base().join("status");
-        let s = std::fs::read_to_string(&path)
-            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
+        let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
+            source: e,
+            path: path.to_string_lossy().into(),
+        })?;
         Ok(s)
     }
 
     pub fn read_cmdline(&self) -> Result<Vec<String>> {
         let path = self.base().join("cmdline");
-        let b = std::fs::read(&path)
-            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
+        let b = std::fs::read(&path).map_err(|e| Error::IoPath {
+            source: e,
+            path: path.to_string_lossy().into(),
+        })?;
         Ok(parse_cmdline_bytes(&b))
     }
 }
@@ -268,30 +278,11 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
                     if info.items.iter().any(|i| matches!(i, PidItem::Session)) {
                         st.session = Some(si_proc.session);
                     }
-                    if info
-                        .items
-                        .iter()
-                        .any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks))
-                    {
-                        let ut = st.utime_ticks.unwrap_or(0);
-                        let stt = st.stime_ticks.unwrap_or(0);
-                        st.time_fmt = Some(compat::format_cputime_ticks(ut, stt));
-                    }
+                    st.time_fmt = compute_time_fmt(st.utime_ticks, st.stime_ticks, &info.items);
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
-                        if let Ok(name) = read_proc_tty_name(pid) {
-                            st.tty_name = name;
-                        }
-                        if st.tty_name.is_none() {
-                            if let Some(nr) = st.tty_nr {
-                                st.tty_name = tty_name_from_nr(nr);
-                            }
-                        }
+                        st.tty_name = derive_tty_name_for(pid, st.tty_nr);
                     }
-                    let has_tty = match (st.tty_nr, &st.tty_name) {
-                        (Some(n), _) if n != 0 => true,
-                        (_, Some(_)) => true,
-                        _ => false,
-                    };
+                    let has_tty = has_tty(st.tty_nr, &st.tty_name);
                     st.stat = Some(stat_string(&si_proc, pid, has_tty, st.session));
                 }
                 if let Ok(w) = read_proc_wchan(pid) {
@@ -315,33 +306,18 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
                 )
             }) {
                 if let Ok(status) = read_task_status(pid, tid) {
-                    for line in status.lines() {
-                        if let Some(rest) = line.strip_prefix("Uid:") {
-                            let toks: Vec<&str> = rest.split_whitespace().collect();
-                            if !toks.is_empty() {
-                                if let Ok(r) = toks[0].parse::<u32>() {
-                                    st.ruid = Some(r);
-                                }
-                            }
-                            if toks.len() >= 2 {
-                                if let Ok(e) = toks[1].parse::<u32>() {
-                                    st.euid = Some(e);
-                                }
-                            }
-                        }
-                        if let Some(rest) = line.strip_prefix("Gid:") {
-                            let toks: Vec<&str> = rest.split_whitespace().collect();
-                            if !toks.is_empty() {
-                                if let Ok(r) = toks[0].parse::<u32>() {
-                                    st.rgid = Some(r);
-                                }
-                            }
-                            if toks.len() >= 2 {
-                                if let Ok(e) = toks[1].parse::<u32>() {
-                                    st.egid = Some(e);
-                                }
-                            }
-                        }
+                    let (ruid, euid, rgid, egid) = extract_ids_from_status(&status);
+                    if info.items.iter().any(|i| matches!(i, PidItem::Ruid)) {
+                        st.ruid = ruid;
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Euid)) {
+                        st.euid = euid;
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Rgid)) {
+                        st.rgid = rgid;
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Egid)) {
+                        st.egid = egid;
                     }
                 }
             }
@@ -353,8 +329,10 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
 pub fn list_task_tids(pid: i32) -> Result<Vec<i32>> {
     let path = format!("/proc/{}/task", pid);
     let mut v: Vec<i32> = Vec::new();
-    let rd = std::fs::read_dir(&path)
-        .map_err(|e| Error::IoPath { source: e, path: path.clone() })?;
+    let rd = std::fs::read_dir(&path).map_err(|e| Error::IoPath {
+        source: e,
+        path: path.clone(),
+    })?;
     for ent in rd {
         let ent = ent.map_err(|_| Error::Io)?;
         let ft = ent.file_type().map_err(|_| Error::Io)?;
@@ -495,40 +473,21 @@ pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsSta
 
 pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
     let path = format!("/proc/{}/task/{}/stat", pid, tid);
-    let s = std::fs::read_to_string(&path)
-        .map_err(|e| Error::IoPath { source: e, path })?;
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     parse_stat_str(&s)
 }
 
 pub fn read_task_status(pid: i32, tid: i32) -> Result<String> {
     let path = format!("/proc/{}/task/{}/status", pid, tid);
-    let s = std::fs::read_to_string(&path)
-        .map_err(|e| Error::IoPath { source: e, path })?;
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
     let path = format!("/proc/{}/task/{}/comm", pid, tid);
-    let s = std::fs::read_to_string(&path)
-        .map_err(|e| Error::IoPath { source: e, path })?;
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
-    let is_zombie = match read_task_status(pid, tid) {
-        Ok(status) => {
-            let mut z = false;
-            for line in status.lines() {
-                if let Some(rest) = line.strip_prefix("State:") {
-                    let rest = rest.trim_start();
-                    if rest.starts_with('Z') {
-                        z = true;
-                    }
-                    break;
-                }
-            }
-            z
-        }
-        Err(_) => false,
-    };
-    if is_zombie {
+    if is_zombie_task(pid, tid) {
         comm.push_str(" <defunct>");
     }
     Ok(comm)
@@ -603,30 +562,11 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     if info.items.iter().any(|i| matches!(i, PidItem::Session)) {
                         st.session = Some(si.session);
                     }
-                    if info
-                        .items
-                        .iter()
-                        .any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks))
-                    {
-                        let ut = st.utime_ticks.unwrap_or(0);
-                        let stt = st.stime_ticks.unwrap_or(0);
-                        st.time_fmt = Some(compat::format_cputime_ticks(ut, stt));
-                    }
+                    st.time_fmt = compute_time_fmt(st.utime_ticks, st.stime_ticks, &info.items);
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
-                        if let Ok(name) = read_proc_tty_name(pid) {
-                            st.tty_name = name;
-                        }
-                        if st.tty_name.is_none() {
-                            if let Some(nr) = st.tty_nr {
-                                st.tty_name = tty_name_from_nr(nr);
-                            }
-                        }
+                        st.tty_name = derive_tty_name_for(pid, st.tty_nr);
                     }
-                    let has_tty = match (st.tty_nr, &st.tty_name) {
-                        (Some(n), _) if n != 0 => true,
-                        (_, Some(_)) => true,
-                        _ => false,
-                    };
+                    let has_tty = has_tty(st.tty_nr, &st.tty_name);
                     st.stat = Some(stat_string(&si, pid, has_tty, st.session));
                     st.wchan_addr = si.wchan_addr.clone();
                 }
@@ -644,51 +584,25 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     st.cmdline = Some(v);
                 }
             }
-            if info
-                .items
-                .iter()
-                .any(|i| matches!(i, PidItem::Euid | PidItem::Ruid))
-            {
+            if info.items.iter().any(|i| {
+                matches!(
+                    i,
+                    PidItem::Euid | PidItem::Ruid | PidItem::Rgid | PidItem::Egid
+                )
+            }) {
                 if let Ok(status) = read_proc_status(pid) {
-                    for line in status.lines() {
-                        if let Some(rest) = line.strip_prefix("Uid:") {
-                            let toks: Vec<&str> = rest.split_whitespace().collect();
-                            if !toks.is_empty() {
-                                if let Ok(r) = toks[0].parse::<u32>() {
-                                    st.ruid = Some(r);
-                                }
-                            }
-                            if toks.len() >= 2 {
-                                if let Ok(e) = toks[1].parse::<u32>() {
-                                    st.euid = Some(e);
-                                }
-                            }
-                            break;
-                        }
+                    let (ruid, euid, rgid, egid) = extract_ids_from_status(&status);
+                    if info.items.iter().any(|i| matches!(i, PidItem::Ruid)) {
+                        st.ruid = ruid;
                     }
-                }
-            }
-            if info
-                .items
-                .iter()
-                .any(|i| matches!(i, PidItem::Rgid | PidItem::Egid))
-            {
-                if let Ok(status) = read_proc_status(pid) {
-                    for line in status.lines() {
-                        if let Some(rest) = line.strip_prefix("Gid:") {
-                            let toks: Vec<&str> = rest.split_whitespace().collect();
-                            if !toks.is_empty() {
-                                if let Ok(r) = toks[0].parse::<u32>() {
-                                    st.rgid = Some(r);
-                                }
-                            }
-                            if toks.len() >= 2 {
-                                if let Ok(e) = toks[1].parse::<u32>() {
-                                    st.egid = Some(e);
-                                }
-                            }
-                            break;
-                        }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Euid)) {
+                        st.euid = euid;
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Rgid)) {
+                        st.rgid = rgid;
+                    }
+                    if info.items.iter().any(|i| matches!(i, PidItem::Egid)) {
+                        st.egid = egid;
                     }
                 }
             }
@@ -865,34 +779,7 @@ pub fn read_proc_comm(pid: i32) -> Result<String> {
     let path = format!("/proc/{}/comm", pid);
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
-    let is_zombie = match read_proc_status(pid) {
-        Ok(status) => {
-            let mut z = false;
-            for line in status.lines() {
-                if let Some(rest) = line.strip_prefix("State:") {
-                    let rest = rest.trim_start();
-                    if rest.starts_with('Z') {
-                        z = true;
-                    }
-                    break;
-                }
-            }
-            z
-        }
-        Err(_) => match std::fs::read_to_string(format!("/proc/{}/stat", pid)) {
-            Ok(stat) => {
-                let close = stat.rfind(')').unwrap_or(0);
-                let rest = stat[close + 1..].trim_start();
-                if let Some(ch) = rest.chars().next() {
-                    ch == 'Z'
-                } else {
-                    false
-                }
-            }
-            Err(_) => false,
-        },
-    };
-    if is_zombie {
+    if is_zombie_pid(pid) {
         comm.push_str(" <defunct>");
     }
     Ok(comm)
@@ -909,4 +796,115 @@ pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
         }
     }
     Ok(None)
+}
+
+fn is_zombie_pid(pid: i32) -> bool {
+    match read_proc_status(pid) {
+        Ok(status) => status
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("State:")
+                    .map(|rest| rest.trim_start().starts_with('Z'))
+            })
+            .unwrap_or(false),
+        Err(_) => match std::fs::read_to_string(format!("/proc/{}/stat", pid)) {
+            Ok(stat) => {
+                let close = stat.rfind(')').unwrap_or(0);
+                let rest = stat[close + 1..].trim_start();
+                rest.chars().next().map(|ch| ch == 'Z').unwrap_or(false)
+            }
+            Err(_) => false,
+        },
+    }
+}
+
+fn is_zombie_task(pid: i32, tid: i32) -> bool {
+    match read_task_status(pid, tid) {
+        Ok(status) => status
+            .lines()
+            .find_map(|line| {
+                line.strip_prefix("State:")
+                    .map(|rest| rest.trim_start().starts_with('Z'))
+            })
+            .unwrap_or(false),
+        Err(_) => match std::fs::read_to_string(format!("/proc/{}/task/{}/stat", pid, tid)) {
+            Ok(stat) => {
+                let close = stat.rfind(')').unwrap_or(0);
+                let rest = stat[close + 1..].trim_start();
+                rest.chars().next().map(|ch| ch == 'Z').unwrap_or(false)
+            }
+            Err(_) => false,
+        },
+    }
+}
+
+fn compute_time_fmt(
+    utime_ticks: Option<u64>,
+    stime_ticks: Option<u64>,
+    items: &[PidItem],
+) -> Option<String> {
+    if items
+        .iter()
+        .any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks))
+    {
+        let ut = utime_ticks.unwrap_or(0);
+        let stt = stime_ticks.unwrap_or(0);
+        Some(compat::format_cputime_ticks(ut, stt))
+    } else {
+        None
+    }
+}
+
+fn derive_tty_name_for(pid: i32, tty_nr: Option<i32>) -> Option<String> {
+    if let Ok(Some(n)) = read_proc_tty_name(pid) {
+        return Some(n);
+    }
+    if let Some(nr) = tty_nr {
+        return tty_name_from_nr(nr);
+    }
+    None
+}
+
+fn has_tty(tty_nr: Option<i32>, tty_name: &Option<String>) -> bool {
+    match (tty_nr, tty_name) {
+        (Some(n), _) if n != 0 => true,
+        (_, Some(_)) => true,
+        _ => false,
+    }
+}
+
+fn extract_ids_from_status(status: &str) -> (Option<u32>, Option<u32>, Option<u32>, Option<u32>) {
+    let mut ruid: Option<u32> = None;
+    let mut euid: Option<u32> = None;
+    let mut rgid: Option<u32> = None;
+    let mut egid: Option<u32> = None;
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("Uid:") {
+            let toks: Vec<&str> = rest.split_whitespace().collect();
+            if !toks.is_empty() {
+                if let Ok(r) = toks[0].parse::<u32>() {
+                    ruid = Some(r);
+                }
+            }
+            if toks.len() >= 2 {
+                if let Ok(e) = toks[1].parse::<u32>() {
+                    euid = Some(e);
+                }
+            }
+        }
+        if let Some(rest) = line.strip_prefix("Gid:") {
+            let toks: Vec<&str> = rest.split_whitespace().collect();
+            if !toks.is_empty() {
+                if let Ok(r) = toks[0].parse::<u32>() {
+                    rgid = Some(r);
+                }
+            }
+            if toks.len() >= 2 {
+                if let Ok(e) = toks[1].parse::<u32>() {
+                    egid = Some(e);
+                }
+            }
+        }
+    }
+    (ruid, euid, rgid, egid)
 }
