@@ -1,8 +1,8 @@
 use crate::cli;
-use crate::units;
 use crate::format;
-use libproc::sysinfo::memory;
+use crate::units;
 use libproc::procfs::meminfo;
+use libproc::sysinfo::memory;
 use std::io::Write;
 
 pub fn run(cli: &cli::Cli) {
@@ -19,20 +19,22 @@ pub fn run(cli: &cli::Cli) {
                         let _ = out.write_all(&buf);
                         let _ = out.flush();
                         if i + 1 < n {
-                            if !cli.line { let _ = writeln!(out); }
+                            if !cli.line {
+                                let _ = writeln!(out);
+                            }
                             std::thread::sleep(std::time::Duration::from_secs_f64(s));
                         }
                     }
                 }
-                None => {
-                    loop {
-                        render_once_to(&mut buf, cli);
-                        let _ = out.write_all(&buf);
-                        let _ = out.flush();
-                        if !cli.line { let _ = writeln!(out); }
-                        std::thread::sleep(std::time::Duration::from_secs_f64(s));
+                None => loop {
+                    render_once_to(&mut buf, cli);
+                    let _ = out.write_all(&buf);
+                    let _ = out.flush();
+                    if !cli.line {
+                        let _ = writeln!(out);
                     }
-                }
+                    std::thread::sleep(std::time::Duration::from_secs_f64(s));
+                },
             }
             return;
         }
@@ -48,7 +50,9 @@ pub fn run(cli: &cli::Cli) {
                 let _ = out.write_all(&buf);
                 let _ = out.flush();
                 if i + 1 < n {
-                    if !cli.line { let _ = writeln!(out); }
+                    if !cli.line {
+                        let _ = writeln!(out);
+                    }
                     std::thread::sleep(std::time::Duration::from_secs(1));
                 }
             }
@@ -85,8 +89,20 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
             let mut wide: Option<format::WideMem> = None;
             let mut totals: Option<format::Totals> = None;
             if cli.lohi {
-                let lt_k = if mi.low_total > 0 { mi.low_total } else if mi.high_total > 0 { mi.mem_total.saturating_sub(mi.high_total) } else { mi.mem_total };
-                let lf_k = if mi.low_free > 0 { mi.low_free } else if mi.high_free > 0 { mi.mem_free.saturating_sub(mi.high_free) } else { mi.mem_free };
+                let lt_k = if mi.low_total > 0 {
+                    mi.low_total
+                } else if mi.high_total > 0 {
+                    mi.mem_total.saturating_sub(mi.high_total)
+                } else {
+                    mi.mem_total
+                };
+                let lf_k = if mi.low_free > 0 {
+                    mi.low_free
+                } else if mi.high_free > 0 {
+                    mi.mem_free.saturating_sub(mi.high_free)
+                } else {
+                    mi.mem_free
+                };
                 let ht_k = mi.high_total;
                 let hf_k = mi.high_free;
                 let lu_k = lt_k.saturating_sub(lf_k);
@@ -99,9 +115,23 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
                     let ht = units::scale_value_kib(ht_k, unit.clone());
                     let hf = units::scale_value_kib(hf_k, unit.clone());
                     let hu = units::scale_value_kib(hu_k, unit);
-                    lohi = Some(format::LowHigh { low_total: lt, low_used: lu, low_free: lf, high_total: ht, high_used: hu, high_free: hf });
+                    lohi = Some(format::LowHigh {
+                        low_total: lt,
+                        low_used: lu,
+                        low_free: lf,
+                        high_total: ht,
+                        high_used: hu,
+                        high_free: hf,
+                    });
                 } else {
-                    lohi = Some(format::LowHigh { low_total: lt_k, low_used: lu_k, low_free: lf_k, high_total: ht_k, high_used: hu_k, high_free: hf_k });
+                    lohi = Some(format::LowHigh {
+                        low_total: lt_k,
+                        low_used: lu_k,
+                        low_free: lf_k,
+                        high_total: ht_k,
+                        high_used: hu_k,
+                        high_free: hf_k,
+                    });
                 }
             }
             if cli.wide {
@@ -123,19 +153,31 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
                     used = units::scale_value_kib(used, unit.clone());
                 }
                 let free = limit.saturating_sub(used);
-                committed = Some(format::CommitStats { limit, committed: used, free });
+                committed = Some(format::CommitStats {
+                    limit,
+                    committed: used,
+                    free,
+                });
             }
             if cli.total && !cli.human_readable {
                 let unit = units::selected_unit(cli);
                 let mem_used = if mi.mem_available > 0 {
                     mi.mem_total.saturating_sub(mi.mem_available)
                 } else {
-                    mi.mem_total.saturating_sub(mi.mem_free).saturating_sub(mi.buffers.saturating_add(mi.cached).saturating_add(mi.sreclaimable))
+                    mi.mem_total.saturating_sub(mi.mem_free).saturating_sub(
+                        mi.buffers
+                            .saturating_add(mi.cached)
+                            .saturating_add(mi.sreclaimable),
+                    )
                 };
                 let swap_used = mi.swap_total.saturating_sub(mi.swap_free);
-                let tt = units::scale_value_kib(mi.mem_total.saturating_add(mi.swap_total), unit.clone());
+                let tt = units::scale_value_kib(
+                    mi.mem_total.saturating_add(mi.swap_total),
+                    unit.clone(),
+                );
                 let tu = units::scale_value_kib(mem_used.saturating_add(swap_used), unit.clone());
-                let tf = units::scale_value_kib(mi.mem_free.saturating_add(mi.swap_free), unit.clone());
+                let tf =
+                    units::scale_value_kib(mi.mem_free.saturating_add(mi.swap_free), unit.clone());
                 totals = Some(format::Totals { tt, tu, tf });
             }
             let opts = format::FormatOptions {

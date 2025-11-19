@@ -24,11 +24,17 @@ pub fn parse() -> Cli {
     let mut args = std::env::args();
     let _prog = args.next();
     for a in args {
-        if a.is_empty() { has_positional = true; continue; }
+        if a.is_empty() {
+            has_positional = true;
+            continue;
+        }
         if a.starts_with("--") {
             match a.as_str() {
                 "--help" | "--version" | "--container" | "--pretty" | "--raw" | "--since" => {}
-                _ => { invalid_any = Some(a); break; }
+                _ => {
+                    invalid_any = Some(a);
+                    break;
+                }
             }
         } else if a.starts_with('-') {
             let s = a.as_str();
@@ -37,16 +43,24 @@ pub fn parse() -> Cli {
                 if tail.len() == 1 {
                     match tail.chars().next().unwrap() {
                         'h' | 'V' | 'c' | 'p' | 'r' | 's' => {}
-                        ch => { invalid_short = Some(ch); break; }
+                        ch => {
+                            invalid_short = Some(ch);
+                            break;
+                        }
                     }
                 } else {
                     for ch in tail.chars() {
                         match ch {
                             'h' | 'V' | 'c' | 'p' | 'r' | 's' => {}
-                            x => { invalid_short = Some(x); break; }
+                            x => {
+                                invalid_short = Some(x);
+                                break;
+                            }
                         }
                     }
-                    if invalid_short.is_some() { break; }
+                    if invalid_short.is_some() {
+                        break;
+                    }
                 }
             } else {
                 has_positional = true;
@@ -84,7 +98,9 @@ pub fn print_upstream_help() {
         "",
         "For more details see uptime(1).",
     ];
-    for l in lines { println!("{}", l); }
+    for l in lines {
+        println!("{}", l);
+    }
 }
 
 pub fn print_upstream_version() {

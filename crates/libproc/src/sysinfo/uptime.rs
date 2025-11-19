@@ -13,18 +13,29 @@ pub fn read_uptime() -> Result<Uptime> {
 
 pub fn read_container_uptime() -> Result<f64> {
     let mut hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
-    if hz <= 0.0 { hz = 100.0; }
-    if hz < 10.0 { hz = 100.0; }
+    if hz <= 0.0 {
+        hz = 100.0;
+    }
+    if hz < 10.0 {
+        hz = 100.0;
+    }
     let stat = std::fs::read_to_string("/proc/1/stat").map_err(|_| Error::Io)?;
-    let close = match stat.rfind(')') { Some(i) => i, None => return Err(Error::Parse) };
+    let close = match stat.rfind(')') {
+        Some(i) => i,
+        None => return Err(Error::Parse),
+    };
     let rest = stat[close + 1..].trim_start();
     let toks: Vec<&str> = rest.split_whitespace().collect();
-    if toks.len() < 20 { return Err(Error::Parse); }
+    if toks.len() < 20 {
+        return Err(Error::Parse);
+    }
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
     let start_secs = (starttime_ticks as f64) / hz;
     let up = read_uptime()?;
     let elapsed = up.uptime_secs - start_secs;
-    if elapsed < 0.0 { return Ok(0.0); }
+    if elapsed < 0.0 {
+        return Ok(0.0);
+    }
     Ok(elapsed)
 }
 
@@ -46,13 +57,28 @@ pub fn parse_uptime_str(s: &str) -> Result<Uptime> {
     let id = it.next().ok_or(Error::Parse)?;
     let uptime_secs = up.parse::<f64>().map_err(|_| Error::Parse)?;
     let idle_secs = id.parse::<f64>().map_err(|_| Error::Parse)?;
-    Ok(Uptime { uptime_secs, idle_secs })
+    Ok(Uptime {
+        uptime_secs,
+        idle_secs,
+    })
 }
 
 pub fn parse_loadavg_str(s: &str) -> Result<LoadAvg> {
     let mut it = s.split_whitespace();
-    let av1 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
-    let av5 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
-    let av15 = it.next().ok_or(Error::Parse)?.parse::<f64>().map_err(|_| Error::Parse)?;
+    let av1 = it
+        .next()
+        .ok_or(Error::Parse)?
+        .parse::<f64>()
+        .map_err(|_| Error::Parse)?;
+    let av5 = it
+        .next()
+        .ok_or(Error::Parse)?
+        .parse::<f64>()
+        .map_err(|_| Error::Parse)?;
+    let av15 = it
+        .next()
+        .ok_or(Error::Parse)?
+        .parse::<f64>()
+        .map_err(|_| Error::Parse)?;
     Ok(LoadAvg { av1, av5, av15 })
 }

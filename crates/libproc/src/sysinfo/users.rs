@@ -10,7 +10,9 @@ pub fn users() -> Result<u32> {
         let mut count: u32 = 0;
         loop {
             let ent = libc::getutxent();
-            if ent.is_null() { break; }
+            if ent.is_null() {
+                break;
+            }
             if (*ent).ut_type == (libc::USER_PROCESS as libc::c_short) {
                 count = count.saturating_add(1);
             }

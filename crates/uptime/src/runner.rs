@@ -1,7 +1,12 @@
 use crate::cli;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode { Default, Raw, Since, Pretty }
+enum Mode {
+    Default,
+    Raw,
+    Since,
+    Pretty,
+}
 
 fn decide_mode_info() -> (Mode, Option<usize>, bool) {
     let mut last_raw: Option<usize> = None;
@@ -26,17 +31,26 @@ fn decide_mode_info() -> (Mode, Option<usize>, bool) {
     } else {
         Mode::Default
     };
-    let mode_pos = match mode { Mode::Raw => last_raw, Mode::Since => last_since, _ => None };
+    let mode_pos = match mode {
+        Mode::Raw => last_raw,
+        Mode::Since => last_since,
+        _ => None,
+    };
     let mut container_before_mode = std::env::var_os("PROCPS_CONTAINER").is_some();
     if let Some(mp) = mode_pos {
-        if container_positions.iter().any(|&cp| cp < mp) { container_before_mode = true; }
+        if container_positions.iter().any(|&cp| cp < mp) {
+            container_before_mode = true;
+        }
     }
     (mode, mode_pos, container_before_mode)
 }
 
 pub fn run(cli: &cli::Cli) {
     let use_container = cli.container || libproc::compat::container_env_enabled();
-    let sys_uptime_secs = match libproc::sysinfo::uptime::read_uptime() { Ok(u) => u.uptime_secs, Err(_) => 0.0 };
+    let sys_uptime_secs = match libproc::sysinfo::uptime::read_uptime() {
+        Ok(u) => u.uptime_secs,
+        Err(_) => 0.0,
+    };
     let (mode, _pos, container_before_mode) = decide_mode_info();
     if mode == Mode::Since {
         if container_before_mode {

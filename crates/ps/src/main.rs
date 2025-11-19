@@ -19,7 +19,23 @@ fn main() {
             eprintln!("q/-q/--quick-pid can only be used once.");
             return;
         }
-        let combined = cli.deselect || cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !cli.by_rgid.is_empty() || !cli.by_group.is_empty() || !cli.by_pid.is_empty() || !cli.by_ppid.is_empty() || !cli.by_sid.is_empty() || !cli.by_tty.is_empty() || !cli.by_euid.is_empty() || !cli.by_ruid.is_empty();
+        let combined = cli.deselect
+            || cli.all_a
+            || cli.all_e
+            || cli.opt_a
+            || cli.opt_d
+            || cli.a_positional
+            || cli.x_positional
+            || cli.t_positional
+            || !cli.by_comm.is_empty()
+            || !cli.by_rgid.is_empty()
+            || !cli.by_group.is_empty()
+            || !cli.by_pid.is_empty()
+            || !cli.by_ppid.is_empty()
+            || !cli.by_sid.is_empty()
+            || !cli.by_tty.is_empty()
+            || !cli.by_euid.is_empty()
+            || !cli.by_ruid.is_empty();
         if combined || cli.q_blank_list {
             eprintln!("q/-q/--quick-pid cannot be combined with other selection options.");
             return;
@@ -42,16 +58,43 @@ fn main() {
     }
     if let Some(section) = cli.help.as_deref() {
         match section {
-            "UPSTREAM" => { cli::print_upstream_help(); return; }
-            "simple" | "s" => { cli::print_help_simple(); return; }
-            "list" | "l" => { cli::print_help_list(); return; }
-            "output" | "o" => { cli::print_help_output(); return; }
-            "threads" | "t" => { cli::print_help_threads(); return; }
-            "misc" | "m" => { cli::print_help_misc(); return; }
-            "all" | "a" => { cli::print_help_all(); return; }
-            _ => { cli::print_upstream_help(); return; }
+            "UPSTREAM" => {
+                cli::print_upstream_help();
+                return;
+            }
+            "simple" | "s" => {
+                cli::print_help_simple();
+                return;
+            }
+            "list" | "l" => {
+                cli::print_help_list();
+                return;
+            }
+            "output" | "o" => {
+                cli::print_help_output();
+                return;
+            }
+            "threads" | "t" => {
+                cli::print_help_threads();
+                return;
+            }
+            "misc" | "m" => {
+                cli::print_help_misc();
+                return;
+            }
+            "all" | "a" => {
+                cli::print_help_all();
+                return;
+            }
+            _ => {
+                cli::print_upstream_help();
+                return;
+            }
         }
     }
-    if cli.version { cli::print_upstream_version(); return; }
+    if cli.version {
+        cli::print_upstream_version();
+        return;
+    }
     runner::run(&cli);
 }

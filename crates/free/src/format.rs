@@ -37,7 +37,9 @@ pub struct Totals {
 }
 
 fn humanize_kib(v_kib: u64, si: bool) -> String {
-    if v_kib == 0 { return "0B".to_string(); }
+    if v_kib == 0 {
+        return "0B".to_string();
+    }
     let bytes = v_kib.saturating_mul(1024);
     if si {
         const K: f64 = 1_000.0;
@@ -46,11 +48,44 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         const T: f64 = 1_000_000_000_000.0;
         const P: f64 = 1_000_000_000_000_000.0;
         let b = bytes as f64;
-        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}P", (v*10.0).round()/10.0) } else { format!("{:.0}P", v.floor()) }; }
-        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}T", (v*10.0).round()/10.0) } else { format!("{:.0}T", v.floor()) }; }
-        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}G", (v*10.0).round()/10.0) } else { format!("{:.0}G", v.floor()) }; }
-        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}M", (v*10.0).round()/10.0) } else { format!("{:.0}M", v.floor()) }; }
-        let v = b / K; if v < 10.0 { format!("{:.1}K", (v*10.0).round()/10.0) } else { format!("{:.0}K", v.floor()) }
+        if b >= P {
+            let v = b / P;
+            return if v < 10.0 {
+                format!("{:.1}P", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}P", v.floor())
+            };
+        }
+        if b >= T {
+            let v = b / T;
+            return if v < 10.0 {
+                format!("{:.1}T", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}T", v.floor())
+            };
+        }
+        if b >= G {
+            let v = b / G;
+            return if v < 10.0 {
+                format!("{:.1}G", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}G", v.floor())
+            };
+        }
+        if b >= M {
+            let v = b / M;
+            return if v < 10.0 {
+                format!("{:.1}M", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}M", v.floor())
+            };
+        }
+        let v = b / K;
+        if v < 10.0 {
+            format!("{:.1}K", (v * 10.0).round() / 10.0)
+        } else {
+            format!("{:.0}K", v.floor())
+        }
     } else {
         const K: f64 = 1024.0;
         const M: f64 = 1024.0 * 1024.0;
@@ -58,19 +93,59 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
         const T: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0;
         const P: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0;
         let b = bytes as f64;
-        if b >= P { let v = b / P; return if v < 10.0 { format!("{:.1}Pi", (v*10.0).round()/10.0) } else { format!("{:.0}Pi", v.floor()) }; }
-        if b >= T { let v = b / T; return if v < 10.0 { format!("{:.1}Ti", (v*10.0).round()/10.0) } else { format!("{:.0}Ti", v.floor()) }; }
-        if b >= G { let v = b / G; return if v < 10.0 { format!("{:.1}Gi", (v*10.0).round()/10.0) } else { format!("{:.0}Gi", v.floor()) }; }
-        if b >= M { let v = b / M; return if v < 10.0 { format!("{:.1}Mi", (v*10.0).round()/10.0) } else { format!("{:.0}Mi", v.floor()) }; }
-        let v = b / K; if v < 10.0 { format!("{:.1}Ki", (v*10.0).round()/10.0) } else { format!("{:.0}Ki", v.floor()) }
+        if b >= P {
+            let v = b / P;
+            return if v < 10.0 {
+                format!("{:.1}Pi", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}Pi", v.floor())
+            };
+        }
+        if b >= T {
+            let v = b / T;
+            return if v < 10.0 {
+                format!("{:.1}Ti", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}Ti", v.floor())
+            };
+        }
+        if b >= G {
+            let v = b / G;
+            return if v < 10.0 {
+                format!("{:.1}Gi", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}Gi", v.floor())
+            };
+        }
+        if b >= M {
+            let v = b / M;
+            return if v < 10.0 {
+                format!("{:.1}Mi", (v * 10.0).round() / 10.0)
+            } else {
+                format!("{:.0}Mi", v.floor())
+            };
+        }
+        let v = b / K;
+        if v < 10.0 {
+            format!("{:.1}Ki", (v * 10.0).round() / 10.0)
+        } else {
+            format!("{:.0}Ki", v.floor())
+        }
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, opts: &FormatOptions) -> std::io::Result<()> {
+pub fn format_free_output<W: std::io::Write>(
+    mut w: W,
+    stats: &memory::MemoryStats,
+    opts: &FormatOptions,
+) -> std::io::Result<()> {
     if opts.wide.is_some() {
         writeln!(w, "               total        used        free      shared     buffers       cache   available")?;
     } else {
-        writeln!(w, "               total        used        free      shared  buff/cache   available")?;
+        writeln!(
+            w,
+            "               total        used        free      shared  buff/cache   available"
+        )?;
     }
     if opts.human_readable {
         let t = humanize_kib(stats.total, opts.si);
@@ -87,9 +162,17 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
         };
         let a = humanize_kib(stats.available, opts.si);
         if opts.wide.is_some() {
-            writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, c, a)?;
+            writeln!(
+                w,
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
+                t, u, f, s, b, c, a
+            )?;
         } else {
-            writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, a)?;
+            writeln!(
+                w,
+                "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
+                t, u, f, s, b, a
+            )?;
         }
         if let Some(lh) = opts.lohi {
             let lt = humanize_kib(lh.low_total, opts.si);
@@ -122,22 +205,49 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
             writeln!(
                 w,
                 "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
-                stats.total, stats.used, stats.free, stats.shared, wm.buffers, wm.cache, stats.available
+                stats.total,
+                stats.used,
+                stats.free,
+                stats.shared,
+                wm.buffers,
+                wm.cache,
+                stats.available
             )?;
         } else {
             writeln!(
                 w,
                 "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
-                stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
+                stats.total,
+                stats.used,
+                stats.free,
+                stats.shared,
+                stats.buff_cache,
+                stats.available
             )?;
         }
         if let Some(lh) = opts.lohi {
-            writeln!(w, "Low:    {:>12}{:>12}{:>12}", lh.low_total, lh.low_used, lh.low_free)?;
-            writeln!(w, "High:   {:>12}{:>12}{:>12}", lh.high_total, lh.high_used, lh.high_free)?;
+            writeln!(
+                w,
+                "Low:    {:>12}{:>12}{:>12}",
+                lh.low_total, lh.low_used, lh.low_free
+            )?;
+            writeln!(
+                w,
+                "High:   {:>12}{:>12}{:>12}",
+                lh.high_total, lh.high_used, lh.high_free
+            )?;
         }
-        writeln!(w, "Swap:   {:>12}{:>12}{:>12}", stats.swap_total, stats.swap_used, stats.swap_free)?;
+        writeln!(
+            w,
+            "Swap:   {:>12}{:>12}{:>12}",
+            stats.swap_total, stats.swap_used, stats.swap_free
+        )?;
         if let Some(c) = opts.committed {
-            writeln!(w, "Comm:   {:>12}{:>12}{:>12}", c.limit, c.committed, c.free)?;
+            writeln!(
+                w,
+                "Comm:   {:>12}{:>12}{:>12}",
+                c.limit, c.committed, c.free
+            )?;
         }
         if opts.show_total {
             if let Some(t) = opts.totals {
@@ -153,15 +263,28 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
     Ok(())
 }
 
-pub fn format_free_line_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool) -> std::io::Result<()> {
+pub fn format_free_line_output<W: std::io::Write>(
+    mut w: W,
+    stats: &memory::MemoryStats,
+    human_readable: bool,
+    si: bool,
+) -> std::io::Result<()> {
     if human_readable {
         let swap_use = humanize_kib(stats.swap_used, si);
         let cach_use = humanize_kib(stats.buff_cache, si);
         let mem_use = humanize_kib(stats.used, si);
         let mem_free = humanize_kib(stats.free, si);
-        writeln!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}", swap_use, cach_use, mem_use, mem_free)?;
+        writeln!(
+            w,
+            "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}",
+            swap_use, cach_use, mem_use, mem_free
+        )?;
     } else {
-        writeln!(w, "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}", stats.swap_used, stats.buff_cache, stats.used, stats.free)?;
+        writeln!(
+            w,
+            "SwapUse {:>11} CachUse {:>11}  MemUse {:>11} MemFree {:>11}",
+            stats.swap_used, stats.buff_cache, stats.used, stats.free
+        )?;
     }
     Ok(())
 }
