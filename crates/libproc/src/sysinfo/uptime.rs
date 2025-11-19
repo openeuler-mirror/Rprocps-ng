@@ -57,6 +57,7 @@ pub fn read_loadavg() -> Result<LoadAvg> {
     parse_loadavg_str(&s)
 }
 
+/// 解析 `/proc/uptime` 文本为 `Uptime`
 pub fn parse_uptime_str(s: &str) -> Result<Uptime> {
     let mut it = s.split_whitespace();
     let up = it.next().ok_or(Error::ParseField { field: "uptime_secs".to_string(), message: Some("missing".to_string()) })?;
@@ -69,6 +70,7 @@ pub fn parse_uptime_str(s: &str) -> Result<Uptime> {
     })
 }
 
+/// 解析 `/proc/loadavg` 文本为 `LoadAvg`
 pub fn parse_loadavg_str(s: &str) -> Result<LoadAvg> {
     let mut it = s.split_whitespace();
     let av1 = it
@@ -87,4 +89,26 @@ pub fn parse_loadavg_str(s: &str) -> Result<LoadAvg> {
         .parse::<f64>()
         .map_err(|e| Error::ParseField { field: "av15".to_string(), message: Some(e.to_string()) })?;
     Ok(LoadAvg { av1, av5, av15 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_uptime_str_basic() {
+        let s = "123.5 456.0";
+        let up = parse_uptime_str(s).unwrap();
+        assert_eq!(up.uptime_secs, 123.5);
+        assert_eq!(up.idle_secs, 456.0);
+    }
+
+    #[test]
+    fn test_parse_loadavg_str_basic() {
+        let s = "0.10 0.20 0.30 3/100 12345";
+        let lv = parse_loadavg_str(s).unwrap();
+        assert_eq!(lv.av1, 0.10);
+        assert_eq!(lv.av5, 0.20);
+        assert_eq!(lv.av15, 0.30);
+    }
 }
