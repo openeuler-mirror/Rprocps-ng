@@ -208,7 +208,7 @@ pub fn run(cli: &cli::Cli) {
             }
         }
         let keep_base = if quick_mode { true } else if any_selection { keep_union } else {
-            if cli.bsd_long_personality { has_tty } else { on_same_tty }
+            if cli.bsd_long_personality || cli.true_command_name { has_tty } else { on_same_tty }
         };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional && !quick_mode {
@@ -228,7 +228,7 @@ pub fn run(cli: &cli::Cli) {
                 available_ttys.sort_unstable();
             }
         }
-        let time = if cli.bsd_long_personality {
+        let time = if cli.bsd_long_personality || cli.true_command_name {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -291,7 +291,7 @@ pub fn run(cli: &cli::Cli) {
         let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
         let stat_missing = st.stat.is_none();
         if unknown_cmd && stat_missing { continue; }
-        let cmd_full = if cli.bsd_long_personality || cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+        let cmd_full = if (cli.bsd_long_personality || cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads) && !cli.true_command_name {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -334,7 +334,7 @@ pub fn run(cli: &cli::Cli) {
                             tst.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
                         };
                         let cmd2 = "-".to_string();
-                        let cmd_full2 = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+                        let cmd_full2 = if (cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads) && !cli.true_command_name {
                             match tst.cmdline.as_ref() {
                                 Some(v) if !v.is_empty() => {
                                     let mut c = v.join(" ");
@@ -387,7 +387,7 @@ pub fn run(cli: &cli::Cli) {
     } else if cli.threads_t_cap {
         if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list { format::print_threads_spid(&rows); }
         else { format::print_threads_spid_default(&rows); }
-    } else if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    } else if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads || cli.true_command_name { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {

@@ -74,6 +74,11 @@ run_test "ps -a T" "./target/debug/ps -a T"
 run_test "ps -d x r" "./target/debug/ps -d x r"
 run_test "ps -N a x" "./target/debug/ps -N a x"
 
+# c show true command name
+run_test "ps c" "./target/debug/ps c"
+run_test "ps c a" "./target/debug/ps c a"
+run_test "ps c l -c" "./target/debug/ps c l -c"
+
 # -C command name selection
 run_test "ps -C bash" "./target/debug/ps -C bash"
 run_test "ps -C bash,sshd" "./target/debug/ps -C bash,sshd"
