@@ -523,6 +523,11 @@ pub fn read_proc_cmdline(pid: i32) -> Result<Vec<String>> {
     Ok(parse_cmdline_bytes(&b))
 }
 
+pub fn read_proc_environ(pid: i32) -> Result<Vec<String>> {
+    let b = std::fs::read(format!("/proc/{}/environ", pid)).map_err(|_| Error::Io)?;
+    Ok(parse_cmdline_bytes(&b))
+}
+
 pub fn read_proc_comm(pid: i32) -> Result<String> {
     let s = std::fs::read_to_string(format!("/proc/{}/comm", pid)).map_err(|_| Error::Io)?;
     let mut comm = parse_comm_str(&s);
