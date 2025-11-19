@@ -1,3 +1,15 @@
+//! procfs 模块：封装对 `/proc` 文件系统的访问与解析
+//!
+//! 子模块概览：
+//! - `pids`：进程/线程枚举与字段采集（`stat`、`status`、`cmdline` 等）
+//! - `meminfo`：系统内存信息解析
+//! - `stat`：系统级统计（如 `btime`）
+//!
+//! 设计约束：
+//! - 读取/解析分层：`read_*_raw` 仅负责 I/O；`parse_*` 为纯函数解析
+//! - 兼容性优先：字段与路径严格对齐原生 procps-ng
+//! - API 稳定：优先新增便捷函数，避免破坏既有签名
+//!
 pub mod meminfo;
 pub mod pids;
 pub mod stat;

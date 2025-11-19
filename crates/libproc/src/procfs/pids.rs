@@ -10,6 +10,14 @@ use crate::errors::{Error, Result};
 use std::path::PathBuf;
 
 /// 统一任务标识：进程或线程（任务）
+///
+/// 用法示例：
+/// ```rust,no_run
+/// use libproc::procfs::{TaskId, read_stat_for};
+/// let task = TaskId::Proc(1);
+/// let stat = read_stat_for(&task).unwrap();
+/// assert!(stat.num_threads >= 1);
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TaskId {
     Proc(i32),
@@ -21,6 +29,7 @@ pub struct Process {
     pub pid: i32,
 }
 
+/// 枚举系统中的所有进程 PID（按数值升序）
 pub fn list_pids() -> Result<Vec<i32>> {
     let rd = std::fs::read_dir("/proc").map_err(|e| Error::IoPath {
         source: e,
@@ -43,6 +52,7 @@ pub fn list_pids() -> Result<Vec<i32>> {
     Ok(v)
 }
 
+/// 返回进程句柄列表，便于调用进程级读取函数
 pub fn processes() -> Result<Vec<Process>> {
     let pids = list_pids()?;
     Ok(pids.into_iter().map(|pid| Process { pid }).collect())
@@ -53,6 +63,7 @@ impl Process {
         PathBuf::from(format!("/proc/{}", self.pid))
     }
 
+    /// 读取进程名 `/proc/<pid>/comm`
     pub fn read_comm(&self) -> Result<String> {
         let path = self.base().join("comm");
         let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
@@ -62,6 +73,7 @@ impl Process {
         Ok(parse_comm_str(&s))
     }
 
+    /// 读取原始 stat 文本 `/proc/<pid>/stat`
     pub fn read_stat(&self) -> Result<String> {
         let path = self.base().join("stat");
         let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
@@ -71,6 +83,7 @@ impl Process {
         Ok(s)
     }
 
+    /// 读取进程状态 `/proc/<pid>/status`
     pub fn read_status(&self) -> Result<String> {
         let path = self.base().join("status");
         let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath {
@@ -118,6 +131,7 @@ pub fn parse_pid_name(s: &str) -> Option<i32> {
     s.parse::<i32>().ok()
 }
 
+/// 需要采集的字段项定义
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PidItem {
     Pid,
@@ -140,6 +154,7 @@ pub enum FetchType {
     Next,
 }
 
+/// 进程采集迭代器的状态（实现 `Iterator<Item=PidsStack>`）
 #[derive(Clone, Debug, Default)]
 pub struct PidsInfo {
     pub items: Vec<PidItem>,
@@ -147,6 +162,7 @@ pub struct PidsInfo {
     pub idx: usize,
 }
 
+/// 单个进程/线程的一次采集结果
 #[derive(Clone, Debug, Default)]
 pub struct PidsStack {
     pub pid: i32,
@@ -195,6 +211,7 @@ pub fn pids_new_from_list(items: &[PidItem], list: &[i32]) -> PidsInfo {
     }
 }
 
+/// 线程采集迭代器的状态（实现 `Iterator<Item=PidsStack>`）
 #[derive(Clone, Debug, Default)]
 pub struct ThreadsInfo {
     pub items: Vec<PidItem>,
@@ -202,6 +219,7 @@ pub struct ThreadsInfo {
     pub idx: usize,
 }
 
+/// 枚举所有线程 `(pid, tid)` 并创建迭代器
 pub fn threads_new(items: &[PidItem]) -> ThreadsInfo {
     let mut pairs: Vec<(i32, i32)> = Vec::new();
     let pids = list_pids().unwrap_or_default();
@@ -354,6 +372,7 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
     }
 }
 
+/// 列出某进程的所有线程 TID（按数值升序）
 pub fn list_task_tids(pid: i32) -> Result<Vec<i32>> {
     let path = format!("/proc/{}/task", pid);
     let mut v: Vec<i32> = Vec::new();
