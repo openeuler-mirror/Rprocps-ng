@@ -182,3 +182,6 @@ run_test "ps --sort -rss" "./target/debug/ps --sort -rss"
 run_test "ps k pid" "./target/debug/ps k pid"
 run_test "ps kpid,-rss" "./target/debug/ps kpid,-rss"
 run_test "ps k pid,-rss" "./target/debug/ps k pid,-rss"
+
+# L show format specifiers
+run_test "ps L" "./target/debug/ps L"
