@@ -227,6 +227,79 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
     }
 }
 
+pub fn list_task_tids(pid: i32) -> Result<Vec<i32>> {
+    let path = format!("/proc/{}/task", pid);
+    let mut v: Vec<i32> = Vec::new();
+    let rd = std::fs::read_dir(&path).map_err(|_| Error::Io)?;
+    for ent in rd {
+        let ent = ent.map_err(|_| Error::Io)?;
+        let ft = ent.file_type().map_err(|_| Error::Io)?;
+        if !ft.is_dir() { continue; }
+        let name = ent.file_name();
+        let s = name.to_string_lossy();
+        if let Some(tid) = parse_pid_name(&s) { v.push(tid); }
+    }
+    v.sort_unstable();
+    Ok(v)
+}
+
+pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsStack> {
+    let mut st = PidsStack { pid, ..Default::default() };
+    st.lwp = Some(tid);
+    let need_stat = items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session | PidItem::Ppid));
+    if need_stat {
+        let mut si_task_opt: Option<StatInfo> = None;
+        if let Ok(si_task) = read_task_stat(pid, tid) { si_task_opt = Some(si_task); }
+        if let Ok(si_proc) = read_proc_stat(pid) {
+            st.nlwp = Some(si_proc.num_threads);
+            if items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si_proc.ppid); }
+            if items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si_proc.tty_nr); }
+            if let Some(si_task) = si_task_opt.as_ref() {
+                if items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si_task.utime_ticks); }
+                if items.iter().any(|i| matches!(i, PidItem::StimeTicks)) { st.stime_ticks = Some(si_task.stime_ticks); }
+                if items.iter().any(|i| matches!(i, PidItem::StarttimeTicks)) { st.starttime_ticks = Some(si_task.starttime_ticks); }
+            }
+            if items.iter().any(|i| matches!(i, PidItem::Session)) { st.session = Some(si_proc.session); }
+            if items.iter().any(|i| matches!(i, PidItem::UtimeTicks | PidItem::StimeTicks)) {
+                let ut = st.utime_ticks.unwrap_or(0);
+                let stt = st.stime_ticks.unwrap_or(0);
+                st.time_fmt = Some(compat::format_cputime_ticks(ut, stt));
+            }
+            if items.iter().any(|i| matches!(i, PidItem::TtyNr)) {
+                if let Ok(name) = read_proc_tty_name(pid) { st.tty_name = name; }
+                if st.tty_name.is_none() {
+                    if let Some(nr) = st.tty_nr { st.tty_name = tty_name_from_nr(nr); }
+                }
+            }
+            let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
+            st.stat = Some(stat_string(&si_proc, pid, has_tty, st.session));
+        }
+    }
+    if items.iter().any(|i| matches!(i, PidItem::Comm)) {
+        if let Ok(c) = read_task_comm(pid, tid) { st.comm = Some(c); }
+    }
+    if items.iter().any(|i| matches!(i, PidItem::Cmdline)) {
+        if let Ok(v) = read_proc_cmdline(pid) { st.cmdline = Some(v); }
+    }
+    if items.iter().any(|i| matches!(i, PidItem::Euid | PidItem::Ruid | PidItem::Rgid | PidItem::Egid)) {
+        if let Ok(status) = read_task_status(pid, tid) {
+            for line in status.lines() {
+                if let Some(rest) = line.strip_prefix("Uid:") {
+                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                    if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.ruid = Some(r); } }
+                    if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.euid = Some(e); } }
+                }
+                if let Some(rest) = line.strip_prefix("Gid:") {
+                    let toks: Vec<&str> = rest.trim().split_whitespace().collect();
+                    if toks.len() >= 1 { if let Ok(r) = toks[0].parse::<u32>() { st.rgid = Some(r); } }
+                    if toks.len() >= 2 { if let Ok(e) = toks[1].parse::<u32>() { st.egid = Some(e); } }
+                }
+            }
+        }
+    }
+    Some(st)
+}
+
 pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
     let s = std::fs::read_to_string(format!("/proc/{}/task/{}/stat", pid, tid)).map_err(|_| Error::Io)?;
     parse_stat_str(&s)

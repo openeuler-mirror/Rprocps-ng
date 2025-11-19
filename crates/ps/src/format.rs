@@ -7,12 +7,17 @@ pub struct Row {
     pub time: String,
     pub cmd: String,
     pub cmd_full: Option<String>,
+    pub is_thread: bool,
 }
 
 pub fn print_default(rows: &[Row]) {
     println!("{:>7} {:<7} {:>9} {}", "PID", "TTY", "TIME", "CMD");
     for r in rows {
-        println!("{:>7} {:<7} {:>9} {}", r.pid, r.tty, r.time, r.cmd);
+        if r.is_thread {
+            println!("{:>7} {:<7} {:>9} {}", "-", "-", r.time, "-");
+        } else {
+            println!("{:>7} {:<7} {:>9} {}", r.pid, r.tty, r.time, r.cmd);
+        }
     }
 }
 
