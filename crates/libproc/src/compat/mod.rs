@@ -57,3 +57,44 @@ pub fn uid_by_name(name: &str) -> Option<u32> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn uid_by_name(_name: &str) -> Option<u32> { None }
+
+#[cfg(target_os = "linux")]
+pub fn sched_class_code(pid: i32) -> Option<String> {
+    unsafe {
+        let pol = libc::sched_getscheduler(pid as libc::pid_t);
+        if pol < 0 { return None; }
+        let s = match pol {
+            x if x == libc::SCHED_OTHER => "TS",
+            x if x == libc::SCHED_FIFO => "FF",
+            x if x == libc::SCHED_RR => "RR",
+            x if x == libc::SCHED_BATCH => "B",
+            x if x == libc::SCHED_IDLE => "IDL",
+            6 => "DLN",
+            _ => "?",
+        };
+        Some(s.to_string())
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn sched_class_code(_pid: i32) -> Option<String> { None }
+
+pub fn pagesize() -> usize {
+    unsafe {
+        let ps = libc::sysconf(libc::_SC_PAGESIZE);
+        if ps <= 0 { 4096 } else { ps as usize }
+    }
+}
+
+pub fn uptime_secs() -> Option<f64> {
+    match std::fs::read_to_string("/proc/uptime") {
+        Ok(s) => {
+            let mut it = s.split_whitespace();
+            if let Some(first) = it.next() {
+                if let Ok(v) = first.parse::<f64>() { return Some(v); }
+            }
+            None
+        }
+        Err(_) => None,
+    }
+}

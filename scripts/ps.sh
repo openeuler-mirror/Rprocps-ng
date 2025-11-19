@@ -142,6 +142,12 @@ run_test "ps -A -m" "./target/debug/ps -A -m"
 run_test "ps -T" "./target/debug/ps -T"
 run_test "ps -A -T" "./target/debug/ps -A -T"
 
+# -c with -l show scheduling class
+run_test "ps -l" "./target/debug/ps -l"
+run_test "ps -l -c" "./target/debug/ps -l -c"
+run_test "ps -c -l" "./target/debug/ps -c -l"
+run_test "ps l -c" "./target/debug/ps l -c"
+
 # -u, U, --user <UID> effective user id or name
 run_test "ps -u root" "./target/debug/ps -u root"
 run_test "ps -u 0" "./target/debug/ps -u 0"
