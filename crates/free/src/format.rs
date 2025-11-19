@@ -1,5 +1,15 @@
 use libproc::sysinfo::memory;
 
+pub struct FormatOptions<'a> {
+    pub human_readable: bool,
+    pub si: bool,
+    pub lohi: Option<&'a LowHigh>,
+    pub show_total: bool,
+    pub committed: Option<&'a CommitStats>,
+    pub wide: Option<&'a WideMem>,
+    pub totals: Option<&'a Totals>,
+}
+
 pub struct LowHigh {
     pub low_total: u64,
     pub low_used: u64,
@@ -56,59 +66,59 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
     }
 }
 
-pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, human_readable: bool, si: bool, lohi: Option<&LowHigh>, show_total: bool, committed: Option<&CommitStats>, wide: Option<&WideMem>, totals: Option<&Totals>) -> std::io::Result<()> {
-    if wide.is_some() {
+pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemoryStats, opts: &FormatOptions) -> std::io::Result<()> {
+    if opts.wide.is_some() {
         writeln!(w, "               total        used        free      shared     buffers       cache   available")?;
     } else {
         writeln!(w, "               total        used        free      shared  buff/cache   available")?;
     }
-    if human_readable {
-        let t = humanize_kib(stats.total, si);
-        let u = humanize_kib(stats.used, si);
-        let f = humanize_kib(stats.free, si);
-        let s = humanize_kib(stats.shared, si);
-        let b = match wide {
-            Some(wm) => humanize_kib(wm.buffers, si),
-            None => humanize_kib(stats.buff_cache, si),
+    if opts.human_readable {
+        let t = humanize_kib(stats.total, opts.si);
+        let u = humanize_kib(stats.used, opts.si);
+        let f = humanize_kib(stats.free, opts.si);
+        let s = humanize_kib(stats.shared, opts.si);
+        let b = match opts.wide {
+            Some(wm) => humanize_kib(wm.buffers, opts.si),
+            None => humanize_kib(stats.buff_cache, opts.si),
         };
-        let c = match wide {
-            Some(wm) => humanize_kib(wm.cache, si),
+        let c = match opts.wide {
+            Some(wm) => humanize_kib(wm.cache, opts.si),
             None => String::new(),
         };
-        let a = humanize_kib(stats.available, si);
-        if wide.is_some() {
+        let a = humanize_kib(stats.available, opts.si);
+        if opts.wide.is_some() {
             writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, c, a)?;
         } else {
             writeln!(w, "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}", t, u, f, s, b, a)?;
         }
-        if let Some(lh) = lohi {
-            let lt = humanize_kib(lh.low_total, si);
-            let lu = humanize_kib(lh.low_used, si);
-            let lf = humanize_kib(lh.low_free, si);
+        if let Some(lh) = opts.lohi {
+            let lt = humanize_kib(lh.low_total, opts.si);
+            let lu = humanize_kib(lh.low_used, opts.si);
+            let lf = humanize_kib(lh.low_free, opts.si);
             writeln!(w, "Low:    {:>12}{:>12}{:>12}", lt, lu, lf)?;
-            let ht = humanize_kib(lh.high_total, si);
-            let hu = humanize_kib(lh.high_used, si);
-            let hf = humanize_kib(lh.high_free, si);
+            let ht = humanize_kib(lh.high_total, opts.si);
+            let hu = humanize_kib(lh.high_used, opts.si);
+            let hf = humanize_kib(lh.high_free, opts.si);
             writeln!(w, "High:   {:>12}{:>12}{:>12}", ht, hu, hf)?;
         }
-        let st = humanize_kib(stats.swap_total, si);
-        let su = humanize_kib(stats.swap_used, si);
-        let sf = humanize_kib(stats.swap_free, si);
+        let st = humanize_kib(stats.swap_total, opts.si);
+        let su = humanize_kib(stats.swap_used, opts.si);
+        let sf = humanize_kib(stats.swap_free, opts.si);
         writeln!(w, "Swap:   {:>12}{:>12}{:>12}", st, su, sf)?;
-        if let Some(c) = committed {
-            let cl = humanize_kib(c.limit, si);
-            let cu = humanize_kib(c.committed, si);
-            let cf = humanize_kib(c.free, si);
+        if let Some(c) = opts.committed {
+            let cl = humanize_kib(c.limit, opts.si);
+            let cu = humanize_kib(c.committed, opts.si);
+            let cf = humanize_kib(c.free, opts.si);
             writeln!(w, "Comm:   {:>12}{:>12}{:>12}", cl, cu, cf)?;
         }
-        if show_total {
-            let tt = humanize_kib(stats.total.saturating_add(stats.swap_total), si);
-            let tu = humanize_kib(stats.used.saturating_add(stats.swap_used), si);
-            let tf = humanize_kib(stats.free.saturating_add(stats.swap_free), si);
+        if opts.show_total {
+            let tt = humanize_kib(stats.total.saturating_add(stats.swap_total), opts.si);
+            let tu = humanize_kib(stats.used.saturating_add(stats.swap_used), opts.si);
+            let tf = humanize_kib(stats.free.saturating_add(stats.swap_free), opts.si);
             writeln!(w, "Total:  {:>12}{:>12}{:>12}", tt, tu, tf)?;
         }
     } else {
-        if let Some(wm) = wide {
+        if let Some(wm) = opts.wide {
             writeln!(
                 w,
                 "Mem:    {:>12}{:>12}{:>12}{:>12}{:>12}{:>12}{:>12}",
@@ -121,16 +131,16 @@ pub fn format_free_output<W: std::io::Write>(mut w: W, stats: &memory::MemorySta
                 stats.total, stats.used, stats.free, stats.shared, stats.buff_cache, stats.available
             )?;
         }
-        if let Some(lh) = lohi {
+        if let Some(lh) = opts.lohi {
             writeln!(w, "Low:    {:>12}{:>12}{:>12}", lh.low_total, lh.low_used, lh.low_free)?;
             writeln!(w, "High:   {:>12}{:>12}{:>12}", lh.high_total, lh.high_used, lh.high_free)?;
         }
         writeln!(w, "Swap:   {:>12}{:>12}{:>12}", stats.swap_total, stats.swap_used, stats.swap_free)?;
-        if let Some(c) = committed {
+        if let Some(c) = opts.committed {
             writeln!(w, "Comm:   {:>12}{:>12}{:>12}", c.limit, c.committed, c.free)?;
         }
-        if show_total {
-            if let Some(t) = totals {
+        if opts.show_total {
+            if let Some(t) = opts.totals {
                 writeln!(w, "Total:  {:>12}{:>12}{:>12}", t.tt, t.tu, t.tf)?;
             } else {
                 let tt = stats.total.saturating_add(stats.swap_total);

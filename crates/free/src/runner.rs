@@ -138,7 +138,16 @@ fn render_once<W: std::io::Write>(mut w: W, cli: &cli::Cli) {
                 let tf = units::scale_value_kib(mi.mem_free.saturating_add(mi.swap_free), unit.clone());
                 totals = Some(format::Totals { tt, tu, tf });
             }
-            let _ = format::format_free_output(&mut w, &stats, cli.human_readable, cli.si, lohi.as_ref(), cli.total, committed.as_ref(), wide.as_ref(), totals.as_ref());
+            let opts = format::FormatOptions {
+                human_readable: cli.human_readable,
+                si: cli.si,
+                lohi: lohi.as_ref(),
+                show_total: cli.total,
+                committed: committed.as_ref(),
+                wide: wide.as_ref(),
+                totals: totals.as_ref(),
+            };
+            let _ = format::format_free_output(&mut w, &stats, &opts);
         }
     }
 }
