@@ -79,6 +79,11 @@ run_test "ps c" "./target/debug/ps c"
 run_test "ps c a" "./target/debug/ps c a"
 run_test "ps c l -c" "./target/debug/ps c l -c"
 
+# e show the environment after command
+run_test "ps e" "./target/debug/ps e"
+run_test "ps e a" "./target/debug/ps e a"
+run_test "ps e l -c" "./target/debug/ps e l -c"
+
 # -C command name selection
 run_test "ps -C bash" "./target/debug/ps -C bash"
 run_test "ps -C bash,sshd" "./target/debug/ps -C bash,sshd"

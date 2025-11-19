@@ -36,10 +36,15 @@ pub fn print_default(rows: &[Row]) {
 
 pub fn print_bsd_a(rows: &[Row]) {
     println!("{:>7} {:<8} {:<4} {:>6} {}", "PID", "TTY", "STAT", "TIME", "COMMAND");
+    let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
-        println!("{:>7} {:<8} {:<4} {:>6} {}", r.pid, r.tty, stat, r.time, cmd);
+        let prefix = format!("{:>7} {:<8} {:<4} {:>6} ", r.pid, r.tty, stat, r.time);
+        let remain = cols.saturating_sub(prefix.len());
+        let mut body = cmd.to_string();
+        if body.len() > remain { body.truncate(remain); }
+        println!("{}{}", prefix, body);
     }
 }
 
@@ -123,6 +128,7 @@ pub fn print_long_c(rows: &[Row]) {
 
 pub fn print_bsd_long(rows: &[Row]) {
     println!("F   UID     PID    PPID PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
@@ -137,13 +143,20 @@ pub fn print_bsd_long(rows: &[Row]) {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
-        println!("{:>1} {:>5} {:>7} {:>7} {:<3} {:>6} {:>6} {:<6} {:<4} {:<8} {:>6} {}",
-                 fsum, uid, r.pid, ppid, pri_disp, vsz, rss, w, stat, r.tty, r.time, cmd);
+        let prefix = format!(
+            "{:>1} {:>5} {:>7} {:>7} {:<3} {:>6} {:>6} {:<6} {:<4} {:<8} {:>6} ",
+            fsum, uid, r.pid, ppid, pri_disp, vsz, rss, w, stat, r.tty, r.time
+        );
+        let remain = cols.saturating_sub(prefix.len());
+        let mut body = cmd.to_string();
+        if body.len() > remain { body.truncate(remain); }
+        println!("{}{}", prefix, body);
     }
 }
 
 pub fn print_bsd_long_c(rows: &[Row]) {
     println!("F   UID     PID    PPID CLS PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
@@ -159,7 +172,13 @@ pub fn print_bsd_long_c(rows: &[Row]) {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
-        println!("{:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>6} {:>5} {:<6} {:<4} {:<8} {:>6} {}",
-                 fsum, uid, r.pid, ppid, cls, pri_disp, vsz, rss, w, stat, r.tty, r.time, cmd);
+        let prefix = format!(
+            "{:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>6} {:>5} {:<6} {:<4} {:<8} {:>6} ",
+            fsum, uid, r.pid, ppid, cls, pri_disp, vsz, rss, w, stat, r.tty, r.time
+        );
+        let remain = cols.saturating_sub(prefix.len());
+        let mut body = cmd.to_string();
+        if body.len() > remain { body.truncate(remain); }
+        println!("{}{}", prefix, body);
     }
 }

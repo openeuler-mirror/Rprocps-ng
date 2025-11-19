@@ -87,6 +87,8 @@ pub struct Cli {
     pub bsd_long_personality: bool,
     #[clap(skip)]
     pub true_command_name: bool,
+    #[clap(skip)]
+    pub env_after_command: bool,
 }
 
 pub fn parse() -> Cli {
@@ -193,7 +195,7 @@ pub fn parse() -> Cli {
     let mut i = 0usize;
     while i < c.extras.len() {
         let s = &c.extras[i];
-        let only_flags = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'c');
+        let only_flags = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'c' || ch == 'e');
         if only_flags {
             for ch in s.chars() {
                 if ch == 'a' { c.a_positional = true; }
@@ -201,6 +203,7 @@ pub fn parse() -> Cli {
                 if ch == 'T' { c.t_positional = true; }
                 if ch == 'x' { c.x_positional = true; }
                 if ch == 'c' { c.true_command_name = true; }
+                if ch == 'e' { c.env_after_command = true; }
             }
             i += 1;
             continue;
@@ -210,6 +213,7 @@ pub fn parse() -> Cli {
         if s == "T" { c.t_positional = true; i += 1; continue; }
         if s == "x" { c.x_positional = true; i += 1; continue; }
         if s == "c" { c.true_command_name = true; i += 1; continue; }
+        if s == "e" { c.env_after_command = true; i += 1; continue; }
         if s == "p" {
             i += 1;
             c.p_blank_list = true;
@@ -287,7 +291,7 @@ pub fn parse() -> Cli {
         if s == "l" { c.bsd_long_personality = true; i += 1; continue; }
         if s == "m" { c.threads_m = true; i += 1; continue; }
         if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'c' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H' || ch == 'm' || ch == 'l');
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'c' || ch == 'e' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H' || ch == 'm' || ch == 'l');
             if !known { c.unsupported_bsd = true; }
         }
         i += 1;
