@@ -173,3 +173,12 @@ run_test "ps -U root,sshd" "./target/debug/ps -U root,sshd"
 run_test "ps -U root sshd" "./target/debug/ps -U root sshd"
 run_test "ps --User root" "./target/debug/ps --User root"
 run_test "ps --User root,sshd" "./target/debug/ps --User root,sshd"
+
+# --sort and BSD k sort
+run_test "ps --sort pid" "./target/debug/ps --sort pid"
+run_test "ps --sort -pid" "./target/debug/ps --sort -pid"
+run_test "ps --sort rss" "./target/debug/ps --sort rss"
+run_test "ps --sort -rss" "./target/debug/ps --sort -rss"
+run_test "ps k pid" "./target/debug/ps k pid"
+run_test "ps kpid,-rss" "./target/debug/ps kpid,-rss"
+run_test "ps k pid,-rss" "./target/debug/ps k pid,-rss"
