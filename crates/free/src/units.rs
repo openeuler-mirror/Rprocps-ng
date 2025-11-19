@@ -17,33 +17,69 @@ pub enum Unit {
 }
 
 pub fn selected_unit(cli: &Cli) -> Option<Unit> {
-    if cli.bytes { return Some(Unit::Bytes); }
-    if cli.kilo { return Some(Unit::Kilo); }
-    if cli.mega { return Some(Unit::Mega); }
-    if cli.giga { return Some(Unit::Giga); }
-    if cli.tera { return Some(Unit::Tera); }
-    if cli.peta { return Some(Unit::Peta); }
-
-    if cli.si {
-        if cli.kibi { return Some(Unit::Kilo); }
-        if cli.mebi { return Some(Unit::Mega); }
-        if cli.gibi { return Some(Unit::Giga); }
-        if cli.tebi { return Some(Unit::Tera); }
-        if cli.pebi { return Some(Unit::Peta); }
+    if cli.bytes {
+        return Some(Unit::Bytes);
+    }
+    if cli.kilo {
+        return Some(Unit::Kilo);
+    }
+    if cli.mega {
+        return Some(Unit::Mega);
+    }
+    if cli.giga {
+        return Some(Unit::Giga);
+    }
+    if cli.tera {
+        return Some(Unit::Tera);
+    }
+    if cli.peta {
+        return Some(Unit::Peta);
     }
 
-    if cli.kibi { return Some(Unit::Kibi); }
-    if cli.mebi { return Some(Unit::Mebi); }
-    if cli.gibi { return Some(Unit::Gibi); }
-    if cli.tebi { return Some(Unit::Tebi); }
-    if cli.pebi { return Some(Unit::Pebi); }
+    if cli.si {
+        if cli.kibi {
+            return Some(Unit::Kilo);
+        }
+        if cli.mebi {
+            return Some(Unit::Mega);
+        }
+        if cli.gibi {
+            return Some(Unit::Giga);
+        }
+        if cli.tebi {
+            return Some(Unit::Tera);
+        }
+        if cli.pebi {
+            return Some(Unit::Peta);
+        }
+    }
 
-    if cli.si { return Some(Unit::Kilo); }
+    if cli.kibi {
+        return Some(Unit::Kibi);
+    }
+    if cli.mebi {
+        return Some(Unit::Mebi);
+    }
+    if cli.gibi {
+        return Some(Unit::Gibi);
+    }
+    if cli.tebi {
+        return Some(Unit::Tebi);
+    }
+    if cli.pebi {
+        return Some(Unit::Pebi);
+    }
+
+    if cli.si {
+        return Some(Unit::Kilo);
+    }
     None
 }
 
 pub fn apply_unit(stats: &mut memory::MemoryStats, unit: Option<Unit>) {
-    fn scale(v: u64, num: u64, den: u64) -> u64 { v.saturating_mul(num) / den }
+    fn scale(v: u64, num: u64, den: u64) -> u64 {
+        v.saturating_mul(num) / den
+    }
     match unit {
         Some(Unit::Bytes) => {
             stats.total = scale(stats.total, 1024, 1);

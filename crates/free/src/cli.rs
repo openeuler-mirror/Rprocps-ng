@@ -40,9 +40,19 @@ pub struct Cli {
     pub committed: bool,
     #[arg(short = 'L', long = "line")]
     pub line: bool,
-    #[arg(short = 's', long = "seconds", allow_hyphen_values = true, allow_negative_numbers = true)]
+    #[arg(
+        short = 's',
+        long = "seconds",
+        allow_hyphen_values = true,
+        allow_negative_numbers = true
+    )]
     pub refresh_interval: Option<f64>,
-    #[arg(short = 'c', long = "count", allow_hyphen_values = true, allow_negative_numbers = true)]
+    #[arg(
+        short = 'c',
+        long = "count",
+        allow_hyphen_values = true,
+        allow_negative_numbers = true
+    )]
     pub count: Option<i64>,
     #[arg(long = "help")]
     pub help: bool,
@@ -87,7 +97,9 @@ pub fn print_upstream_help() {
         "",
         "For more details see free(1).",
     ];
-    for l in lines { println!("{}", l); }
+    for l in lines {
+        println!("{}", l);
+    }
 }
 
 pub fn print_upstream_version() {

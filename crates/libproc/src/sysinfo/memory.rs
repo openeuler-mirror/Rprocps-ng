@@ -22,7 +22,9 @@ pub fn compute_memory_stats(m: &MemInfo) -> MemoryStats {
         m.mem_available
     } else {
         let mut avail = free + buff_cache;
-        if avail > total { avail = total; }
+        if avail > total {
+            avail = total;
+        }
         avail
     };
     let used = if m.mem_available > 0 {
