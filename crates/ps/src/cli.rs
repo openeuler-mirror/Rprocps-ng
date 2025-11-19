@@ -33,6 +33,8 @@ pub struct Cli {
     pub by_sid: Vec<i32>,
     #[arg(short = 'u', long = "user", value_name = "UID", num_args = 1, value_delimiter = ',')]
     pub by_euid: Vec<String>,
+    #[arg(short = 'U', long = "User", value_name = "UID", num_args = 1, value_delimiter = ',')]
+    pub by_ruid: Vec<String>,
     #[arg(short = 't', long = "tty", value_name = "tty", num_args = 1.., value_delimiter = ',')]
     pub by_tty: Vec<String>,
     #[arg()]
@@ -128,6 +130,17 @@ pub fn parse() -> Cli {
                 i += 1;
             }
             if count >= 2 && !any_comma { c.user_blank_list = true; }
+            continue;
+        }
+        if raw[i] == "-U" || raw[i] == "--User" {
+            i += 1;
+            while i < raw.len() && !raw[i].starts_with('-') {
+                for part in raw[i].split(',') {
+                    if part.is_empty() { continue; }
+                    c.by_ruid.push(part.to_string());
+                }
+                i += 1;
+            }
             continue;
         }
         if raw[i] == "-t" || raw[i] == "--tty" {
