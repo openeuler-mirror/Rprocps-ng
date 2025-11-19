@@ -31,6 +31,8 @@ pub struct Cli {
     pub quick_pid: Vec<i32>,
     #[arg(short = 's', long = "sid", value_name = "session", num_args = 1.., value_delimiter = ',')]
     pub by_sid: Vec<i32>,
+    #[arg(short = 't', long = "tty", value_name = "tty", num_args = 1.., value_delimiter = ',')]
+    pub by_tty: Vec<String>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -55,6 +57,10 @@ pub struct Cli {
     pub q_bsd_personality: bool,
     #[clap(skip)]
     pub sid_blank_list: bool,
+    #[clap(skip)]
+    pub tty_blank_list: bool,
+    #[clap(skip)]
+    pub t_bsd_personality: bool,
 }
 
 pub fn parse() -> Cli {
@@ -100,6 +106,18 @@ pub fn parse() -> Cli {
                 i += 1;
             }
             if count >= 2 && !any_comma { c.sid_blank_list = true; }
+            continue;
+        }
+        if raw[i] == "-t" || raw[i] == "--tty" {
+            i += 1;
+            let mut count = 0usize;
+            let mut any_comma = false;
+            while i < raw.len() && !raw[i].starts_with('-') {
+                if raw[i].contains(',') { any_comma = true; }
+                count += 1;
+                i += 1;
+            }
+            if count >= 2 && !any_comma { c.tty_blank_list = true; }
             continue;
         }
         if raw[i] == "-q" || raw[i] == "--quick-pid" {
@@ -168,8 +186,28 @@ pub fn parse() -> Cli {
             if count >= 2 && !any_comma { c.q_blank_list = true; }
             continue;
         }
+        if s == "t" {
+            i += 1;
+            let mut count = 0usize;
+            let mut any_comma = false;
+            c.t_bsd_personality = true;
+            while i < c.extras.len() {
+                let t = &c.extras[i];
+                if t.chars().all(|ch| ch.is_ascii_alphabetic()) { break; }
+                if t.contains(',') { any_comma = true; }
+                for part in t.split(',') {
+                    if part.is_empty() { continue; }
+                    let norm = if let Some(rest) = part.strip_prefix("/dev/") { rest.to_string() } else { part.to_string() };
+                    c.by_tty.push(norm);
+                }
+                count += 1;
+                i += 1;
+            }
+            if count >= 2 && !any_comma { c.tty_blank_list = true; }
+            continue;
+        }
         if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q');
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't');
             if !known { c.unsupported_bsd = true; }
         }
         i += 1;

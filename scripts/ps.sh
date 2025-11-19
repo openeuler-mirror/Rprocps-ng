@@ -117,3 +117,10 @@ run_test "ps -s 1" "./target/debug/ps -s 1"
 run_test "ps -s 1 2" "./target/debug/ps -s 1 2"
 run_test "ps --sid 1,2" "./target/debug/ps --sid 1,2"
 run_test "ps --sid 1 2" "./target/debug/ps --sid 1 2"
+
+# -t, t, --tty <tty> terminal selection
+run_test "ps -t ?" "./target/debug/ps -t ?"
+run_test "ps -t pts/0" "./target/debug/ps -t pts/0"
+run_test "ps -t pts/0 pts/1" "./target/debug/ps -t pts/0 pts/1"
+run_test "ps --tty pts/0,pts/1" "./target/debug/ps --tty pts/0,pts/1"
+run_test "ps t pts/0" "./target/debug/ps t pts/0"
