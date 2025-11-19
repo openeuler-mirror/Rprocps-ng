@@ -129,6 +129,10 @@ run_test "ps t pts/0" "./target/debug/ps t pts/0"
 run_test "ps H" "./target/debug/ps H"
 run_test "ps -A H" "./target/debug/ps -A H"
 
+# -L threads with LWP and NLWP columns
+run_test "ps -L" "./target/debug/ps -L"
+run_test "ps -A -L" "./target/debug/ps -A -L"
+
 # -u, U, --user <UID> effective user id or name
 run_test "ps -u root" "./target/debug/ps -u root"
 run_test "ps -u 0" "./target/debug/ps -u 0"

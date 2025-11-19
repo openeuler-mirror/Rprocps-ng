@@ -25,13 +25,13 @@ pub fn run(cli: &cli::Cli) {
     let items = [PidItem::Pid, PidItem::Ppid, PidItem::TtyNr, PidItem::UtimeTicks, PidItem::StimeTicks, PidItem::StarttimeTicks, PidItem::Session, PidItem::Comm, PidItem::Cmdline, PidItem::Euid, PidItem::Ruid, PidItem::Rgid, PidItem::Egid];
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
         pids::pids_new_from_list(&items, &cli.quick_pid)
-    } else if cli.h_threads {
+    } else if cli.h_threads || cli.l_threads {
         // Placeholder container; we'll use threads_info below
         pids::pids_new(&items)
     } else {
         pids::pids_new(&items)
     };
-    let mut threads_info = if cli.h_threads { Some(pids::threads_new(&items)) } else { None };
+    let mut threads_info = if cli.h_threads || cli.l_threads { Some(pids::threads_new(&items)) } else { None };
     let mut rows: Vec<Row> = Vec::new();
     let mut pid_filters: Vec<i32> = Vec::new();
     if !cli.by_pid.is_empty() {
@@ -273,7 +273,7 @@ pub fn run(cli: &cli::Cli) {
                 },
             }
         } else { None };
-        rows.push(Row { pid, tty, stat: st.stat.clone(), time, cmd, cmd_full });
+        rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, tty, stat: st.stat.clone(), time, cmd, cmd_full });
     }
     if !tty_filters.is_empty() && !cli.t_bsd_personality {
         for f in &tty_filters {
@@ -285,7 +285,10 @@ pub fn run(cli: &cli::Cli) {
             }
         }
     }
-    if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
+    if cli.l_threads {
+        if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list { format::print_threads_l(&rows); }
+        else { format::print_threads_default(&rows); }
+    } else if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
 fn tty_display(name: &Option<String>) -> String {

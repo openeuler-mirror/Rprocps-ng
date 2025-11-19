@@ -109,6 +109,8 @@ pub struct PidsInfo {
 #[derive(Clone, Debug, Default)]
 pub struct PidsStack {
     pub pid: i32,
+    pub lwp: Option<i32>,
+    pub nlwp: Option<i32>,
     pub ppid: Option<i32>,
     pub tty_nr: Option<i32>,
     pub utime_ticks: Option<u64>,
@@ -168,11 +170,13 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
             let (pid, tid) = info.pairs[info.idx];
             info.idx += 1;
             let mut st = PidsStack { pid, ..Default::default() };
+            st.lwp = Some(tid);
             let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session | PidItem::Ppid));
             if need_stat {
                 let mut si_task_opt: Option<StatInfo> = None;
                 if let Ok(si_task) = read_task_stat(pid, tid) { si_task_opt = Some(si_task); }
                 if let Ok(si_proc) = read_proc_stat(pid) {
+                    st.nlwp = Some(si_proc.num_threads);
                     if info.items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si_proc.ppid); }
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si_proc.tty_nr); }
                     if let Some(si_task) = si_task_opt.as_ref() {

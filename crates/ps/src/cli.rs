@@ -69,6 +69,10 @@ pub struct Cli {
     pub u_bsd_personality: bool,
     #[clap(skip)]
     pub h_threads: bool,
+    #[arg(short = 'L')]
+    pub threads_l: bool,
+    #[clap(skip)]
+    pub l_threads: bool,
     #[clap(skip)]
     pub user_blank_list: bool,
 }
@@ -76,6 +80,8 @@ pub struct Cli {
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     let raw: Vec<String> = std::env::args().collect();
+    // Enable thread mode for -L
+    if c.threads_l { c.l_threads = true; }
     let mut i = 0usize;
     while i < raw.len() {
         if raw[i] == "-p" || raw[i] == "--pid" {
