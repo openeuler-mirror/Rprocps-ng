@@ -5,6 +5,10 @@ mod runner;
 fn main() {
     libproc::init();
     let cli = cli::parse();
+    if cli.show_format_specifiers {
+        cli::print_format_specifiers();
+        return;
+    }
     if cli.unsupported_bsd {
         eprintln!("error: unsupported option (BSD syntax) ");
         cli::print_upstream_help_stderr();
