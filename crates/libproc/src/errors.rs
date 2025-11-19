@@ -3,14 +3,31 @@ pub enum Error {
     NotImplemented,
     Io,
     Parse,
-    IoPath { source: std::io::Error, path: String },
-    ParseField { field: String, message: Option<String> },
-    NotFound { entity: String },
-    PermissionDenied { path: String },
-    Unsupported { feature: String },
+    IoPath {
+        source: std::io::Error,
+        path: String,
+    },
+    ParseField {
+        field: String,
+        message: Option<String>,
+    },
+    NotFound {
+        entity: String,
+    },
+    PermissionDenied {
+        path: String,
+    },
+    Unsupported {
+        feature: String,
+    },
     ProcfsUnavailable,
-    Utf8 { message: String },
-    SyscallFailed { name: &'static str, errno: i32 },
+    Utf8 {
+        message: String,
+    },
+    SyscallFailed {
+        name: &'static str,
+        errno: i32,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -29,7 +46,9 @@ impl std::fmt::Display for Error {
             Error::Unsupported { feature } => write!(f, "unsupported: {}", feature),
             Error::ProcfsUnavailable => write!(f, "procfs unavailable"),
             Error::Utf8 { message } => write!(f, "UTF-8 error: {}", message),
-            Error::SyscallFailed { name, errno } => write!(f, "syscall {} failed with errno {}", name, errno),
+            Error::SyscallFailed { name, errno } => {
+                write!(f, "syscall {} failed with errno {}", name, errno)
+            }
         }
     }
 }
@@ -44,7 +63,9 @@ impl From<std::io::Error> for Error {
 
 impl From<std::string::FromUtf8Error> for Error {
     fn from(err: std::string::FromUtf8Error) -> Self {
-        Error::Utf8 { message: err.to_string() }
+        Error::Utf8 {
+            message: err.to_string(),
+        }
     }
 }
 

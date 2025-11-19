@@ -51,8 +51,10 @@ pub fn read_meminfo() -> Result<MemInfo> {
 }
 
 fn read_meminfo_from(path: &str) -> Result<MemInfo> {
-    let file = std::fs::File::open(path)
-        .map_err(|e| Error::IoPath { source: e, path: path.to_string() })?;
+    let file = std::fs::File::open(path).map_err(|e| Error::IoPath {
+        source: e,
+        path: path.to_string(),
+    })?;
     let reader = std::io::BufReader::new(file);
     parse_meminfo_reader(reader)
 }
@@ -64,12 +66,16 @@ pub fn parse_meminfo_str(s: &str) -> Result<MemInfo> {
             let field_name = key.trim().to_string();
             if let Some(slot) = field_slot(&mut mi, &field_name) {
                 if let Some(val_str) = rest.split_whitespace().next() {
-                    let val = val_str
-                        .parse::<u64>()
-                        .map_err(|e| Error::ParseField { field: field_name.clone(), message: Some(e.to_string()) })?;
+                    let val = val_str.parse::<u64>().map_err(|e| Error::ParseField {
+                        field: field_name.clone(),
+                        message: Some(e.to_string()),
+                    })?;
                     *slot = val;
                 } else {
-                    return Err(Error::ParseField { field: field_name, message: None });
+                    return Err(Error::ParseField {
+                        field: field_name,
+                        message: None,
+                    });
                 }
             }
         }
@@ -133,12 +139,16 @@ pub fn parse_meminfo_reader<R: std::io::BufRead>(reader: R) -> Result<MemInfo> {
             let field_name = key.trim().to_string();
             if let Some(slot) = field_slot(&mut mi, &field_name) {
                 if let Some(val_str) = rest.split_whitespace().next() {
-                    let val = val_str
-                        .parse::<u64>()
-                        .map_err(|e| Error::ParseField { field: field_name.clone(), message: Some(e.to_string()) })?;
+                    let val = val_str.parse::<u64>().map_err(|e| Error::ParseField {
+                        field: field_name.clone(),
+                        message: Some(e.to_string()),
+                    })?;
                     *slot = val;
                 } else {
-                    return Err(Error::ParseField { field: field_name, message: None });
+                    return Err(Error::ParseField {
+                        field: field_name,
+                        message: None,
+                    });
                 }
             }
         }
