@@ -2,6 +2,19 @@ pub struct Row {
     pub pid: i32,
     pub lwp: Option<i32>,
     pub nlwp: Option<i32>,
+    pub pri: Option<i32>,
+    pub ni: Option<i32>,
+    pub cls: Option<String>,
+    pub flags: Option<i32>,
+    pub state_char: Option<char>,
+    pub uid: Option<u32>,
+    pub ppid: Option<i32>,
+    pub c_pcpu: Option<i32>,
+    pub addr: Option<String>,
+    pub sz_pages: Option<u64>,
+    pub vsz_kib: Option<u64>,
+    pub rss_kib: Option<u64>,
+    pub wchan: Option<String>,
     pub tty: String,
     pub stat: Option<String>,
     pub time: String,
@@ -64,5 +77,89 @@ pub fn print_threads_spid(rows: &[Row]) {
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let spid = r.lwp.unwrap_or(r.pid);
         println!("{:>7} {:>7} {:<8} {:<4} {:>6} {}", r.pid, spid, r.tty, stat, r.time, cmd);
+    }
+}
+
+pub fn print_long(rows: &[Row]) {
+    println!("F S   UID     PID    PPID  C PRI  NI ADDR SZ WCHAN  TTY          TIME CMD");
+    for r in rows {
+        const PF_FORKNOEXEC: i32 = 0x00000040;
+        const PF_SUPERPRIV: i32 = 0x00000100;
+        let s = r.state_char.unwrap_or(' ');
+        let uid = r.uid.unwrap_or(0);
+        let ppid = r.ppid.unwrap_or(0);
+        let pri = r.pri.unwrap_or(0) + 60;
+        let ni = r.ni.unwrap_or(0);
+        let c = r.c_pcpu.unwrap_or(0);
+        let addr = r.addr.as_deref().unwrap_or("-");
+        let sz = r.sz_pages.unwrap_or(0);
+        let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
+        if w.len() > 6 { w = w[..6].to_string(); }
+        let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
+        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:>2} {:>3} {:>3} {:>1} {:>5} {:<6} {:<8} {:>8} {}",
+                 fsum, s, uid, r.pid, ppid, c, pri, ni, addr, sz, w, r.tty, r.time, r.cmd);
+    }
+}
+
+pub fn print_long_c(rows: &[Row]) {
+    println!("F S   UID     PID    PPID CLS PRI ADDR SZ WCHAN  TTY          TIME CMD");
+    for r in rows {
+        const PF_FORKNOEXEC: i32 = 0x00000040;
+        const PF_SUPERPRIV: i32 = 0x00000100;
+        let s = r.state_char.unwrap_or(' ');
+        let uid = r.uid.unwrap_or(0);
+        let ppid = r.ppid.unwrap_or(0);
+        let pri_raw = r.pri.unwrap_or(0);
+        let cls = r.cls.as_deref().unwrap_or("-");
+        let addr = r.addr.as_deref().unwrap_or("-");
+        let sz = r.sz_pages.unwrap_or(0);
+        let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
+        if w.len() > 6 { w = w[..6].to_string(); }
+        let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
+        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>1} {:>5} {:<6} {:<8} {:>8} {}",
+                 fsum, s, uid, r.pid, ppid, cls, pri_raw, addr, sz, w, r.tty, r.time, r.cmd);
+    }
+}
+
+pub fn print_bsd_long(rows: &[Row]) {
+    println!("F   UID     PID    PPID PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    for r in rows {
+        const PF_FORKNOEXEC: i32 = 0x00000040;
+        const PF_SUPERPRIV: i32 = 0x00000100;
+        let uid = r.uid.unwrap_or(0);
+        let ppid = r.ppid.unwrap_or(0);
+        let pri_raw = r.pri.unwrap_or(0);
+        let pri_disp = if pri_raw > 0 { pri_raw - 1 } else { 0 };
+        let vsz = r.vsz_kib.unwrap_or(0);
+        let rss = r.rss_kib.unwrap_or(0);
+        let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
+        if w.len() > 6 { w = w[..6].to_string(); }
+        let stat = r.stat.as_deref().unwrap_or("");
+        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
+        let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
+        println!("{:>1} {:>5} {:>7} {:>7} {:<3} {:>6} {:>6} {:<6} {:<4} {:<8} {:>6} {}",
+                 fsum, uid, r.pid, ppid, pri_disp, vsz, rss, w, stat, r.tty, r.time, cmd);
+    }
+}
+
+pub fn print_bsd_long_c(rows: &[Row]) {
+    println!("F   UID     PID    PPID CLS PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    for r in rows {
+        const PF_FORKNOEXEC: i32 = 0x00000040;
+        const PF_SUPERPRIV: i32 = 0x00000100;
+        let uid = r.uid.unwrap_or(0);
+        let ppid = r.ppid.unwrap_or(0);
+        let cls = r.cls.as_deref().unwrap_or("-");
+        let pri_raw = r.pri.unwrap_or(0);
+        let pri_disp = if pri_raw > 0 { pri_raw - 1 } else { 0 };
+        let vsz = r.vsz_kib.unwrap_or(0);
+        let rss = r.rss_kib.unwrap_or(0);
+        let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
+        if w.len() > 6 { w = w[..6].to_string(); }
+        let stat = r.stat.as_deref().unwrap_or("");
+        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
+        let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
+        println!("{:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>6} {:>5} {:<6} {:<4} {:<8} {:>6} {}",
+                 fsum, uid, r.pid, ppid, cls, pri_disp, vsz, rss, w, stat, r.tty, r.time, cmd);
     }
 }

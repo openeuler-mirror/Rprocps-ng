@@ -207,7 +207,9 @@ pub fn run(cli: &cli::Cli) {
                 keep_union = true;
             }
         }
-        let keep_base = if quick_mode { true } else if any_selection { keep_union } else { on_same_tty };
+        let keep_base = if quick_mode { true } else if any_selection { keep_union } else {
+            if cli.bsd_long_personality { has_tty } else { on_same_tty }
+        };
         let is_running = match st.stat.as_deref() { Some(s) => s.starts_with('R'), None => false };
         let after_r = if cli.r_positional && !quick_mode {
             let base_for_r = if !cli.a_positional && !cli.all_a && !cli.all_e { on_same_tty } else { keep_base };
@@ -226,7 +228,16 @@ pub fn run(cli: &cli::Cli) {
                 available_ttys.sort_unstable();
             }
         }
-        let time = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+        let time = if cli.bsd_long_personality {
+            let ut = st.utime_ticks.unwrap_or(0);
+            let stt = st.stime_ticks.unwrap_or(0);
+            let hz = libproc::compat::hz();
+            let secs = ((ut.saturating_add(stt) as f64) / hz).floor() as u64;
+            let mins = secs / 60;
+            format!("{}:{:02}", mins, secs % 60)
+        } else if cli.opt_long_l {
+            st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
+        } else if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
             let ut = st.utime_ticks.unwrap_or(0);
             let stt = st.stime_ticks.unwrap_or(0);
             let hz = libproc::compat::hz();
@@ -236,6 +247,38 @@ pub fn run(cli: &cli::Cli) {
         } else {
             st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
         };
+        let mut c_pcpu: Option<i32> = None;
+        if cli.opt_long_l {
+            if let (Some(ut), Some(stt), Some(starts)) = (st.utime_ticks, st.stime_ticks, st.starttime_ticks) {
+                if let Some(uptime) = libproc::compat::uptime_secs() {
+                    let hz = libproc::compat::hz();
+                    let elapsed = uptime - (starts as f64 / hz);
+                    if elapsed >= 2.0 {
+                        let cpu_secs = (ut.saturating_add(stt) as f64) / hz;
+                        let pct = ((cpu_secs / elapsed) * 100.0).round() as i32;
+                        let pct = pct.clamp(0, 99);
+                        c_pcpu = Some(pct);
+                    } else {
+                        c_pcpu = Some(0);
+                    }
+                } else {
+                    c_pcpu = Some(0);
+                }
+            }
+        }
+        let sz_pages = st.vsize_bytes.map(|b| (b as usize / libproc::compat::pagesize()) as u64);
+        let vsz_kib = st.vsize_bytes.map(|b| (b / 1024) as u64);
+        let rss_kib = match libproc::procfs::pids::read_proc_statm(pid) {
+            Ok(s) => {
+                let mut parts = s.split_whitespace();
+                let _size_pages = parts.next().and_then(|x| x.parse::<u64>().ok());
+                let resident_pages = parts.next().and_then(|x| x.parse::<u64>().ok());
+                resident_pages.map(|rp| ((rp as usize * libproc::compat::pagesize()) / 1024) as u64)
+            }
+            Err(_) => None,
+        };
+        let wchan = st.wchan.clone();
+        let state_char = st.state_char;
         let cmd = match st.comm.clone() {
             Some(s) => s,
             None => {
@@ -248,7 +291,7 @@ pub fn run(cli: &cli::Cli) {
         let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
         let stat_missing = st.stat.is_none();
         if unknown_cmd && stat_missing { continue; }
-        let cmd_full = if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
+        let cmd_full = if cli.bsd_long_personality || cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads {
             match st.cmdline.as_ref() {
                 Some(v) if !v.is_empty() => {
                     let mut c = v.join(" ");
@@ -273,7 +316,8 @@ pub fn run(cli: &cli::Cli) {
                 },
             }
         } else { None };
-        rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, tty, stat: st.stat.clone(), time, cmd, cmd_full, is_thread: false });
+        let cls = if cli.opt_long_l && cli.opt_c_sched { libproc::compat::sched_class_code(pid) } else { None };
+        rows.push(Row { pid, lwp: st.lwp, nlwp: st.nlwp, pri: st.pri, ni: st.ni, cls, flags: st.flags, state_char, uid: st.euid, ppid: st.ppid, c_pcpu, addr: Some("-".to_string()), sz_pages, vsz_kib, rss_kib, wchan, tty, stat: st.stat.clone(), time, cmd, cmd_full, is_thread: false });
         if cli.threads_m && threads_info.is_none() {
             if let Ok(tids) = libproc::procfs::pids::list_task_tids(pid) {
                 for tid in tids {
@@ -315,7 +359,7 @@ pub fn run(cli: &cli::Cli) {
                                 },
                             }
                         } else { None };
-                        rows.push(Row { pid, lwp: tst.lwp, nlwp: tst.nlwp, tty: tty2, stat: tst.stat.clone(), time: time2, cmd: cmd2, cmd_full: cmd_full2, is_thread: true });
+                        rows.push(Row { pid, lwp: tst.lwp, nlwp: tst.nlwp, pri: tst.pri, ni: tst.ni, cls: None, flags: tst.flags, state_char: tst.state_char, uid: tst.euid, ppid: tst.ppid, c_pcpu: None, addr: Some("-".to_string()), sz_pages: None, vsz_kib: None, rss_kib: None, wchan: None, tty: tty2, stat: tst.stat.clone(), time: time2, cmd: cmd2, cmd_full: cmd_full2, is_thread: true });
                     }
                 }
             }
@@ -331,7 +375,13 @@ pub fn run(cli: &cli::Cli) {
             }
         }
     }
-    if cli.l_threads {
+    if cli.opt_long_l {
+        if cli.bsd_long_personality {
+            if cli.opt_c_sched { format::print_bsd_long_c(&rows); } else { format::print_bsd_long(&rows); }
+        } else {
+            if cli.opt_c_sched { format::print_long_c(&rows); } else { format::print_long(&rows); }
+        }
+    } else if cli.l_threads {
         if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list { format::print_threads_l(&rows); }
         else { format::print_threads_default(&rows); }
     } else if cli.threads_t_cap {

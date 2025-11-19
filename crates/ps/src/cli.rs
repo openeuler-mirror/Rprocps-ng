@@ -79,6 +79,12 @@ pub struct Cli {
     pub threads_t_cap: bool,
     #[clap(skip)]
     pub user_blank_list: bool,
+    #[arg(short = 'l')]
+    pub opt_long_l: bool,
+    #[arg(short = 'c')]
+    pub opt_c_sched: bool,
+    #[clap(skip)]
+    pub bsd_long_personality: bool,
 }
 
 pub fn parse() -> Cli {
@@ -274,13 +280,15 @@ pub fn parse() -> Cli {
             continue;
         }
         if s == "H" { c.h_threads = true; i += 1; continue; }
+        if s == "l" { c.bsd_long_personality = true; i += 1; continue; }
         if s == "m" { c.threads_m = true; i += 1; continue; }
         if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H' || ch == 'm');
+            let known = s.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U' || ch == 'H' || ch == 'm' || ch == 'l');
             if !known { c.unsupported_bsd = true; }
         }
         i += 1;
     }
+    if c.bsd_long_personality { c.opt_long_l = true; }
     c
 }
 

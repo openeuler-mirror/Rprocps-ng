@@ -111,6 +111,12 @@ pub struct PidsStack {
     pub pid: i32,
     pub lwp: Option<i32>,
     pub nlwp: Option<i32>,
+    pub pri: Option<i32>,
+    pub ni: Option<i32>,
+    pub flags: Option<i32>,
+    pub vsize_bytes: Option<u64>,
+    pub wchan: Option<String>,
+    pub state_char: Option<char>,
     pub ppid: Option<i32>,
     pub tty_nr: Option<i32>,
     pub utime_ticks: Option<u64>,
@@ -177,6 +183,11 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
                 if let Ok(si_task) = read_task_stat(pid, tid) { si_task_opt = Some(si_task); }
                 if let Ok(si_proc) = read_proc_stat(pid) {
                     st.nlwp = Some(si_proc.num_threads);
+                    st.pri = Some(si_proc.priority);
+                    st.ni = Some(si_proc.nice);
+                    st.flags = Some(si_proc.flags);
+                    st.vsize_bytes = Some(si_proc.vsize_bytes);
+                    st.state_char = Some(si_proc.state);
                     if info.items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si_proc.ppid); }
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si_proc.tty_nr); }
                     if let Some(si_task) = si_task_opt.as_ref() {
@@ -199,6 +210,7 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
                     let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
                     st.stat = Some(stat_string(&si_proc, pid, has_tty, st.session));
                 }
+                if let Ok(w) = read_proc_wchan(pid) { st.wchan = w; }
             }
             if info.items.iter().any(|i| matches!(i, PidItem::Comm)) {
                 if let Ok(c) = read_task_comm(pid, tid) { st.comm = Some(c); }
@@ -252,6 +264,8 @@ pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsSta
         if let Ok(si_task) = read_task_stat(pid, tid) { si_task_opt = Some(si_task); }
         if let Ok(si_proc) = read_proc_stat(pid) {
             st.nlwp = Some(si_proc.num_threads);
+            st.pri = Some(si_proc.priority);
+            st.ni = Some(si_proc.nice);
             if items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si_proc.ppid); }
             if items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si_proc.tty_nr); }
             if let Some(si_task) = si_task_opt.as_ref() {
@@ -331,6 +345,16 @@ pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
     Ok(comm)
 }
 
+pub fn read_proc_wchan(pid: i32) -> Result<Option<String>> {
+    match std::fs::read_to_string(format!("/proc/{}/wchan", pid)) {
+        Ok(s) => {
+            let t = s.trim();
+            if t.is_empty() || t == "0" || t == "-" { Ok(Some("-".to_string())) } else { Ok(Some(t.to_string())) }
+        }
+        Err(_) => Ok(Some("-".to_string())),
+    }
+}
+
 pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
     match fetch {
         FetchType::Next => {
@@ -341,6 +365,11 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
             let need_stat = info.items.iter().any(|i| matches!(i, PidItem::TtyNr | PidItem::UtimeTicks | PidItem::StimeTicks | PidItem::StarttimeTicks | PidItem::Session | PidItem::Ppid));
             if need_stat {
                 if let Ok(si) = read_proc_stat(pid) {
+                    st.pri = Some(si.priority);
+                    st.ni = Some(si.nice);
+                    st.flags = Some(si.flags);
+                    st.vsize_bytes = Some(si.vsize_bytes);
+                    st.state_char = Some(si.state);
                     if info.items.iter().any(|i| matches!(i, PidItem::Ppid)) { st.ppid = Some(si.ppid); }
                     if info.items.iter().any(|i| matches!(i, PidItem::TtyNr)) { st.tty_nr = Some(si.tty_nr); }
                     if info.items.iter().any(|i| matches!(i, PidItem::UtimeTicks)) { st.utime_ticks = Some(si.utime_ticks); }
@@ -361,6 +390,7 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
                     st.stat = Some(stat_string(&si, pid, has_tty, st.session));
                 }
+                if let Ok(w) = read_proc_wchan(pid) { st.wchan = w; }
             }
             if info.items.iter().any(|i| matches!(i, PidItem::Comm)) {
                 if let Ok(c) = read_proc_comm(pid) { st.comm = Some(c); }
@@ -417,6 +447,7 @@ pub struct StatInfo {
     pub pgrp: i32,
     pub tpgid: i32,
     pub tty_nr: i32,
+    pub flags: i32,
     pub utime_ticks: u64,
     pub stime_ticks: u64,
     pub starttime_ticks: u64,
@@ -424,6 +455,7 @@ pub struct StatInfo {
     pub priority: i32,
     pub nice: i32,
     pub num_threads: i32,
+    pub vsize_bytes: u64,
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
@@ -442,13 +474,15 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let session = toks[3].parse::<i32>().map_err(|_| Error::Parse)?;
     let tty_nr = toks[4].parse::<i32>().map_err(|_| Error::Parse)?;
     let tpgid = toks[5].parse::<i32>().map_err(|_| Error::Parse)?;
+    let flags = toks[6].parse::<i32>().map_err(|_| Error::Parse)?;
     let utime_ticks = toks[11].parse::<u64>().map_err(|_| Error::Parse)?;
     let stime_ticks = toks[12].parse::<u64>().map_err(|_| Error::Parse)?;
     let starttime_ticks = toks[19].parse::<u64>().map_err(|_| Error::Parse)?;
     let priority = toks[15].parse::<i32>().map_err(|_| Error::Parse)?;
     let nice = toks[16].parse::<i32>().map_err(|_| Error::Parse)?;
     let num_threads = toks[17].parse::<i32>().map_err(|_| Error::Parse)?;
-    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads })
+    let vsize_bytes = toks.get(20).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, flags, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads, vsize_bytes })
 }
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
