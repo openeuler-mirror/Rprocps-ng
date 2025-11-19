@@ -8,7 +8,8 @@ pub struct Process {
 }
 
 pub fn list_pids() -> Result<Vec<i32>> {
-    let rd = std::fs::read_dir("/proc").map_err(|_| Error::Io)?;
+    let rd = std::fs::read_dir("/proc")
+        .map_err(|e| Error::IoPath { source: e, path: "/proc".to_string() })?;
     let mut v: Vec<i32> = Vec::new();
     for ent in rd {
         let ent = ent.map_err(|_| Error::Io)?;
@@ -37,22 +38,30 @@ impl Process {
     }
 
     pub fn read_comm(&self) -> Result<String> {
-        let s = std::fs::read_to_string(self.base().join("comm")).map_err(|_| Error::Io)?;
+        let path = self.base().join("comm");
+        let s = std::fs::read_to_string(&path)
+            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
         Ok(parse_comm_str(&s))
     }
 
     pub fn read_stat(&self) -> Result<String> {
-        let s = std::fs::read_to_string(self.base().join("stat")).map_err(|_| Error::Io)?;
+        let path = self.base().join("stat");
+        let s = std::fs::read_to_string(&path)
+            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
         Ok(s)
     }
 
     pub fn read_status(&self) -> Result<String> {
-        let s = std::fs::read_to_string(self.base().join("status")).map_err(|_| Error::Io)?;
+        let path = self.base().join("status");
+        let s = std::fs::read_to_string(&path)
+            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
         Ok(s)
     }
 
     pub fn read_cmdline(&self) -> Result<Vec<String>> {
-        let b = std::fs::read(self.base().join("cmdline")).map_err(|_| Error::Io)?;
+        let path = self.base().join("cmdline");
+        let b = std::fs::read(&path)
+            .map_err(|e| Error::IoPath { source: e, path: path.to_string_lossy().into() })?;
         Ok(parse_cmdline_bytes(&b))
     }
 }
@@ -344,7 +353,8 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
 pub fn list_task_tids(pid: i32) -> Result<Vec<i32>> {
     let path = format!("/proc/{}/task", pid);
     let mut v: Vec<i32> = Vec::new();
-    let rd = std::fs::read_dir(&path).map_err(|_| Error::Io)?;
+    let rd = std::fs::read_dir(&path)
+        .map_err(|e| Error::IoPath { source: e, path: path.clone() })?;
     for ent in rd {
         let ent = ent.map_err(|_| Error::Io)?;
         let ft = ent.file_type().map_err(|_| Error::Io)?;
@@ -484,20 +494,23 @@ pub fn thread_stack_for(pid: i32, tid: i32, items: &[PidItem]) -> Option<PidsSta
 }
 
 pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
-    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/stat", pid, tid))
-        .map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/task/{}/stat", pid, tid);
+    let s = std::fs::read_to_string(&path)
+        .map_err(|e| Error::IoPath { source: e, path })?;
     parse_stat_str(&s)
 }
 
 pub fn read_task_status(pid: i32, tid: i32) -> Result<String> {
-    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/status", pid, tid))
-        .map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/task/{}/status", pid, tid);
+    let s = std::fs::read_to_string(&path)
+        .map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
-    let s = std::fs::read_to_string(format!("/proc/{}/task/{}/comm", pid, tid))
-        .map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/task/{}/comm", pid, tid);
+    let s = std::fs::read_to_string(&path)
+        .map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
     let is_zombie = match read_task_status(pid, tid) {
         Ok(status) => {
@@ -725,7 +738,8 @@ pub struct StatInfo {
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
-    let s = std::fs::read_to_string(format!("/proc/{}/stat", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/stat", pid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     parse_stat_str(&s)
 }
 
@@ -824,27 +838,32 @@ fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> 
 }
 
 pub fn read_proc_status(pid: i32) -> Result<String> {
-    let s = std::fs::read_to_string(format!("/proc/{}/status", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/status", pid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_proc_statm(pid: i32) -> Result<String> {
-    let s = std::fs::read_to_string(format!("/proc/{}/statm", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/statm", pid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_proc_cmdline(pid: i32) -> Result<Vec<String>> {
-    let b = std::fs::read(format!("/proc/{}/cmdline", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/cmdline", pid);
+    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(parse_cmdline_bytes(&b))
 }
 
 pub fn read_proc_environ(pid: i32) -> Result<Vec<String>> {
-    let b = std::fs::read(format!("/proc/{}/environ", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/environ", pid);
+    let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(parse_cmdline_bytes(&b))
 }
 
 pub fn read_proc_comm(pid: i32) -> Result<String> {
-    let s = std::fs::read_to_string(format!("/proc/{}/comm", pid)).map_err(|_| Error::Io)?;
+    let path = format!("/proc/{}/comm", pid);
+    let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
     let is_zombie = match read_proc_status(pid) {
         Ok(status) => {
