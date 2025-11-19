@@ -185,3 +185,8 @@ run_test "ps k pid,-rss" "./target/debug/ps k pid,-rss"
 
 # L show format specifiers
 run_test "ps L" "./target/debug/ps L"
+
+# n display numeric uid and wchan
+run_test "ps n" "./target/debug/ps n"
+run_test "ps -l n" "./target/debug/ps -l n"
+run_test "ps l n" "./target/debug/ps l n"

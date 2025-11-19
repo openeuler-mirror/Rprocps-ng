@@ -86,7 +86,7 @@ pub fn print_threads_spid(rows: &[Row]) {
 }
 
 pub fn print_long(rows: &[Row]) {
-    println!("F S   UID     PID    PPID  C PRI  NI ADDR SZ WCHAN  TTY          TIME CMD");
+    println!("F S   UID     PID    PPID  C PRI  NI ADDR SZ  WCHAN TTY        TIME CMD");
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
@@ -101,13 +101,14 @@ pub fn print_long(rows: &[Row]) {
         let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
         if w.len() > 6 { w = w[..6].to_string(); }
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
-        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:>2} {:>3} {:>3} {:>1} {:>5} {:<6} {:<8} {:>8} {}",
-                 fsum, s, uid, r.pid, ppid, c, pri, ni, addr, sz, w, r.tty, r.time, r.cmd);
+        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
+        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:>2} {:>3} {:>3} {:>1} {:>5} {:>6} {:<7}{:>8} {}",
+                 fsum, s, uid, r.pid, ppid, c, pri, ni, addr, sz, w, r.tty, r.time, cmd);
     }
 }
 
 pub fn print_long_c(rows: &[Row]) {
-    println!("F S   UID     PID    PPID CLS PRI ADDR SZ WCHAN  TTY          TIME CMD");
+    println!("F S   UID     PID    PPID CLS PRI ADDR SZ  WCHAN TTY        TIME CMD");
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
@@ -121,21 +122,22 @@ pub fn print_long_c(rows: &[Row]) {
         let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
         if w.len() > 6 { w = w[..6].to_string(); }
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
-        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>1} {:>5} {:<6} {:<8} {:>8} {}",
-                 fsum, s, uid, r.pid, ppid, cls, pri_raw, addr, sz, w, r.tty, r.time, r.cmd);
+        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
+        println!("{:>1} {:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>1} {:>5} {:>6} {:<7}{:>8} {}",
+                 fsum, s, uid, r.pid, ppid, cls, pri_raw, addr, sz, w, r.tty, r.time, cmd);
     }
 }
 
 pub fn print_bsd_long(rows: &[Row]) {
-    println!("F   UID     PID    PPID PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    println!("F   UID     PID    PPID PRI  NI    VSZ   RSS  WCHAN STAT TTY        TIME COMMAND");
     let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
         let uid = r.uid.unwrap_or(0);
         let ppid = r.ppid.unwrap_or(0);
-        let pri_raw = r.pri.unwrap_or(0);
-        let pri_disp = if pri_raw > 0 { pri_raw - 1 } else { 0 };
+        let pri_disp = r.pri.unwrap_or(0);
+        let ni = r.ni.unwrap_or(0);
         let vsz = r.vsz_kib.unwrap_or(0);
         let rss = r.rss_kib.unwrap_or(0);
         let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
@@ -144,8 +146,8 @@ pub fn print_bsd_long(rows: &[Row]) {
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
         let prefix = format!(
-            "{:>1} {:>5} {:>7} {:>7} {:<3} {:>6} {:>6} {:<6} {:<4} {:<8} {:>6} ",
-            fsum, uid, r.pid, ppid, pri_disp, vsz, rss, w, stat, r.tty, r.time
+            "{:>1} {:>5} {:>7} {:>7} {:>3} {:>3} {:>6} {:>6} {:<6} {:<4}{:<8} {:>6} ",
+            fsum, uid, r.pid, ppid, pri_disp, ni, vsz, rss, w, stat, r.tty, r.time
         );
         let remain = cols.saturating_sub(prefix.len());
         let mut body = cmd.to_string();
@@ -155,7 +157,7 @@ pub fn print_bsd_long(rows: &[Row]) {
 }
 
 pub fn print_bsd_long_c(rows: &[Row]) {
-    println!("F   UID     PID    PPID CLS PRI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
+    println!("F   UID     PID    PPID CLS PRI  NI    VSZ   RSS  WCHAN STAT TTY        TIME COMMAND");
     let cols: usize = libproc::compat::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
@@ -163,8 +165,8 @@ pub fn print_bsd_long_c(rows: &[Row]) {
         let uid = r.uid.unwrap_or(0);
         let ppid = r.ppid.unwrap_or(0);
         let cls = r.cls.as_deref().unwrap_or("-");
-        let pri_raw = r.pri.unwrap_or(0);
-        let pri_disp = if pri_raw > 0 { pri_raw - 1 } else { 0 };
+        let pri_disp = r.pri.unwrap_or(0);
+        let ni = r.ni.unwrap_or(0);
         let vsz = r.vsz_kib.unwrap_or(0);
         let rss = r.rss_kib.unwrap_or(0);
         let mut w = r.wchan.as_deref().unwrap_or("-").to_string();
@@ -173,8 +175,8 @@ pub fn print_bsd_long_c(rows: &[Row]) {
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let fsum = match r.flags { Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }), None => 0 };
         let prefix = format!(
-            "{:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>6} {:>5} {:<6} {:<4} {:<8} {:>6} ",
-            fsum, uid, r.pid, ppid, cls, pri_disp, vsz, rss, w, stat, r.tty, r.time
+            "{:>1} {:>5} {:>7} {:>7} {:<3} {:>3} {:>3} {:>6} {:>6} {:<6} {:<4}{:<8} {:>6} ",
+            fsum, uid, r.pid, ppid, cls, pri_disp, ni, vsz, rss, w, stat, r.tty, r.time
         );
         let remain = cols.saturating_sub(prefix.len());
         let mut body = cmd.to_string();

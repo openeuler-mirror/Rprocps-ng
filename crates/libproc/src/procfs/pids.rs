@@ -116,6 +116,7 @@ pub struct PidsStack {
     pub flags: Option<i32>,
     pub vsize_bytes: Option<u64>,
     pub wchan: Option<String>,
+    pub wchan_addr: Option<String>,
     pub state_char: Option<char>,
     pub ppid: Option<i32>,
     pub tty_nr: Option<i32>,
@@ -389,6 +390,7 @@ pub fn pids_get(info: &mut PidsInfo, fetch: FetchType) -> Option<PidsStack> {
                     }
                     let has_tty = match (st.tty_nr, &st.tty_name) { (Some(n), _) if n != 0 => true, (_, Some(_)) => true, _ => false };
                     st.stat = Some(stat_string(&si, pid, has_tty, st.session));
+                    st.wchan_addr = si.wchan_addr.clone();
                 }
                 if let Ok(w) = read_proc_wchan(pid) { st.wchan = w; }
             }
@@ -456,6 +458,7 @@ pub struct StatInfo {
     pub nice: i32,
     pub num_threads: i32,
     pub vsize_bytes: u64,
+    pub wchan_addr: Option<String>,
 }
 
 pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
@@ -482,7 +485,8 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let nice = toks[16].parse::<i32>().map_err(|_| Error::Parse)?;
     let num_threads = toks[17].parse::<i32>().map_err(|_| Error::Parse)?;
     let vsize_bytes = toks.get(20).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
-    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, flags, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads, vsize_bytes })
+    let wchan_addr = toks.get(32).map(|x| x.to_string());
+    Ok(StatInfo { state, ppid, pgrp, tpgid, tty_nr, flags, utime_ticks, stime_ticks, starttime_ticks, session, priority, nice, num_threads, vsize_bytes, wchan_addr })
 }
 
 fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> String {
