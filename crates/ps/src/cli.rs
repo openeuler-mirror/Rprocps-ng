@@ -75,6 +75,8 @@ pub struct Cli {
     pub l_threads: bool,
     #[arg(short = 'm')]
     pub threads_m: bool,
+    #[arg(short = 'T')]
+    pub threads_t_cap: bool,
     #[clap(skip)]
     pub user_blank_list: bool,
 }

@@ -48,3 +48,21 @@ pub fn print_threads_default(rows: &[Row]) {
         println!("{:>7} {:>7} {:<7} {:>9} {}", r.pid, lwp, r.tty, r.time, r.cmd);
     }
 }
+
+pub fn print_threads_spid_default(rows: &[Row]) {
+    println!("{:>7} {:>7} {:<7} {:>9} {}", "PID", "SPID", "TTY", "TIME", "CMD");
+    for r in rows {
+        let spid = r.lwp.unwrap_or(r.pid);
+        println!("{:>7} {:>7} {:<7} {:>9} {}", r.pid, spid, r.tty, r.time, r.cmd);
+    }
+}
+
+pub fn print_threads_spid(rows: &[Row]) {
+    println!("{:>7} {:>7} {:<8} {:<4} {:>6} {}", "PID", "SPID", "TTY", "STAT", "TIME", "COMMAND");
+    for r in rows {
+        let stat = r.stat.as_deref().unwrap_or("");
+        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
+        let spid = r.lwp.unwrap_or(r.pid);
+        println!("{:>7} {:>7} {:<8} {:<4} {:>6} {}", r.pid, spid, r.tty, stat, r.time, cmd);
+    }
+}
