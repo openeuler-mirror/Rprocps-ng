@@ -15,11 +15,16 @@ fn main() {
             eprintln!("q/-q/--quick-pid can only be used once.");
             return;
         }
-        let combined = cli.deselect || cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !cli.by_rgid.is_empty() || !cli.by_group.is_empty() || !cli.by_pid.is_empty() || !cli.by_ppid.is_empty();
+        let combined = cli.deselect || cli.all_a || cli.all_e || cli.opt_a || cli.opt_d || cli.a_positional || cli.x_positional || cli.t_positional || !cli.by_comm.is_empty() || !cli.by_rgid.is_empty() || !cli.by_group.is_empty() || !cli.by_pid.is_empty() || !cli.by_ppid.is_empty() || !cli.by_sid.is_empty() || !cli.by_tty.is_empty();
         if combined || cli.q_blank_list {
             eprintln!("q/-q/--quick-pid cannot be combined with other selection options.");
             return;
         }
+    }
+    if cli.tty_blank_list && !cli.t_bsd_personality {
+        eprintln!("error: process ID list syntax error ");
+        cli::print_upstream_help_stderr();
+        return;
     }
     if cli.opt_a && cli.x_positional {
         eprintln!("error: process selection options conflict ");
