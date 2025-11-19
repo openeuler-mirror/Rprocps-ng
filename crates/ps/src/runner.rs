@@ -1,13 +1,13 @@
 use crate::cli;
 use crate::format::{self, Row};
-use libproc::procfs::pids::{self, FetchType, PidItem};
+use libproc::{FetchType, PidItem};
 
 pub fn run(cli: &cli::Cli) {
     let self_pid = std::process::id() as i32;
-    let self_stat = pids::read_proc_stat(self_pid).unwrap_or_default();
+    let self_stat = libproc::read_proc_stat(self_pid).unwrap_or_default();
     let self_tty_nr = self_stat.tty_nr;
-    let self_tty_name: Option<String> = pids::read_proc_tty_name(self_pid).unwrap_or_default();
-    let self_euid: u32 = match pids::read_proc_status(self_pid) {
+    let self_tty_name: Option<String> = libproc::read_proc_tty_name(self_pid).unwrap_or_default();
+    let self_euid: u32 = match libproc::read_proc_status(self_pid) {
         Ok(s) => {
             let mut uid: u32 = 0;
             for line in s.lines() {
@@ -42,15 +42,15 @@ pub fn run(cli: &cli::Cli) {
         PidItem::Egid,
     ];
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
-        pids::pids_new_from_list(&items, &cli.quick_pid)
+        libproc::pids_new_from_list(&items, &cli.quick_pid)
     } else if cli.h_threads || cli.l_threads || cli.threads_t_cap {
         // Placeholder container; we'll use threads_info below
-        pids::pids_new(&items)
+        libproc::pids_new(&items)
     } else {
-        pids::pids_new(&items)
+        libproc::pids_new(&items)
     };
     let mut threads_info = if cli.h_threads || cli.l_threads || cli.threads_t_cap {
-        Some(pids::threads_new(&items))
+        Some(libproc::threads_new(&items))
     } else {
         None
     };
@@ -97,7 +97,7 @@ pub fn run(cli: &cli::Cli) {
         for f in &cli.by_rgid {
             if let Ok(n) = f.parse::<u32>() {
                 rgid_filters.push(n);
-            } else if let Some(n) = libproc::compat::gid_by_name(f) {
+            } else if let Some(n) = libproc::gid_by_name(f) {
                 rgid_filters.push(n);
             } else {
                 eprintln!("ps: No group named '{}'", f);
@@ -112,7 +112,7 @@ pub fn run(cli: &cli::Cli) {
         for f in &cli.by_group {
             if let Ok(n) = f.parse::<u32>() {
                 egid_filters.push(n);
-            } else if let Some(n) = libproc::compat::gid_by_name(f) {
+            } else if let Some(n) = libproc::gid_by_name(f) {
                 egid_filters.push(n);
             } else {
                 eprintln!("ps: Invalid process group: {}", f);
@@ -128,7 +128,7 @@ pub fn run(cli: &cli::Cli) {
         for f in &cli.by_euid {
             if let Ok(n) = f.parse::<u32>() {
                 euid_filters.push(n);
-            } else if let Some(n) = libproc::compat::uid_by_name(f) {
+            } else if let Some(n) = libproc::uid_by_name(f) {
                 euid_filters.push(n);
             } else {
                 eprintln!("ps: No user named '{}'", f);
@@ -143,7 +143,7 @@ pub fn run(cli: &cli::Cli) {
         for f in &cli.by_ruid {
             if let Ok(n) = f.parse::<u32>() {
                 ruid_filters.push(n);
-            } else if let Some(n) = libproc::compat::uid_by_name(f) {
+            } else if let Some(n) = libproc::uid_by_name(f) {
                 ruid_filters.push(n);
             } else {
                 eprintln!("ps: No user named '{}'", f);
@@ -156,9 +156,9 @@ pub fn run(cli: &cli::Cli) {
     // Iterate processes or threads depending on H
     loop {
         let maybe = if let Some(ref mut ti) = threads_info {
-            pids::threads_get(ti, FetchType::Next)
+            libproc::threads_get(ti, FetchType::Next)
         } else {
-            pids::pids_get(&mut info, FetchType::Next)
+            libproc::pids_get(&mut info, FetchType::Next)
         };
         let st = match maybe {
             Some(s) => s,
@@ -394,7 +394,7 @@ pub fn run(cli: &cli::Cli) {
             } else {
                 0
             };
-            let hz = libproc::compat::hz();
+            let hz = libproc::hz();
             let secs = (((ut
                 .saturating_add(stt)
                 .saturating_add(cut)
@@ -409,10 +409,7 @@ pub fn run(cli: &cli::Cli) {
                 let stt = st.stime_ticks.unwrap_or(0);
                 let cut = st.cutime_ticks.unwrap_or(0);
                 let cst = st.cstime_ticks.unwrap_or(0);
-                libproc::compat::format_cputime_ticks(
-                    ut.saturating_add(cut),
-                    stt.saturating_add(cst),
-                )
+                libproc::format_cputime_ticks(ut.saturating_add(cut), stt.saturating_add(cst))
             } else {
                 st.time_fmt
                     .clone()
@@ -446,7 +443,7 @@ pub fn run(cli: &cli::Cli) {
             } else {
                 0
             };
-            let hz = libproc::compat::hz();
+            let hz = libproc::hz();
             let secs = (((ut
                 .saturating_add(stt)
                 .saturating_add(cut)
@@ -465,8 +462,8 @@ pub fn run(cli: &cli::Cli) {
             if let (Some(ut), Some(stt), Some(starts)) =
                 (st.utime_ticks, st.stime_ticks, st.starttime_ticks)
             {
-                if let Some(uptime) = libproc::compat::uptime_secs() {
-                    let hz = libproc::compat::hz();
+                if let Some(uptime) = libproc::uptime_secs() {
+                    let hz = libproc::hz();
                     let elapsed = uptime - (starts as f64 / hz);
                     if elapsed >= 2.0 {
                         let cpu_secs = (ut.saturating_add(stt) as f64) / hz;
@@ -483,14 +480,14 @@ pub fn run(cli: &cli::Cli) {
         }
         let sz_pages = st
             .vsize_bytes
-            .map(|b| (b as usize / libproc::compat::pagesize()) as u64);
+            .map(|b| (b as usize / libproc::pagesize()) as u64);
         let vsz_kib = st.vsize_bytes.map(|b| b / 1024);
-        let rss_kib = match libproc::procfs::pids::read_proc_statm(pid) {
+        let rss_kib = match libproc::read_proc_statm(pid) {
             Ok(s) => {
                 let mut parts = s.split_whitespace();
                 let _size_pages = parts.next().and_then(|x| x.parse::<u64>().ok());
                 let resident_pages = parts.next().and_then(|x| x.parse::<u64>().ok());
-                resident_pages.map(|rp| ((rp as usize * libproc::compat::pagesize()) / 1024) as u64)
+                resident_pages.map(|rp| ((rp as usize * libproc::pagesize()) / 1024) as u64)
             }
             Err(_) => None,
         };
@@ -564,7 +561,7 @@ pub fn run(cli: &cli::Cli) {
             None
         };
         if cli.env_after_command {
-            let envs = libproc::procfs::pids::read_proc_environ(pid).unwrap_or_default();
+            let envs = libproc::read_proc_environ(pid).unwrap_or_default();
             if !envs.is_empty() {
                 let base = cmd_full.clone().unwrap_or_else(|| cmd.clone());
                 let env_str = envs.join(" ");
@@ -574,7 +571,7 @@ pub fn run(cli: &cli::Cli) {
             }
         }
         let cls = if cli.opt_long_l && cli.opt_c_sched {
-            libproc::compat::sched_class_code(pid)
+            libproc::sched_class_code(pid)
         } else {
             None
         };
@@ -603,9 +600,9 @@ pub fn run(cli: &cli::Cli) {
             is_thread: false,
         });
         if cli.threads_m && threads_info.is_none() {
-            if let Ok(tids) = libproc::procfs::pids::list_task_tids(pid) {
+            if let Ok(tids) = libproc::list_task_tids(pid) {
                 for tid in tids {
-                    if let Some(tst) = libproc::procfs::pids::thread_stack_for(pid, tid, &items) {
+                    if let Some(tst) = libproc::thread_stack_for(pid, tid, &items) {
                         let tty2 = "-".to_string();
                         let time2 = if cli.a_positional
                             || cli.r_positional
@@ -624,7 +621,7 @@ pub fn run(cli: &cli::Cli) {
                         {
                             let ut = tst.utime_ticks.unwrap_or(0);
                             let stt = tst.stime_ticks.unwrap_or(0);
-                            let hz = libproc::compat::hz();
+                            let hz = libproc::hz();
                             let secs = ((ut.saturating_add(stt) as f64) / hz).floor() as u64;
                             let mins = secs / 60;
                             format!("{}:{:02}", mins, secs % 60)
@@ -684,8 +681,7 @@ pub fn run(cli: &cli::Cli) {
                             None
                         };
                         if cli.env_after_command {
-                            let envs =
-                                libproc::procfs::pids::read_proc_environ(pid).unwrap_or_default();
+                            let envs = libproc::read_proc_environ(pid).unwrap_or_default();
                             if !envs.is_empty() {
                                 let base = cmd_full2.clone().unwrap_or_else(|| cmd2.clone());
                                 let env_str = envs.join(" ");

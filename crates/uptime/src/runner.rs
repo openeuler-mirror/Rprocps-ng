@@ -46,22 +46,22 @@ fn decide_mode_info() -> (Mode, Option<usize>, bool) {
 }
 
 pub fn run(cli: &cli::Cli) {
-    let use_container = cli.container || libproc::compat::container_env_enabled();
-    let sys_uptime_secs = match libproc::sysinfo::uptime::read_uptime() {
+    let use_container = cli.container || libproc::container_env_enabled();
+    let sys_uptime_secs = match libproc::read_uptime() {
         Ok(u) => u.uptime_secs,
         Err(_) => 0.0,
     };
     let (mode, _pos, container_before_mode) = decide_mode_info();
     if mode == Mode::Since {
         if container_before_mode {
-            let cu = libproc::sysinfo::uptime::read_container_uptime().unwrap_or(0.0);
+            let cu = libproc::read_container_uptime().unwrap_or(0.0);
             let epoch = crate::format::now_epoch();
             let since_epoch = (epoch as f64 - cu).max(0.0) as u64;
             let s = crate::format::format_since(since_epoch);
             println!("{}", s);
             return;
         } else {
-            let btime = libproc::procfs::stat::read_btime().unwrap_or_default();
+            let btime = libproc::read_btime().unwrap_or_default();
             let s = crate::format::format_since(btime);
             println!("{}", s);
             return;
@@ -69,17 +69,17 @@ pub fn run(cli: &cli::Cli) {
     }
     if mode == Mode::Raw {
         let epoch = crate::format::now_epoch();
-        let (av1, av5, av15) = match libproc::sysinfo::uptime::read_loadavg() {
+        let (av1, av5, av15) = match libproc::read_loadavg() {
             Ok(l) => (l.av1, l.av5, l.av15),
             Err(_) => (0.0, 0.0, 0.0),
         };
-        let users = libproc::sysinfo::users::users().unwrap_or_default();
+        let users = libproc::users().unwrap_or_default();
         let s = crate::format::format_raw(epoch, sys_uptime_secs, users, av1, av5, av15);
         println!("{}", s);
         return;
     }
     let uptime_secs = if use_container {
-        match libproc::sysinfo::uptime::read_container_uptime() {
+        match libproc::read_container_uptime() {
             Ok(s) => s,
             Err(_) => sys_uptime_secs,
         }
@@ -91,11 +91,11 @@ pub fn run(cli: &cli::Cli) {
         println!("{}", s);
         return;
     }
-    let (av1, av5, av15) = match libproc::sysinfo::uptime::read_loadavg() {
+    let (av1, av5, av15) = match libproc::read_loadavg() {
         Ok(l) => (l.av1, l.av5, l.av15),
         Err(_) => (0.0, 0.0, 0.0),
     };
-    let users = libproc::sysinfo::users::users().unwrap_or_default();
+    let users = libproc::users().unwrap_or_default();
     let line = crate::format::format_line(uptime_secs, users, av1, av5, av15);
     println!("{}", line);
 }

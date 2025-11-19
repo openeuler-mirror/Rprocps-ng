@@ -39,7 +39,7 @@ pub fn print_bsd_a(rows: &[Row]) {
         "{:>7} {:<8} {:<4} {:>6} COMMAND",
         "PID", "TTY", "STAT", "TIME"
     );
-    let cols: usize = libproc::compat::screen_cols();
+    let cols: usize = libproc::screen_cols();
     for r in rows {
         let stat = r.stat.as_deref().unwrap_or("");
         let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
@@ -173,7 +173,7 @@ pub fn print_long_c(rows: &[Row]) {
 
 pub fn print_bsd_long(rows: &[Row]) {
     println!("F   UID     PID    PPID PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND");
-    let cols: usize = libproc::compat::screen_cols();
+    let cols: usize = libproc::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
@@ -213,7 +213,7 @@ pub fn print_bsd_long_c(rows: &[Row]) {
     println!(
         "F   UID     PID    PPID CLS PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND"
     );
-    let cols: usize = libproc::compat::screen_cols();
+    let cols: usize = libproc::screen_cols();
     for r in rows {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;

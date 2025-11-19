@@ -1,8 +1,7 @@
 use crate::cli;
 use crate::format;
 use crate::units;
-use libproc::procfs::meminfo;
-use libproc::sysinfo::memory;
+use libproc::{compute_memory_stats, read_meminfo};
 use std::io::Write;
 
 pub fn run(cli: &cli::Cli) {
@@ -64,14 +63,14 @@ pub fn run(cli: &cli::Cli) {
     render_once(out, cli);
 }
 
-fn build_stats(cli: &cli::Cli) -> Option<(memory::MemoryStats, meminfo::MemInfo)> {
-    let mi = match meminfo::read_meminfo() {
+fn build_stats(cli: &cli::Cli) -> Option<(libproc::MemoryStats, libproc::MemInfo)> {
+    let mi = match read_meminfo() {
         Ok(m) => m,
         Err(_) => {
             return None;
         }
     };
-    let mut stats = memory::compute_memory_stats(&mi);
+    let mut stats = compute_memory_stats(&mi);
     if !cli.human_readable {
         let unit = units::selected_unit(cli);
         units::apply_unit(&mut stats, unit);

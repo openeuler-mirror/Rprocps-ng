@@ -1,4 +1,4 @@
-use libproc::sysinfo::memory;
+use libproc::MemoryStats;
 
 pub struct FormatOptions<'a> {
     pub human_readable: bool,
@@ -136,7 +136,7 @@ fn humanize_kib(v_kib: u64, si: bool) -> String {
 
 pub fn format_free_output<W: std::io::Write>(
     mut w: W,
-    stats: &memory::MemoryStats,
+    stats: &MemoryStats,
     opts: &FormatOptions,
 ) -> std::io::Result<()> {
     if opts.wide.is_some() {
@@ -265,7 +265,7 @@ pub fn format_free_output<W: std::io::Write>(
 
 pub fn format_free_line_output<W: std::io::Write>(
     mut w: W,
-    stats: &memory::MemoryStats,
+    stats: &MemoryStats,
     human_readable: bool,
     si: bool,
 ) -> std::io::Result<()> {
