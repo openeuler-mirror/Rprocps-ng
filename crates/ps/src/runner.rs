@@ -401,7 +401,7 @@ pub fn run(cli: &cli::Cli) {
     }
     // Apply sorting if requested
     if !cli.sort_keys.is_empty() {
-        apply_sort(&mut rows, &cli.sort_keys);
+        apply_sort(&mut rows[..], &cli.sort_keys);
     }
     if cli.opt_long_l {
         if cli.bsd_long_personality {
@@ -416,7 +416,7 @@ pub fn run(cli: &cli::Cli) {
     } else if cli.a_positional || cli.r_positional || cli.t_positional || cli.x_positional || cli.p_blank_list || cli.ppid_blank_list || cli.q_bsd_personality || cli.q_blank_list || cli.sid_blank_list || cli.t_bsd_personality || cli.tty_blank_list || cli.u_bsd_personality || cli.user_blank_list || cli.h_threads || cli.true_command_name || cli.env_after_command || cli.show_numeric_uid_wchan || cli.s_bsd_personality || !cli.sort_keys.is_empty() { format::print_bsd_a(&rows); } else { format::print_default(&rows); }
 }
 
-fn apply_sort(rows: &mut Vec<Row>, keys: &[String]) {
+fn apply_sort(rows: &mut [Row], keys: &[String]) {
     use std::cmp::Ordering;
     let mut specs: Vec<(String, bool)> = Vec::new();
     for k in keys {
