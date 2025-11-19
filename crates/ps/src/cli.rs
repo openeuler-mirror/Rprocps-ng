@@ -37,6 +37,8 @@ pub struct Cli {
     pub by_ruid: Vec<String>,
     #[arg(short = 't', long = "tty", value_name = "tty", num_args = 1.., value_delimiter = ',')]
     pub by_tty: Vec<String>,
+    #[arg(short = 'k', long = "sort", value_name = "key", num_args = 1, value_delimiter = ',', allow_hyphen_values = true)]
+    pub sort_keys: Vec<String>,
     #[arg()]
     pub extras: Vec<String>,
     #[clap(skip)]
@@ -204,6 +206,30 @@ pub fn parse() -> Cli {
                 if ch == 'x' { c.x_positional = true; }
                 if ch == 'c' { c.true_command_name = true; }
                 if ch == 'e' { c.env_after_command = true; }
+            }
+            i += 1;
+            continue;
+        }
+        // BSD 'k' sort option: supports both 'k' followed by keys and 'k<keys>'
+        if s == "k" {
+            i += 1;
+            while i < c.extras.len() {
+                let t = &c.extras[i];
+                let is_flags = t.chars().all(|ch| ch == 'a' || ch == 'r' || ch == 'T' || ch == 'x' || ch == 'c' || ch == 'e' || ch == 'H' || ch == 'm' || ch == 'l' || ch == 'p' || ch == 'q' || ch == 't' || ch == 'U');
+                if is_flags { break; }
+                for part in t.split(',') {
+                    if part.is_empty() { continue; }
+                    c.sort_keys.push(part.to_string());
+                }
+                i += 1;
+            }
+            continue;
+        }
+        if s.starts_with('k') && s.len() > 1 {
+            let rest = &s[1..];
+            for part in rest.split(',') {
+                if part.is_empty() { continue; }
+                c.sort_keys.push(part.to_string());
             }
             i += 1;
             continue;
