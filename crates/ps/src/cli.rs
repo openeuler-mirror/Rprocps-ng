@@ -140,64 +140,59 @@ pub struct Cli {
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     let raw: Vec<String> = std::env::args().collect();
-    // Enable thread mode for -L
-    if c.threads_l {
-        c.l_threads = true;
-    }
+    if c.threads_l { c.l_threads = true; }
+    parse_raw_args(&mut c, &raw);
+    parse_bsd_tokens(&mut c);
+    if c.bsd_long_personality { c.opt_long_l = true; }
+    c
+}
+
+fn parse_raw_args(c: &mut Cli, raw: &[String]) {
     let mut i = 0usize;
     while i < raw.len() {
         if raw[i] == "-p" || raw[i] == "--pid" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
             if count >= 2 && !any_comma { c.p_blank_list = true; }
             i = next_i;
             continue;
         }
         if raw[i] == "--ppid" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
             if count >= 2 && !any_comma { c.ppid_blank_list = true; }
             i = next_i;
             continue;
         }
         if raw[i] == "-s" || raw[i] == "--sid" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |tok| {
-                for part in tok.split(',') {
-                    if part.is_empty() { continue; }
-                    if let Ok(n) = part.parse::<i32>() { c.by_sid.push(n); }
-                }
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |tok| {
+                for n in split_ints(tok) { c.by_sid.push(n); }
             });
             if count >= 2 && !any_comma { c.sid_blank_list = true; }
             i = next_i;
             continue;
         }
         if raw[i] == "-u" || raw[i] == "--user" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |tok| {
-                for part in tok.split(',') {
-                    if part.is_empty() { continue; }
-                    c.by_euid.push(part.to_string());
-                }
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |tok| {
+                for s in split_strs(tok) { c.by_euid.push(s); }
             });
             if count >= 2 && !any_comma { c.user_blank_list = true; }
             i = next_i;
             continue;
         }
         if raw[i] == "-U" || raw[i] == "--User" {
-            let (_count, _any_comma, next_i) = scan_list_after(&raw, i, |tok| {
-                for part in tok.split(',') {
-                    if part.is_empty() { continue; }
-                    c.by_ruid.push(part.to_string());
-                }
+            let (_count, _any_comma, next_i) = scan_list_after(raw, i, |tok| {
+                for s in split_strs(tok) { c.by_ruid.push(s); }
             });
             i = next_i;
             continue;
         }
         if raw[i] == "-t" || raw[i] == "--tty" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
             if count >= 2 && !any_comma { c.tty_blank_list = true; }
             i = next_i;
             continue;
         }
         if raw[i] == "-q" || raw[i] == "--quick-pid" {
-            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
             if count >= 2 && !any_comma { c.q_blank_list = true; }
             c.q_used_count += 1;
             i = next_i;
@@ -205,77 +200,28 @@ pub fn parse() -> Cli {
         }
         i += 1;
     }
+}
+
+fn parse_bsd_tokens(c: &mut Cli) {
     let mut i = 0usize;
     while i < c.extras.len() {
-        let s = &c.extras[i];
-        let only_flags = s.chars().all(|ch| {
-            ch == 'a'
-                || ch == 'r'
-                || ch == 'T'
-                || ch == 'x'
-                || ch == 'c'
-                || ch == 'e'
-                || ch == 'n'
-                || ch == 'S'
-        });
+        let s = c.extras[i].clone();
+        let only_flags = all_chars_in(&s, BSD_FLAGS_BASE);
         if only_flags {
-            for ch in s.chars() {
-                if ch == 'a' {
-                    c.a_positional = true;
-                }
-                if ch == 'r' {
-                    c.r_positional = true;
-                }
-                if ch == 'T' {
-                    c.t_positional = true;
-                }
-                if ch == 'x' {
-                    c.x_positional = true;
-                }
-                if ch == 'c' {
-                    c.true_command_name = true;
-                }
-                if ch == 'e' {
-                    c.env_after_command = true;
-                }
-                if ch == 'n' {
-                    c.show_numeric_uid_wchan = true;
-                }
-                if ch == 'S' {
-                    c.cumulative_s = true;
-                    c.s_bsd_personality = true;
-                }
-            }
+            for ch in s.chars() { let _ = apply_bsd_flag(ch, c); }
             i += 1;
             continue;
         }
-        // BSD 'k' sort option: supports both 'k' followed by keys and 'k<keys>'
         if s == "k" {
             i += 1;
             while i < c.extras.len() {
                 let t = &c.extras[i];
-                let is_flags = t.chars().all(|ch| {
-                    ch == 'a'
-                        || ch == 'r'
-                        || ch == 'T'
-                        || ch == 'x'
-                        || ch == 'c'
-                        || ch == 'e'
-                        || ch == 'H'
-                        || ch == 'm'
-                        || ch == 'l'
-                        || ch == 'p'
-                        || ch == 'q'
-                        || ch == 't'
-                        || ch == 'U'
-                });
+                let is_flags = all_chars_in(t, BSD_FLAGS_FOR_K);
                 if is_flags {
                     break;
                 }
                 for part in t.split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
+                    if part.is_empty() { continue; }
                     c.sort_keys.push(part.to_string());
                 }
                 i += 1;
@@ -284,223 +230,57 @@ pub fn parse() -> Cli {
         }
         if s.starts_with('k') && s.len() > 1 {
             let rest = &s[1..];
-            for part in rest.split(',') {
-                if part.is_empty() {
-                    continue;
-                }
-                c.sort_keys.push(part.to_string());
-            }
+            for part in rest.split(',') { if part.is_empty() { continue; } c.sort_keys.push(part.to_string()); }
             i += 1;
             continue;
         }
-        if s == "a" {
-            c.a_positional = true;
-            i += 1;
-            continue;
-        }
-        if s == "r" {
-            c.r_positional = true;
-            i += 1;
-            continue;
-        }
-        if s == "T" {
-            c.t_positional = true;
-            i += 1;
-            continue;
-        }
-        if s == "x" {
-            c.x_positional = true;
-            i += 1;
-            continue;
-        }
-        if s == "c" {
-            c.true_command_name = true;
-            i += 1;
-            continue;
-        }
-        if s == "e" {
-            c.env_after_command = true;
-            i += 1;
-            continue;
-        }
-        if s == "n" {
-            c.show_numeric_uid_wchan = true;
-            i += 1;
-            continue;
-        }
-        if s == "L" {
-            c.show_format_specifiers = true;
-            i += 1;
-            continue;
-        }
+        if handle_simple_bsd_token(&s, c) { i += 1; continue; }
         if s == "p" {
-            i += 1;
             c.p_blank_list = true;
-            while i < c.extras.len() {
-                let t = &c.extras[i];
-                if t.chars().all(|ch| ch.is_ascii_alphabetic()) {
-                    break;
-                }
-                for part in t.split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
-                    if let Ok(n) = part.parse::<i32>() {
-                        c.by_pid.push(n);
-                    }
-                }
-                i += 1;
-            }
+            let (_count, _any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| { for n in split_ints(tok) { c.by_pid.push(n); } });
+            i = next_i;
             continue;
         }
         if s == "q" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
             c.q_used_count += 1;
             c.q_bsd_personality = true;
-            while i < c.extras.len() {
-                let t = &c.extras[i];
-                if t.chars().all(|ch| ch.is_ascii_alphabetic()) {
-                    break;
-                }
-                if t.contains(',') {
-                    any_comma = true;
-                }
-                for part in t.split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
-                    if let Ok(n) = part.parse::<i32>() {
-                        c.quick_pid.push(n);
-                        count += 1;
-                    }
-                }
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.q_blank_list = true;
-            }
+            let mut item_count = 0usize;
+            let (_tok_count, any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
+                let ints = split_ints(tok);
+                item_count += ints.len();
+                for n in ints { c.quick_pid.push(n); }
+            });
+            if item_count >= 2 && !any_comma { c.q_blank_list = true; }
+            i = next_i;
             continue;
         }
         if s == "t" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
             c.t_bsd_personality = true;
-            while i < c.extras.len() {
-                let t = &c.extras[i];
-                if t.chars().all(|ch| ch.is_ascii_alphabetic()) {
-                    break;
-                }
-                if t.contains(',') {
-                    any_comma = true;
-                }
-                for part in t.split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
-                    let norm = if let Some(rest) = part.strip_prefix("/dev/") {
-                        rest.to_string()
-                    } else {
-                        part.to_string()
-                    };
+            let (count, any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
+                for part in split_strs(tok) {
+                    let norm = if let Some(rest) = part.strip_prefix("/dev/") { rest.to_string() } else { part };
                     c.by_tty.push(norm);
                 }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.tty_blank_list = true;
-            }
+            });
+            if count >= 2 && !any_comma { c.tty_blank_list = true; }
+            i = next_i;
             continue;
         }
         if s == "U" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
             c.u_bsd_personality = true;
-            while i < c.extras.len() {
-                let t = &c.extras[i];
-                let is_flags = t.chars().all(|ch| {
-                    ch == 'a'
-                        || ch == 'r'
-                        || ch == 'T'
-                        || ch == 'x'
-                        || ch == 'p'
-                        || ch == 'q'
-                        || ch == 't'
-                        || ch == 'U'
-                });
-                if is_flags {
-                    break;
-                }
-                if t.contains(',') {
-                    any_comma = true;
-                }
-                for part in t.split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
-                    c.by_euid.push(part.to_string());
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.user_blank_list = true;
-            }
+            let stop = |tok: &str| all_chars_in(tok, BSD_FLAGS_STOP_U);
+            let (count, any_comma, next_i) = scan_extras_after(&c.extras, i, stop, |tok| { for s in split_strs(tok) { c.by_euid.push(s); } });
+            if count >= 2 && !any_comma { c.user_blank_list = true; }
+            i = next_i;
             continue;
         }
-        if s == "H" {
-            c.h_threads = true;
-            i += 1;
-            continue;
-        }
-        if s == "S" {
-            c.cumulative_s = true;
-            c.s_bsd_personality = true;
-            i += 1;
-            continue;
-        }
-        if s == "l" {
-            c.bsd_long_personality = true;
-            i += 1;
-            continue;
-        }
-        if s == "m" {
-            c.threads_m = true;
-            i += 1;
-            continue;
-        }
-        if s.chars().all(|ch| ch.is_ascii_alphabetic()) {
-            let known = s.chars().all(|ch| {
-                ch == 'a'
-                    || ch == 'r'
-                    || ch == 'T'
-                    || ch == 'x'
-                    || ch == 'c'
-                    || ch == 'e'
-                    || ch == 'n'
-                    || ch == 'S'
-                    || ch == 'p'
-                    || ch == 'q'
-                    || ch == 't'
-                    || ch == 'U'
-                    || ch == 'H'
-                    || ch == 'm'
-                    || ch == 'l'
-            });
-            if !known {
-                c.unsupported_bsd = true;
-            }
+        if handle_simple_bsd_token(&s, c) { i += 1; continue; }
+        if is_alpha_token(&s) {
+            let known = all_chars_in(&s, BSD_FLAGS_KNOWN);
+            if !known { c.unsupported_bsd = true; }
         }
         i += 1;
     }
-    if c.bsd_long_personality {
-        c.opt_long_l = true;
-    }
-    c
 }
 
 fn print_lines(lines: &[&str], stderr: bool) {
@@ -510,6 +290,118 @@ fn print_lines(lines: &[&str], stderr: bool) {
         for l in lines { println!("{}", l); }
     }
 }
+
+const HELP_USAGE_PREFIX: [&str; 4] = [
+    "",
+    "Usage:",
+    " ps [options]",
+    "",
+];
+
+const HELP_MORE_DETAILS: &str = "For more details see ps(1).";
+
+const HELP_BODY_UPSTREAM: &[&str] = &[
+    " Try 'ps --help <simple|list|output|threads|misc|all>'",
+    "  or 'ps --help <s|l|o|t|m|a>'",
+    " for additional help text.",
+    "",
+];
+
+const HELP_BODY_SIMPLE: &[&str] = &[
+    "Basic options:",
+    " -A, -e               all processes",
+    " -a                   all with tty, except session leaders",
+    "  a                   all with tty, including other users",
+    " -d                   all except session leaders",
+    " -N, --deselect       negate selection",
+    "  r                   only running processes",
+    "  T                   all processes on this terminal",
+    "  x                   processes without controlling ttys",
+    "",
+];
+
+const HELP_BODY_SELECTION: &[&str] = &[
+    "Selection by list:",
+    " -C <command>         command name",
+    " -G, --Group <GID>    real group id or name",
+    " -g, --group <group>  session or effective group name",
+    " -p, p, --pid <PID>   process id",
+    "        --ppid <PID>  parent process id",
+    " -q, q, --quick-pid <PID>",
+    "                      process id (quick mode)",
+    " -s, --sid <session>  session id",
+    " -t, t, --tty <tty>   terminal",
+    " -u, U, --user <UID>  effective user id or name",
+    " -U, --User <UID>     real user id or name",
+    "",
+];
+
+const HELP_BODY_SELECTION_HINT: &[&str] = &[
+    "  The selection options take as their argument either:",
+    "    a comma-separated list e.g. '-u root,nobody' or",
+    "    a blank-separated list e.g. '-p 123 4567'",
+    "",
+];
+
+const HELP_BODY_OUTPUT: &[&str] = &[
+    "Output formats:",
+    " -D <format>          date format for lstart",
+    " -F                   extra full",
+    " -f                   full-format, including command lines",
+    "  f, --forest         ascii art process tree",
+    " -H                   show process hierarchy",
+    " -j                   jobs format",
+    "  j                   BSD job control format",
+    " -l                   long format",
+    "  l                   BSD long format",
+    " -M, Z                add security data (for SELinux)",
+    " -O <format>          preloaded with default columns",
+    "  O <format>          as -O, with BSD personality",
+    " -o, o, --format <format>",
+    "                      user-defined format",
+    "  -P                  add psr column",
+    "  s                   signal format",
+    "  u                   user-oriented format",
+    "  v                   virtual memory format",
+    "  X                   register format",
+    " -y                   do not show flags, show rss vs. addr (used with -l)",
+    "     --context        display security context (for SELinux)",
+    "     --headers        repeat header lines, one per page",
+    "     --no-headers     do not print header at all",
+    "     --cols, --columns, --width <num>",
+    "                      set screen width",
+    "     --rows, --lines <num>",
+    "                      set screen height",
+    "     --signames       display signal masks using signal names",
+    "",
+];
+
+const HELP_BODY_THREADS: &[&str] = &[
+    "Show threads:",
+    "  H                   as if they were processes",
+    " -L                   possibly with LWP and NLWP columns",
+    " -m, m                after processes",
+    " -T                   possibly with SPID column",
+    "",
+];
+
+const HELP_BODY_MISC: &[&str] = &[
+    "Miscellaneous options:",
+    " -c                   show scheduling class with -l option",
+    "  c                   show true command name",
+    "  e                   show the environment after command",
+    "  k,    --sort        specify sort order as: [+|-]key[,[+|-]key[,...]]",
+    "  L                   show format specifiers",
+    "  n                   display numeric uid and wchan",
+    "  S,    --cumulative  include some dead child process data",
+    " -y                   do not show flags, show rss (only with -l)",
+    " -V, V, --version     display version information and exit",
+    " -w, w                unlimited output width",
+    "",
+    "        --help <simple|list|output|threads|misc|all>",
+    "                      display help and exit",
+    "",
+];
 
 fn scan_list_after<F>(raw: &[String], pos: usize, mut f: F) -> (usize, bool, usize)
 where
@@ -528,256 +420,123 @@ where
     (count, any_comma, i)
 }
 
+fn scan_extras_after<F, P>(extras: &[String], pos: usize, stop: P, mut f: F) -> (usize, bool, usize)
+where
+    F: FnMut(&str),
+    P: Fn(&str) -> bool,
+{
+    let mut i = pos + 1;
+    let mut count = 0usize;
+    let mut any_comma = false;
+    while i < extras.len() {
+        let t = &extras[i];
+        if stop(t) { break; }
+        if t.contains(',') { any_comma = true; }
+        f(t);
+        count += 1;
+        i += 1;
+    }
+    (count, any_comma, i)
+}
+const BSD_FLAGS_BASE: &[char] = &['a','r','T','x','c','e','n','S'];
+const BSD_FLAGS_KNOWN: &[char] = &['a','r','T','x','c','e','n','S','p','q','t','U','H','m','l'];
+const BSD_FLAGS_FOR_K: &[char] = &['a','r','T','x','c','e','H','m','l','p','q','t','U'];
+const BSD_FLAGS_STOP_U: &[char] = &['a','r','T','x','p','q','t','U'];
+
+fn all_chars_in(s: &str, set: &[char]) -> bool { s.chars().all(|ch| set.contains(&ch)) }
+fn is_alpha_token(tok: &str) -> bool { tok.chars().all(|ch| ch.is_ascii_alphabetic()) }
+fn split_ints(tok: &str) -> Vec<i32> {
+    let mut out = Vec::new();
+    for part in tok.split(',') { if part.is_empty() { continue; } if let Ok(n) = part.parse::<i32>() { out.push(n); } }
+    out
+}
+fn split_strs(tok: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in tok.split(',') { if part.is_empty() { continue; } out.push(part.to_string()); }
+    out
+}
+
+fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
+    match ch {
+        'a' => c.a_positional = true,
+        'r' => c.r_positional = true,
+        'T' => c.t_positional = true,
+        'x' => c.x_positional = true,
+        'c' => c.true_command_name = true,
+        'e' => c.env_after_command = true,
+        'n' => c.show_numeric_uid_wchan = true,
+        'S' => { c.cumulative_s = true; c.s_bsd_personality = true },
+        'H' => c.h_threads = true,
+        'L' => c.show_format_specifiers = true,
+        'l' => c.bsd_long_personality = true,
+        'm' => c.threads_m = true,
+        _ => return false,
+    }
+    true
+}
+
+fn handle_simple_bsd_token(s: &str, c: &mut Cli) -> bool {
+    match s {
+        "a" | "r" | "T" | "x" | "c" | "e" | "n" | "S" | "H" | "L" | "l" | "m" => {
+            if let Some(ch) = s.chars().next() { let _ = apply_bsd_flag(ch, c); }
+            true
+        }
+        _ => false
+    }
+}
+
 pub fn print_upstream_help() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        " Try 'ps --help <simple|list|output|threads|misc|all>'",
-        "  or 'ps --help <s|l|o|t|m|a>'",
-        " for additional help text.",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_UPSTREAM, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_upstream_help_stderr() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        " Try 'ps --help <simple|list|output|threads|misc|all>'",
-        "  or 'ps --help <s|l|o|t|m|a>'",
-        " for additional help text.",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, true);
+    print_lines(&HELP_USAGE_PREFIX, true);
+    print_lines(HELP_BODY_UPSTREAM, true);
+    print_lines(&[HELP_MORE_DETAILS], true);
 }
 
 pub fn print_help_simple() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Basic options:",
-        " -A, -e               all processes",
-        " -a                   all with tty, except session leaders",
-        "  a                   all with tty, including other users",
-        " -d                   all except session leaders",
-        " -N, --deselect       negate selection",
-        "  r                   only running processes",
-        "  T                   all processes on this terminal",
-        "  x                   processes without controlling ttys",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_SIMPLE, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_list() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Selection by list:",
-        " -C <command>         command name",
-        " -G, --Group <GID>    real group id or name",
-        " -g, --group <group>  session or effective group name",
-        " -p, p, --pid <PID>   process id",
-        "        --ppid <PID>  parent process id",
-        " -q, q, --quick-pid <PID>",
-        "                      process id (quick mode)",
-        " -s, --sid <session>  session id",
-        " -t, t, --tty <tty>   terminal",
-        " -u, U, --user <UID>  effective user id or name",
-        " -U, --User <UID>     real user id or name",
-        "",
-        "  The selection options take as their argument either:",
-        "    a comma-separated list e.g. '-u root,nobody' or",
-        "    a blank-separated list e.g. '-p 123 4567'",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_SELECTION, false);
+    print_lines(HELP_BODY_SELECTION_HINT, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_output() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Output formats:",
-        " -D <format>          date format for lstart",
-        " -F                   extra full",
-        " -f                   full-format, including command lines",
-        "  f, --forest         ascii art process tree",
-        " -H                   show process hierarchy",
-        " -j                   jobs format",
-        "  j                   BSD job control format",
-        " -l                   long format",
-        "  l                   BSD long format",
-        " -M, Z                add security data (for SELinux)",
-        " -O <format>          preloaded with default columns",
-        "  O <format>          as -O, with BSD personality",
-        " -o, o, --format <format>",
-        "                      user-defined format",
-        "  -P                  add psr column",
-        "  s                   signal format",
-        "  u                   user-oriented format",
-        "  v                   virtual memory format",
-        "  X                   register format",
-        " -y                   do not show flags, show rss vs. addr (used with -l)",
-        "     --context        display security context (for SELinux)",
-        "     --headers        repeat header lines, one per page",
-        "     --no-headers     do not print header at all",
-        "     --cols, --columns, --width <num>",
-        "                      set screen width",
-        "     --rows, --lines <num>",
-        "                      set screen height",
-        "     --signames       display signal masks using signal names",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_OUTPUT, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_threads() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Show threads:",
-        "  H                   as if they were processes",
-        " -L                   possibly with LWP and NLWP columns",
-        " -m, m                after processes",
-        " -T                   possibly with SPID column",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_THREADS, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_misc() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Miscellaneous options:",
-        " -c                   show scheduling class with -l option",
-        "  c                   show true command name",
-        "  e                   show the environment after command",
-        "  k,    --sort        specify sort order as: [+|-]key[,[+|-]key[,...]]",
-        "  L                   show format specifiers",
-        "  n                   display numeric uid and wchan",
-        "  S,    --cumulative  include some dead child process data",
-        " -y                   do not show flags, show rss (only with -l)",
-        " -V, V, --version     display version information and exit",
-        " -w, w                unlimited output width",
-        "",
-        "        --help <simple|list|output|threads|misc|all>",
-        "                      display help and exit",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_MISC, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_all() {
-    let lines = [
-        "",
-        "Usage:",
-        " ps [options]",
-        "",
-        "Basic options:",
-        " -A, -e               all processes",
-        " -a                   all with tty, except session leaders",
-        "  a                   all with tty, including other users",
-        " -d                   all except session leaders",
-        " -N, --deselect       negate selection",
-        "  r                   only running processes",
-        "  T                   all processes on this terminal",
-        "  x                   processes without controlling ttys",
-        "",
-        "Selection by list:",
-        " -C <command>         command name",
-        " -G, --Group <GID>    real group id or name",
-        " -g, --group <group>  session or effective group name",
-        " -p, p, --pid <PID>   process id",
-        "        --ppid <PID>  parent process id",
-        " -q, q, --quick-pid <PID>",
-        "                      process id (quick mode)",
-        " -s, --sid <session>  session id",
-        " -t, t, --tty <tty>   terminal",
-        " -u, U, --user <UID>  effective user id or name",
-        " -U, --User <UID>     real user id or name",
-        "",
-        "  The selection options take as their argument either:",
-        "    a comma-separated list e.g. '-u root,nobody' or",
-        "    a blank-separated list e.g. '-p 123 4567'",
-        "",
-        "Output formats:",
-        " -D <format>          date format for lstart",
-        " -F                   extra full",
-        " -f                   full-format, including command lines",
-        "  f, --forest         ascii art process tree",
-        " -H                   show process hierarchy",
-        " -j                   jobs format",
-        "  j                   BSD job control format",
-        " -l                   long format",
-        "  l                   BSD long format",
-        " -M, Z                add security data (for SELinux)",
-        " -O <format>          preloaded with default columns",
-        "  O <format>          as -O, with BSD personality",
-        " -o, o, --format <format>",
-        "                      user-defined format",
-        "  -P                  add psr column",
-        "  s                   signal format",
-        "  u                   user-oriented format",
-        "  v                   virtual memory format",
-        "  X                   register format",
-        " -y                   do not show flags, show rss vs. addr (used with -l)",
-        "     --context        display security context (for SELinux)",
-        "     --headers        repeat header lines, one per page",
-        "     --no-headers     do not print header at all",
-        "     --cols, --columns, --width <num>",
-        "                      set screen width",
-        "     --rows, --lines <num>",
-        "                      set screen height",
-        "     --signames       display signal masks using signal names",
-        "",
-        "Show threads:",
-        "  H                   as if they were processes",
-        " -L                   possibly with LWP and NLWP columns",
-        " -m, m                after processes",
-        " -T                   possibly with SPID column",
-        "",
-        "Miscellaneous options:",
-        " -c                   show scheduling class with -l option",
-        "  c                   show true command name",
-        "  e                   show the environment after command",
-        "  k,    --sort        specify sort order as: [+|-]key[,[+|-]key[,...]]",
-        "  L                   show format specifiers",
-        "  n                   display numeric uid and wchan",
-        "  S,    --cumulative  include some dead child process data",
-        " -y                   do not show flags, show rss (only with -l)",
-        " -V, V, --version     display version information and exit",
-        " -w, w                unlimited output width",
-        "",
-        "        --help <simple|list|output|threads|misc|all>",
-        "                      display help and exit",
-        "",
-        "For more details see ps(1).",
-    ];
-    print_lines(&lines, false);
+    print_lines(&HELP_USAGE_PREFIX, false);
+    print_lines(HELP_BODY_SIMPLE, false);
+    print_lines(HELP_BODY_SELECTION, false);
+    print_lines(HELP_BODY_SELECTION_HINT, false);
+    print_lines(HELP_BODY_OUTPUT, false);
+    print_lines(HELP_BODY_THREADS, false);
+    print_lines(HELP_BODY_MISC, false);
+    print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_upstream_version() {
@@ -785,7 +544,7 @@ pub fn print_upstream_version() {
 }
 
 pub fn print_format_specifiers() {
-    let pairs = [
+    const FORMAT_SPECIFIERS: &[(&str, &str)] = &[
         ("%cpu", "%CPU"),
         ("%mem", "%MEM"),
         ("_left", "LLLLLLLL"),
@@ -984,7 +743,91 @@ pub fn print_format_specifiers() {
         ("wops", "WOPS"),
         ("zone", "ZONE"),
     ];
-    for (code, header) in pairs.iter() {
+    for (code, header) in FORMAT_SPECIFIERS.iter() {
         println!("{:<12} {:<8}", code, header);
     }
+}
+
+#[cfg(test)]
+fn empty_cli() -> Cli {
+    Cli::parse_from(["ps"]) 
+}
+
+#[cfg(test)]
+#[test]
+fn test_apply_bsd_flag_sets_fields() {
+    let mut c = empty_cli();
+    assert!(apply_bsd_flag('S', &mut c));
+    assert!(c.cumulative_s && c.s_bsd_personality);
+    assert!(apply_bsd_flag('H', &mut c));
+    assert!(c.h_threads);
+    assert!(apply_bsd_flag('L', &mut c));
+    assert!(c.show_format_specifiers);
+    assert!(apply_bsd_flag('l', &mut c));
+    assert!(c.bsd_long_personality);
+    assert!(apply_bsd_flag('m', &mut c));
+    assert!(c.threads_m);
+    assert!(apply_bsd_flag('a', &mut c));
+    assert!(c.a_positional);
+    assert!(apply_bsd_flag('r', &mut c));
+    assert!(c.r_positional);
+    assert!(apply_bsd_flag('T', &mut c));
+    assert!(c.t_positional);
+    assert!(apply_bsd_flag('x', &mut c));
+    assert!(c.x_positional);
+    assert!(apply_bsd_flag('c', &mut c));
+    assert!(c.true_command_name);
+    assert!(apply_bsd_flag('e', &mut c));
+    assert!(c.env_after_command);
+    assert!(apply_bsd_flag('n', &mut c));
+    assert!(c.show_numeric_uid_wchan);
+}
+
+#[cfg(test)]
+#[test]
+fn test_handle_simple_bsd_token_true_false() {
+    let mut c = empty_cli();
+    for t in ["a","r","T","x","c","e","n","S","H","L","l","m"] {
+        assert!(handle_simple_bsd_token(t, &mut c));
+    }
+    assert!(!handle_simple_bsd_token("Z", &mut c));
+}
+
+#[cfg(test)]
+#[test]
+fn test_parse_bsd_tokens_k_sort() {
+    let mut c = empty_cli();
+    c.extras = vec!["k".to_string(), "pid,-ppid".to_string()];
+    parse_bsd_tokens(&mut c);
+    assert_eq!(c.sort_keys, vec!["pid", "-ppid"]);
+
+    let mut c2 = empty_cli();
+    c2.extras = vec!["kpid,-ppid".to_string()];
+    parse_bsd_tokens(&mut c2);
+    assert_eq!(c2.sort_keys, vec!["pid", "-ppid"]);
+}
+
+#[cfg(test)]
+#[test]
+fn test_parse_raw_args_blank_lists_and_values() {
+    let raw = vec![
+        "ps".to_string(),
+        "-p".to_string(), "1".to_string(), "2".to_string(),
+        "--ppid".to_string(), "3".to_string(), "4".to_string(),
+        "-q".to_string(), "5".to_string(), "6".to_string(),
+        "-s".to_string(), "100".to_string(), "101".to_string(),
+        "-u".to_string(), "root".to_string(), "daemon".to_string(),
+        "-t".to_string(), "tty1".to_string(), "tty2".to_string(),
+    ];
+    let mut c = empty_cli();
+    parse_raw_args(&mut c, &raw);
+    assert!(c.p_blank_list);
+    assert!(c.ppid_blank_list);
+    assert!(c.q_blank_list);
+    assert_eq!(c.q_used_count, 1);
+    assert!(c.sid_blank_list);
+    assert!(c.user_blank_list);
+    assert_eq!(c.by_sid, vec![100, 101]);
+    assert_eq!(c.by_euid, vec!["root", "daemon"]);
+    assert!(c.tty_blank_list);
 }
