@@ -1,9 +1,9 @@
+use super::RunCtx;
 use crate::cli;
 use crate::format::Row;
 use crate::selection::keep_by_filters;
 use crate::util::{tty_display, update_available_ttys};
 use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo};
-use super::RunCtx;
 
 pub fn resolve_cmd(st: &PidsStack) -> String {
     match st.comm.clone() {
@@ -99,21 +99,39 @@ pub fn compute_time(cli: &cli::Cli, st: &PidsStack) -> String {
     {
         let ut = st.utime_ticks.unwrap_or(0);
         let stt = st.stime_ticks.unwrap_or(0);
-        let cut = if cli.cumulative_s { st.cutime_ticks.unwrap_or(0) } else { 0 };
-        let cst = if cli.cumulative_s { st.cstime_ticks.unwrap_or(0) } else { 0 };
+        let cut = if cli.cumulative_s {
+            st.cutime_ticks.unwrap_or(0)
+        } else {
+            0
+        };
+        let cst = if cli.cumulative_s {
+            st.cstime_ticks.unwrap_or(0)
+        } else {
+            0
+        };
         let hz = libproc::hz();
-        let secs = (((ut.saturating_add(stt).saturating_add(cut).saturating_add(cst)) as f64) / hz)
+        let secs = (((ut
+            .saturating_add(stt)
+            .saturating_add(cut)
+            .saturating_add(cst)) as f64)
+            / hz)
             .floor() as u64;
         let mins = secs / 60;
         format!("{}:{:02}", mins, secs % 60)
     } else {
-        st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
+        st.time_fmt
+            .clone()
+            .unwrap_or_else(|| "00:00:00".to_string())
     }
 }
 
 pub fn compute_pcpu(cli: &cli::Cli, st: &PidsStack) -> Option<i32> {
-    if !cli.opt_long_l { return None; }
-    if let (Some(ut), Some(stt), Some(starts)) = (st.utime_ticks, st.stime_ticks, st.starttime_ticks) {
+    if !cli.opt_long_l {
+        return None;
+    }
+    if let (Some(ut), Some(stt), Some(starts)) =
+        (st.utime_ticks, st.stime_ticks, st.starttime_ticks)
+    {
         if let Some(uptime) = libproc::uptime_secs() {
             let hz = libproc::hz();
             let elapsed = uptime - (starts as f64 / hz);
@@ -154,7 +172,9 @@ pub fn compute_thread_time(cli: &cli::Cli, tst: &PidsStack) -> String {
         let mins = secs / 60;
         format!("{}:{:02}", mins, secs % 60)
     } else {
-        tst.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
+        tst.time_fmt
+            .clone()
+            .unwrap_or_else(|| "00:00:00".to_string())
     }
 }
 
@@ -162,7 +182,9 @@ pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
     let pid = st.pid;
     let time = compute_time(cli, st);
     let c_pcpu = compute_pcpu(cli, st);
-    let sz_pages = st.vsize_bytes.map(|b| (b as usize / libproc::pagesize()) as u64);
+    let sz_pages = st
+        .vsize_bytes
+        .map(|b| (b as usize / libproc::pagesize()) as u64);
     let vsz_kib = st.vsize_bytes.map(|b| b / 1024);
     let rss_kib = match libproc::read_proc_statm(pid) {
         Ok(s) => {
@@ -177,7 +199,11 @@ pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
     let state_char = st.state_char;
     let cmd = resolve_cmd(st);
     let cmd_full = resolve_cmd_full(cli, st, &cmd);
-    let cls = if cli.opt_long_l && cli.opt_c_sched { libproc::sched_class_code(pid) } else { None };
+    let cls = if cli.opt_long_l && cli.opt_c_sched {
+        libproc::sched_class_code(pid)
+    } else {
+        None
+    };
     Row {
         pid,
         lwp: st.lwp,
@@ -228,7 +254,11 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
         match tst.cmdline.as_ref() {
             Some(v) if !v.is_empty() => {
                 let mut c = v.join(" ");
-                if let Some(stat) = tst.stat.as_ref() { if stat.starts_with('Z') { c.push_str(" <defunct>"); } }
+                if let Some(stat) = tst.stat.as_ref() {
+                    if stat.starts_with('Z') {
+                        c.push_str(" <defunct>");
+                    }
+                }
                 Some(c)
             }
             _ => {
@@ -248,7 +278,9 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
                 Some(base)
             }
         }
-    } else { None };
+    } else {
+        None
+    };
     if cli.env_after_command {
         let envs = libproc::read_proc_environ(pid).unwrap_or_default();
         if !envs.is_empty() {
@@ -286,7 +318,9 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
 }
 
 pub fn push_thread_rows_for_pid(ctx: &mut RunCtx, pid: i32) {
-    if !ctx.cli.threads_m { return; }
+    if !ctx.cli.threads_m {
+        return;
+    }
     if let Ok(tids) = libproc::list_task_tids(pid) {
         for tid in tids {
             if let Some(tst) = libproc::thread_stack_for(pid, tid, &ctx.items) {
@@ -298,22 +332,45 @@ pub fn push_thread_rows_for_pid(ctx: &mut RunCtx, pid: i32) {
 }
 
 pub fn should_skip_entry(st: &PidsStack) -> bool {
-    let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
+    let unknown_cmd = st.comm.is_none()
+        && match st.cmdline.as_ref() {
+            Some(v) => v.is_empty(),
+            None => true,
+        };
     let stat_missing = st.stat.is_none();
     unknown_cmd && stat_missing
 }
 
-
-pub fn next_stack(info: &mut PidsInfo, threads_info: &mut Option<ThreadsInfo>) -> Option<PidsStack> {
-    if let Some(ref mut ti) = threads_info { libproc::threads_get(ti, FetchType::Next) } else { libproc::pids_get(info, FetchType::Next) }
+pub fn next_stack(
+    info: &mut PidsInfo,
+    threads_info: &mut Option<ThreadsInfo>,
+) -> Option<PidsStack> {
+    if let Some(ref mut ti) = threads_info {
+        libproc::threads_get(ti, FetchType::Next)
+    } else {
+        libproc::pids_get(info, FetchType::Next)
+    }
 }
 
 pub fn collect_rows_for_stack(ctx: &mut RunCtx, st: PidsStack) {
-    if !keep_by_filters(ctx.cli, &st, &ctx.self_ctx, &ctx.filters, ctx.quick, ctx.any_sel) { return; }
+    if !keep_by_filters(
+        ctx.cli,
+        &st,
+        &ctx.self_ctx,
+        &ctx.filters,
+        ctx.quick,
+        ctx.any_sel,
+    ) {
+        return;
+    }
     let tty = tty_display(&st.tty_name);
     update_available_ttys(&tty, &mut ctx.available_ttys);
-    if should_skip_entry(&st) { return; }
+    if should_skip_entry(&st) {
+        return;
+    }
     let row = build_row(ctx.cli, &st);
     ctx.rows.push(row);
-    if !ctx.threads_iterating { push_thread_rows_for_pid(ctx, st.pid); }
+    if !ctx.threads_iterating {
+        push_thread_rows_for_pid(ctx, st.pid);
+    }
 }

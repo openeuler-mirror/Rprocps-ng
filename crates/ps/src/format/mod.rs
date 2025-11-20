@@ -45,34 +45,8 @@ mod long;
 /// 线程视图输出（`-L`/`-T`/`H`）
 mod threads;
 
-/// 规范常量重导出：按风格分组的 `LayoutSpec` 常量集合。
-mod specs {
-    #![allow(unused_imports)]
-    pub use super::bsd::{BSD_A, BSD_LONG, BSD_LONG_C};
-    pub use super::default::DEFAULT_SPEC;
-    pub use super::long::{LONG_C_SPEC, LONG_SPEC};
-    pub use super::threads::{THREADS_DEFAULT_SPEC, THREADS_L_SPEC, THREADS_SPID_SPEC};
-
-    pub mod hdrs {
-        #![allow(unused_imports)]
-        pub use super::super::bsd::{BSD_A_HDRS, BSD_LONG_C_HDRS, BSD_LONG_HDRS};
-        pub use super::super::default::DEFAULT_HDRS;
-        pub use super::super::long::{LONG_C_HDRS, LONG_HDRS};
-        pub use super::super::threads::{
-            THREADS_DEFAULT_HDRS, THREADS_L_HDRS, THREADS_SPID_DEFAULT_HDRS, THREADS_SPID_HDRS,
-        };
-    }
-
-    pub mod styles {
-        #![allow(unused_imports)]
-        pub use super::super::bsd::{BSD_A_STYLE, BSD_LONG_C_STYLE, BSD_LONG_STYLE};
-        pub use super::super::default::DEFAULT_STYLE;
-        pub use super::super::long::{LONG_C_STYLE, LONG_STYLE};
-        pub use super::super::threads::{
-            THREADS_DEFAULT_STYLE, THREADS_L_STYLE, THREADS_SPID_DEFAULT_STYLE, THREADS_SPID_STYLE,
-        };
-    }
-}
+/// 规范常量与格式说明映射集中出口
+pub mod specs;
 
 #[derive(Clone, Copy)]
 pub enum PsFormat {
