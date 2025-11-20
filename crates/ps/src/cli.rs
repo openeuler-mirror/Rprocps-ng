@@ -1,5 +1,16 @@
+//! ps 命令行解析模块：兼容 procps-ng 的 GNU 与 BSD 语义
+//!
+//! 解析分两阶段：
+//! - 原始 argv 扫描（GNU 风格短/长选项及其列表参数）
+//! - BSD 风格额外参数串解析（`extras`），含标志位与列表收集
+//!
+//! 设计目标：
+//! - 兼容性优先：行为与上游完全一致（包含边界与错误路径）
+//! - 忠实重构：保留同等算法与状态位，便于对照与维护
+//! - 可测试性：拆分函数、便于编写针对性单元测试
 use clap::Parser;
 
+// Clap 定义：收集 ps 的命令行选项与位置参数（extras）
 #[derive(Clone, Debug, Parser)]
 #[command(name = "ps", disable_help_flag = true, disable_version_flag = true)]
 pub struct Cli {
@@ -75,8 +86,10 @@ pub struct Cli {
         allow_hyphen_values = true
     )]
     pub sort_keys: Vec<String>,
+    // 位置参数（BSD 语义下的自由标记/列表），原样收集，后续在 `parse_bsd_tokens` 处理中解析
     #[arg()]
     pub extras: Vec<String>,
+    // 以下为内部状态位（非直接从命令行解析），用于精确复刻上游行为
     #[clap(skip)]
     pub a_positional: bool,
     #[clap(skip)]
@@ -107,6 +120,7 @@ pub struct Cli {
     pub u_bsd_personality: bool,
     #[clap(skip)]
     pub h_threads: bool,
+    // `-L` 为 clap 选项；`l_threads` 为实效位（进入线程视角）
     #[arg(short = 'L')]
     pub threads_l: bool,
     #[clap(skip)]
@@ -121,6 +135,7 @@ pub struct Cli {
     pub opt_long_l: bool,
     #[arg(short = 'c')]
     pub opt_c_sched: bool,
+    // BSD 长格式人格位：一旦成立，最终会启用 `-l` 等效效果
     #[clap(skip)]
     pub bsd_long_personality: bool,
     #[clap(skip)]
@@ -138,12 +153,21 @@ pub struct Cli {
 }
 
 pub fn parse() -> Cli {
+    // 入口：调用 clap 收集原始选项，再分阶段解析
+    // - 先启用 `-L` 的线程模式位
+    // - `parse_raw_args`：扫描原始 `argv`，处理带列表的 GNU 选项
+    // - `parse_bsd_tokens`：解析 `extras` 的 BSD 语义（标志与列表）
+    // - 若命中 BSD 长格式人格，补齐 `-l` 行为以保持兼容
     let mut c = Cli::parse();
     let raw: Vec<String> = std::env::args().collect();
-    if c.threads_l { c.l_threads = true; }
+    if c.threads_l {
+        c.l_threads = true;
+    }
     parse_raw_args(&mut c, &raw);
     parse_bsd_tokens(&mut c);
-    if c.bsd_long_personality { c.opt_long_l = true; }
+    if c.bsd_long_personality {
+        c.opt_long_l = true;
+    }
     c
 }
 
@@ -152,48 +176,66 @@ fn parse_raw_args(c: &mut Cli, raw: &[String]) {
     while i < raw.len() {
         if raw[i] == "-p" || raw[i] == "--pid" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
-            if count >= 2 && !any_comma { c.p_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.p_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if raw[i] == "--ppid" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
-            if count >= 2 && !any_comma { c.ppid_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.ppid_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if raw[i] == "-s" || raw[i] == "--sid" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |tok| {
-                for n in split_ints(tok) { c.by_sid.push(n); }
+                for n in split_ints(tok) {
+                    c.by_sid.push(n);
+                }
             });
-            if count >= 2 && !any_comma { c.sid_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.sid_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if raw[i] == "-u" || raw[i] == "--user" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |tok| {
-                for s in split_strs(tok) { c.by_euid.push(s); }
+                for s in split_strs(tok) {
+                    c.by_euid.push(s);
+                }
             });
-            if count >= 2 && !any_comma { c.user_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.user_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if raw[i] == "-U" || raw[i] == "--User" {
             let (_count, _any_comma, next_i) = scan_list_after(raw, i, |tok| {
-                for s in split_strs(tok) { c.by_ruid.push(s); }
+                for s in split_strs(tok) {
+                    c.by_ruid.push(s);
+                }
             });
             i = next_i;
             continue;
         }
         if raw[i] == "-t" || raw[i] == "--tty" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
-            if count >= 2 && !any_comma { c.tty_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.tty_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if raw[i] == "-q" || raw[i] == "--quick-pid" {
             let (count, any_comma, next_i) = scan_list_after(raw, i, |_| {});
-            if count >= 2 && !any_comma { c.q_blank_list = true; }
+            if count >= 2 && !any_comma {
+                c.q_blank_list = true;
+            }
             c.q_used_count += 1;
             i = next_i;
             continue;
@@ -208,7 +250,9 @@ fn parse_bsd_tokens(c: &mut Cli) {
         let s = c.extras[i].clone();
         let only_flags = all_chars_in(&s, BSD_FLAGS_BASE);
         if only_flags {
-            for ch in s.chars() { let _ = apply_bsd_flag(ch, c); }
+            for ch in s.chars() {
+                let _ = apply_bsd_flag(ch, c);
+            }
             i += 1;
             continue;
         }
@@ -221,7 +265,9 @@ fn parse_bsd_tokens(c: &mut Cli) {
                     break;
                 }
                 for part in t.split(',') {
-                    if part.is_empty() { continue; }
+                    if part.is_empty() {
+                        continue;
+                    }
                     c.sort_keys.push(part.to_string());
                 }
                 i += 1;
@@ -230,14 +276,27 @@ fn parse_bsd_tokens(c: &mut Cli) {
         }
         if s.starts_with('k') && s.len() > 1 {
             let rest = &s[1..];
-            for part in rest.split(',') { if part.is_empty() { continue; } c.sort_keys.push(part.to_string()); }
+            for part in rest.split(',') {
+                if part.is_empty() {
+                    continue;
+                }
+                c.sort_keys.push(part.to_string());
+            }
             i += 1;
             continue;
         }
-        if handle_simple_bsd_token(&s, c) { i += 1; continue; }
+        if handle_simple_bsd_token(&s, c) {
+            i += 1;
+            continue;
+        }
         if s == "p" {
             c.p_blank_list = true;
-            let (_count, _any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| { for n in split_ints(tok) { c.by_pid.push(n); } });
+            let (_count, _any_comma, next_i) =
+                scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
+                    for n in split_ints(tok) {
+                        c.by_pid.push(n);
+                    }
+                });
             i = next_i;
             continue;
         }
@@ -245,39 +304,62 @@ fn parse_bsd_tokens(c: &mut Cli) {
             c.q_used_count += 1;
             c.q_bsd_personality = true;
             let mut item_count = 0usize;
-            let (_tok_count, any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
-                let ints = split_ints(tok);
-                item_count += ints.len();
-                for n in ints { c.quick_pid.push(n); }
-            });
-            if item_count >= 2 && !any_comma { c.q_blank_list = true; }
+            let (_tok_count, any_comma, next_i) =
+                scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
+                    let ints = split_ints(tok);
+                    item_count += ints.len();
+                    for n in ints {
+                        c.quick_pid.push(n);
+                    }
+                });
+            if item_count >= 2 && !any_comma {
+                c.q_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if s == "t" {
             c.t_bsd_personality = true;
-            let (count, any_comma, next_i) = scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
-                for part in split_strs(tok) {
-                    let norm = if let Some(rest) = part.strip_prefix("/dev/") { rest.to_string() } else { part };
-                    c.by_tty.push(norm);
-                }
-            });
-            if count >= 2 && !any_comma { c.tty_blank_list = true; }
+            let (count, any_comma, next_i) =
+                scan_extras_after(&c.extras, i, is_alpha_token, |tok| {
+                    for part in split_strs(tok) {
+                        let norm = if let Some(rest) = part.strip_prefix("/dev/") {
+                            rest.to_string()
+                        } else {
+                            part
+                        };
+                        c.by_tty.push(norm);
+                    }
+                });
+            if count >= 2 && !any_comma {
+                c.tty_blank_list = true;
+            }
             i = next_i;
             continue;
         }
         if s == "U" {
             c.u_bsd_personality = true;
             let stop = |tok: &str| all_chars_in(tok, BSD_FLAGS_STOP_U);
-            let (count, any_comma, next_i) = scan_extras_after(&c.extras, i, stop, |tok| { for s in split_strs(tok) { c.by_euid.push(s); } });
-            if count >= 2 && !any_comma { c.user_blank_list = true; }
+            let (count, any_comma, next_i) = scan_extras_after(&c.extras, i, stop, |tok| {
+                for s in split_strs(tok) {
+                    c.by_euid.push(s);
+                }
+            });
+            if count >= 2 && !any_comma {
+                c.user_blank_list = true;
+            }
             i = next_i;
             continue;
         }
-        if handle_simple_bsd_token(&s, c) { i += 1; continue; }
+        if handle_simple_bsd_token(&s, c) {
+            i += 1;
+            continue;
+        }
         if is_alpha_token(&s) {
             let known = all_chars_in(&s, BSD_FLAGS_KNOWN);
-            if !known { c.unsupported_bsd = true; }
+            if !known {
+                c.unsupported_bsd = true;
+            }
         }
         i += 1;
     }
@@ -285,18 +367,17 @@ fn parse_bsd_tokens(c: &mut Cli) {
 
 fn print_lines(lines: &[&str], stderr: bool) {
     if stderr {
-        for l in lines { eprintln!("{}", l); }
+        for l in lines {
+            eprintln!("{}", l);
+        }
     } else {
-        for l in lines { println!("{}", l); }
+        for l in lines {
+            println!("{}", l);
+        }
     }
 }
 
-const HELP_USAGE_PREFIX: [&str; 4] = [
-    "",
-    "Usage:",
-    " ps [options]",
-    "",
-];
+const HELP_USAGE_PREFIX: [&str; 4] = ["", "Usage:", " ps [options]", ""];
 
 const HELP_MORE_DETAILS: &str = "For more details see ps(1).";
 
@@ -407,12 +488,19 @@ fn scan_list_after<F>(raw: &[String], pos: usize, mut f: F) -> (usize, bool, usi
 where
     F: FnMut(&str),
 {
+    // 扫描某选项后的连续参数列表（遇到下一个以 '-' 开头的选项停止）
+    // 返回：
+    // - count：列表项数量（按空格分隔）
+    // - any_comma：是否存在逗号（','），用于区分 BSD/GNU 两种列表语义
+    // - next_i：扫描停止位置索引
     let mut i = pos + 1;
     let mut count = 0usize;
     let mut any_comma = false;
     while i < raw.len() && !raw[i].starts_with('-') {
         let tok = &raw[i];
-        if tok.contains(',') { any_comma = true; }
+        if tok.contains(',') {
+            any_comma = true;
+        }
         f(tok);
         count += 1;
         i += 1;
@@ -425,37 +513,74 @@ where
     F: FnMut(&str),
     P: Fn(&str) -> bool,
 {
+    // 针对 BSD 的 `extras` 列表扫描：从 `pos+1` 开始，直到 `stop` 判断为真
+    // 返回三元组同 `scan_list_after`，但停止由自定义谓词驱动
     let mut i = pos + 1;
     let mut count = 0usize;
     let mut any_comma = false;
     while i < extras.len() {
         let t = &extras[i];
-        if stop(t) { break; }
-        if t.contains(',') { any_comma = true; }
+        if stop(t) {
+            break;
+        }
+        if t.contains(',') {
+            any_comma = true;
+        }
         f(t);
         count += 1;
         i += 1;
     }
     (count, any_comma, i)
 }
-const BSD_FLAGS_BASE: &[char] = &['a','r','T','x','c','e','n','S'];
-const BSD_FLAGS_KNOWN: &[char] = &['a','r','T','x','c','e','n','S','p','q','t','U','H','m','l'];
-const BSD_FLAGS_FOR_K: &[char] = &['a','r','T','x','c','e','H','m','l','p','q','t','U'];
-const BSD_FLAGS_STOP_U: &[char] = &['a','r','T','x','p','q','t','U'];
+// BSD 标志集合：
+// - BASE：简单标志集合，可整串解析（如 "arTx"）
+// - KNOWN：用于识别未知标志并标记 `unsupported_bsd`
+// - FOR_K：`k` 排序的停止集合，遇到这些视为下一个标志串，停止解析排序键
+// - STOP_U：`U` 列表的停止集合，遇到这些视为下一个标志串
+const BSD_FLAGS_BASE: &[char] = &['a', 'r', 'T', 'x', 'c', 'e', 'n', 'S'];
+const BSD_FLAGS_KNOWN: &[char] = &[
+    'a', 'r', 'T', 'x', 'c', 'e', 'n', 'S', 'p', 'q', 't', 'U', 'H', 'm', 'l',
+];
+const BSD_FLAGS_FOR_K: &[char] = &[
+    'a', 'r', 'T', 'x', 'c', 'e', 'H', 'm', 'l', 'p', 'q', 't', 'U',
+];
+const BSD_FLAGS_STOP_U: &[char] = &['a', 'r', 'T', 'x', 'p', 'q', 't', 'U'];
 
-fn all_chars_in(s: &str, set: &[char]) -> bool { s.chars().all(|ch| set.contains(&ch)) }
-fn is_alpha_token(tok: &str) -> bool { tok.chars().all(|ch| ch.is_ascii_alphabetic()) }
+// 判断字符串所有字符均在集合内（用于快速识别标志串）
+fn all_chars_in(s: &str, set: &[char]) -> bool {
+    s.chars().all(|ch| set.contains(&ch))
+}
+// 判断 token 是否全是 ASCII 字母（用于决定是否作为停止条件）
+fn is_alpha_token(tok: &str) -> bool {
+    tok.chars().all(|ch| ch.is_ascii_alphabetic())
+}
+// 以逗号分隔并解析为整型列表（忽略空片段与解析失败）
 fn split_ints(tok: &str) -> Vec<i32> {
     let mut out = Vec::new();
-    for part in tok.split(',') { if part.is_empty() { continue; } if let Ok(n) = part.parse::<i32>() { out.push(n); } }
+    for part in tok.split(',') {
+        if part.is_empty() {
+            continue;
+        }
+        if let Ok(n) = part.parse::<i32>() {
+            out.push(n);
+        }
+    }
     out
 }
+// 以逗号分隔并返回非空字符串列表
 fn split_strs(tok: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for part in tok.split(',') { if part.is_empty() { continue; } out.push(part.to_string()); }
+    for part in tok.split(',') {
+        if part.is_empty() {
+            continue;
+        }
+        out.push(part.to_string());
+    }
     out
 }
 
+/// 应用单字符 BSD 标志到内部状态位
+/// 返回是否成功识别该标志（未知标志返回 false）
 fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
     match ch {
         'a' => c.a_positional = true,
@@ -465,7 +590,10 @@ fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
         'c' => c.true_command_name = true,
         'e' => c.env_after_command = true,
         'n' => c.show_numeric_uid_wchan = true,
-        'S' => { c.cumulative_s = true; c.s_bsd_personality = true },
+        'S' => {
+            c.cumulative_s = true;
+            c.s_bsd_personality = true
+        } // 组合效果：累计 + BSD 人格
         'H' => c.h_threads = true,
         'L' => c.show_format_specifiers = true,
         'l' => c.bsd_long_personality = true,
@@ -475,35 +603,43 @@ fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
     true
 }
 
+/// 处理单 token 的 BSD 简单标志（限定集合）：
+/// "a"|"r"|"T"|"x"|"c"|"e"|"n"|"S"|"H"|"L"|"l"|"m"
 fn handle_simple_bsd_token(s: &str, c: &mut Cli) -> bool {
     match s {
         "a" | "r" | "T" | "x" | "c" | "e" | "n" | "S" | "H" | "L" | "l" | "m" => {
-            if let Some(ch) = s.chars().next() { let _ = apply_bsd_flag(ch, c); }
+            if let Some(ch) = s.chars().next() {
+                let _ = apply_bsd_flag(ch, c);
+            }
             true
         }
-        _ => false
+        _ => false,
     }
 }
 
 pub fn print_upstream_help() {
+    // 打印与上游一致的帮助信息（标准输出）
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_UPSTREAM, false);
     print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_upstream_help_stderr() {
+    // 打印与上游一致的帮助信息（标准错误），用于错误路径提示
     print_lines(&HELP_USAGE_PREFIX, true);
     print_lines(HELP_BODY_UPSTREAM, true);
     print_lines(&[HELP_MORE_DETAILS], true);
 }
 
 pub fn print_help_simple() {
+    // 上游 `--help simple`（或 `-s`）的内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_SIMPLE, false);
     print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_list() {
+    // 上游 `--help list`（或 `-l`）的内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_SELECTION, false);
     print_lines(HELP_BODY_SELECTION_HINT, false);
@@ -511,24 +647,28 @@ pub fn print_help_list() {
 }
 
 pub fn print_help_output() {
+    // 上游 `--help output`（或 `-o`）的内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_OUTPUT, false);
     print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_threads() {
+    // 上游 `--help threads`（或 `-t`）的内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_THREADS, false);
     print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_misc() {
+    // 上游 `--help misc`（或 `-m`）的内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_MISC, false);
     print_lines(&[HELP_MORE_DETAILS], false);
 }
 
 pub fn print_help_all() {
+    // 上游 `--help all` 的聚合内容
     print_lines(&HELP_USAGE_PREFIX, false);
     print_lines(HELP_BODY_SIMPLE, false);
     print_lines(HELP_BODY_SELECTION, false);
@@ -540,10 +680,12 @@ pub fn print_help_all() {
 }
 
 pub fn print_upstream_version() {
+    // 按上游格式打印版本信息
     println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
 
 pub fn print_format_specifiers() {
+    // 打印上游 `ps --help -L` 的格式说明映射（代码→列名）
     const FORMAT_SPECIFIERS: &[(&str, &str)] = &[
         ("%cpu", "%CPU"),
         ("%mem", "%MEM"),
@@ -750,7 +892,7 @@ pub fn print_format_specifiers() {
 
 #[cfg(test)]
 fn empty_cli() -> Cli {
-    Cli::parse_from(["ps"]) 
+    Cli::parse_from(["ps"])
 }
 
 #[cfg(test)]
@@ -787,7 +929,7 @@ fn test_apply_bsd_flag_sets_fields() {
 #[test]
 fn test_handle_simple_bsd_token_true_false() {
     let mut c = empty_cli();
-    for t in ["a","r","T","x","c","e","n","S","H","L","l","m"] {
+    for t in ["a", "r", "T", "x", "c", "e", "n", "S", "H", "L", "l", "m"] {
         assert!(handle_simple_bsd_token(t, &mut c));
     }
     assert!(!handle_simple_bsd_token("Z", &mut c));
@@ -812,12 +954,24 @@ fn test_parse_bsd_tokens_k_sort() {
 fn test_parse_raw_args_blank_lists_and_values() {
     let raw = vec![
         "ps".to_string(),
-        "-p".to_string(), "1".to_string(), "2".to_string(),
-        "--ppid".to_string(), "3".to_string(), "4".to_string(),
-        "-q".to_string(), "5".to_string(), "6".to_string(),
-        "-s".to_string(), "100".to_string(), "101".to_string(),
-        "-u".to_string(), "root".to_string(), "daemon".to_string(),
-        "-t".to_string(), "tty1".to_string(), "tty2".to_string(),
+        "-p".to_string(),
+        "1".to_string(),
+        "2".to_string(),
+        "--ppid".to_string(),
+        "3".to_string(),
+        "4".to_string(),
+        "-q".to_string(),
+        "5".to_string(),
+        "6".to_string(),
+        "-s".to_string(),
+        "100".to_string(),
+        "101".to_string(),
+        "-u".to_string(),
+        "root".to_string(),
+        "daemon".to_string(),
+        "-t".to_string(),
+        "tty1".to_string(),
+        "tty2".to_string(),
     ];
     let mut c = empty_cli();
     parse_raw_args(&mut c, &raw);

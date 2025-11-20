@@ -7,15 +7,23 @@
 //! - 兼容依赖：依赖 `libproc::screen_cols()` 等兼容层能力，确保行为与 C 版一致
 /// 列对齐枚举：左对齐或右对齐
 #[derive(Clone, Copy)]
-pub enum Align { Left, Right }
+pub enum Align {
+    Left,
+    Right,
+}
 
 /// 单元格规格：指定列宽与对齐方式
-pub struct CellSpec { pub width: usize, pub align: Align }
+pub struct CellSpec {
+    pub width: usize,
+    pub align: Align,
+}
 
 /// 将字符串末尾截断到最大长度，用于 WCHAN 等尾部字段
 pub fn fit_end(s: &str, max: usize) -> String {
     let mut out = s.to_string();
-    if out.len() > max { out.truncate(max); }
+    if out.len() > max {
+        out.truncate(max);
+    }
     out
 }
 
@@ -41,13 +49,19 @@ pub fn line_with_body(prefix: &str, body: &str) -> String {
     let cols: usize = libproc::screen_cols();
     let remain = cols.saturating_sub(prefix.len());
     let mut b = body.to_string();
-    if b.len() > remain { b.truncate(remain); }
+    if b.len() > remain {
+        b.truncate(remain);
+    }
     format!("{}{}", prefix, b)
 }
 
 pub fn fmt_line(spec: &LayoutSpec, values: &[String], body: &str, truncate: bool) -> String {
     let prefix = spec.prefix(values, true);
-    if truncate { line_with_body(&prefix, body) } else { format!("{}{}", prefix, body) }
+    if truncate {
+        line_with_body(&prefix, body)
+    } else {
+        format!("{}{}", prefix, body)
+    }
 }
 
 pub fn fmt_head(spec: &LayoutSpec, labels: &[&str], tail: &str) -> String {
@@ -63,8 +77,12 @@ pub struct Style {
 }
 
 impl Style {
-    pub fn header(&self) -> String { fmt_head(self.spec, self.labels, self.tail) }
-    pub fn line(&self, values: &[String], body: &str) -> String { fmt_line(self.spec, values, body, self.truncate) }
+    pub fn header(&self) -> String {
+        fmt_head(self.spec, self.labels, self.tail)
+    }
+    pub fn line(&self, values: &[String], body: &str) -> String {
+        fmt_line(self.spec, values, body, self.truncate)
+    }
 }
 
 /// 按给定宽度与对齐格式化单元格
@@ -76,7 +94,12 @@ pub fn fmt_cell(s: &str, width: usize, align: Align) -> String {
 }
 
 /// 生成行前缀：按 `specs` 定义的列宽/对齐与 `seps` 分隔符组合各值
-pub fn fmt_prefix(values: &[String], specs: &[CellSpec], seps: &[&str], trailing_space: bool) -> String {
+pub fn fmt_prefix(
+    values: &[String],
+    specs: &[CellSpec],
+    seps: &[&str],
+    trailing_space: bool,
+) -> String {
     let mut out = String::new();
     for (i, (val, spec)) in values.iter().zip(specs.iter()).enumerate() {
         if i > 0 {
@@ -85,7 +108,9 @@ pub fn fmt_prefix(values: &[String], specs: &[CellSpec], seps: &[&str], trailing
         }
         out.push_str(&fmt_cell(val, spec.width, spec.align));
     }
-    if trailing_space { out.push(' '); }
+    if trailing_space {
+        out.push(' ');
+    }
     out
 }
 

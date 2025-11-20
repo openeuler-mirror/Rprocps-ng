@@ -507,7 +507,14 @@ pub fn next_stack(
 }
 
 pub fn collect_rows_for_stack(ctx: &mut RunCtx, st: PidsStack) {
-    if !keep_by_filters(ctx.cli, &st, &ctx.self_ctx, &ctx.filters, ctx.quick, ctx.any_sel) {
+    if !keep_by_filters(
+        ctx.cli,
+        &st,
+        &ctx.self_ctx,
+        &ctx.filters,
+        ctx.quick,
+        ctx.any_sel,
+    ) {
         return;
     }
     let tty = tty_display(&st.tty_name);

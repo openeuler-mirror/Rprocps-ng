@@ -1,10 +1,10 @@
 use crate::cli;
 use crate::pipeline::{collect_rows_for_stack, dispatch_print, next_stack, RunCtx};
-use crate::selection::{any_selection, build_filters, quick_mode, read_self_ctx, verify_tty_filters};
+use crate::selection::{
+    any_selection, build_filters, quick_mode, read_self_ctx, verify_tty_filters,
+};
 use crate::sort::apply_sort;
 use libproc::PidItem;
-
- 
 
 pub fn run(cli: &cli::Cli) {
     let self_ctx = read_self_ctx();

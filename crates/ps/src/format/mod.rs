@@ -34,39 +34,43 @@ pub struct Row {
     pub is_thread: bool,
 }
 
-/// 默认输出风格（等价于缺省 `ps`）
-mod default;
 /// BSD 风格输出
 mod bsd;
+/// 默认输出风格（等价于缺省 `ps`）
+mod default;
+/// 布局类型与工具函数（列对齐、截断、拼接）
+mod layout;
 /// 长格式输出（`-l` 与 `-lc`）
 mod long;
 /// 线程视图输出（`-L`/`-T`/`H`）
 mod threads;
-/// 布局类型与工具函数（列对齐、截断、拼接）
-mod layout;
 
 /// 规范常量重导出：按风格分组的 `LayoutSpec` 常量集合。
 mod specs {
     #![allow(unused_imports)]
     pub use super::bsd::{BSD_A, BSD_LONG, BSD_LONG_C};
     pub use super::default::DEFAULT_SPEC;
-    pub use super::long::{LONG_SPEC, LONG_C_SPEC};
-    pub use super::threads::{THREADS_L_SPEC, THREADS_DEFAULT_SPEC, THREADS_SPID_SPEC};
+    pub use super::long::{LONG_C_SPEC, LONG_SPEC};
+    pub use super::threads::{THREADS_DEFAULT_SPEC, THREADS_L_SPEC, THREADS_SPID_SPEC};
 
     pub mod hdrs {
         #![allow(unused_imports)]
+        pub use super::super::bsd::{BSD_A_HDRS, BSD_LONG_C_HDRS, BSD_LONG_HDRS};
         pub use super::super::default::DEFAULT_HDRS;
-        pub use super::super::bsd::{BSD_A_HDRS, BSD_LONG_HDRS, BSD_LONG_C_HDRS};
-        pub use super::super::long::{LONG_HDRS, LONG_C_HDRS};
-        pub use super::super::threads::{THREADS_L_HDRS, THREADS_DEFAULT_HDRS, THREADS_SPID_HDRS, THREADS_SPID_DEFAULT_HDRS};
+        pub use super::super::long::{LONG_C_HDRS, LONG_HDRS};
+        pub use super::super::threads::{
+            THREADS_DEFAULT_HDRS, THREADS_L_HDRS, THREADS_SPID_DEFAULT_HDRS, THREADS_SPID_HDRS,
+        };
     }
 
     pub mod styles {
         #![allow(unused_imports)]
+        pub use super::super::bsd::{BSD_A_STYLE, BSD_LONG_C_STYLE, BSD_LONG_STYLE};
         pub use super::super::default::DEFAULT_STYLE;
-        pub use super::super::bsd::{BSD_A_STYLE, BSD_LONG_STYLE, BSD_LONG_C_STYLE};
-        pub use super::super::long::{LONG_STYLE, LONG_C_STYLE};
-        pub use super::super::threads::{THREADS_L_STYLE, THREADS_DEFAULT_STYLE, THREADS_SPID_STYLE, THREADS_SPID_DEFAULT_STYLE};
+        pub use super::super::long::{LONG_C_STYLE, LONG_STYLE};
+        pub use super::super::threads::{
+            THREADS_DEFAULT_STYLE, THREADS_L_STYLE, THREADS_SPID_DEFAULT_STYLE, THREADS_SPID_STYLE,
+        };
     }
 }
 
@@ -158,7 +162,11 @@ mod tests {
             } else {
                 vec![format!("{}", r.pid), r.tty.clone(), r.time.clone()]
             };
-            let body = if r.is_thread { "-".to_string() } else { r.cmd.clone() };
+            let body = if r.is_thread {
+                "-".to_string()
+            } else {
+                r.cmd.clone()
+            };
             let line = specs::styles::DEFAULT_STYLE.line(&values, &body);
             expected.push_str(&format!("{}\n", line));
         }
