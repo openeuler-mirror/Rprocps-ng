@@ -23,9 +23,17 @@ impl Formatter for DefaultFormatter {
     fn style(&self) -> &Style { &DEFAULT_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
         if r.is_thread {
-            vec!["-".to_string(), "-".to_string(), r.time.clone()]
+            let mut v = Vec::with_capacity(3);
+            v.push("-".to_string());
+            v.push("-".to_string());
+            v.push(r.time.clone());
+            v
         } else {
-            vec![format!("{}", r.pid), r.tty.clone(), r.time.clone()]
+            let mut v = Vec::with_capacity(3);
+            v.push(r.pid.to_string());
+            v.push(r.tty.clone());
+            v.push(r.time.clone());
+            v
         }
     }
     fn body(&self, r: &Row) -> String {

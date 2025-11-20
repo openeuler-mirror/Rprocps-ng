@@ -103,6 +103,7 @@ fn formatter(fmt: PsFormat) -> &'static dyn layout::Formatter {
     }
 }
 
+#[cfg(test)]
 fn render_to<W: std::io::Write>(mut w: W, fmt: PsFormat, rows: &[Row]) {
     formatter(fmt).print_to(&mut w, rows);
 }

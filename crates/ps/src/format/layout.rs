@@ -19,6 +19,23 @@ pub fn fit_end(s: &str, max: usize) -> String {
     out
 }
 
+pub fn flags_sum(flags: Option<i32>) -> i32 {
+    const PF_FORKNOEXEC: i32 = 0x00000040;
+    const PF_SUPERPRIV: i32 = 0x00000100;
+    match flags {
+        Some(fl) => ((fl & PF_FORKNOEXEC != 0) as i32) * 1 + ((fl & PF_SUPERPRIV != 0) as i32) * 4,
+        None => 0,
+    }
+}
+
+pub fn cmd_body(r: &super::Row) -> String {
+    r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
+}
+
+pub fn display_stat(r: &super::Row) -> String {
+    r.stat.as_deref().unwrap_or("").to_string()
+}
+
 /// 以前缀与命令体拼接输出行，并根据终端列数截断命令体
 pub fn line_with_body(prefix: &str, body: &str) -> String {
     let cols: usize = libproc::screen_cols();
@@ -81,6 +98,7 @@ pub struct LayoutSpec {
 impl LayoutSpec {
     /// 使用布局规范生成行前缀，`trailing_space` 控制末尾空格
     pub fn prefix(&self, values: &[String], trailing_space: bool) -> String {
+        debug_assert_eq!(self.specs.len().saturating_sub(1), self.seps.len());
         fmt_prefix(values, self.specs, self.seps, trailing_space)
     }
 
