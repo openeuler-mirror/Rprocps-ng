@@ -417,17 +417,17 @@ pub fn should_skip_entry(st: &PidsStack) -> bool {
 }
 
 pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
-    if cli.opt_long_l {
+    let fmt = if cli.opt_long_l {
         if cli.bsd_long_personality {
             if cli.opt_c_sched {
-                crate::format::print_bsd_long_c(rows);
+                crate::format::PsFormat::BsdLongC
             } else {
-                crate::format::print_bsd_long(rows);
+                crate::format::PsFormat::BsdLong
             }
         } else if cli.opt_c_sched {
-            crate::format::print_long_c(rows);
+            crate::format::PsFormat::SysvLongC
         } else {
-            crate::format::print_long(rows);
+            crate::format::PsFormat::SysvLong
         }
     } else if cli.l_threads {
         if cli.a_positional
@@ -444,9 +444,9 @@ pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
             || cli.u_bsd_personality
             || cli.user_blank_list
         {
-            crate::format::print_threads_l(rows);
+            crate::format::PsFormat::ThreadsL
         } else {
-            crate::format::print_threads_default(rows);
+            crate::format::PsFormat::ThreadsDefault
         }
     } else if cli.threads_t_cap {
         if cli.a_positional
@@ -463,9 +463,9 @@ pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
             || cli.u_bsd_personality
             || cli.user_blank_list
         {
-            crate::format::print_threads_spid(rows);
+            crate::format::PsFormat::ThreadsSpid
         } else {
-            crate::format::print_threads_spid_default(rows);
+            crate::format::PsFormat::ThreadsSpidDefault
         }
     } else if cli.a_positional
         || cli.r_positional
@@ -487,10 +487,12 @@ pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
         || cli.s_bsd_personality
         || !cli.sort_keys.is_empty()
     {
-        crate::format::print_bsd_a(rows);
+        crate::format::PsFormat::BsdShort
     } else {
-        crate::format::print_default(rows);
-    }
+        crate::format::PsFormat::Default
+    };
+
+    crate::format::render(fmt, rows);
 }
 
 pub fn next_stack(

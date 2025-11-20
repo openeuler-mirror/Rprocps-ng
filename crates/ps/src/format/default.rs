@@ -1,5 +1,8 @@
+//! 默认输出风格模块：缺省 `ps` 列布局与渲染
+//!
+//! 列布局为 PID/TTY/TIME，并在末尾拼接 CMD。线程行以 "-" 代替命令体，保持与上游一致。
 use super::Row;
-use super::layout::{CellSpec, Align, LayoutSpec};
+use super::layout::{Style, CellSpec, Align, LayoutSpec, Formatter};
 
 const DEFAULT_SPECS: [CellSpec; 3] = [
     CellSpec { width: 7, align: Align::Right },
@@ -7,20 +10,27 @@ const DEFAULT_SPECS: [CellSpec; 3] = [
     CellSpec { width: 9, align: Align::Right },
 ];
 const DEFAULT_SEPS: [&str; 2] = [" ", " "];
+/// 缺省布局（PID/TTY/TIME + CMD）
 pub const DEFAULT_SPEC: LayoutSpec = LayoutSpec { specs: &DEFAULT_SPECS, seps: &DEFAULT_SEPS };
 
-pub fn print_default(rows: &[Row]) {
-    let header_vals = vec!["PID".to_string(), "TTY".to_string(), "TIME".to_string()];
-    let header = DEFAULT_SPEC.prefix(&header_vals, true);
-    println!("{}CMD", header);
-    for r in rows {
-        let values = if r.is_thread {
+pub const DEFAULT_HDRS: [&str; 3] = ["PID", "TTY", "TIME"];
+
+pub const DEFAULT_STYLE: Style = Style { spec: &DEFAULT_SPEC, labels: &DEFAULT_HDRS, tail: "CMD", truncate: false };
+
+pub(crate) struct DefaultFormatter;
+
+impl Formatter for DefaultFormatter {
+    fn style(&self) -> &Style { &DEFAULT_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
+        if r.is_thread {
             vec!["-".to_string(), "-".to_string(), r.time.clone()]
         } else {
             vec![format!("{}", r.pid), r.tty.clone(), r.time.clone()]
-        };
-        let prefix = DEFAULT_SPEC.prefix(&values, true);
-        let body = if r.is_thread { "-".to_string() } else { r.cmd.clone() };
-        println!("{}{}", prefix, body);
+        }
+    }
+    fn body(&self, r: &Row) -> String {
+        if r.is_thread { "-".to_string() } else { r.cmd.clone() }
     }
 }
+
+pub(crate) static DEFAULT_FORMATTER: DefaultFormatter = DefaultFormatter;

@@ -1,5 +1,10 @@
+//! 长格式输出模块：SysV `-l` 与 `-lc` 风格的列布局与渲染
+//!
+//! - `print_long` 使用 `LONG_SPEC`，包含 F/S/UID/PID/PPID/C/PRI/NI/ADDR/SZ/WCHAN/TTY/TIME + CMD
+//! - `print_long_c` 使用 `LONG_C_SPEC`，以 CLS/PRI 等字段替换/组合，保持与上游一致
+//! - `PF_FORKNOEXEC`/`PF_SUPERPRIV` 等标志按原生逻辑汇总到 `F` 列
 use super::Row;
-use super::layout::{fit_end, CellSpec, Align, LayoutSpec};
+use super::layout::{Style, fit_end, CellSpec, Align, LayoutSpec, Formatter};
 const LONG_SPECS: [CellSpec; 13] = [
     CellSpec { width: 1, align: Align::Right },
     CellSpec { width: 1, align: Align::Right },
@@ -16,6 +21,7 @@ const LONG_SPECS: [CellSpec; 13] = [
     CellSpec { width: 8, align: Align::Right },
 ];
 const LONG_SEPS: [&str; 12] = [" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
+/// SysV 长格式 `-l` 布局（含 F/S/UID/PID/PPID/C/PRI/NI/ADDR/SZ/WCHAN/TTY/TIME）
 pub const LONG_SPEC: LayoutSpec = LayoutSpec { specs: &LONG_SPECS, seps: &LONG_SEPS };
 const LONG_C_SPECS: [CellSpec; 12] = [
     CellSpec { width: 1, align: Align::Right },
@@ -32,27 +38,19 @@ const LONG_C_SPECS: [CellSpec; 12] = [
     CellSpec { width: 8, align: Align::Right },
 ];
 const LONG_C_SEPS: [&str; 11] = [" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
+/// SysV 长格式 `-lc` 布局（含 CLS/PRI/ADDR/SZ/WCHAN/TTY/TIME）
 pub const LONG_C_SPEC: LayoutSpec = LayoutSpec { specs: &LONG_C_SPECS, seps: &LONG_C_SEPS };
 
-pub fn print_long(rows: &[Row]) {
-    let header_vals = vec![
-        "F".to_string(),
-        "S".to_string(),
-        "UID".to_string(),
-        "PID".to_string(),
-        "PPID".to_string(),
-        "C".to_string(),
-        "PRI".to_string(),
-        "NI".to_string(),
-        "ADDR".to_string(),
-        "SZ".to_string(),
-        "WCHAN".to_string(),
-        "TTY".to_string(),
-        "TIME".to_string(),
-    ];
-    let header = LONG_SPEC.prefix(&header_vals, true);
-    println!("{}CMD", header);
-    for r in rows {
+pub const LONG_HDRS: [&str; 13] = [
+    "F","S","UID","PID","PPID","C","PRI","NI","ADDR","SZ","WCHAN","TTY","TIME",
+];
+
+/// 打印 SysV 长格式 `-l`
+pub(crate) struct LongFormatter;
+
+impl Formatter for LongFormatter {
+    fn style(&self) -> &Style { &LONG_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
         let s = r.state_char.unwrap_or(' ');
@@ -68,8 +66,7 @@ pub fn print_long(rows: &[Row]) {
             Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }),
             None => 0,
         };
-        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
-        let values = vec![
+        vec![
             format!("{}", fsum),
             s.to_string(),
             format!("{}", uid),
@@ -83,46 +80,25 @@ pub fn print_long(rows: &[Row]) {
             w,
             r.tty.clone(),
             r.time.clone(),
-        ];
-        let _specs = vec![
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 5, align: Align::Right },
-            CellSpec { width: 7, align: Align::Right },
-            CellSpec { width: 7, align: Align::Right },
-            CellSpec { width: 2, align: Align::Right },
-            CellSpec { width: 3, align: Align::Right },
-            CellSpec { width: 3, align: Align::Right },
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 5, align: Align::Right },
-            CellSpec { width: 6, align: Align::Left },
-            CellSpec { width: 6, align: Align::Left },
-            CellSpec { width: 8, align: Align::Right },
-        ];
-        let _seps = vec![" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
-        let prefix = LONG_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, cmd);
+        ]
+    }
+    fn body(&self, r: &Row) -> String {
+        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
     }
 }
 
-pub fn print_long_c(rows: &[Row]) {
-    let header_vals = vec![
-        "F".to_string(),
-        "S".to_string(),
-        "UID".to_string(),
-        "PID".to_string(),
-        "PPID".to_string(),
-        "CLS".to_string(),
-        "PRI".to_string(),
-        "ADDR".to_string(),
-        "SZ".to_string(),
-        "WCHAN".to_string(),
-        "TTY".to_string(),
-        "TIME".to_string(),
-    ];
-    let header = LONG_C_SPEC.prefix(&header_vals, true);
-    println!("{}CMD", header);
-    for r in rows {
+pub(crate) static LONG_FORMATTER: LongFormatter = LongFormatter;
+
+pub const LONG_C_HDRS: [&str; 12] = [
+    "F","S","UID","PID","PPID","CLS","PRI","ADDR","SZ","WCHAN","TTY","TIME",
+];
+
+/// 打印 SysV 长格式 `-lc`
+pub(crate) struct LongCFormatter;
+
+impl Formatter for LongCFormatter {
+    fn style(&self) -> &Style { &LONG_C_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         const PF_FORKNOEXEC: i32 = 0x00000040;
         const PF_SUPERPRIV: i32 = 0x00000100;
         let s = r.state_char.unwrap_or(' ');
@@ -137,8 +113,7 @@ pub fn print_long_c(rows: &[Row]) {
             Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }),
             None => 0,
         };
-        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
-        let values = vec![
+        vec![
             format!("{}", fsum),
             s.to_string(),
             format!("{}", uid),
@@ -151,23 +126,13 @@ pub fn print_long_c(rows: &[Row]) {
             w,
             r.tty.clone(),
             r.time.clone(),
-        ];
-        let _specs = vec![
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 5, align: Align::Right },
-            CellSpec { width: 7, align: Align::Right },
-            CellSpec { width: 7, align: Align::Right },
-            CellSpec { width: 3, align: Align::Left },
-            CellSpec { width: 3, align: Align::Right },
-            CellSpec { width: 1, align: Align::Right },
-            CellSpec { width: 5, align: Align::Right },
-            CellSpec { width: 6, align: Align::Left },
-            CellSpec { width: 6, align: Align::Left },
-            CellSpec { width: 8, align: Align::Right },
-        ];
-        let _seps = vec![" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
-        let prefix = LONG_C_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, cmd);
+        ]
+    }
+    fn body(&self, r: &Row) -> String {
+        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
     }
 }
+
+pub(crate) static LONG_C_FORMATTER: LongCFormatter = LongCFormatter;
+pub const LONG_STYLE: Style = Style { spec: &LONG_SPEC, labels: &LONG_HDRS, tail: "CMD", truncate: false };
+pub const LONG_C_STYLE: Style = Style { spec: &LONG_C_SPEC, labels: &LONG_C_HDRS, tail: "CMD", truncate: false };
