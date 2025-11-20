@@ -11,10 +11,10 @@
 //! - `dispatch_print`：最终渲染与打印
 //!
 //! 兼容性：严格保持与上游 procps-ng 的渲染选择与格式判定逻辑一致。
-mod ctx;
 mod collector;
+mod ctx;
 mod output;
 
-pub use ctx::RunCtx;
 pub use collector::{collect_rows_for_stack, next_stack};
+pub use ctx::RunCtx;
 pub use output::dispatch_print;

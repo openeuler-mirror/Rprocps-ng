@@ -6,7 +6,7 @@
 //!
 //! 接口：
 //! - `apply_sort(rows, keys)`：对行列表按键排序（与上游一致）
-mod keys;
 mod cmp;
+mod keys;
 
 pub use cmp::apply_sort;

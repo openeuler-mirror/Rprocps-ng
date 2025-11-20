@@ -4,7 +4,11 @@ use crate::format::{self, Row};
 pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
     let fmt = if cli.opt_long_l {
         if cli.bsd_long_personality {
-            if cli.opt_c_sched { format::PsFormat::BsdLongC } else { format::PsFormat::BsdLong }
+            if cli.opt_c_sched {
+                format::PsFormat::BsdLongC
+            } else {
+                format::PsFormat::BsdLong
+            }
         } else if cli.opt_c_sched {
             format::PsFormat::SysvLongC
         } else {
