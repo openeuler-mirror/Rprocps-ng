@@ -47,8 +47,12 @@ pub struct Cli {
     pub opt_a: bool,
     #[arg(short = 'd')]
     pub opt_d: bool,
-    #[arg(short = 'N', long = "deselect")]
+    #[clap(skip)]
     pub deselect: bool,
+    #[arg(short = 'N')]
+    pub deselect_short: bool,
+    #[arg(long = "deselect")]
+    pub deselect_long: bool,
     #[arg(
         short = 'C',
         value_name = "command",
@@ -177,6 +181,7 @@ pub struct Cli {
 pub fn parse() -> Cli {
     let mut c = Cli::parse();
     let raw: Vec<String> = std::env::args().collect();
+    c.deselect = c.deselect_short || c.deselect_long;
     if c.threads_l {
         c.l_threads = true;
     }
