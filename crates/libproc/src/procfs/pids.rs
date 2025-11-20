@@ -706,22 +706,57 @@ pub fn read_proc_stat(pid: i32) -> Result<StatInfo> {
 pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
     let close = match s.rfind(')') {
         Some(i) => i,
-        None => return Err(Error::ParseField { field: "comm_close_paren".to_string(), message: None }),
+        None => {
+            return Err(Error::ParseField {
+                field: "comm_close_paren".to_string(),
+                message: None,
+            })
+        }
     };
     let rest = s[close + 1..].trim_start();
     let toks: Vec<&str> = rest.split_whitespace().collect();
     if toks.len() < 20 {
-        return Err(Error::ParseField { field: "stat.fields".to_string(), message: Some(format!("len={}", toks.len())) });
+        return Err(Error::ParseField {
+            field: "stat.fields".to_string(),
+            message: Some(format!("len={}", toks.len())),
+        });
     }
-    let state = toks[0].chars().next().ok_or(Error::ParseField { field: "state".to_string(), message: None })?;
-    let ppid = toks[1].parse::<i32>().map_err(|e| Error::ParseField { field: "ppid".to_string(), message: Some(e.to_string()) })?;
-    let pgrp = toks[2].parse::<i32>().map_err(|e| Error::ParseField { field: "pgrp".to_string(), message: Some(e.to_string()) })?;
-    let session = toks[3].parse::<i32>().map_err(|e| Error::ParseField { field: "session".to_string(), message: Some(e.to_string()) })?;
-    let tty_nr = toks[4].parse::<i32>().map_err(|e| Error::ParseField { field: "tty_nr".to_string(), message: Some(e.to_string()) })?;
-    let tpgid = toks[5].parse::<i32>().map_err(|e| Error::ParseField { field: "tpgid".to_string(), message: Some(e.to_string()) })?;
-    let flags = toks[6].parse::<i32>().map_err(|e| Error::ParseField { field: "flags".to_string(), message: Some(e.to_string()) })?;
-    let utime_ticks = toks[11].parse::<u64>().map_err(|e| Error::ParseField { field: "utime_ticks".to_string(), message: Some(e.to_string()) })?;
-    let stime_ticks = toks[12].parse::<u64>().map_err(|e| Error::ParseField { field: "stime_ticks".to_string(), message: Some(e.to_string()) })?;
+    let state = toks[0].chars().next().ok_or(Error::ParseField {
+        field: "state".to_string(),
+        message: None,
+    })?;
+    let ppid = toks[1].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "ppid".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let pgrp = toks[2].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "pgrp".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let session = toks[3].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "session".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let tty_nr = toks[4].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "tty_nr".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let tpgid = toks[5].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "tpgid".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let flags = toks[6].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "flags".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let utime_ticks = toks[11].parse::<u64>().map_err(|e| Error::ParseField {
+        field: "utime_ticks".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let stime_ticks = toks[12].parse::<u64>().map_err(|e| Error::ParseField {
+        field: "stime_ticks".to_string(),
+        message: Some(e.to_string()),
+    })?;
     let cutime_ticks = toks
         .get(13)
         .and_then(|x| x.parse::<u64>().ok())
@@ -730,10 +765,22 @@ pub fn parse_stat_str(s: &str) -> Result<StatInfo> {
         .get(14)
         .and_then(|x| x.parse::<u64>().ok())
         .unwrap_or(0);
-    let starttime_ticks = toks[19].parse::<u64>().map_err(|e| Error::ParseField { field: "starttime_ticks".to_string(), message: Some(e.to_string()) })?;
-    let priority = toks[15].parse::<i32>().map_err(|e| Error::ParseField { field: "priority".to_string(), message: Some(e.to_string()) })?;
-    let nice = toks[16].parse::<i32>().map_err(|e| Error::ParseField { field: "nice".to_string(), message: Some(e.to_string()) })?;
-    let num_threads = toks[17].parse::<i32>().map_err(|e| Error::ParseField { field: "num_threads".to_string(), message: Some(e.to_string()) })?;
+    let starttime_ticks = toks[19].parse::<u64>().map_err(|e| Error::ParseField {
+        field: "starttime_ticks".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let priority = toks[15].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "priority".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let nice = toks[16].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "nice".to_string(),
+        message: Some(e.to_string()),
+    })?;
+    let num_threads = toks[17].parse::<i32>().map_err(|e| Error::ParseField {
+        field: "num_threads".to_string(),
+        message: Some(e.to_string()),
+    })?;
     let vsize_bytes = toks
         .get(20)
         .and_then(|x| x.parse::<u64>().ok())

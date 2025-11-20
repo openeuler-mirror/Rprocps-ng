@@ -29,28 +29,17 @@ pub enum Error {
         message: Option<String>,
     },
     /// 目标实体缺失（文件/进程等）
-    NotFound {
-        entity: String,
-    },
+    NotFound { entity: String },
     /// 权限不足
-    PermissionDenied {
-        path: String,
-    },
+    PermissionDenied { path: String },
     /// 某特性或平台不受支持
-    Unsupported {
-        feature: String,
-    },
+    Unsupported { feature: String },
     /// `/proc` 不可用或未挂载
     ProcfsUnavailable,
     /// UTF-8 相关错误
-    Utf8 {
-        message: String,
-    },
+    Utf8 { message: String },
     /// 系统调用失败（含 errno）
-    SyscallFailed {
-        name: &'static str,
-        errno: i32,
-    },
+    SyscallFailed { name: &'static str, errno: i32 },
 }
 
 impl std::fmt::Display for Error {

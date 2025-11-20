@@ -1,6 +1,10 @@
 mod cli;
 mod format;
+mod pipeline;
 mod runner;
+mod selection;
+mod sort;
+mod util;
 
 fn main() {
     libproc::init();
