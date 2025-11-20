@@ -18,10 +18,20 @@ pub fn screen_cols() -> usize {
         .unwrap_or(80)
 }
 
+#[cfg(target_os = "linux")]
+pub fn stdout_is_tty() -> bool {
+    unsafe { libc::isatty(libc::STDOUT_FILENO) == 1 }
+}
+
 #[cfg(not(target_os = "linux"))]
 pub fn screen_cols() -> usize {
     std::env::var("COLUMNS")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(80)
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn stdout_is_tty() -> bool {
+    unsafe { libc::isatty(libc::STDOUT_FILENO) == 1 }
 }

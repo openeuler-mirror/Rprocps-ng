@@ -24,5 +24,5 @@ pub use ids::{gid_by_name, uid_by_name};
 pub use init::ensure_compat;
 pub use sched::sched_class_code;
 pub use sys::{hz, pagesize};
-pub use term::screen_cols;
+pub use term::{screen_cols, stdout_is_tty};
 pub use time::{format_cputime_ticks, uptime_secs};

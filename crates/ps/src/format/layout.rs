@@ -46,13 +46,17 @@ pub fn display_stat(r: &super::Row) -> String {
 
 /// 以前缀与命令体拼接输出行，并根据终端列数截断命令体
 pub fn line_with_body(prefix: &str, body: &str) -> String {
-    let cols: usize = libproc::screen_cols();
-    let remain = cols.saturating_sub(prefix.len());
-    let mut b = body.to_string();
-    if b.len() > remain {
-        b.truncate(remain);
+    if libproc::stdout_is_tty() {
+        let cols: usize = libproc::screen_cols();
+        let remain = cols.saturating_sub(prefix.len());
+        let mut b = body.to_string();
+        if b.len() > remain {
+            b.truncate(remain);
+        }
+        format!("{}{}", prefix, b)
+    } else {
+        format!("{}{}", prefix, body)
     }
-    format!("{}{}", prefix, b)
 }
 
 pub fn fmt_line(spec: &LayoutSpec, values: &[String], body: &str, truncate: bool) -> String {

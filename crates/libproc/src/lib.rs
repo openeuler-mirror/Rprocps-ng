@@ -32,7 +32,7 @@ pub mod sysinfo;
 
 pub use compat::{
     container_env_enabled, ensure_compat, format_cputime_ticks, gid_by_name, hz, pagesize,
-    sched_class_code, screen_cols, uid_by_name, uptime_secs,
+    sched_class_code, screen_cols, stdout_is_tty, uid_by_name, uptime_secs,
 };
 
 pub use errors::{Error, Result};
