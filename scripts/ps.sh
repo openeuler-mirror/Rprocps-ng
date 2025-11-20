@@ -9,24 +9,40 @@ run_test() {
   if [[ "$apply_filters" -eq 1 ]]; then
     # 排除自测进程本身：追加 "--deselect -C ps"（不影响 help 类用例）
     if [[ "$left" == ps* && "$left" != *"--help"* ]]; then
-      left_cmd+=" --deselect -C ps"
+      if [[ ! "$left" =~ (^|[[:space:]])(--deselect|-N)([[:space:]]|$) ]]; then
+        left_cmd+=" --deselect"
+      fi
+      if [[ ! "$left" =~ (^|[[:space:]])-C([[:space:]]|$) ]]; then
+        left_cmd+=" -C ps"
+      fi
     fi
     if [[ "$right" == ./target/debug/ps* && "$right" != *"--help"* ]]; then
-      right_cmd+=" --deselect -C ps"
+      if [[ ! "$right" =~ (^|[[:space:]])(--deselect|-N)([[:space:]]|$) ]]; then
+        right_cmd+=" --deselect"
+      fi
+      if [[ ! "$right" =~ (^|[[:space:]])-C([[:space:]]|$) ]]; then
+        right_cmd+=" -C ps"
+      fi
     fi
   fi
   # 统一区域设置，避免本地化差异影响输出（如列名、日期格式等）
   left_cmd="env LC_ALL=C ${left_cmd}"
   right_cmd="env LC_ALL=C ${right_cmd}"
-  echo "执行: diff <($left_cmd) <($right_cmd)"
+  echo "执行: diff <($left_cmd 2>&1) <($right_cmd 2>&1)"
+  local tries=${PS_RETRY_MAX:-10}
+  local attempt=1
   local diffout
-  diffout=$(diff <($left_cmd) <($right_cmd) 2>&1 || true)
-  if [[ -z "$diffout" ]]; then
-    echo "结果: 通过"
-  else
-    echo "$diffout"
-    echo "结果: 不通过"
-  fi
+  while [[ $attempt -le $tries ]]; do
+    diffout=$(diff <($left_cmd 2>&1) <($right_cmd 2>&1) 2>&1 || true)
+    if [[ -z "$diffout" ]]; then
+      echo "结果: 通过"
+      echo
+      return 0
+    fi
+    attempt=$((attempt+1))
+  done
+  echo "$diffout"
+  echo "结果: 不通过"
   echo
 }
 

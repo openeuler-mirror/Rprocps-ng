@@ -18,7 +18,7 @@ fn handle_format_specifiers(cli: &cli::Cli) -> bool {
 /// 当检测到不支持的 BSD 选项时，打印错误与帮助；返回是否已处理（早退）
 fn handle_unsupported_bsd(cli: &cli::Cli) -> bool {
     if cli.unsupported_bsd {
-        eprintln!("error: unsupported option (BSD syntax) ");
+        eprintln!("error: unsupported option (BSD syntax)");
         cli::print_upstream_help_stderr();
         return true;
     }
@@ -71,12 +71,12 @@ fn validate_tty_blank(cli: &cli::Cli) -> Result<(), ()> {
 /// 校验选择器冲突：-a 与 BSD x，或 -d 与 BSD x 与 r 的组合
 fn validate_selection_conflicts(cli: &cli::Cli) -> Result<(), ()> {
     if cli.opt_a && cli.x_positional {
-        eprintln!("error: process selection options conflict ");
+        eprintln!("error: process selection options conflict");
         cli::print_upstream_help_stderr();
         return Err(());
     }
     if cli.opt_d && cli.x_positional && cli.r_positional {
-        eprintln!("error: process selection options conflict ");
+        eprintln!("error: process selection options conflict");
         cli::print_upstream_help_stderr();
         return Err(());
     }
