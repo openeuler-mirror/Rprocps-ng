@@ -7,7 +7,7 @@
 //!
 //! 结构：
 //! - `filters`：过滤器结构与构建逻辑
-//! - `validators`：校验逻辑（TTY 存在性等）
+//! - `validate`：校验逻辑（TTY 存在性等）
 //! - `self_ctx`：自身上下文采集（TTY/有效 UID）
 //!
 //! 接口：
@@ -24,11 +24,11 @@ use libproc::PidsStack;
 
 mod filters;
 mod self_ctx;
-mod validators;
+mod validate;
 
 pub use filters::{build_filters, Filters};
 pub use self_ctx::{read_self_ctx, SelfCtx};
-pub use validators::verify_tty_filters;
+pub use validate::verify_tty_filters;
 
 /// quick 模式：存在 `q/-q/--quick-pid` 则开启，用于限制组合与早退
 pub fn quick_mode(cli: &cli::Cli) -> bool {

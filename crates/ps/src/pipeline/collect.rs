@@ -1,8 +1,16 @@
+//! 收集器：迭代 Pids/Threads 堆栈并生成格式层行 `Row`
+//!
+//! 职责：
+//! - 解析命令名/完整命令、STAT 与线程相关列，保持与上游一致
+//! - 应用选择过滤器与 TTY 归一化，维护可用 TTY 集
+//! - 处理 defunct 标记与 BSD 人格位影响的命令体拼接逻辑
+//!
+//! 兼容性：优先级与早退路径遵循 procps-ng，字段派生与显示规则严格复刻。
 use super::RunCtx;
 use crate::cli;
 use crate::format::Row;
 use crate::selection::keep_by_filters;
-use crate::util::{tty_display, update_available_ttys};
+use crate::tty_util::{tty_display, update_available_ttys};
 use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo};
 
 pub fn resolve_cmd(st: &PidsStack) -> String {

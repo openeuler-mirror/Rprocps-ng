@@ -7,8 +7,8 @@
 //!
 //! 结构：
 //! - `common`：通用解析工具与常量
-//! - `parse_raw`：GNU 风格选项及列表解析
-//! - `parse_bsd`：BSD 标志与列表解析
+//! - `gnu_args`：GNU 风格选项及列表解析
+//! - `bsd_extras`：BSD 标志与列表解析
 //! - `help`：帮助与格式说明输出
 //!
 //! 接口：
@@ -20,16 +20,16 @@
 //! 测试：模块内提供单元测试覆盖关键解析路径与排序键处理。
 use clap::Parser;
 
+mod bsd_extras;
 mod common;
+mod gnu_args;
 mod help;
-mod parse_bsd;
-mod parse_raw;
 
-pub use help::*;
-use parse_bsd::parse_bsd_tokens;
+use bsd_extras::parse_bsd_tokens;
 #[cfg(test)]
-use parse_bsd::{apply_bsd_flag, handle_simple_bsd_token};
-use parse_raw::parse_raw_args;
+use bsd_extras::{apply_bsd_flag, handle_simple_bsd_token};
+use gnu_args::parse_raw_args;
+pub use help::*;
 
 /// ps 的命令行状态，兼容 GNU 与 BSD 语义；字段命名与行为保持与上游一致
 #[derive(Clone, Debug, Parser)]

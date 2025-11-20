@@ -1,3 +1,11 @@
+//! BSD 扩展解析：解析 BSD 人格位与附加列表（`extras`）
+//!
+//! 职责：
+//! - 解析单字符 BSD 标志并设置人格位开关
+//! - 解析 `k` 排序键、`p/q/t/U` 等带列表的 BSD 语法
+//! - 标志未知时设置 `unsupported_bsd` 并交由上层处理
+//!
+//! 兼容性：解析顺序与错误路径与上游一致，支持短/长别名与多标志组合。
 use super::{common::*, Cli};
 
 pub(super) fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
