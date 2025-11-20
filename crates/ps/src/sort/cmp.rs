@@ -1,26 +1,10 @@
 use crate::format::Row;
+use super::keys::parse_sort_specs;
 
 pub fn apply_sort(rows: &mut [Row], keys: &[String]) {
     use std::cmp::Ordering;
-    let mut specs: Vec<(String, bool)> = Vec::new();
-    for k in keys {
-        for part in k.split(',') {
-            if part.is_empty() {
-                continue;
-            }
-            let (asc, name) = if let Some(rest) = part.strip_prefix('+') {
-                (true, rest.to_string())
-            } else if let Some(rest) = part.strip_prefix('-') {
-                (false, rest.to_string())
-            } else {
-                (true, part.to_string())
-            };
-            specs.push((name.to_lowercase(), asc));
-        }
-    }
-    if specs.is_empty() {
-        return;
-    }
+    let specs = parse_sort_specs(keys);
+    if specs.is_empty() { return; }
     rows.sort_by(|a, b| {
         for (name, asc) in &specs {
             let ord = match name.as_str() {
@@ -47,26 +31,17 @@ pub fn apply_sort(rows: &mut [Row], keys: &[String]) {
                 }
                 _ => Ordering::Equal,
             };
-            if ord != Ordering::Equal {
-                return if *asc { ord } else { ord.reverse() };
-            }
+            if ord != Ordering::Equal { return if *asc { ord } else { ord.reverse() }; }
         }
         a.pid.cmp(&b.pid)
     });
 }
 
-fn time_secs(r: &Row) -> Option<u64> {
-    parse_time(&r.time)
-}
+fn time_secs(r: &Row) -> Option<u64> { parse_time(&r.time) }
 
 fn parse_time(s: &str) -> Option<u64> {
     let mut days = 0u64;
-    let rest = if let Some((d, tail)) = s.split_once('-') {
-        days = d.parse::<u64>().ok()?;
-        tail
-    } else {
-        s
-    };
+    let rest = if let Some((d, tail)) = s.split_once('-') { days = d.parse::<u64>().ok()?; tail } else { s };
     let parts: Vec<&str> = rest.split(':').collect();
     if parts.len() == 2 {
         let m = parts[0].parse::<u64>().ok()?;
@@ -77,9 +52,7 @@ fn parse_time(s: &str) -> Option<u64> {
         let m = parts[1].parse::<u64>().ok()?;
         let sec = parts[2].parse::<u64>().ok()?;
         Some(days * 86_400 + h * 3600 + m * 60 + sec)
-    } else {
-        None
-    }
+    } else { None }
 }
 
 fn opt_cmp<T: Ord>(a: &Option<T>, b: &Option<T>) -> std::cmp::Ordering {
@@ -90,15 +63,7 @@ fn opt_cmp<T: Ord>(a: &Option<T>, b: &Option<T>) -> std::cmp::Ordering {
         (None, None) => std::cmp::Ordering::Equal,
     }
 }
-fn opt_cmp_i32(a: &Option<i32>, b: &Option<i32>) -> std::cmp::Ordering {
-    opt_cmp(a, b)
-}
-fn opt_cmp_u32(a: &Option<u32>, b: &Option<u32>) -> std::cmp::Ordering {
-    opt_cmp(a, b)
-}
-fn opt_cmp_u64(a: &Option<u64>, b: &Option<u64>) -> std::cmp::Ordering {
-    opt_cmp(a, b)
-}
-fn opt_cmp_str(a: &Option<String>, b: &Option<String>) -> std::cmp::Ordering {
-    opt_cmp(a, b)
-}
+fn opt_cmp_i32(a: &Option<i32>, b: &Option<i32>) -> std::cmp::Ordering { opt_cmp(a, b) }
+fn opt_cmp_u32(a: &Option<u32>, b: &Option<u32>) -> std::cmp::Ordering { opt_cmp(a, b) }
+fn opt_cmp_u64(a: &Option<u64>, b: &Option<u64>) -> std::cmp::Ordering { opt_cmp(a, b) }
+fn opt_cmp_str(a: &Option<String>, b: &Option<String>) -> std::cmp::Ordering { opt_cmp(a, b) }
