@@ -1,5 +1,12 @@
+//! 线程视图输出模块：`-L`/`-T` 与默认线程输出的列布局与渲染
+//!
+//! - `print_threads_l` 使用 `THREADS_L_SPEC`（LWP/NLWP），展示线程详细列
+//! - `print_threads_default` 与 `print_threads_spid_default` 使用 `THREADS_DEFAULT_SPEC`
+//! - `print_threads_spid` 使用 `THREADS_SPID_SPEC`（SPID），展示线程标识列
+//!
+//! 宽度、对齐与分隔与上游保持一致；线程行的命令体处理与进程行一致。
 use super::Row;
-use super::layout::{CellSpec, Align, LayoutSpec};
+use super::layout::{Style, CellSpec, Align, LayoutSpec, Formatter};
 
 const THREADS_L_SPECS: [CellSpec; 6] = [
     CellSpec { width: 7, align: Align::Right },
@@ -10,6 +17,7 @@ const THREADS_L_SPECS: [CellSpec; 6] = [
     CellSpec { width: 6, align: Align::Right },
 ];
 const THREADS_L_SEPS: [&str; 5] = [" ", " ", " ", " ", " "];
+/// 线程 L 布局（PID/LWP/NLWP/TTY/STAT/TIME）
 pub const THREADS_L_SPEC: LayoutSpec = LayoutSpec { specs: &THREADS_L_SPECS, seps: &THREADS_L_SEPS };
 
 const THREADS_DEFAULT_SPECS: [CellSpec; 4] = [
@@ -19,46 +27,61 @@ const THREADS_DEFAULT_SPECS: [CellSpec; 4] = [
     CellSpec { width: 9, align: Align::Right },
 ];
 const THREADS_DEFAULT_SEPS: [&str; 3] = [" ", " ", " "];
+/// 线程缺省布局（PID/LWP/TTY/TIME）
 pub const THREADS_DEFAULT_SPEC: LayoutSpec = LayoutSpec { specs: &THREADS_DEFAULT_SPECS, seps: &THREADS_DEFAULT_SEPS };
 
-pub fn print_threads_l(rows: &[Row]) {
-    let header_vals = vec!["PID".to_string(), "LWP".to_string(), "NLWP".to_string(), "TTY".to_string(), "STAT".to_string(), "TIME".to_string()];
-    let header = THREADS_L_SPEC.prefix(&header_vals, true);
-    println!("{}COMMAND", header);
-    for r in rows {
+pub const THREADS_L_HDRS: [&str; 6] = ["PID","LWP","NLWP","TTY","STAT","TIME"];
+pub const THREADS_L_STYLE: Style = Style { spec: &THREADS_L_SPEC, labels: &THREADS_L_HDRS, tail: "COMMAND", truncate: false };
+
+pub(crate) struct ThreadsLFormatter;
+
+impl Formatter for ThreadsLFormatter {
+    fn style(&self) -> &Style { &THREADS_L_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         let stat = r.stat.as_deref().unwrap_or("");
-        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let lwp = r.lwp.unwrap_or(0);
         let nlwp = r.nlwp.unwrap_or(0);
-        let values = vec![format!("{}", r.pid), format!("{}", lwp), format!("{}", nlwp), r.tty.clone(), stat.to_string(), r.time.clone()];
-        let prefix = THREADS_L_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, cmd);
+        vec![format!("{}", r.pid), format!("{}", lwp), format!("{}", nlwp), r.tty.clone(), stat.to_string(), r.time.clone()]
+    }
+    fn body(&self, r: &Row) -> String {
+        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
     }
 }
 
-pub fn print_threads_default(rows: &[Row]) {
-    let header_vals = vec!["PID".to_string(), "LWP".to_string(), "TTY".to_string(), "TIME".to_string()];
-    let header = THREADS_DEFAULT_SPEC.prefix(&header_vals, true);
-    println!("{}CMD", header);
-    for r in rows {
+pub(crate) static THREADS_L_FORMATTER: ThreadsLFormatter = ThreadsLFormatter;
+
+pub const THREADS_DEFAULT_HDRS: [&str; 4] = ["PID","LWP","TTY","TIME"];
+pub const THREADS_DEFAULT_STYLE: Style = Style { spec: &THREADS_DEFAULT_SPEC, labels: &THREADS_DEFAULT_HDRS, tail: "CMD", truncate: false };
+
+pub(crate) struct ThreadsDefaultFormatter;
+
+impl Formatter for ThreadsDefaultFormatter {
+    fn style(&self) -> &Style { &THREADS_DEFAULT_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         let lwp = r.lwp.unwrap_or(r.pid);
-        let values = vec![format!("{}", r.pid), format!("{}", lwp), r.tty.clone(), r.time.clone()];
-        let prefix = THREADS_DEFAULT_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, r.cmd);
+        vec![format!("{}", r.pid), format!("{}", lwp), r.tty.clone(), r.time.clone()]
     }
+    fn body(&self, r: &Row) -> String { r.cmd.clone() }
 }
 
-pub fn print_threads_spid_default(rows: &[Row]) {
-    let header_vals = vec!["PID".to_string(), "SPID".to_string(), "TTY".to_string(), "TIME".to_string()];
-    let header = THREADS_DEFAULT_SPEC.prefix(&header_vals, true);
-    println!("{}CMD", header);
-    for r in rows {
+pub(crate) static THREADS_DEFAULT_FORMATTER: ThreadsDefaultFormatter = ThreadsDefaultFormatter;
+
+pub const THREADS_SPID_HDRS: [&str; 5] = ["PID","SPID","TTY","STAT","TIME"];
+pub const THREADS_SPID_DEFAULT_HDRS: [&str; 4] = ["PID","SPID","TTY","TIME"];
+pub const THREADS_SPID_DEFAULT_STYLE: Style = Style { spec: &THREADS_DEFAULT_SPEC, labels: &THREADS_SPID_DEFAULT_HDRS, tail: "CMD", truncate: false };
+
+pub(crate) struct ThreadsSpidDefaultFormatter;
+
+impl Formatter for ThreadsSpidDefaultFormatter {
+    fn style(&self) -> &Style { &THREADS_SPID_DEFAULT_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         let spid = r.lwp.unwrap_or(r.pid);
-        let values = vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), r.time.clone()];
-        let prefix = THREADS_DEFAULT_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, r.cmd);
+        vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), r.time.clone()]
     }
+    fn body(&self, r: &Row) -> String { r.cmd.clone() }
 }
+
+pub(crate) static THREADS_SPID_DEFAULT_FORMATTER: ThreadsSpidDefaultFormatter = ThreadsSpidDefaultFormatter;
 
 const THREADS_SPID_SPECS: [CellSpec; 5] = [
     CellSpec { width: 7, align: Align::Right },
@@ -68,18 +91,23 @@ const THREADS_SPID_SPECS: [CellSpec; 5] = [
     CellSpec { width: 6, align: Align::Right },
 ];
 const THREADS_SPID_SEPS: [&str; 4] = [" ", " ", " ", " "];
+/// 线程 SPID 布局（PID/SPID/TTY/STAT/TIME）
 pub const THREADS_SPID_SPEC: LayoutSpec = LayoutSpec { specs: &THREADS_SPID_SPECS, seps: &THREADS_SPID_SEPS };
 
-pub fn print_threads_spid(rows: &[Row]) {
-    let header_vals = vec!["PID".to_string(), "SPID".to_string(), "TTY".to_string(), "STAT".to_string(), "TIME".to_string()];
-    let header = THREADS_SPID_SPEC.prefix(&header_vals, true);
-    println!("{}COMMAND", header);
-    for r in rows {
+pub const THREADS_SPID_STYLE: Style = Style { spec: &THREADS_SPID_SPEC, labels: &THREADS_SPID_HDRS, tail: "COMMAND", truncate: false };
+
+pub(crate) struct ThreadsSpidFormatter;
+
+impl Formatter for ThreadsSpidFormatter {
+    fn style(&self) -> &Style { &THREADS_SPID_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
         let stat = r.stat.as_deref().unwrap_or("");
-        let cmd = r.cmd_full.as_deref().unwrap_or(&r.cmd);
         let spid = r.lwp.unwrap_or(r.pid);
-        let values = vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), stat.to_string(), r.time.clone()];
-        let prefix = THREADS_SPID_SPEC.prefix(&values, true);
-        println!("{}{}", prefix, cmd);
+        vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), stat.to_string(), r.time.clone()]
+    }
+    fn body(&self, r: &Row) -> String {
+        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
     }
 }
+
+pub(crate) static THREADS_SPID_FORMATTER: ThreadsSpidFormatter = ThreadsSpidFormatter;

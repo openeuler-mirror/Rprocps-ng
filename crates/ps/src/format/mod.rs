@@ -35,31 +35,133 @@ pub struct Row {
 }
 
 /// 默认输出风格（等价于缺省 `ps`）
-pub mod default;
+mod default;
 /// BSD 风格输出
-pub mod bsd;
+mod bsd;
 /// 长格式输出（`-l` 与 `-lc`）
-pub mod long;
+mod long;
 /// 线程视图输出（`-L`/`-T`/`H`）
-pub mod threads;
+mod threads;
 /// 布局类型与工具函数（列对齐、截断、拼接）
-pub mod layout;
-
-pub use default::print_default;
-pub use bsd::{print_bsd_a, print_bsd_long, print_bsd_long_c};
-pub use long::{print_long, print_long_c};
-pub use threads::{
-    print_threads_default,
-    print_threads_l,
-    print_threads_spid,
-    print_threads_spid_default,
-};
+mod layout;
 
 /// 规范常量重导出：按风格分组的 `LayoutSpec` 常量集合。
-pub mod specs {
+mod specs {
     #![allow(unused_imports)]
     pub use super::bsd::{BSD_A, BSD_LONG, BSD_LONG_C};
     pub use super::default::DEFAULT_SPEC;
     pub use super::long::{LONG_SPEC, LONG_C_SPEC};
     pub use super::threads::{THREADS_L_SPEC, THREADS_DEFAULT_SPEC, THREADS_SPID_SPEC};
+
+    pub mod hdrs {
+        #![allow(unused_imports)]
+        pub use super::super::default::DEFAULT_HDRS;
+        pub use super::super::bsd::{BSD_A_HDRS, BSD_LONG_HDRS, BSD_LONG_C_HDRS};
+        pub use super::super::long::{LONG_HDRS, LONG_C_HDRS};
+        pub use super::super::threads::{THREADS_L_HDRS, THREADS_DEFAULT_HDRS, THREADS_SPID_HDRS, THREADS_SPID_DEFAULT_HDRS};
+    }
+
+    pub mod styles {
+        #![allow(unused_imports)]
+        pub use super::super::default::DEFAULT_STYLE;
+        pub use super::super::bsd::{BSD_A_STYLE, BSD_LONG_STYLE, BSD_LONG_C_STYLE};
+        pub use super::super::long::{LONG_STYLE, LONG_C_STYLE};
+        pub use super::super::threads::{THREADS_L_STYLE, THREADS_DEFAULT_STYLE, THREADS_SPID_STYLE, THREADS_SPID_DEFAULT_STYLE};
+    }
+}
+
+#[derive(Clone, Copy)]
+pub enum PsFormat {
+    Default,
+    BsdShort,
+    BsdLong,
+    BsdLongC,
+    SysvLong,
+    SysvLongC,
+    ThreadsDefault,
+    ThreadsL,
+    ThreadsSpid,
+    ThreadsSpidDefault,
+}
+
+pub fn render(fmt: PsFormat, rows: &[Row]) {
+    formatter(fmt).print(rows);
+}
+
+fn formatter(fmt: PsFormat) -> &'static dyn layout::Formatter {
+    match fmt {
+        PsFormat::Default => &default::DEFAULT_FORMATTER,
+        PsFormat::BsdShort => &bsd::BSD_A_FORMATTER,
+        PsFormat::BsdLong => &bsd::BSD_LONG_FORMATTER,
+        PsFormat::BsdLongC => &bsd::BSD_LONG_C_FORMATTER,
+        PsFormat::SysvLong => &long::LONG_FORMATTER,
+        PsFormat::SysvLongC => &long::LONG_C_FORMATTER,
+        PsFormat::ThreadsDefault => &threads::THREADS_DEFAULT_FORMATTER,
+        PsFormat::ThreadsL => &threads::THREADS_L_FORMATTER,
+        PsFormat::ThreadsSpid => &threads::THREADS_SPID_FORMATTER,
+        PsFormat::ThreadsSpidDefault => &threads::THREADS_SPID_DEFAULT_FORMATTER,
+    }
+}
+
+fn render_to<W: std::io::Write>(mut w: W, fmt: PsFormat, rows: &[Row]) {
+    formatter(fmt).print_to(&mut w, rows);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(pid: i32, tty: &str, time: &str, cmd: &str, is_thread: bool) -> Row {
+        Row {
+            pid,
+            lwp: None,
+            nlwp: None,
+            pri: None,
+            ni: None,
+            cls: None,
+            flags: None,
+            state_char: None,
+            uid: None,
+            ppid: None,
+            c_pcpu: None,
+            addr: None,
+            sz_pages: None,
+            vsz_kib: None,
+            rss_kib: None,
+            wchan: None,
+            tty: tty.to_string(),
+            stat: None,
+            time: time.to_string(),
+            cmd: cmd.to_string(),
+            cmd_full: None,
+            is_thread,
+        }
+    }
+
+    #[test]
+    fn render_default_basic() {
+        let rows = vec![
+            row(123, "pts/1", "00:00:01", "bash", false),
+            row(0, "-", "00:00:00", "-", true),
+        ];
+        let mut buf = Vec::new();
+        render_to(&mut buf, PsFormat::Default, &rows);
+        let out = String::from_utf8(buf).unwrap();
+
+        let hdr = specs::styles::DEFAULT_STYLE.header();
+        let mut expected = String::new();
+        expected.push_str(&format!("{}\n", hdr));
+        for r in &rows {
+            let values = if r.is_thread {
+                vec!["-".to_string(), "-".to_string(), r.time.clone()]
+            } else {
+                vec![format!("{}", r.pid), r.tty.clone(), r.time.clone()]
+            };
+            let body = if r.is_thread { "-".to_string() } else { r.cmd.clone() };
+            let line = specs::styles::DEFAULT_STYLE.line(&values, &body);
+            expected.push_str(&format!("{}\n", line));
+        }
+
+        assert_eq!(out, expected);
+    }
 }
