@@ -570,6 +570,14 @@ pub fn parse() -> Cli {
     c
 }
 
+fn print_lines(lines: &[&str], stderr: bool) {
+    if stderr {
+        for l in lines { eprintln!("{}", l); }
+    } else {
+        for l in lines { println!("{}", l); }
+    }
+}
+
 pub fn print_upstream_help() {
     let lines = [
         "",
@@ -582,9 +590,7 @@ pub fn print_upstream_help() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_upstream_help_stderr() {
@@ -599,9 +605,7 @@ pub fn print_upstream_help_stderr() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        eprintln!("{}", l);
-    }
+    print_lines(&lines, true);
 }
 
 pub fn print_help_simple() {
@@ -622,9 +626,7 @@ pub fn print_help_simple() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_help_list() {
@@ -652,9 +654,7 @@ pub fn print_help_list() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_help_output() {
@@ -695,9 +695,7 @@ pub fn print_help_output() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_help_threads() {
@@ -714,9 +712,7 @@ pub fn print_help_threads() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_help_misc() {
@@ -742,9 +738,7 @@ pub fn print_help_misc() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_help_all() {
@@ -833,9 +827,7 @@ pub fn print_help_all() {
         "",
         "For more details see ps(1).",
     ];
-    for l in lines {
-        println!("{}", l);
-    }
+    print_lines(&lines, false);
 }
 
 pub fn print_upstream_version() {
