@@ -1,3 +1,12 @@
+//! 运行器：连接 CLI、选择器与流水线并驱动一次渲染
+//!
+//! 职责：
+//! - 构建 libproc 采集项与迭代器（进程或线程）
+//! - 从 CLI 派生过滤器与运行时上下文，迭代堆栈收集 `Row`
+//! - 应用排序并根据开关选择渲染格式，保持与上游一致
+//!
+//! 兼容性：错误路径与 quick/线程人格位逻辑复刻 procps-ng；输出经 `format` 层统一处理。
+
 use crate::cli;
 use crate::pipeline::{collect_rows_for_stack, dispatch_print, next_stack, RunCtx};
 use crate::selection::{

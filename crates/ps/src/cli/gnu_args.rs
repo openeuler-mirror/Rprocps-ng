@@ -1,3 +1,11 @@
+//! GNU 选项解析：扫描原始 argv 构建选择列表与错误标志
+//!
+//! 职责：
+//! - 解析 `-p/--pid`、`--ppid`、`-s/--sid`、`-u/--user`、`-U/--User`、`-t/--tty`、`-q/--quick-pid`
+//! - 检测空白列表错误路径（两项且无逗号）并设置对应标志
+//! - 将列表项写入 CLI 状态用于后续选择与校验
+//!
+//! 兼容性：语法与错误提示触发条件保持与上游行为一致。
 use super::{common::*, Cli};
 
 pub(super) fn parse_raw_args(c: &mut Cli, raw: &[String]) {

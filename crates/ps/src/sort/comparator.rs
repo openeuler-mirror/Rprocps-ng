@@ -1,4 +1,4 @@
-use super::keys::parse_sort_specs;
+use super::sort_spec::parse_sort_specs;
 use crate::format::Row;
 
 pub fn apply_sort(rows: &mut [Row], keys: &[String]) {

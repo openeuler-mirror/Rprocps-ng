@@ -1,10 +1,10 @@
 mod cli;
+mod driver;
 mod format;
 mod pipeline;
-mod runner;
 mod selection;
 mod sort;
-mod util;
+mod tty_util;
 
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
 fn handle_format_specifiers(cli: &cli::Cli) -> bool {
@@ -136,5 +136,5 @@ fn main() {
     if handle_version(&cli) {
         return;
     }
-    runner::run(&cli);
+    driver::run(&cli);
 }

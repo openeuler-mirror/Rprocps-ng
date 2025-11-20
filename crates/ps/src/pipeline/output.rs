@@ -1,3 +1,10 @@
+//! 渲染分发：根据 CLI 开关选择 `PsFormat` 并打印输出
+//!
+//! 职责：
+//! - 复刻上游格式选择判定树（BSD/GNU 人格位与线程视图）
+//! - 统一委托 `format::render(fmt, rows)` 输出
+//!
+//! 兼容性：分支条件与优先级与上游一致，确保列布局与表头匹配。
 use crate::cli;
 use crate::format::{self, Row};
 
