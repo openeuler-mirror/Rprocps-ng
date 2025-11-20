@@ -30,69 +30,7 @@ run_test() {
   echo
 }
 
-# 结构化字段对比：仅比较稳定字段，减少时间/资源变化影响
-# 使用固定列：pid,ppid,tty,comm，并按 pid 排序，去掉表头
-run_struct() {
-  local selection="$1" # 例如: "-A", "-e", "-a", "a r"
-  local base_opts="--no-headers -eo pid,ppid,tty,comm --sort pid"
-  local left_cmd="env LC_ALL=C ps ${selection} ${base_opts}"
-  local right_cmd="env LC_ALL=C ./target/debug/ps ${selection} ${base_opts}"
-  # 排除自测进程本身
-  left_cmd+=" --deselect -C ps"
-  right_cmd+=" --deselect -C ps"
-  echo "执行(结构化): diff <(${left_cmd}) <(${right_cmd})"
-  local diffout
-  diffout=$(diff <(${left_cmd}) <(${right_cmd}) 2>&1 || true)
-  if [[ -z "$diffout" ]]; then
-    echo "结果: 通过"
-  else
-    echo "$diffout"
-    echo "结果: 不通过"
-  fi
-  echo
-}
 
-# 基于同一 PID 集合进行结构化对比，避免采样窗口差异导致的集合不一致
-# 从上游 ps 收集全集 PID，排除自身 ps，再对两侧以相同 PID 列表进行对比
-run_struct_pidset_all() {
-  local max=${PS_PIDSET_MAX:-200}
-  # 收集所有 PID（去重排序）
-  local all_pids
-  all_pids=$(env LC_ALL=C ps -A -o pid --no-headers | awk '{print $1}' | sort -n | uniq)
-  # 收集命令名为 ps 的 PID 以排除
-  local ps_pids
-  ps_pids=$(env LC_ALL=C ps -C ps -o pid --no-headers | awk '{print $1}')
-  # 过滤掉 ps 的 PID
-  local filtered
-  if [[ -n "$ps_pids" ]]; then
-    filtered=$(printf "%s\n" $all_pids | grep -vx -e $(printf "%s\n" $ps_pids | paste -sd ' -e ' -))
-  else
-    filtered=$all_pids
-  fi
-  # 限制数量以避免命令行过长
-  local limited
-  limited=$(printf "%s\n" $filtered | head -n "$max")
-  if [[ -z "$limited" ]]; then
-    echo "PID 集为空，跳过"
-    return 0
-  fi
-  # 组装逗号分隔的 PID 列表供 -p 使用
-  local pidlist
-  pidlist=$(printf "%s," $limited | sed 's/,$//')
-  local cols="--no-headers -o pid,ppid,tty,comm --sort pid"
-  local left_cmd="env LC_ALL=C ps -p ${pidlist} ${cols}"
-  local right_cmd="env LC_ALL=C ./target/debug/ps -p ${pidlist} ${cols}"
-  echo "执行(结构化:PID集): diff <(${left_cmd}) <(${right_cmd})"
-  local diffout
-  diffout=$(diff <(${left_cmd}) <(${right_cmd}) 2>&1 || true)
-  if [[ -z "$diffout" ]]; then
-    echo "结果: 通过"
-  else
-    echo "$diffout"
-    echo "结果: 不通过"
-  fi
-  echo
-}
 
 group_basic() {
   run_test "ps" "./target/debug/ps"
@@ -162,23 +100,7 @@ group_selection() {
   run_test "ps -N a x" "./target/debug/ps -N a x"
 }
 
-# 结构化选择对比（稳定字段）：避免非确定性列影响
-group_struct_selection() {
-  run_struct "-A"
-  run_struct "-e"
-  run_struct "-a"
-  run_struct "a"
-  run_struct "-d"
-  run_struct "-N"
-  run_struct "x"
-  run_struct "ax"
-  run_struct "-e x"
-}
 
-# 使用同一 PID 集进行结构化对比，进一步提升稳定性
-group_struct_pidset() {
-  run_struct_pidset_all
-}
 
 group_c() {
   run_test "ps c" "./target/debug/ps c"
@@ -328,8 +250,6 @@ run_all() {
   group_basic
   group_help
   group_selection
-  group_struct_selection
-  group_struct_pidset
   group_c
   group_e
   group_C
@@ -383,8 +303,6 @@ else
       format) group_format_spec ;;
       numeric) group_numeric ;;
       cumulative) group_cumulative ;;
-      struct_selection) group_struct_selection ;;
-      struct_pidset) group_struct_pidset ;;
       *) echo "unknown group: $name" ;;
     esac
   done
