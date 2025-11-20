@@ -147,127 +147,60 @@ pub fn parse() -> Cli {
     let mut i = 0usize;
     while i < raw.len() {
         if raw[i] == "-p" || raw[i] == "--pid" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.p_blank_list = true;
-            }
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            if count >= 2 && !any_comma { c.p_blank_list = true; }
+            i = next_i;
             continue;
         }
         if raw[i] == "--ppid" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.ppid_blank_list = true;
-            }
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            if count >= 2 && !any_comma { c.ppid_blank_list = true; }
+            i = next_i;
             continue;
         }
         if raw[i] == "-s" || raw[i] == "--sid" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |tok| {
+                for part in tok.split(',') {
+                    if part.is_empty() { continue; }
+                    if let Ok(n) = part.parse::<i32>() { c.by_sid.push(n); }
                 }
-                for part in raw[i].split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
-                    if let Ok(n) = part.parse::<i32>() {
-                        c.by_sid.push(n);
-                    }
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.sid_blank_list = true;
-            }
+            });
+            if count >= 2 && !any_comma { c.sid_blank_list = true; }
+            i = next_i;
             continue;
         }
         if raw[i] == "-u" || raw[i] == "--user" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
-                }
-                for part in raw[i].split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |tok| {
+                for part in tok.split(',') {
+                    if part.is_empty() { continue; }
                     c.by_euid.push(part.to_string());
                 }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.user_blank_list = true;
-            }
+            });
+            if count >= 2 && !any_comma { c.user_blank_list = true; }
+            i = next_i;
             continue;
         }
         if raw[i] == "-U" || raw[i] == "--User" {
-            i += 1;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                for part in raw[i].split(',') {
-                    if part.is_empty() {
-                        continue;
-                    }
+            let (_count, _any_comma, next_i) = scan_list_after(&raw, i, |tok| {
+                for part in tok.split(',') {
+                    if part.is_empty() { continue; }
                     c.by_ruid.push(part.to_string());
                 }
-                i += 1;
-            }
+            });
+            i = next_i;
             continue;
         }
         if raw[i] == "-t" || raw[i] == "--tty" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.tty_blank_list = true;
-            }
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            if count >= 2 && !any_comma { c.tty_blank_list = true; }
+            i = next_i;
             continue;
         }
         if raw[i] == "-q" || raw[i] == "--quick-pid" {
-            i += 1;
-            let mut count = 0usize;
-            let mut any_comma = false;
-            while i < raw.len() && !raw[i].starts_with('-') {
-                if raw[i].contains(',') {
-                    any_comma = true;
-                }
-                count += 1;
-                i += 1;
-            }
-            if count >= 2 && !any_comma {
-                c.q_blank_list = true;
-            }
+            let (count, any_comma, next_i) = scan_list_after(&raw, i, |_| {});
+            if count >= 2 && !any_comma { c.q_blank_list = true; }
             c.q_used_count += 1;
+            i = next_i;
             continue;
         }
         i += 1;
@@ -576,6 +509,23 @@ fn print_lines(lines: &[&str], stderr: bool) {
     } else {
         for l in lines { println!("{}", l); }
     }
+}
+
+fn scan_list_after<F>(raw: &[String], pos: usize, mut f: F) -> (usize, bool, usize)
+where
+    F: FnMut(&str),
+{
+    let mut i = pos + 1;
+    let mut count = 0usize;
+    let mut any_comma = false;
+    while i < raw.len() && !raw[i].starts_with('-') {
+        let tok = &raw[i];
+        if tok.contains(',') { any_comma = true; }
+        f(tok);
+        count += 1;
+        i += 1;
+    }
+    (count, any_comma, i)
 }
 
 pub fn print_upstream_help() {
