@@ -5,20 +5,19 @@ run_test() {
   local apply_filters=${PS_APPLY_FILTERS:-1}
   local left_cmd="$left"
   local right_cmd="$right"
+  # 为动态对比增加稳定性：基于原始命令判断，避免 env 前缀干扰匹配
+  if [[ "$apply_filters" -eq 1 ]]; then
+    # 排除自测进程本身：追加 "--deselect -C ps"（不影响 help 类用例）
+    if [[ "$left" == ps* && "$left" != *"--help"* ]]; then
+      left_cmd+=" --deselect -C ps"
+    fi
+    if [[ "$right" == ./target/debug/ps* && "$right" != *"--help"* ]]; then
+      right_cmd+=" --deselect -C ps"
+    fi
+  fi
   # 统一区域设置，避免本地化差异影响输出（如列名、日期格式等）
   left_cmd="env LC_ALL=C ${left_cmd}"
   right_cmd="env LC_ALL=C ${right_cmd}"
-  if [[ "$apply_filters" -eq 1 ]]; then
-    # 为动态对比增加稳定性：
-    # - 排除自测进程本身：追加 "--deselect -C ps"（不影响 help 类用例）
-    # 注意：只在命令不是 help 时追加，避免破坏帮助输出
-    if [[ "$left_cmd" == ps* && "$left_cmd" != *"--help"* ]]; then
-      left_cmd="$left_cmd --deselect -C ps"
-    fi
-    if [[ "$right_cmd" == ./target/debug/ps* && "$right_cmd" != *"--help"* ]]; then
-      right_cmd="$right_cmd --deselect -C ps"
-    fi
-  fi
   echo "执行: diff <($left_cmd) <($right_cmd)"
   local diffout
   diffout=$(diff <($left_cmd) <($right_cmd) 2>&1 || true)

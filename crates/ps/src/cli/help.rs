@@ -50,14 +50,43 @@ const HELP_BODY_SELECTION: &[&str] = &[
     "",
 ];
 
-const HELP_BODY_SELECTION_HINT: &[&str] =
-    &["Selection options may be used to choose which processes/threads are displayed."];
+const HELP_BODY_SELECTION_HINT: &[&str] = &[
+    "  The selection options take as their argument either:",
+    "    a comma-separated list e.g. '-u root,nobody' or",
+    "    a blank-separated list e.g. '-p 123 4567'",
+    "",
+];
 
 const HELP_BODY_OUTPUT: &[&str] = &[
     "Output formats:",
-    " -o <format>          user-defined format",
-    " -O <format>          predefined format",
-    "  L                   show format specifiers",
+    " -D <format>          date format for lstart",
+    " -F                   extra full",
+    " -f                   full-format, including command lines",
+    "  f, --forest         ascii art process tree",
+    " -H                   show process hierarchy",
+    " -j                   jobs format",
+    "  j                   BSD job control format",
+    " -l                   long format",
+    "  l                   BSD long format",
+    " -M, Z                add security data (for SELinux)",
+    " -O <format>          preloaded with default columns",
+    "  O <format>          as -O, with BSD personality",
+    " -o, o, --format <format>",
+    "                      user-defined format",
+    "  -P                  add psr column",
+    "  s                   signal format",
+    "  u                   user-oriented format",
+    "  v                   virtual memory format",
+    "  X                   register format",
+    " -y                   do not show flags, show rss vs. addr (used with -l)",
+    "     --context        display security context (for SELinux)",
+    "     --headers        repeat header lines, one per page",
+    "     --no-headers     do not print header at all",
+    "     --cols, --columns, --width <num>",
+    "                      set screen width",
+    "     --rows, --lines <num>",
+    "                      set screen height",
+    "     --signames       display signal masks using signal names",
     "",
 ];
 
