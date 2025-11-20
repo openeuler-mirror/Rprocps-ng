@@ -6,7 +6,7 @@
 //!
 //! 宽度、对齐与分隔与上游保持一致；线程行的命令体处理与进程行一致。
 use super::Row;
-use super::layout::{Style, CellSpec, Align, LayoutSpec, Formatter};
+use super::layout::{Style, display_stat, cmd_body, CellSpec, Align, LayoutSpec, Formatter};
 
 const THREADS_L_SPECS: [CellSpec; 6] = [
     CellSpec { width: 7, align: Align::Right },
@@ -38,13 +38,19 @@ pub(crate) struct ThreadsLFormatter;
 impl Formatter for ThreadsLFormatter {
     fn style(&self) -> &Style { &THREADS_L_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
-        let stat = r.stat.as_deref().unwrap_or("");
         let lwp = r.lwp.unwrap_or(0);
         let nlwp = r.nlwp.unwrap_or(0);
-        vec![format!("{}", r.pid), format!("{}", lwp), format!("{}", nlwp), r.tty.clone(), stat.to_string(), r.time.clone()]
+        let mut v = Vec::with_capacity(6);
+        v.push(r.pid.to_string());
+        v.push(lwp.to_string());
+        v.push(nlwp.to_string());
+        v.push(r.tty.clone());
+        v.push(display_stat(r));
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String {
-        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
+        cmd_body(r)
     }
 }
 
@@ -59,7 +65,12 @@ impl Formatter for ThreadsDefaultFormatter {
     fn style(&self) -> &Style { &THREADS_DEFAULT_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
         let lwp = r.lwp.unwrap_or(r.pid);
-        vec![format!("{}", r.pid), format!("{}", lwp), r.tty.clone(), r.time.clone()]
+        let mut v = Vec::with_capacity(4);
+        v.push(r.pid.to_string());
+        v.push(lwp.to_string());
+        v.push(r.tty.clone());
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String { r.cmd.clone() }
 }
@@ -76,7 +87,12 @@ impl Formatter for ThreadsSpidDefaultFormatter {
     fn style(&self) -> &Style { &THREADS_SPID_DEFAULT_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
         let spid = r.lwp.unwrap_or(r.pid);
-        vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), r.time.clone()]
+        let mut v = Vec::with_capacity(4);
+        v.push(r.pid.to_string());
+        v.push(spid.to_string());
+        v.push(r.tty.clone());
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String { r.cmd.clone() }
 }
@@ -101,12 +117,17 @@ pub(crate) struct ThreadsSpidFormatter;
 impl Formatter for ThreadsSpidFormatter {
     fn style(&self) -> &Style { &THREADS_SPID_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
-        let stat = r.stat.as_deref().unwrap_or("");
         let spid = r.lwp.unwrap_or(r.pid);
-        vec![format!("{}", r.pid), format!("{}", spid), r.tty.clone(), stat.to_string(), r.time.clone()]
+        let mut v = Vec::with_capacity(5);
+        v.push(r.pid.to_string());
+        v.push(spid.to_string());
+        v.push(r.tty.clone());
+        v.push(display_stat(r));
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String {
-        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
+        cmd_body(r)
     }
 }
 

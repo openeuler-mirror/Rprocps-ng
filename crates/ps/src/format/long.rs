@@ -4,7 +4,7 @@
 //! - `print_long_c` 使用 `LONG_C_SPEC`，以 CLS/PRI 等字段替换/组合，保持与上游一致
 //! - `PF_FORKNOEXEC`/`PF_SUPERPRIV` 等标志按原生逻辑汇总到 `F` 列
 use super::Row;
-use super::layout::{Style, fit_end, CellSpec, Align, LayoutSpec, Formatter};
+use super::layout::{Style, fit_end, flags_sum, cmd_body, CellSpec, Align, LayoutSpec, Formatter};
 const LONG_SPECS: [CellSpec; 13] = [
     CellSpec { width: 1, align: Align::Right },
     CellSpec { width: 1, align: Align::Right },
@@ -51,8 +51,6 @@ pub(crate) struct LongFormatter;
 impl Formatter for LongFormatter {
     fn style(&self) -> &Style { &LONG_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
-        const PF_FORKNOEXEC: i32 = 0x00000040;
-        const PF_SUPERPRIV: i32 = 0x00000100;
         let s = r.state_char.unwrap_or(' ');
         let uid = r.uid.unwrap_or(0);
         let ppid = r.ppid.unwrap_or(0);
@@ -62,28 +60,24 @@ impl Formatter for LongFormatter {
         let addr = r.addr.as_deref().unwrap_or("-");
         let sz = r.sz_pages.unwrap_or(0);
         let w = fit_end(r.wchan.as_deref().unwrap_or("-"), 6);
-        let fsum = match r.flags {
-            Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }),
-            None => 0,
-        };
-        vec![
-            format!("{}", fsum),
-            s.to_string(),
-            format!("{}", uid),
-            format!("{}", r.pid),
-            format!("{}", ppid),
-            format!("{}", c),
-            format!("{}", pri),
-            format!("{}", ni),
-            addr.to_string(),
-            format!("{}", sz),
-            w,
-            r.tty.clone(),
-            r.time.clone(),
-        ]
+        let mut v = Vec::with_capacity(13);
+        v.push(flags_sum(r.flags).to_string());
+        v.push(s.to_string());
+        v.push(uid.to_string());
+        v.push(r.pid.to_string());
+        v.push(ppid.to_string());
+        v.push(c.to_string());
+        v.push(pri.to_string());
+        v.push(ni.to_string());
+        v.push(addr.to_string());
+        v.push(sz.to_string());
+        v.push(w);
+        v.push(r.tty.clone());
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String {
-        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
+        cmd_body(r)
     }
 }
 
@@ -99,8 +93,6 @@ pub(crate) struct LongCFormatter;
 impl Formatter for LongCFormatter {
     fn style(&self) -> &Style { &LONG_C_STYLE }
     fn values(&self, r: &Row) -> Vec<String> {
-        const PF_FORKNOEXEC: i32 = 0x00000040;
-        const PF_SUPERPRIV: i32 = 0x00000100;
         let s = r.state_char.unwrap_or(' ');
         let uid = r.uid.unwrap_or(0);
         let ppid = r.ppid.unwrap_or(0);
@@ -109,27 +101,23 @@ impl Formatter for LongCFormatter {
         let addr = r.addr.as_deref().unwrap_or("-");
         let sz = r.sz_pages.unwrap_or(0);
         let w = fit_end(r.wchan.as_deref().unwrap_or("-"), 6);
-        let fsum = match r.flags {
-            Some(fl) => (if (fl & PF_FORKNOEXEC) != 0 { 1 } else { 0 }) + (if (fl & PF_SUPERPRIV) != 0 { 4 } else { 0 }),
-            None => 0,
-        };
-        vec![
-            format!("{}", fsum),
-            s.to_string(),
-            format!("{}", uid),
-            format!("{}", r.pid),
-            format!("{}", ppid),
-            cls.to_string(),
-            format!("{}", pri_raw),
-            addr.to_string(),
-            format!("{}", sz),
-            w,
-            r.tty.clone(),
-            r.time.clone(),
-        ]
+        let mut v = Vec::with_capacity(12);
+        v.push(flags_sum(r.flags).to_string());
+        v.push(s.to_string());
+        v.push(uid.to_string());
+        v.push(r.pid.to_string());
+        v.push(ppid.to_string());
+        v.push(cls.to_string());
+        v.push(pri_raw.to_string());
+        v.push(addr.to_string());
+        v.push(sz.to_string());
+        v.push(w);
+        v.push(r.tty.clone());
+        v.push(r.time.clone());
+        v
     }
     fn body(&self, r: &Row) -> String {
-        r.cmd_full.as_deref().unwrap_or(&r.cmd).to_string()
+        cmd_body(r)
     }
 }
 
