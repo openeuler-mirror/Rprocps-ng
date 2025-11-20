@@ -1,44 +1,9 @@
 use crate::cli;
 use crate::format::Row;
-use crate::selection::{keep_by_filters, Filters, SelfCtx};
+use crate::selection::keep_by_filters;
 use crate::util::{tty_display, update_available_ttys};
-use libproc::{FetchType, PidItem, PidsInfo, PidsStack, ThreadsInfo};
-
-pub struct RunCtx<'a> {
-    pub cli: &'a cli::Cli,
-    pub self_ctx: SelfCtx,
-    pub filters: Filters,
-    pub available_ttys: Vec<String>,
-    pub rows: Vec<Row>,
-    pub threads_iterating: bool,
-    pub items: Vec<PidItem>,
-    pub quick: bool,
-    pub any_sel: bool,
-}
-
-impl<'a> RunCtx<'a> {
-    pub fn new(
-        cli: &'a cli::Cli,
-        self_ctx: SelfCtx,
-        filters: Filters,
-        items: &[PidItem],
-        threads_iterating: bool,
-        quick: bool,
-        any_sel: bool,
-    ) -> Self {
-        Self {
-            cli,
-            self_ctx,
-            filters,
-            available_ttys: Vec::new(),
-            rows: Vec::new(),
-            threads_iterating,
-            items: items.to_vec(),
-            quick,
-            any_sel,
-        }
-    }
-}
+use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo};
+use super::RunCtx;
 
 pub fn resolve_cmd(st: &PidsStack) -> String {
     match st.comm.clone() {
@@ -116,47 +81,7 @@ pub fn resolve_cmd_full(cli: &cli::Cli, st: &PidsStack, cmd: &str) -> Option<Str
 }
 
 pub fn compute_time(cli: &cli::Cli, st: &PidsStack) -> String {
-    if cli.bsd_long_personality
-        || cli.true_command_name
-        || cli.env_after_command
-        || cli.show_numeric_uid_wchan
-        || cli.s_bsd_personality
-        || !cli.sort_keys.is_empty()
-    {
-        let ut = st.utime_ticks.unwrap_or(0);
-        let stt = st.stime_ticks.unwrap_or(0);
-        let cut = if cli.cumulative_s {
-            st.cutime_ticks.unwrap_or(0)
-        } else {
-            0
-        };
-        let cst = if cli.cumulative_s {
-            st.cstime_ticks.unwrap_or(0)
-        } else {
-            0
-        };
-        let hz = libproc::hz();
-        let secs = (((ut
-            .saturating_add(stt)
-            .saturating_add(cut)
-            .saturating_add(cst)) as f64)
-            / hz)
-            .floor() as u64;
-        let mins = secs / 60;
-        format!("{}:{:02}", mins, secs % 60)
-    } else if cli.opt_long_l {
-        if cli.cumulative_s {
-            let ut = st.utime_ticks.unwrap_or(0);
-            let stt = st.stime_ticks.unwrap_or(0);
-            let cut = st.cutime_ticks.unwrap_or(0);
-            let cst = st.cstime_ticks.unwrap_or(0);
-            libproc::format_cputime_ticks(ut.saturating_add(cut), stt.saturating_add(cst))
-        } else {
-            st.time_fmt
-                .clone()
-                .unwrap_or_else(|| "00:00:00".to_string())
-        }
-    } else if cli.a_positional
+    if cli.a_positional
         || cli.r_positional
         || cli.t_positional
         || cli.x_positional
@@ -174,39 +99,21 @@ pub fn compute_time(cli: &cli::Cli, st: &PidsStack) -> String {
     {
         let ut = st.utime_ticks.unwrap_or(0);
         let stt = st.stime_ticks.unwrap_or(0);
-        let cut = if cli.cumulative_s {
-            st.cutime_ticks.unwrap_or(0)
-        } else {
-            0
-        };
-        let cst = if cli.cumulative_s {
-            st.cstime_ticks.unwrap_or(0)
-        } else {
-            0
-        };
+        let cut = if cli.cumulative_s { st.cutime_ticks.unwrap_or(0) } else { 0 };
+        let cst = if cli.cumulative_s { st.cstime_ticks.unwrap_or(0) } else { 0 };
         let hz = libproc::hz();
-        let secs = (((ut
-            .saturating_add(stt)
-            .saturating_add(cut)
-            .saturating_add(cst)) as f64)
-            / hz)
+        let secs = (((ut.saturating_add(stt).saturating_add(cut).saturating_add(cst)) as f64) / hz)
             .floor() as u64;
         let mins = secs / 60;
         format!("{}:{:02}", mins, secs % 60)
     } else {
-        st.time_fmt
-            .clone()
-            .unwrap_or_else(|| "00:00:00".to_string())
+        st.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
     }
 }
 
 pub fn compute_pcpu(cli: &cli::Cli, st: &PidsStack) -> Option<i32> {
-    if !cli.opt_long_l {
-        return None;
-    }
-    if let (Some(ut), Some(stt), Some(starts)) =
-        (st.utime_ticks, st.stime_ticks, st.starttime_ticks)
-    {
+    if !cli.opt_long_l { return None; }
+    if let (Some(ut), Some(stt), Some(starts)) = (st.utime_ticks, st.stime_ticks, st.starttime_ticks) {
         if let Some(uptime) = libproc::uptime_secs() {
             let hz = libproc::hz();
             let elapsed = uptime - (starts as f64 / hz);
@@ -247,9 +154,7 @@ pub fn compute_thread_time(cli: &cli::Cli, tst: &PidsStack) -> String {
         let mins = secs / 60;
         format!("{}:{:02}", mins, secs % 60)
     } else {
-        tst.time_fmt
-            .clone()
-            .unwrap_or_else(|| "00:00:00".to_string())
+        tst.time_fmt.clone().unwrap_or_else(|| "00:00:00".to_string())
     }
 }
 
@@ -257,9 +162,7 @@ pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
     let pid = st.pid;
     let time = compute_time(cli, st);
     let c_pcpu = compute_pcpu(cli, st);
-    let sz_pages = st
-        .vsize_bytes
-        .map(|b| (b as usize / libproc::pagesize()) as u64);
+    let sz_pages = st.vsize_bytes.map(|b| (b as usize / libproc::pagesize()) as u64);
     let vsz_kib = st.vsize_bytes.map(|b| b / 1024);
     let rss_kib = match libproc::read_proc_statm(pid) {
         Ok(s) => {
@@ -274,11 +177,7 @@ pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
     let state_char = st.state_char;
     let cmd = resolve_cmd(st);
     let cmd_full = resolve_cmd_full(cli, st, &cmd);
-    let cls = if cli.opt_long_l && cli.opt_c_sched {
-        libproc::sched_class_code(pid)
-    } else {
-        None
-    };
+    let cls = if cli.opt_long_l && cli.opt_c_sched { libproc::sched_class_code(pid) } else { None };
     Row {
         pid,
         lwp: st.lwp,
@@ -329,11 +228,7 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
         match tst.cmdline.as_ref() {
             Some(v) if !v.is_empty() => {
                 let mut c = v.join(" ");
-                if let Some(stat) = tst.stat.as_ref() {
-                    if stat.starts_with('Z') {
-                        c.push_str(" <defunct>");
-                    }
-                }
+                if let Some(stat) = tst.stat.as_ref() { if stat.starts_with('Z') { c.push_str(" <defunct>"); } }
                 Some(c)
             }
             _ => {
@@ -353,9 +248,7 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
                 Some(base)
             }
         }
-    } else {
-        None
-    };
+    } else { None };
     if cli.env_after_command {
         let envs = libproc::read_proc_environ(pid).unwrap_or_default();
         if !envs.is_empty() {
@@ -393,9 +286,7 @@ pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
 }
 
 pub fn push_thread_rows_for_pid(ctx: &mut RunCtx, pid: i32) {
-    if !ctx.cli.threads_m {
-        return;
-    }
+    if !ctx.cli.threads_m { return; }
     if let Ok(tids) = libproc::list_task_tids(pid) {
         for tid in tids {
             if let Some(tst) = libproc::thread_stack_for(pid, tid, &ctx.items) {
@@ -407,124 +298,22 @@ pub fn push_thread_rows_for_pid(ctx: &mut RunCtx, pid: i32) {
 }
 
 pub fn should_skip_entry(st: &PidsStack) -> bool {
-    let unknown_cmd = st.comm.is_none()
-        && match st.cmdline.as_ref() {
-            Some(v) => v.is_empty(),
-            None => true,
-        };
+    let unknown_cmd = st.comm.is_none() && match st.cmdline.as_ref() { Some(v) => v.is_empty(), None => true };
     let stat_missing = st.stat.is_none();
     unknown_cmd && stat_missing
 }
 
-pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
-    let fmt = if cli.opt_long_l {
-        if cli.bsd_long_personality {
-            if cli.opt_c_sched {
-                crate::format::PsFormat::BsdLongC
-            } else {
-                crate::format::PsFormat::BsdLong
-            }
-        } else if cli.opt_c_sched {
-            crate::format::PsFormat::SysvLongC
-        } else {
-            crate::format::PsFormat::SysvLong
-        }
-    } else if cli.l_threads {
-        if cli.a_positional
-            || cli.r_positional
-            || cli.t_positional
-            || cli.x_positional
-            || cli.p_blank_list
-            || cli.ppid_blank_list
-            || cli.q_bsd_personality
-            || cli.q_blank_list
-            || cli.sid_blank_list
-            || cli.t_bsd_personality
-            || cli.tty_blank_list
-            || cli.u_bsd_personality
-            || cli.user_blank_list
-        {
-            crate::format::PsFormat::ThreadsL
-        } else {
-            crate::format::PsFormat::ThreadsDefault
-        }
-    } else if cli.threads_t_cap {
-        if cli.a_positional
-            || cli.r_positional
-            || cli.t_positional
-            || cli.x_positional
-            || cli.p_blank_list
-            || cli.ppid_blank_list
-            || cli.q_bsd_personality
-            || cli.q_blank_list
-            || cli.sid_blank_list
-            || cli.t_bsd_personality
-            || cli.tty_blank_list
-            || cli.u_bsd_personality
-            || cli.user_blank_list
-        {
-            crate::format::PsFormat::ThreadsSpid
-        } else {
-            crate::format::PsFormat::ThreadsSpidDefault
-        }
-    } else if cli.a_positional
-        || cli.r_positional
-        || cli.t_positional
-        || cli.x_positional
-        || cli.p_blank_list
-        || cli.ppid_blank_list
-        || cli.q_bsd_personality
-        || cli.q_blank_list
-        || cli.sid_blank_list
-        || cli.t_bsd_personality
-        || cli.tty_blank_list
-        || cli.u_bsd_personality
-        || cli.user_blank_list
-        || cli.h_threads
-        || cli.true_command_name
-        || cli.env_after_command
-        || cli.show_numeric_uid_wchan
-        || cli.s_bsd_personality
-        || !cli.sort_keys.is_empty()
-    {
-        crate::format::PsFormat::BsdShort
-    } else {
-        crate::format::PsFormat::Default
-    };
 
-    crate::format::render(fmt, rows);
-}
-
-pub fn next_stack(
-    info: &mut PidsInfo,
-    threads_info: &mut Option<ThreadsInfo>,
-) -> Option<PidsStack> {
-    if let Some(ref mut ti) = threads_info {
-        libproc::threads_get(ti, FetchType::Next)
-    } else {
-        libproc::pids_get(info, FetchType::Next)
-    }
+pub fn next_stack(info: &mut PidsInfo, threads_info: &mut Option<ThreadsInfo>) -> Option<PidsStack> {
+    if let Some(ref mut ti) = threads_info { libproc::threads_get(ti, FetchType::Next) } else { libproc::pids_get(info, FetchType::Next) }
 }
 
 pub fn collect_rows_for_stack(ctx: &mut RunCtx, st: PidsStack) {
-    if !keep_by_filters(
-        ctx.cli,
-        &st,
-        &ctx.self_ctx,
-        &ctx.filters,
-        ctx.quick,
-        ctx.any_sel,
-    ) {
-        return;
-    }
+    if !keep_by_filters(ctx.cli, &st, &ctx.self_ctx, &ctx.filters, ctx.quick, ctx.any_sel) { return; }
     let tty = tty_display(&st.tty_name);
     update_available_ttys(&tty, &mut ctx.available_ttys);
-    if should_skip_entry(&st) {
-        return;
-    }
+    if should_skip_entry(&st) { return; }
     let row = build_row(ctx.cli, &st);
     ctx.rows.push(row);
-    if !ctx.threads_iterating {
-        push_thread_rows_for_pid(ctx, st.pid);
-    }
+    if !ctx.threads_iterating { push_thread_rows_for_pid(ctx, st.pid); }
 }
