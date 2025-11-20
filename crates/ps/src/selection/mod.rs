@@ -1,171 +1,41 @@
+//! 进程/线程选择模块：构建过滤器、校验输入、应用选择规则
+//!
+//! 职责：
+//! - 构建 Filters（PID/PPID/Session/TTY/UID/GID 等）
+//! - 校验 TTY 等输入合法性，保持与上游错误路径一致
+//! - 在迭代堆栈时应用选择规则（GNU/BSD 语义兼容）
+//!
+//! 结构：
+//! - `filters`：过滤器结构与构建逻辑
+//! - `validators`：校验逻辑（TTY 存在性等）
+//! - `self_ctx`：自身上下文采集（TTY/有效 UID）
+//!
+//! 接口：
+//! - `build_filters(cli)`：从 CLI 构建过滤器集合
+//! - `verify_tty_filters(cli, f, available_ttys)`：校验 TTY 过滤器
+//! - `read_self_ctx()`：采集当前进程上下文
+//! - `keep_by_filters(...)`：判断是否保留某条栈记录
+//! - `quick_mode(cli)`：是否进入 quick 模式
+//! - `any_selection(cli, f)`：是否存在任一选择条件
+//!
+//! 兼容性：遵循 procps-ng 的选择行为与优先级，包含 r/a/x/t/H 等 BSD 人格位的组合语义。
 use crate::cli;
 use libproc::PidsStack;
 
-#[derive(Clone, Debug)]
-pub struct SelfCtx {
-    pub tty_nr: i32,
-    pub tty_name: Option<String>,
-    pub euid: u32,
-}
+mod filters;
+mod self_ctx;
+mod validators;
 
-#[derive(Clone, Debug)]
-pub struct Filters {
-    pub pid_filters: Vec<i32>,
-    pub ppid_filters: Vec<i32>,
-    pub sid_filters: Vec<i32>,
-    pub tty_filters: Vec<String>,
-    pub rgid_filters: Vec<u32>,
-    pub egid_filters: Vec<u32>,
-    pub euid_filters: Vec<u32>,
-    pub ruid_filters: Vec<u32>,
-    pub tty_want_unknown: bool,
-}
+pub use filters::{build_filters, Filters};
+pub use self_ctx::{read_self_ctx, SelfCtx};
+pub use validators::verify_tty_filters;
 
-pub fn read_self_ctx() -> SelfCtx {
-    let pid = std::process::id() as i32;
-    let stat = libproc::read_proc_stat(pid).unwrap_or_default();
-    let tty_nr = stat.tty_nr;
-    let tty_name: Option<String> = libproc::read_proc_tty_name(pid).unwrap_or_default();
-    let euid: u32 = match libproc::read_proc_status(pid) {
-        Ok(s) => {
-            let mut uid: u32 = 0;
-            for line in s.lines() {
-                if let Some(rest) = line.strip_prefix("Uid:") {
-                    let toks: Vec<&str> = rest.split_whitespace().collect();
-                    if toks.len() >= 2 {
-                        if let Ok(e) = toks[1].parse::<u32>() {
-                            uid = e;
-                        }
-                    }
-                    break;
-                }
-            }
-            uid
-        }
-        Err(_) => 0,
-    };
-    SelfCtx {
-        tty_nr,
-        tty_name,
-        euid,
-    }
-}
-
-pub fn build_filters(cli: &cli::Cli) -> Result<Filters, ()> {
-    let mut pid_filters: Vec<i32> = Vec::new();
-    if !cli.by_pid.is_empty() {
-        pid_filters = cli.by_pid.clone();
-        pid_filters.sort_unstable();
-        pid_filters.dedup();
-    }
-    let mut ppid_filters: Vec<i32> = Vec::new();
-    if !cli.by_ppid.is_empty() {
-        ppid_filters = cli.by_ppid.clone();
-        ppid_filters.sort_unstable();
-        ppid_filters.dedup();
-    }
-    let mut sid_filters: Vec<i32> = Vec::new();
-    if !cli.by_sid.is_empty() {
-        sid_filters = cli.by_sid.clone();
-        sid_filters.sort_unstable();
-        sid_filters.dedup();
-    }
-    let mut tty_filters: Vec<String> = Vec::new();
-    let mut tty_want_unknown = false;
-    if !cli.by_tty.is_empty() {
-        tty_filters = cli
-            .by_tty
-            .iter()
-            .map(|t| {
-                if let Some(rest) = t.strip_prefix("/dev/") {
-                    rest.to_string()
-                } else {
-                    t.clone()
-                }
-            })
-            .collect();
-        tty_filters.sort_unstable();
-        tty_filters.dedup();
-        tty_want_unknown = tty_filters.iter().any(|s| s == "?");
-    }
-    let mut rgid_filters: Vec<u32> = Vec::new();
-    if !cli.by_rgid.is_empty() {
-        for f in &cli.by_rgid {
-            if let Ok(n) = f.parse::<u32>() {
-                rgid_filters.push(n);
-            } else if let Some(n) = libproc::gid_by_name(f) {
-                rgid_filters.push(n);
-            } else {
-                eprintln!("ps: No group named '{}'", f);
-                return Err(());
-            }
-        }
-        rgid_filters.sort_unstable();
-        rgid_filters.dedup();
-    }
-    let mut egid_filters: Vec<u32> = Vec::new();
-    if !cli.by_group.is_empty() {
-        for f in &cli.by_group {
-            if let Ok(n) = f.parse::<u32>() {
-                egid_filters.push(n);
-            } else if let Some(n) = libproc::gid_by_name(f) {
-                egid_filters.push(n);
-            } else {
-                eprintln!("ps: Invalid process group: {}", f);
-                eprintln!("ps: No group named '{}'", f);
-                return Err(());
-            }
-        }
-        egid_filters.sort_unstable();
-        egid_filters.dedup();
-    }
-    let mut euid_filters: Vec<u32> = Vec::new();
-    if !cli.by_euid.is_empty() {
-        for f in &cli.by_euid {
-            if let Ok(n) = f.parse::<u32>() {
-                euid_filters.push(n);
-            } else if let Some(n) = libproc::uid_by_name(f) {
-                euid_filters.push(n);
-            } else {
-                eprintln!("ps: No user named '{}'", f);
-                return Err(());
-            }
-        }
-        euid_filters.sort_unstable();
-        euid_filters.dedup();
-    }
-    let mut ruid_filters: Vec<u32> = Vec::new();
-    if !cli.by_ruid.is_empty() {
-        for f in &cli.by_ruid {
-            if let Ok(n) = f.parse::<u32>() {
-                ruid_filters.push(n);
-            } else if let Some(n) = libproc::uid_by_name(f) {
-                ruid_filters.push(n);
-            } else {
-                eprintln!("ps: No user named '{}'", f);
-                return Err(());
-            }
-        }
-        ruid_filters.sort_unstable();
-        ruid_filters.dedup();
-    }
-    Ok(Filters {
-        pid_filters,
-        ppid_filters,
-        sid_filters,
-        tty_filters,
-        rgid_filters,
-        egid_filters,
-        euid_filters,
-        ruid_filters,
-        tty_want_unknown,
-    })
-}
-
+/// quick 模式：存在 `q/-q/--quick-pid` 则开启，用于限制组合与早退
 pub fn quick_mode(cli: &cli::Cli) -> bool {
     !cli.quick_pid.is_empty() || cli.q_used_count > 0
 }
 
+/// 是否存在任一选择条件（含 GNU 与 BSD 选择位及列表过滤器）
 pub fn any_selection(cli: &cli::Cli, f: &Filters) -> bool {
     cli.all_a
         || cli.all_e
@@ -186,6 +56,7 @@ pub fn any_selection(cli: &cli::Cli, f: &Filters) -> bool {
         || !f.tty_filters.is_empty()
 }
 
+/// 当前栈记录是否与自身 TTY 相同（优先使用编号，其次名称）
 fn on_same_tty(sc: &SelfCtx, st: &PidsStack) -> bool {
     let mut same = false;
     if sc.tty_nr != 0 {
@@ -200,6 +71,7 @@ fn on_same_tty(sc: &SelfCtx, st: &PidsStack) -> bool {
     same
 }
 
+/// 栈记录是否具备有效 TTY（编号非 0 或名称存在）
 fn has_tty(st: &PidsStack) -> bool {
     match (st.tty_nr, &st.tty_name) {
         (Some(nr), _) if nr != 0 => true,
@@ -208,6 +80,7 @@ fn has_tty(st: &PidsStack) -> bool {
     }
 }
 
+/// 是否匹配 `-C` 提供的命令名（考虑 15/16 长度截断与 `<defunct>`）
 fn match_name(cli: &cli::Cli, st: &PidsStack) -> bool {
     if cli.by_comm.is_empty() {
         return false;
@@ -228,6 +101,10 @@ fn match_name(cli: &cli::Cli, st: &PidsStack) -> bool {
     false
 }
 
+/// 按选择规则判定是否保留：
+/// - 先聚合联合选择（a/d/A/e/x/t/H 等以及列表过滤）
+/// - 再处理 `r` 运行中限定（依赖 on_tty/base 组合）
+/// - quick 模式与 deselect 反转按上游优先级处理
 pub fn keep_by_filters(
     cli: &cli::Cli,
     st: &PidsStack,
@@ -390,24 +267,4 @@ pub fn keep_by_filters(
     } else {
         after_r
     }
-}
-
-pub fn verify_tty_filters(
-    cli: &cli::Cli,
-    f: &Filters,
-    available_ttys: &[String],
-) -> Result<(), ()> {
-    if !f.tty_filters.is_empty() && !cli.t_bsd_personality {
-        for t in &f.tty_filters {
-            if t == "?" {
-                continue;
-            }
-            if available_ttys.binary_search(t).is_err() {
-                eprintln!("error: TTY could not be found ");
-                crate::cli::print_upstream_help_stderr();
-                return Err(());
-            }
-        }
-    }
-    Ok(())
 }
