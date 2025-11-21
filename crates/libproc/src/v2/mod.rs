@@ -8,8 +8,11 @@
 //! - **Process**: 轻量级进程句柄
 //! - **ProcInfo**: 进程信息源和缓存管理
 //! - **ProcessData**: 内部数据存储（延迟加载）
+//! - **SysInfo**: 系统信息源（内存、CPU等）
 //!
 //! # 使用示例
+//!
+//! ## 进程信息
 //!
 //! ```rust,no_run
 //! use libproc::v2::{ProcInfo, Pid, Comm, State};
@@ -29,11 +32,21 @@
 //!         println!("{}: {}", process.pid(), comm);
 //!     }
 //! }
+//! # Ok(())
+//! # }
+//! ```
 //!
-//! // 过滤进程
-//! let bash_procs = info.filter(|p| {
-//!     p.get::<Comm>().ok().as_deref() == Some("bash")
-//! })?;
+//! ## 系统信息
+//!
+//! ```rust,no_run
+//! use libproc::v2::SysInfo;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let sysinfo = SysInfo::new();
+//! let meminfo = sysinfo.meminfo()?;
+//! 
+//! println!("Total Memory: {} KiB", meminfo.mem_total);
+//! println!("Available: {} KiB", meminfo.mem_available);
 //! # Ok(())
 //! # }
 //! ```
@@ -46,6 +59,7 @@ mod proc_info;
 mod process_tree;
 mod monitor;
 mod cache;
+mod sysinfo;
 
 // 公开 items 模块
 pub mod items;
@@ -63,6 +77,9 @@ pub use monitor::{
 
 // 公开缓存模块
 pub use cache::{LruCache, CacheConfig, CacheStats};
+
+// 公开系统信息模块
+pub use sysinfo::{SysInfo, MemInfoData};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
