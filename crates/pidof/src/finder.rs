@@ -57,6 +57,9 @@ fn find_pids_for_program(info: &ProcInfo, program: &str, config: &Config) -> Vec
         }
     }
     
+    // 按降序排列（从大到小），匹配系统 pidof 的行为
+    pids.sort_by(|a, b| b.cmp(a));
+    
     pids
 }
 
