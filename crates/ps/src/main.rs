@@ -3,7 +3,6 @@ mod output;
 mod parser;
 mod display;
 mod driver;
-mod format;
 mod pipeline;
 mod select;
 mod stacktrace;
@@ -14,6 +13,13 @@ mod tty_util;
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
 fn handle_format_specifiers(cli: &parser::Cli) -> bool {
     if cli.show_format_specifiers {
+        let raw: Vec<String> = std::env::args().collect();
+        let has_other = raw.iter().skip(1).any(|s| s != "L");
+        if has_other {
+            eprintln!("error: the option is exclusive: L");
+            help::print_upstream_help_stderr();
+            return true;
+        }
         help::print_format_specifiers();
         return true;
     }
