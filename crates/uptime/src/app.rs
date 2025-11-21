@@ -105,6 +105,47 @@ fn run_default_mode(use_container: bool) {
 mod tests {
     use super::*;
 
+    // ========== Mode 枚举测试 ==========
+
+    #[test]
+    fn test_mode_equality() {
+        assert_eq!(Mode::Default, Mode::Default);
+        assert_eq!(Mode::Raw, Mode::Raw);
+        assert_eq!(Mode::Since, Mode::Since);
+        assert_eq!(Mode::Pretty, Mode::Pretty);
+    }
+
+    #[test]
+    fn test_mode_inequality() {
+        assert_ne!(Mode::Default, Mode::Raw);
+        assert_ne!(Mode::Raw, Mode::Since);
+        assert_ne!(Mode::Since, Mode::Pretty);
+        assert_ne!(Mode::Pretty, Mode::Default);
+    }
+
+    #[test]
+    fn test_mode_clone() {
+        let mode = Mode::Default;
+        let cloned = mode.clone();
+        assert_eq!(mode, cloned);
+    }
+
+    #[test]
+    fn test_mode_copy() {
+        let mode = Mode::Raw;
+        let copied = mode;
+        assert_eq!(mode, copied);
+    }
+
+    #[test]
+    fn test_mode_debug() {
+        let mode = Mode::Default;
+        let debug_str = format!("{:?}", mode);
+        assert!(debug_str.contains("Default"));
+    }
+
+    // ========== Mode::from_cli 测试 ==========
+
     #[test]
     fn test_mode_from_cli_default() {
         let cli = Cli {
@@ -119,16 +160,15 @@ mod tests {
     }
 
     #[test]
-    fn test_mode_from_cli_priority() {
+    fn test_mode_from_cli_raw() {
         let cli = Cli {
             help: false,
             container: false,
-            pretty: true,
+            pretty: false,
             raw: true,
-            since: true,
+            since: false,
             version: false,
         };
-        // raw 优先级最高
         assert_eq!(Mode::from_cli(&cli), Mode::Raw);
     }
 
@@ -156,5 +196,274 @@ mod tests {
             version: false,
         };
         assert_eq!(Mode::from_cli(&cli), Mode::Pretty);
+    }
+
+    #[test]
+    fn test_mode_from_cli_priority_raw_over_since() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: true,
+            since: true,
+            version: false,
+        };
+        // raw 优先级最高
+        assert_eq!(Mode::from_cli(&cli), Mode::Raw);
+    }
+
+    #[test]
+    fn test_mode_from_cli_priority_raw_over_pretty() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: true,
+            raw: true,
+            since: false,
+            version: false,
+        };
+        assert_eq!(Mode::from_cli(&cli), Mode::Raw);
+    }
+
+    #[test]
+    fn test_mode_from_cli_priority_since_over_pretty() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: true,
+            raw: false,
+            since: true,
+            version: false,
+        };
+        // since 优先级高于 pretty
+        assert_eq!(Mode::from_cli(&cli), Mode::Since);
+    }
+
+    #[test]
+    fn test_mode_from_cli_priority_all_flags() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: true,
+            raw: true,
+            since: true,
+            version: false,
+        };
+        // raw 优先级最高
+        assert_eq!(Mode::from_cli(&cli), Mode::Raw);
+    }
+
+    #[test]
+    fn test_mode_from_cli_with_container_flag() {
+        let cli = Cli {
+            help: false,
+            container: true,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // container 标志不影响模式选择
+        assert_eq!(Mode::from_cli(&cli), Mode::Default);
+    }
+
+    #[test]
+    fn test_mode_from_cli_with_help_flag() {
+        let cli = Cli {
+            help: true,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // help 标志不影响模式选择
+        assert_eq!(Mode::from_cli(&cli), Mode::Default);
+    }
+
+    #[test]
+    fn test_mode_from_cli_with_version_flag() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: true,
+        };
+        // version 标志不影响模式选择
+        assert_eq!(Mode::from_cli(&cli), Mode::Default);
+    }
+
+    // ========== should_use_container 测试 ==========
+
+    #[test]
+    fn test_should_use_container_false() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // 如果没有设置环境变量，应该返回 false
+        let result = should_use_container(&cli);
+        assert!(!result || libproc::container_env_enabled());
+    }
+
+    #[test]
+    fn test_should_use_container_true() {
+        let cli = Cli {
+            help: false,
+            container: true,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // 显式设置 container 标志应该返回 true
+        assert!(should_use_container(&cli));
+    }
+
+    #[test]
+    fn test_should_use_container_with_other_flags() {
+        let cli = Cli {
+            help: false,
+            container: true,
+            pretty: true,
+            raw: true,
+            since: true,
+            version: false,
+        };
+        // container 标志应该独立于其他标志
+        assert!(should_use_container(&cli));
+    }
+
+    // ========== run 函数集成测试 ==========
+
+    #[test]
+    fn test_run_default_mode() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // 应该能够正常运行而不 panic
+        // 注意：这会产生输出，但在测试中是可以接受的
+        run(&cli);
+    }
+
+    #[test]
+    fn test_run_pretty_mode() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: true,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        run(&cli);
+    }
+
+    #[test]
+    fn test_run_raw_mode() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: true,
+            since: false,
+            version: false,
+        };
+        run(&cli);
+    }
+
+    #[test]
+    fn test_run_since_mode() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: true,
+            version: false,
+        };
+        run(&cli);
+    }
+
+    #[test]
+    fn test_run_with_container() {
+        let cli = Cli {
+            help: false,
+            container: true,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        run(&cli);
+    }
+
+    #[test]
+    fn test_run_multiple_times() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        // 应该能够多次运行
+        for _ in 0..3 {
+            run(&cli);
+        }
+    }
+
+    #[test]
+    fn test_run_all_modes_sequentially() {
+        let modes = vec![
+            Cli {
+                help: false,
+                container: false,
+                pretty: false,
+                raw: false,
+                since: false,
+                version: false,
+            },
+            Cli {
+                help: false,
+                container: false,
+                pretty: true,
+                raw: false,
+                since: false,
+                version: false,
+            },
+            Cli {
+                help: false,
+                container: false,
+                pretty: false,
+                raw: true,
+                since: false,
+                version: false,
+            },
+            Cli {
+                help: false,
+                container: false,
+                pretty: false,
+                raw: false,
+                since: true,
+                version: false,
+            },
+        ];
+
+        for cli in modes {
+            run(&cli);
+        }
     }
 }
