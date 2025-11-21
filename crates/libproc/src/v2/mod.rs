@@ -66,4 +66,6 @@ pub use items::{
     ReadBytes, WriteBytes, RChar, WChar, SyscR, SyscW, CancelledWriteBytes,
     // 网络信息
     TcpConnections, Tcp6Connections, UdpSockets, Udp6Sockets, UnixSockets,
+    // 线程信息
+    ThreadCount, ThreadIds, MainThreadId,
 };

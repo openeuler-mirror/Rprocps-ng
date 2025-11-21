@@ -35,6 +35,9 @@ pub struct ProcessData {
     
     /// 网络连接统计数据
     net: OnceCell<NetData>,
+    
+    /// 线程信息数据
+    threads: OnceCell<ThreadsData>,
 }
 
 impl ProcessData {
@@ -50,6 +53,7 @@ impl ProcessData {
             exe: OnceCell::new(),
             io: OnceCell::new(),
             net: OnceCell::new(),
+            threads: OnceCell::new(),
         }
     }
     
@@ -91,6 +95,11 @@ impl ProcessData {
     /// 获取或加载网络数据
     pub fn net(&self) -> super::Result<&NetData> {
         self.net.get_or_try_init(|| NetData::load(self.pid))
+    }
+    
+    /// 获取或加载线程数据
+    pub fn threads(&self) -> super::Result<&ThreadsData> {
+        self.threads.get_or_try_init(|| ThreadsData::load(self.pid))
     }
 }
 
@@ -444,6 +453,43 @@ fn get_process_socket_inodes(pid: i32) -> super::Result<Vec<u64>> {
     Ok(inodes)
 }
 
+/// 线程信息数据
+#[derive(Debug, Clone)]
+pub struct ThreadsData {
+    pub thread_count: usize,
+    pub thread_ids: Vec<i32>,
+}
+
+impl ThreadsData {
+    /// 从 /proc/[pid]/task 加载线程数据
+    fn load(pid: i32) -> super::Result<Self> {
+        use super::Error;
+        use std::fs;
+        
+        let task_dir = format!("/proc/{}/task", pid);
+        let mut thread_ids = Vec::new();
+        
+        let entries = fs::read_dir(&task_dir)
+            .map_err(|e| Error::Io(e))?;
+        
+        for entry in entries.flatten() {
+            if let Ok(file_name) = entry.file_name().into_string() {
+                if let Ok(tid) = file_name.parse::<i32>() {
+                    thread_ids.push(tid);
+                }
+            }
+        }
+        
+        thread_ids.sort_unstable();
+        let thread_count = thread_ids.len();
+        
+        Ok(Self {
+            thread_count,
+            thread_ids,
+        })
+    }
+}
+
 /// 解析带 kB 单位的值
 fn parse_kb_value(s: &str) -> Option<u64> {
     let parts: Vec<&str> = s.split_whitespace().collect();
@@ -587,6 +633,21 @@ cancelled_write_bytes: 4096
     }
     
     #[test]
+    fn test_threads_data_load() {
+        // 测试加载init进程的线程信息
+        let threads = ThreadsData::load(1);
+        assert!(threads.is_ok());
+        
+        if let Ok(threads) = threads {
+            // init进程至少有一个线程
+            assert!(threads.thread_count >= 1);
+            assert!(!threads.thread_ids.is_empty());
+            // 主线程ID应该等于进程ID
+            assert!(threads.thread_ids.contains(&1));
+        }
+    }
+    
+    #[test]
     fn test_process_data_lazy_loading() {
         let data = ProcessData::new(1);
         
@@ -595,6 +656,7 @@ cancelled_write_bytes: 4096
         assert!(data.status.get().is_none());
         assert!(data.io.get().is_none());
         assert!(data.net.get().is_none());
+        assert!(data.threads.get().is_none());
         
         // 第一次访问会触发加载（如果进程存在）
         // 这里我们只测试结构，不测试实际加载

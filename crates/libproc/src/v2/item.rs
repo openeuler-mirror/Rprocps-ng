@@ -60,6 +60,11 @@ pub enum ItemId {
     Udp6Sockets,
     UnixSockets,
     
+    // 线程信息
+    ThreadCount,
+    ThreadIds,
+    MainThreadId,
+    
     // 其他
     Flags,
     Wchan,
