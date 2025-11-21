@@ -14,36 +14,22 @@ use crate::select::{
     any_selection, build_filters, quick_mode, read_self_ctx, verify_tty_filters,
 };
 use crate::sortformat::apply_sort;
-use libproc::PidItem;
+use crate::global;
 
 pub fn run(cli: &cli::Cli) {
     let self_ctx = read_self_ctx();
 
-    let items = [
-        PidItem::Pid,
-        PidItem::Ppid,
-        PidItem::TtyNr,
-        PidItem::UtimeTicks,
-        PidItem::StimeTicks,
-        PidItem::StarttimeTicks,
-        PidItem::Session,
-        PidItem::Comm,
-        PidItem::Cmdline,
-        PidItem::Euid,
-        PidItem::Ruid,
-        PidItem::Rgid,
-        PidItem::Egid,
-    ];
+    let items = global::pids_items(cli);
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
-        libproc::pids_new_from_list(&items, &cli.quick_pid)
+        libproc::pids_new_from_list(&items[..], &cli.quick_pid)
     } else if cli.h_threads || cli.l_threads || cli.threads_t_cap {
         // Placeholder container; we'll use threads_info below
-        libproc::pids_new(&items)
+        libproc::pids_new(&items[..])
     } else {
-        libproc::pids_new(&items)
+        libproc::pids_new(&items[..])
     };
     let mut threads_info = if cli.h_threads || cli.l_threads || cli.threads_t_cap {
-        Some(libproc::threads_new(&items))
+        Some(libproc::threads_new(&items[..]))
     } else {
         None
     };
@@ -58,7 +44,7 @@ pub fn run(cli: &cli::Cli) {
         cli,
         self_ctx,
         filters,
-        &items,
+        &items[..],
         threads_iterating,
         quick,
         any_sel,
