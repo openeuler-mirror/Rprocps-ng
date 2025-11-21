@@ -13,8 +13,6 @@
 //! 兼容性：严格保持与上游 procps-ng 的渲染选择与格式判定逻辑一致。
 mod collect;
 mod context;
-mod output;
 
 pub use collect::{collect_rows_for_stack, next_stack};
 pub use context::RunCtx;
-pub use output::dispatch_print;

@@ -8,7 +8,8 @@
 //! 兼容性：错误路径与 quick/线程人格位逻辑复刻 procps-ng；输出经 `format` 层统一处理。
 
 use crate::cli;
-use crate::pipeline::{collect_rows_for_stack, dispatch_print, next_stack, RunCtx};
+use crate::pipeline::{collect_rows_for_stack, next_stack, RunCtx};
+use crate::display::dispatch_print;
 use crate::selection::{
     any_selection, build_filters, quick_mode, read_self_ctx, verify_tty_filters,
 };

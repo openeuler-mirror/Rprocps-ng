@@ -1,4 +1,5 @@
 mod cli;
+mod display;
 mod driver;
 mod format;
 mod pipeline;
