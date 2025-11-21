@@ -1,34 +1,22 @@
-use libc::{localtime_r, time, time_t};
+use crate::time;
 
-pub fn now_hms() -> (i32, i32, i32) {
-    unsafe {
-        let t: time_t = time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        localtime_r(&t, &mut tm);
-        (tm.tm_hour, tm.tm_min, tm.tm_sec)
-    }
-}
-
-pub fn now_epoch() -> i64 {
-    unsafe { time(std::ptr::null_mut()) as i64 }
-}
-
+/// 格式化运行时间为可读格式
+/// 例如: "up 2 days, 3:45" 或 "up 1:23" 或 "up 5 min"
 pub fn format_uptime(uptime_secs: f64) -> String {
     let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 {
         uptime_secs as u64
     } else {
         0
     };
+    
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let hours = rem / 3_600;
     let minutes = (rem % 3_600) / 60;
+    
     if days > 0 {
-        if days == 1 {
-            format!("up {days} day, {hours:>2}:{minutes:02}")
-        } else {
-            format!("up {days} days, {hours:>2}:{minutes:02}")
-        }
+        let day_text = if days == 1 { "day" } else { "days" };
+        format!("up {days} {day_text}, {hours:>2}:{minutes:02}")
     } else if hours > 0 {
         format!("up {hours:>2}:{minutes:02}")
     } else {
@@ -36,57 +24,62 @@ pub fn format_uptime(uptime_secs: f64) -> String {
     }
 }
 
+/// 格式化完整的 uptime 输出行
+/// 包含当前时间、运行时间、用户数和负载平均值
 pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
-    let (h, m, s) = now_hms();
+    let (h, m, s) = time::now_hms();
     let up = format_uptime(uptime_secs);
     let users_text = if users == 1 {
         "1 user".to_string()
     } else {
         format!("{users} users")
     };
+    
     format!(
         " {h:02}:{m:02}:{s:02} {up},  {users_text},  load average: {av1:.2}, {av5:.2}, {av15:.2}"
     )
 }
 
+/// 格式化运行时间为友好的可读格式
+/// 例如: "up 2 days, 3 hours, 45 minutes"
 pub fn format_pretty(uptime_secs: f64) -> String {
     let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 {
         uptime_secs as u64
     } else {
         0
     };
+    
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let hours = rem / 3_600;
     let minutes = (rem % 3_600) / 60;
+    
     let mut parts = Vec::new();
+    
     if days > 0 {
-        if days == 1 {
-            parts.push("1 day".to_string());
-        } else {
-            parts.push(format!("{days} days"));
-        }
+        let day_text = if days == 1 { "day" } else { "days" };
+        parts.push(format!("{days} {day_text}"));
     }
+    
     if hours > 0 {
-        if hours == 1 {
-            parts.push("1 hour".to_string());
-        } else {
-            parts.push(format!("{hours} hours"));
-        }
+        let hour_text = if hours == 1 { "hour" } else { "hours" };
+        parts.push(format!("{hours} {hour_text}"));
     }
+    
     if minutes > 0 {
-        if minutes == 1 {
-            parts.push("1 minute".to_string());
-        } else {
-            parts.push(format!("{minutes} minutes"));
-        }
+        let minute_text = if minutes == 1 { "minute" } else { "minutes" };
+        parts.push(format!("{minutes} {minute_text}"));
     }
+    
     if parts.is_empty() {
-        return "up less than a minute".to_string();
+        "up less than a minute".to_string()
+    } else {
+        format!("up {}", parts.join(", "))
     }
-    format!("up {}", parts.join(", "))
 }
 
+/// 格式化原始数据输出
+/// 格式: epoch uptime users load1 load5 load15
 pub fn format_raw(
     epoch_secs: i64,
     uptime_secs: f64,
@@ -95,34 +88,59 @@ pub fn format_raw(
     av5: f64,
     av15: f64,
 ) -> String {
+    let uptime = if uptime_secs.is_finite() {
+        uptime_secs
+    } else {
+        0.0
+    };
+    
     format!(
         "{} {:.6} {} {:.2} {:.2} {:.2}",
-        epoch_secs,
-        if uptime_secs.is_finite() {
-            uptime_secs
-        } else {
-            0.0
-        },
-        users,
-        av1,
-        av5,
-        av15
+        epoch_secs, uptime, users, av1, av5, av15
     )
 }
 
+/// 格式化系统启动时间
+/// 格式: YYYY-MM-DD HH:MM:SS
 pub fn format_since(epoch_secs: u64) -> String {
-    unsafe {
-        let t: time_t = epoch_secs as time_t;
-        let mut tm: libc::tm = std::mem::zeroed();
-        localtime_r(&t, &mut tm);
-        let year = tm.tm_year + 1900;
-        let mon = tm.tm_mon + 1;
-        let day = tm.tm_mday;
-        let h = tm.tm_hour;
-        let m = tm.tm_min;
-        let s = tm.tm_sec;
-        format!(
-            "{year:04}-{mon:02}-{day:02} {h:02}:{m:02}:{s:02}"
-        )
+    time::format_timestamp(epoch_secs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_format_uptime_days() {
+        let result = format_uptime(172800.0); // 2 days
+        assert!(result.contains("2 days"));
+    }
+
+    #[test]
+    fn test_format_uptime_hours() {
+        let result = format_uptime(7200.0); // 2 hours
+        assert!(result.contains("2:00"));
+    }
+
+    #[test]
+    fn test_format_uptime_minutes() {
+        let result = format_uptime(300.0); // 5 minutes
+        assert!(result.contains("5 min"));
+    }
+
+    #[test]
+    fn test_format_pretty() {
+        let result = format_pretty(90061.0); // 1 day, 1 hour, 1 minute
+        assert!(result.contains("1 day"));
+        assert!(result.contains("1 hour"));
+        assert!(result.contains("1 minute"));
+    }
+
+    #[test]
+    fn test_format_raw() {
+        let result = format_raw(1609459200, 3600.0, 2, 0.5, 0.6, 0.7);
+        assert!(result.contains("1609459200"));
+        assert!(result.contains("3600"));
+        assert!(result.contains("2"));
     }
 }

@@ -1,101 +1,169 @@
-use crate::cli;
+use crate::cli::Cli;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
+enum OutputMode {
     Default,
     Raw,
     Since,
     Pretty,
 }
 
-fn decide_mode_info() -> (Mode, Option<usize>, bool) {
-    let mut last_raw: Option<usize> = None;
-    let mut last_since: Option<usize> = None;
-    let mut last_pretty: Option<usize> = None;
-    let mut container_positions: Vec<usize> = Vec::new();
-    for (i, a) in std::env::args().enumerate() {
-        match a.as_str() {
-            "-r" | "--raw" => last_raw = Some(i),
-            "-s" | "--since" => last_since = Some(i),
-            "-p" | "--pretty" => last_pretty = Some(i),
-            "-c" | "--container" => container_positions.push(i),
-            _ => {}
-        }
-    }
-    let mode = if last_raw.is_some() {
-        Mode::Raw
-    } else if last_since.is_some() {
-        Mode::Since
-    } else if last_pretty.is_some() {
-        Mode::Pretty
+/// 根据命令行参数决定输出模式
+/// 优先级: raw > since > pretty > default
+fn determine_output_mode(cli: &Cli) -> OutputMode {
+    if cli.raw {
+        OutputMode::Raw
+    } else if cli.since {
+        OutputMode::Since
+    } else if cli.pretty {
+        OutputMode::Pretty
     } else {
-        Mode::Default
-    };
-    let mode_pos = match mode {
-        Mode::Raw => last_raw,
-        Mode::Since => last_since,
-        _ => None,
-    };
-    let mut container_before_mode = std::env::var_os("PROCPS_CONTAINER").is_some();
-    if let Some(mp) = mode_pos {
-        if container_positions.iter().any(|&cp| cp < mp) {
-            container_before_mode = true;
-        }
+        OutputMode::Default
     }
-    (mode, mode_pos, container_before_mode)
 }
 
-pub fn run(cli: &cli::Cli) {
-    let use_container = cli.container || libproc::container_env_enabled();
-    let sys_uptime_secs = match libproc::read_uptime() {
-        Ok(u) => u.uptime_secs,
-        Err(_) => 0.0,
-    };
-    let (mode, _pos, container_before_mode) = decide_mode_info();
-    if mode == Mode::Since {
-        if container_before_mode {
-            let cu = libproc::read_container_uptime().unwrap_or(0.0);
-            let epoch = crate::format::now_epoch();
-            let since_epoch = (epoch as f64 - cu).max(0.0) as u64;
-            let s = crate::format::format_since(since_epoch);
-            println!("{s}");
-            return;
-        } else {
-            let btime = libproc::read_btime().unwrap_or_default();
-            let s = crate::format::format_since(btime);
-            println!("{s}");
-            return;
-        }
-    }
-    if mode == Mode::Raw {
-        let epoch = crate::format::now_epoch();
-        let (av1, av5, av15) = match libproc::read_loadavg() {
-            Ok(l) => (l.av1, l.av5, l.av15),
-            Err(_) => (0.0, 0.0, 0.0),
-        };
+/// 判断是否应该使用容器运行时间
+fn should_use_container(cli: &Cli) -> bool {
+    cli.container || libproc::container_env_enabled()
+}
+
+/// 获取系统数据
+struct SystemData {
+    uptime_secs: f64,
+    users: u32,
+    load_avg: (f64, f64, f64),
+}
+
+impl SystemData {
+    fn fetch() -> Self {
+        let uptime_secs = libproc::read_uptime()
+            .map(|u| u.uptime_secs)
+            .unwrap_or(0.0);
+        
         let users = libproc::users().unwrap_or_default();
-        let s = crate::format::format_raw(epoch, sys_uptime_secs, users, av1, av5, av15);
-        println!("{s}");
-        return;
-    }
-    let uptime_secs = if use_container {
-        match libproc::read_container_uptime() {
-            Ok(s) => s,
-            Err(_) => sys_uptime_secs,
+        
+        let load_avg = libproc::read_loadavg()
+            .map(|l| (l.av1, l.av5, l.av15))
+            .unwrap_or((0.0, 0.0, 0.0));
+        
+        Self {
+            uptime_secs,
+            users,
+            load_avg,
         }
+    }
+}
+
+/// 处理 --since 模式输出
+fn handle_since_mode(use_container: bool) {
+    if use_container {
+        let container_uptime = libproc::read_container_uptime().unwrap_or(0.0);
+        let epoch = crate::time::now_epoch();
+        let since_epoch = (epoch as f64 - container_uptime).max(0.0) as u64;
+        println!("{}", crate::format::format_since(since_epoch));
     } else {
-        sys_uptime_secs
-    };
-    if mode == Mode::Pretty {
-        let s = crate::format::format_pretty(uptime_secs);
-        println!("{s}");
+        let btime = libproc::read_btime().unwrap_or_default();
+        println!("{}", crate::format::format_since(btime));
+    }
+}
+
+/// 处理 --raw 模式输出
+fn handle_raw_mode(sys_data: &SystemData) {
+    let epoch = crate::time::now_epoch();
+    let (av1, av5, av15) = sys_data.load_avg;
+    println!(
+        "{}",
+        crate::format::format_raw(
+            epoch,
+            sys_data.uptime_secs,
+            sys_data.users,
+            av1,
+            av5,
+            av15
+        )
+    );
+}
+
+/// 处理 --pretty 模式输出
+fn handle_pretty_mode(uptime_secs: f64) {
+    println!("{}", crate::format::format_pretty(uptime_secs));
+}
+
+/// 处理默认模式输出
+fn handle_default_mode(uptime_secs: f64, sys_data: &SystemData) {
+    let (av1, av5, av15) = sys_data.load_avg;
+    println!(
+        "{}",
+        crate::format::format_line(uptime_secs, sys_data.users, av1, av5, av15)
+    );
+}
+
+/// 获取实际使用的运行时间（系统或容器）
+fn get_uptime(use_container: bool, sys_uptime: f64) -> f64 {
+    if use_container {
+        libproc::read_container_uptime().unwrap_or(sys_uptime)
+    } else {
+        sys_uptime
+    }
+}
+
+pub fn run(cli: &Cli) {
+    let mode = determine_output_mode(cli);
+    let use_container = should_use_container(cli);
+    
+    // --since 模式不需要其他系统数据
+    if mode == OutputMode::Since {
+        handle_since_mode(use_container);
         return;
     }
-    let (av1, av5, av15) = match libproc::read_loadavg() {
-        Ok(l) => (l.av1, l.av5, l.av15),
-        Err(_) => (0.0, 0.0, 0.0),
-    };
-    let users = libproc::users().unwrap_or_default();
-    let line = crate::format::format_line(uptime_secs, users, av1, av5, av15);
-    println!("{line}");
+    
+    // 获取系统数据
+    let sys_data = SystemData::fetch();
+    
+    // --raw 模式使用系统运行时间
+    if mode == OutputMode::Raw {
+        handle_raw_mode(&sys_data);
+        return;
+    }
+    
+    // 其他模式根据配置选择运行时间
+    let uptime_secs = get_uptime(use_container, sys_data.uptime_secs);
+    
+    match mode {
+        OutputMode::Pretty => handle_pretty_mode(uptime_secs),
+        OutputMode::Default => handle_default_mode(uptime_secs, &sys_data),
+        _ => unreachable!(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_determine_output_mode() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: false,
+            raw: false,
+            since: false,
+            version: false,
+        };
+        assert_eq!(determine_output_mode(&cli), OutputMode::Default);
+    }
+
+    #[test]
+    fn test_determine_output_mode_priority() {
+        let cli = Cli {
+            help: false,
+            container: false,
+            pretty: true,
+            raw: true,
+            since: true,
+            version: false,
+        };
+        // raw 优先级最高
+        assert_eq!(determine_output_mode(&cli), OutputMode::Raw);
+    }
 }
