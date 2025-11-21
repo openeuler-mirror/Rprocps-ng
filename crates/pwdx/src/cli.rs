@@ -1,21 +1,20 @@
-use clap::Parser;
+//! pwdx 命令行参数解析
+//!
+//! 手动解析参数以完全对齐原生 pwdx 的行为，包括错误消息格式
 
-#[derive(Clone, Debug, Parser)]
-#[command(name = "pwdx", disable_help_flag = true, disable_version_flag = true)]
-pub struct Cli {
-    #[arg(value_name = "pid", num_args = 1..)]
-    pub pids: Vec<i32>,
-    #[arg(short = 'h', long = "help")]
-    pub help: bool,
-    #[arg(short = 'V', long = "version")]
-    pub version: bool,
-}
-
+/// 表示一个 PID 条目，包含解析后的数值和原始字符串
+#[derive(Debug, Clone)]
 pub struct PidEntry {
-    pub pid: i32,
+    /// 原始输入的字符串（用于输出，保留前导零等格式）
     pub original: String,
 }
 
+/// 解析命令行参数
+///
+/// 完全对齐原生 pwdx 的参数解析行为：
+/// - 支持 -h/--help 和 -V/--version
+/// - 验证 PID 必须是正整数
+/// - 保留原始字符串用于输出（处理前导零等情况）
 pub fn parse() -> Vec<PidEntry> {
     let mut has_positional: bool = false;
     let mut invalid_short: Option<char> = None;
@@ -58,13 +57,10 @@ pub fn parse() -> Vec<PidEntry> {
                         eprintln!("pwdx: invalid process id: {a}");
                         std::process::exit(1);
                     }
-                    // 对于带前导零的 PID，原版 pwdx 会保留原始字符串
-                    // 但实际查找时使用解析后的数字值
-                    // 由于带前导零的字符串解析后会去掉前导零，
-                    // 如果原始字符串和解析后的数字不匹配，说明有前导零
-                    // 这种情况下，原版 pwdx 会使用原始字符串作为 PID 来查找
-                    // 但 /proc/<pid> 目录名不会有前导零，所以会找不到
-                    pid_entries.push(PidEntry { pid, original: a });
+                    // 保留原始字符串用于输出
+                    // 对于带前导零的 PID（如 "001"），原版 pwdx 会保留原始格式
+                    // 但由于 /proc 目录中不存在带前导零的目录名，查找会失败
+                    pid_entries.push(PidEntry { original: a });
                 }
                 Err(_) => {
                     eprintln!("pwdx: invalid process id: {a}");
@@ -89,7 +85,8 @@ pub fn parse() -> Vec<PidEntry> {
     pid_entries
 }
 
-pub fn print_upstream_help() {
+/// 打印帮助信息到标准输出
+fn print_upstream_help() {
     let lines = [
         "",
         "Usage:",
@@ -104,7 +101,8 @@ pub fn print_upstream_help() {
     for l in lines { println!("{l}"); }
 }
 
-pub fn print_upstream_help_stderr() {
+/// 打印帮助信息到标准错误输出
+fn print_upstream_help_stderr() {
     let lines = [
         "",
         "Usage:",
@@ -119,6 +117,7 @@ pub fn print_upstream_help_stderr() {
     for l in lines { eprintln!("{l}"); }
 }
 
-pub fn print_upstream_version() {
+/// 打印版本信息
+fn print_upstream_version() {
     println!("pwdx from procps-ng 4.0.5");
 }
