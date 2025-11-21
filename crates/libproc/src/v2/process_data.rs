@@ -29,6 +29,12 @@ pub struct ProcessData {
     
     /// /proc/[pid]/exe 的数据
     exe: OnceCell<PathBuf>,
+    
+    /// /proc/[pid]/io 的数据
+    io: OnceCell<IoData>,
+    
+    /// 网络连接统计数据
+    net: OnceCell<NetData>,
 }
 
 impl ProcessData {
@@ -42,6 +48,8 @@ impl ProcessData {
             comm: OnceCell::new(),
             cwd: OnceCell::new(),
             exe: OnceCell::new(),
+            io: OnceCell::new(),
+            net: OnceCell::new(),
         }
     }
     
@@ -73,6 +81,16 @@ impl ProcessData {
     /// 获取或加载 exe 数据
     pub fn exe(&self) -> super::Result<&PathBuf> {
         self.exe.get_or_try_init(|| load_exe(self.pid))
+    }
+    
+    /// 获取或加载 io 数据
+    pub fn io(&self) -> super::Result<&IoData> {
+        self.io.get_or_try_init(|| IoData::load(self.pid))
+    }
+    
+    /// 获取或加载网络数据
+    pub fn net(&self) -> super::Result<&NetData> {
+        self.net.get_or_try_init(|| NetData::load(self.pid))
     }
 }
 
@@ -253,6 +271,179 @@ impl StatusData {
     }
 }
 
+/// /proc/[pid]/io 文件的解析数据
+#[derive(Debug, Clone, Default)]
+pub struct IoData {
+    pub rchar: u64,
+    pub wchar: u64,
+    pub syscr: u64,
+    pub syscw: u64,
+    pub read_bytes: u64,
+    pub write_bytes: u64,
+    pub cancelled_write_bytes: u64,
+}
+
+impl IoData {
+    /// 从 /proc/[pid]/io 加载数据
+    fn load(pid: i32) -> super::Result<Self> {
+        use super::Error;
+        use std::fs;
+        
+        let path = format!("/proc/{}/io", pid);
+        let content = fs::read_to_string(&path)
+            .map_err(|e| Error::Io(e))?;
+        
+        Ok(Self::parse(&content))
+    }
+    
+    /// 解析 io 文件内容
+    fn parse(content: &str) -> Self {
+        let mut data = Self::default();
+        
+        for line in content.lines() {
+            let parts: Vec<&str> = line.splitn(2, ':').collect();
+            if parts.len() != 2 {
+                continue;
+            }
+            
+            let key = parts[0].trim();
+            let value = parts[1].trim();
+            
+            if let Ok(val) = value.parse::<u64>() {
+                match key {
+                    "rchar" => data.rchar = val,
+                    "wchar" => data.wchar = val,
+                    "syscr" => data.syscr = val,
+                    "syscw" => data.syscw = val,
+                    "read_bytes" => data.read_bytes = val,
+                    "write_bytes" => data.write_bytes = val,
+                    "cancelled_write_bytes" => data.cancelled_write_bytes = val,
+                    _ => {}
+                }
+            }
+        }
+        
+        data
+    }
+}
+
+/// 网络连接统计数据
+#[derive(Debug, Clone, Default)]
+pub struct NetData {
+    pub tcp_connections: usize,
+    pub tcp6_connections: usize,
+    pub udp_sockets: usize,
+    pub udp6_sockets: usize,
+    pub unix_sockets: usize,
+}
+
+impl NetData {
+    /// 从 /proc/[pid]/fd 加载网络数据
+    ///
+    /// 通过检查文件描述符来统计网络连接
+    fn load(pid: i32) -> super::Result<Self> {
+        use std::fs;
+        
+        let fd_dir = format!("/proc/{}/fd", pid);
+        let mut data = Self::default();
+        
+        // 尝试读取 fd 目录，如果失败则返回默认值（权限不足等）
+        let entries = match fs::read_dir(&fd_dir) {
+            Ok(entries) => entries,
+            Err(_) => return Ok(data), // 权限不足时返回空数据
+        };
+        
+        for entry in entries.flatten() {
+            if let Ok(link) = fs::read_link(entry.path()) {
+                if let Some(link_str) = link.to_str() {
+                    // 检查链接目标类型
+                    if link_str.starts_with("socket:[") {
+                        // 这是一个套接字，尝试确定类型
+                        // 注意：这是一个简化的实现
+                        // 更准确的方法需要解析 /proc/net/ 下的文件
+                        data.unix_sockets += 1;
+                    }
+                }
+            }
+        }
+        
+        // 尝试从 /proc/net/ 文件中获取更准确的统计
+        if let Ok(tcp_count) = count_net_connections(pid, "tcp") {
+            data.tcp_connections = tcp_count;
+        }
+        if let Ok(tcp6_count) = count_net_connections(pid, "tcp6") {
+            data.tcp6_connections = tcp6_count;
+        }
+        if let Ok(udp_count) = count_net_connections(pid, "udp") {
+            data.udp_sockets = udp_count;
+        }
+        if let Ok(udp6_count) = count_net_connections(pid, "udp6") {
+            data.udp6_sockets = udp6_count;
+        }
+        
+        Ok(data)
+    }
+}
+
+/// 统计特定协议的网络连接数
+fn count_net_connections(pid: i32, protocol: &str) -> super::Result<usize> {
+    use super::Error;
+    use std::fs;
+    
+    let path = format!("/proc/net/{}", protocol);
+    let content = fs::read_to_string(&path)
+        .map_err(|e| Error::Io(e))?;
+    
+    // 获取进程的 inode 列表
+    let inodes = get_process_socket_inodes(pid)?;
+    
+    // 统计匹配的连接
+    let mut count = 0;
+    for line in content.lines().skip(1) { // 跳过标题行
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() > 9 {
+            if let Ok(inode) = fields[9].parse::<u64>() {
+                if inodes.contains(&inode) {
+                    count += 1;
+                }
+            }
+        }
+    }
+    
+    Ok(count)
+}
+
+/// 获取进程的所有套接字 inode
+fn get_process_socket_inodes(pid: i32) -> super::Result<Vec<u64>> {
+    use super::Error;
+    use std::fs;
+    
+    let fd_dir = format!("/proc/{}/fd", pid);
+    let mut inodes = Vec::new();
+    
+    let entries = fs::read_dir(&fd_dir)
+        .map_err(|e| Error::Io(e))?;
+    
+    for entry in entries.flatten() {
+        if let Ok(link) = fs::read_link(entry.path()) {
+            if let Some(link_str) = link.to_str() {
+                if link_str.starts_with("socket:[") {
+                    // 提取 inode: socket:[12345]
+                    if let Some(inode_str) = link_str.strip_prefix("socket:[") {
+                        if let Some(inode_str) = inode_str.strip_suffix("]") {
+                            if let Ok(inode) = inode_str.parse::<u64>() {
+                                inodes.push(inode);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    Ok(inodes)
+}
+
 /// 解析带 kB 单位的值
 fn parse_kb_value(s: &str) -> Option<u64> {
     let parts: Vec<&str> = s.split_whitespace().collect();
@@ -364,12 +555,46 @@ VmRSS:	   50000 kB
     }
     
     #[test]
+    fn test_parse_io() {
+        let content = r#"
+rchar: 1234567890
+wchar: 9876543210
+syscr: 12345
+syscw: 54321
+read_bytes: 1048576
+write_bytes: 2097152
+cancelled_write_bytes: 4096
+"#;
+        let io = IoData::parse(content);
+        
+        assert_eq!(io.rchar, 1234567890);
+        assert_eq!(io.wchar, 9876543210);
+        assert_eq!(io.syscr, 12345);
+        assert_eq!(io.syscw, 54321);
+        assert_eq!(io.read_bytes, 1048576);
+        assert_eq!(io.write_bytes, 2097152);
+        assert_eq!(io.cancelled_write_bytes, 4096);
+    }
+    
+    #[test]
+    fn test_net_data_default() {
+        let net = NetData::default();
+        assert_eq!(net.tcp_connections, 0);
+        assert_eq!(net.tcp6_connections, 0);
+        assert_eq!(net.udp_sockets, 0);
+        assert_eq!(net.udp6_sockets, 0);
+        assert_eq!(net.unix_sockets, 0);
+    }
+    
+    #[test]
     fn test_process_data_lazy_loading() {
         let data = ProcessData::new(1);
         
         // 初始状态下，所有 OnceCell 都是空的
         assert!(data.stat.get().is_none());
         assert!(data.status.get().is_none());
+        assert!(data.io.get().is_none());
+        assert!(data.net.get().is_none());
         
         // 第一次访问会触发加载（如果进程存在）
         // 这里我们只测试结构，不测试实际加载
