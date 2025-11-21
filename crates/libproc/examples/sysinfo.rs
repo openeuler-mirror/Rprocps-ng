@@ -1,6 +1,6 @@
 //! 演示如何使用 V2 API 的 SysInfo 获取系统内存信息
 
-use libproc::v2::SysInfo;
+use libproc::SysInfo;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== libproc V2 SysInfo 示例 ===\n");

@@ -1,8 +1,8 @@
 //! 内存相关的 Items
 
-use crate::v2::item::{Item, ItemId};
-use crate::v2::process_data::ProcessData;
-use crate::v2::Result;
+use crate::item::{Item, ItemId};
+use crate::process_data::ProcessData;
+use crate::Result;
 
 /// 虚拟内存大小（字节）
 pub struct VsizeBytes;
@@ -43,7 +43,7 @@ fn page_size() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v2::ProcInfo;
+    use crate::ProcInfo;
     
     #[test]
     fn test_vsize_item() {

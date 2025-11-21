@@ -1,8 +1,8 @@
 //! 时间相关的 Items
 
-use crate::v2::item::{Item, ItemId};
-use crate::v2::process_data::ProcessData;
-use crate::v2::Result;
+use crate::item::{Item, ItemId};
+use crate::process_data::ProcessData;
+use crate::Result;
 
 /// 用户态 CPU 时间（时钟滴答数）
 pub struct Utime;
@@ -72,7 +72,7 @@ impl Item for Starttime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v2::ProcInfo;
+    use crate::ProcInfo;
     
     #[test]
     fn test_utime_item() {

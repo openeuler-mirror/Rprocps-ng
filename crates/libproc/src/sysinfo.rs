@@ -2,8 +2,8 @@
 //!
 //! 提供系统级信息（如内存、CPU等）的访问接口，类似于 ProcInfo 但用于系统级数据。
 
-use crate::procfs::meminfo::MemInfo;
-use crate::v2::{Error, Result};
+use crate::meminfo::MemInfo;
+use crate::{Error, Result};
 use std::sync::{Arc, Mutex};
 
 /// 系统信息源
@@ -13,12 +13,12 @@ use std::sync::{Arc, Mutex};
 /// # 示例
 ///
 /// ```rust
-/// use libproc::v2::SysInfo;
+/// use libproc::SysInfo;
 ///
 /// let sysinfo = SysInfo::new();
 /// let meminfo = sysinfo.meminfo()?;
 /// println!("Total Memory: {} KiB", meminfo.mem_total);
-/// # Ok::<(), libproc::v2::Error>(())
+/// # Ok::<(), libproc::Error>(())
 /// ```
 #[derive(Clone)]
 pub struct SysInfo {
@@ -41,12 +41,12 @@ impl SysInfo {
     /// # 示例
     ///
     /// ```rust
-    /// use libproc::v2::SysInfo;
+    /// use libproc::SysInfo;
     ///
     /// let sysinfo = SysInfo::new();
     /// let meminfo = sysinfo.meminfo()?;
     /// println!("Available: {} KiB", meminfo.mem_available);
-    /// # Ok::<(), libproc::v2::Error>(())
+    /// # Ok::<(), libproc::Error>(())
     /// ```
     pub fn meminfo(&self) -> Result<MemInfoData> {
         let mut cache = self.meminfo_cache.lock().unwrap();
@@ -56,7 +56,7 @@ impl SysInfo {
         }
         
         // 读取并解析 /proc/meminfo
-        let meminfo = crate::procfs::meminfo::read_meminfo()
+        let meminfo = crate::meminfo::read_meminfo()
             .map_err(|e| Error::Other(format!("Failed to read meminfo: {}", e)))?;
         
         let data = MemInfoData::from_meminfo(&meminfo);

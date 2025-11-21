@@ -2,7 +2,7 @@
 //!
 //! 提供实时监控进程变化的功能，支持事件回调和增量更新。
 
-use crate::v2::{ProcInfo, Result};
+use crate::{ProcInfo, Result};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -43,7 +43,7 @@ impl ProcessSnapshot {
             pids.insert(pid);
             
             // 尝试获取进程状态
-            if let Ok(state) = process.get::<crate::v2::items::State>() {
+            if let Ok(state) = process.get::<crate::items::State>() {
                 states.insert(pid, state);
             }
         }

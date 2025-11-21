@@ -6,7 +6,7 @@ use crate::types::Config;
 use crate::matcher;
 use crate::filter;
 use crate::output;
-use libproc::v2::ProcInfo;
+use libproc::ProcInfo;
 
 /// 执行进程查找
 pub fn run(info: &ProcInfo, config: &Config) -> i32 {

@@ -13,7 +13,7 @@ use std::sync::Arc;
 /// # 示例
 ///
 /// ```rust,ignore
-/// use libproc::v2::{ProcInfo, items::*};
+/// use libproc::{ProcInfo, items::*};
 ///
 /// let info = ProcInfo::new();
 /// let process = info.process(1234)?;
@@ -122,7 +122,7 @@ impl std::hash::Hash for Process {
 /// # 示例
 ///
 /// ```rust,ignore
-/// use libproc::v2::{ProcInfo, items::*, get_many};
+/// use libproc::{ProcInfo, items::*, get_many};
 ///
 /// let info = ProcInfo::new();
 /// let process = info.process(1234)?;
@@ -145,7 +145,7 @@ macro_rules! get_many {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v2::process_data::ProcessData;
+    use crate::process_data::ProcessData;
     
     #[test]
     fn test_process_creation() {

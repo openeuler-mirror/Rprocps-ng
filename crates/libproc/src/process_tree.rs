@@ -2,8 +2,8 @@
 //!
 //! 提供构建和遍历进程树的功能，支持多种遍历策略。
 
-use crate::v2::{Error, ProcInfo, Result};
-use crate::v2::items::Ppid;
+use crate::{Error, ProcInfo, Result};
+use crate::items::Ppid;
 use std::collections::HashMap;
 
 /// 进程树节点

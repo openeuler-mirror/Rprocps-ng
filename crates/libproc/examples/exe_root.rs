@@ -1,6 +1,6 @@
 //! libproc v2 - Exe 和 Root Item 使用示例
 
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== Exe 和 Root Item 示例 ===\n");
