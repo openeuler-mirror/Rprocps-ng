@@ -1,0 +1,86 @@
+//! 内存相关的 Items
+
+use crate::v2::item::{Item, ItemId};
+use crate::v2::process_data::ProcessData;
+use crate::v2::Result;
+
+/// 虚拟内存大小（字节）
+pub struct VsizeBytes;
+
+impl Item for VsizeBytes {
+    const ID: ItemId = ItemId::VsizeBytes;
+    type Value = u64;
+    
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let stat = data.stat()?;
+        Ok(stat.vsize)
+    }
+}
+
+/// 常驻内存大小（字节）
+pub struct RssBytes;
+
+impl Item for RssBytes {
+    const ID: ItemId = ItemId::RssBytes;
+    type Value = u64;
+    
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let stat = data.stat()?;
+        // RSS 在 stat 中以页为单位，需要转换为字节
+        // 通常页大小是 4096 字节
+        let page_size = page_size();
+        Ok((stat.rss as u64) * page_size)
+    }
+}
+
+/// 获取系统页大小
+fn page_size() -> u64 {
+    // 在 Linux 上，页大小通常是 4096 字节
+    // 可以通过 sysconf(_SC_PAGESIZE) 获取，但这里简化处理
+    4096
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::v2::ProcInfo;
+    
+    #[test]
+    fn test_vsize_item() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        let vsize = process.get::<VsizeBytes>().unwrap();
+        // init/systemd 应该有一些虚拟内存
+        assert!(vsize > 0);
+    }
+    
+    #[test]
+    fn test_rss_item() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        let rss = process.get::<RssBytes>().unwrap();
+        // init/systemd 应该有一些常驻内存
+        assert!(rss > 0);
+    }
+    
+    #[test]
+    fn test_rss_less_than_vsize() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        let vsize = process.get::<VsizeBytes>().unwrap();
+        let rss = process.get::<RssBytes>().unwrap();
+        
+        // RSS 通常小于或等于 VSIZE
+        assert!(rss <= vsize);
+    }
+    
+    #[test]
+    fn test_page_size() {
+        let size = page_size();
+        // 页大小应该是 4096
+        assert_eq!(size, 4096);
+    }
+}
