@@ -1,4 +1,4 @@
-# libproc v2 API 使用指南
+# libproc API 使用指南
 
 ## 目录
 - [快速开始](#快速开始)
@@ -7,7 +7,6 @@
 - [使用示例](#使用示例)
 - [错误处理](#错误处理)
 - [性能优化](#性能优化)
-- [迁移指南](#迁移指南)
 
 ## 快速开始
 
@@ -21,7 +20,7 @@ libproc = "0.1"
 ### 基本用法
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 创建进程信息源
@@ -209,7 +208,7 @@ pub fn try_get<I: Item>(&self) -> Option<I::Value>
 ### 示例1: 获取进程基本信息
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let info = ProcInfo::new();
@@ -227,7 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### 示例2: 遍历所有进程
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let info = ProcInfo::new();
@@ -245,7 +244,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### 示例3: 过滤进程
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let info = ProcInfo::new();
@@ -268,7 +267,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### 示例4: 获取内存使用情况
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let info = ProcInfo::new();
@@ -297,7 +296,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### 示例5: 监控I/O活动
 
 ```rust
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 use std::thread;
 use std::time::Duration;
 
@@ -357,7 +356,7 @@ let comm = process.try_get::<Comm>().unwrap_or_else(|| "unknown".to_string());
 #### 3. 匹配特定错误
 
 ```rust
-use libproc::v2::Error;
+use libproc::Error;
 
 match info.process(pid) {
     Ok(process) => { /* 处理进程 */ },
@@ -415,46 +414,6 @@ info.clear_cache();
 // 或只清理特定进程
 info.remove_from_cache(pid);
 ```
-
-## 迁移指南
-
-### 从 v1 API 迁移到 v2 API
-
-#### v1 API (旧)
-
-```rust
-use libproc::procfs::pids;
-
-let processes = pids::all_pids()?;
-for pid in processes {
-    if let Ok(stat) = pids::stat(pid) {
-        println!("{}: {}", pid, stat.comm);
-    }
-}
-```
-
-#### v2 API (新)
-
-```rust
-use libproc::v2::{ProcInfo, items::*};
-
-let info = ProcInfo::new();
-for process in info.processes()? {
-    if let Some(comm) = process.try_get::<Comm>() {
-        println!("{}: {}", process.pid(), comm);
-    }
-}
-```
-
-### 主要区别
-
-| 特性 | v1 API | v2 API |
-|------|--------|--------|
-| 类型安全 | ❌ | ✅ |
-| 缓存 | ❌ | ✅ |
-| 懒加载 | ❌ | ✅ |
-| 性能 | 基准 | 5-10x |
-| API设计 | 函数式 | 面向对象 |
 
 ## 最佳实践
 
@@ -532,8 +491,7 @@ A: 参见 [PERFORMANCE_ANALYSIS.md](PERFORMANCE_ANALYSIS.md)
 ## 更多资源
 
 - [性能分析报告](PERFORMANCE_ANALYSIS.md)
-- [重构方案](REFACTORING_PLAN.md)
-- [实现总结](V2_FINAL_SUMMARY.md)
+- [迁移指南](MIGRATION_GUIDE.md)
 - [示例程序](examples/)
 
 ## 贡献
