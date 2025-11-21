@@ -8,18 +8,20 @@ mod cli;
 
 fn main() {
     libproc::init();
-    let cli = cli::parse();
-    if cli.help { return; }
-    if cli.version { return; }
-    for pid in cli.pids {
-        let link = format!("/proc/{pid}/cwd");
+    let pid_entries = cli::parse();
+    let mut exit_code = 0;
+    for entry in pid_entries {
+        // 使用原始字符串构建路径，这样带前导零的 PID 会查找失败
+        let link = format!("/proc/{}/cwd", entry.original);
         match std::fs::read_link(&link) {
             Ok(p) => {
-                println!("{}: {}", pid, p.to_string_lossy());
+                println!("{}: {}", entry.original, p.to_string_lossy());
             }
             Err(_) => {
-                eprintln!("{pid}: No such process");
+                eprintln!("{}: No such process", entry.original);
+                exit_code = 1;
             }
         }
     }
+    std::process::exit(exit_code);
 }

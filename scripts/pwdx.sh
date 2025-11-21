@@ -3,6 +3,10 @@
 LEFT_BIN="pwdx"
 RIGHT_BIN="./target/debug/pwdx"
 
+if [[ ! -x "$RIGHT_BIN" ]]; then
+  cargo build -p pwdx >/dev/null 2>&1 || cargo build -p pwdx
+fi
+
 CURRENT_PID="$$"
 sleep 60 &
 CHILD_PID="$!"
