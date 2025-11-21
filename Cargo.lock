@@ -163,6 +163,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pwdx"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "libproc",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.42"
 source = "registry+https://github.com/rust-lang/crates.io-index"
