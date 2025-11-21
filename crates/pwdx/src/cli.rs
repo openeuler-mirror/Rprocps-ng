@@ -2,7 +2,7 @@
 //!
 //! 手动解析参数以完全对齐原生 pwdx 的行为，包括错误消息格式
 
-/// 表示一个 PID 条目，包含解析后的数值和原始字符串
+/// 表示一个 PID 条目，包含原始字符串
 #[derive(Debug, Clone)]
 pub struct PidEntry {
     /// 原始输入的字符串（用于输出，保留前导零等格式）
@@ -25,12 +25,21 @@ pub fn parse() -> Vec<PidEntry> {
     let mut args = std::env::args();
     let _prog = args.next();
     for a in args {
-        if a.is_empty() { continue; }
+        if a.is_empty() {
+            continue;
+        }
         if a.starts_with("--") {
             match a.as_str() {
-                "--help" => { help_flag = true; }
-                "--version" => { version_flag = true; }
-                _ => { invalid_any = Some(a); break; }
+                "--help" => {
+                    help_flag = true;
+                }
+                "--version" => {
+                    version_flag = true;
+                }
+                _ => {
+                    invalid_any = Some(a);
+                    break;
+                }
             }
         } else if a.starts_with('-') {
             let s = a.as_str();
@@ -38,12 +47,21 @@ pub fn parse() -> Vec<PidEntry> {
                 let tail = &s[1..];
                 for ch in tail.chars() {
                     match ch {
-                        'h' => { help_flag = true; }
-                        'V' => { version_flag = true; }
-                        x => { invalid_short = Some(x); break; }
+                        'h' => {
+                            help_flag = true;
+                        }
+                        'V' => {
+                            version_flag = true;
+                        }
+                        x => {
+                            invalid_short = Some(x);
+                            break;
+                        }
                     }
                 }
-                if invalid_short.is_some() { break; }
+                if invalid_short.is_some() {
+                    break;
+                }
             } else {
                 has_positional = true;
             }
@@ -71,53 +89,56 @@ pub fn parse() -> Vec<PidEntry> {
     }
     if let Some(ch) = invalid_short {
         eprintln!("pwdx: invalid option -- '{ch}'");
-        print_upstream_help_stderr();
+        print_help_stderr();
         std::process::exit(1);
     }
     if let Some(opt) = invalid_any {
         eprintln!("pwdx: unrecognized option '{opt}'");
-        print_upstream_help_stderr();
+        print_help_stderr();
         std::process::exit(1);
     }
-    if help_flag { print_upstream_help(); std::process::exit(0); }
-    if version_flag { print_upstream_version(); std::process::exit(0); }
-    if !has_positional { print_upstream_help_stderr(); std::process::exit(1); }
+    if help_flag {
+        print_help();
+        std::process::exit(0);
+    }
+    if version_flag {
+        print_version();
+        std::process::exit(0);
+    }
+    if !has_positional {
+        print_help_stderr();
+        std::process::exit(1);
+    }
     pid_entries
 }
 
 /// 打印帮助信息到标准输出
-fn print_upstream_help() {
-    let lines = [
-        "",
-        "Usage:",
-        " pwdx [options] pid...",
-        "",
-        "Options:",
-        " -h, --help     display this help and exit",
-        " -V, --version  output version information and exit",
-        "",
-        "For more details see pwdx(1).",
-    ];
-    for l in lines { println!("{l}"); }
+fn print_help() {
+    println!();
+    println!("Usage:");
+    println!(" pwdx [options] pid...");
+    println!();
+    println!("Options:");
+    println!(" -h, --help     display this help and exit");
+    println!(" -V, --version  output version information and exit");
+    println!();
+    println!("For more details see pwdx(1).");
 }
 
 /// 打印帮助信息到标准错误输出
-fn print_upstream_help_stderr() {
-    let lines = [
-        "",
-        "Usage:",
-        " pwdx [options] pid...",
-        "",
-        "Options:",
-        " -h, --help     display this help and exit",
-        " -V, --version  output version information and exit",
-        "",
-        "For more details see pwdx(1).",
-    ];
-    for l in lines { eprintln!("{l}"); }
+fn print_help_stderr() {
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!(" pwdx [options] pid...");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -h, --help     display this help and exit");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see pwdx(1).");
 }
 
 /// 打印版本信息
-fn print_upstream_version() {
+fn print_version() {
     println!("pwdx from procps-ng 4.0.5");
 }
