@@ -7,7 +7,7 @@
 //!
 //! 兼容性：优先级与早退路径遵循 procps-ng，字段派生与显示规则严格复刻。
 use super::RunCtx;
-use crate::cli;
+use crate::parser;
 use crate::format::Row;
 use crate::select::keep_by_filters;
 use crate::tty_util::{tty_display, update_available_ttys};
@@ -23,7 +23,7 @@ pub fn resolve_cmd(st: &PidsStack) -> String {
     }
 }
 
-pub fn resolve_cmd_full(cli: &cli::Cli, st: &PidsStack, cmd: &str) -> Option<String> {
+pub fn resolve_cmd_full(cli: &parser::Cli, st: &PidsStack, cmd: &str) -> Option<String> {
     let mut cmd_full = if (cli.bsd_long_personality
         || cli.a_positional
         || cli.r_positional
@@ -88,7 +88,7 @@ pub fn resolve_cmd_full(cli: &cli::Cli, st: &PidsStack, cmd: &str) -> Option<Str
     cmd_full
 }
 
-pub fn compute_time(cli: &cli::Cli, st: &PidsStack) -> String {
+pub fn compute_time(cli: &parser::Cli, st: &PidsStack) -> String {
     if cli.a_positional
         || cli.r_positional
         || cli.t_positional
@@ -133,7 +133,7 @@ pub fn compute_time(cli: &cli::Cli, st: &PidsStack) -> String {
     }
 }
 
-pub fn compute_pcpu(cli: &cli::Cli, st: &PidsStack) -> Option<i32> {
+pub fn compute_pcpu(cli: &parser::Cli, st: &PidsStack) -> Option<i32> {
     if !cli.opt_long_l {
         return None;
     }
@@ -157,7 +157,7 @@ pub fn compute_pcpu(cli: &cli::Cli, st: &PidsStack) -> Option<i32> {
     None
 }
 
-pub fn compute_thread_time(cli: &cli::Cli, tst: &PidsStack) -> String {
+pub fn compute_thread_time(cli: &parser::Cli, tst: &PidsStack) -> String {
     if cli.a_positional
         || cli.r_positional
         || cli.t_positional
@@ -186,7 +186,7 @@ pub fn compute_thread_time(cli: &cli::Cli, tst: &PidsStack) -> String {
     }
 }
 
-pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
+pub fn build_row(cli: &parser::Cli, st: &PidsStack) -> Row {
     let pid = st.pid;
     let time = compute_time(cli, st);
     let c_pcpu = compute_pcpu(cli, st);
@@ -238,7 +238,7 @@ pub fn build_row(cli: &cli::Cli, st: &PidsStack) -> Row {
     }
 }
 
-pub fn build_thread_row(cli: &cli::Cli, pid: i32, tst: &PidsStack) -> Row {
+pub fn build_thread_row(cli: &parser::Cli, pid: i32, tst: &PidsStack) -> Row {
     let time = compute_thread_time(cli, tst);
     let cmd2 = "-".to_string();
     let mut cmd_full2 = if (cli.a_positional

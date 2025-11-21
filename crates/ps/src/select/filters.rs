@@ -1,4 +1,4 @@
-use crate::cli;
+use crate::parser;
 
 #[derive(Clone, Debug)]
 pub struct Filters {
@@ -13,7 +13,7 @@ pub struct Filters {
     pub tty_want_unknown: bool,
 }
 
-pub fn build_filters(cli: &cli::Cli) -> Result<Filters, ()> {
+pub fn build_filters(cli: &parser::Cli) -> Result<Filters, ()> {
     let mut pid_filters: Vec<i32> = Vec::new();
     if !cli.by_pid.is_empty() {
         pid_filters = cli.by_pid.clone();

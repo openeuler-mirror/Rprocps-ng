@@ -1,7 +1,7 @@
-use crate::cli;
+use crate::parser;
 use libproc::PidItem;
 
-pub fn pids_items(_cli: &cli::Cli) -> Vec<PidItem> {
+pub fn pids_items(_cli: &parser::Cli) -> Vec<PidItem> {
     vec![
         PidItem::Pid,
         PidItem::Ppid,

@@ -7,7 +7,7 @@
 //!
 //! 兼容性：错误路径与 quick/线程人格位逻辑复刻 procps-ng；输出经 `format` 层统一处理。
 
-use crate::cli;
+use crate::parser;
 use crate::pipeline::{collect_rows_for_stack, next_stack, RunCtx};
 use crate::display::dispatch_print;
 use crate::select::{
@@ -16,7 +16,7 @@ use crate::select::{
 use crate::sortformat::apply_sort;
 use crate::global;
 
-pub fn run(cli: &cli::Cli) {
+pub fn run(cli: &parser::Cli) {
     let self_ctx = read_self_ctx();
 
     let items = global::pids_items(cli);

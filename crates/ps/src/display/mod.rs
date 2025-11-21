@@ -1,7 +1,7 @@
-use crate::cli;
+use crate::parser;
 use crate::format::{self, Row};
 
-pub fn dispatch_print(cli: &cli::Cli, rows: &[Row]) {
+pub fn dispatch_print(cli: &parser::Cli, rows: &[Row]) {
     let fmt = if cli.opt_long_l {
         if cli.bsd_long_personality {
             if cli.opt_c_sched {

@@ -6,7 +6,7 @@ pub use filters::{build_filters, Filters};
 pub use self_ctx::{read_self_ctx, SelfCtx};
 pub use validate::verify_tty_filters;
 
-use crate::cli;
+use crate::parser;
 use libproc::PidsStack;
 
 fn on_same_tty(sc: &SelfCtx, st: &PidsStack) -> bool {
@@ -31,7 +31,7 @@ fn has_tty(st: &PidsStack) -> bool {
     }
 }
 
-fn match_name(cli: &cli::Cli, st: &PidsStack) -> bool {
+fn match_name(cli: &parser::Cli, st: &PidsStack) -> bool {
     if cli.by_comm.is_empty() {
         return false;
     }
@@ -51,11 +51,11 @@ fn match_name(cli: &cli::Cli, st: &PidsStack) -> bool {
     false
 }
 
-pub fn quick_mode(cli: &cli::Cli) -> bool {
+pub fn quick_mode(cli: &parser::Cli) -> bool {
     !cli.quick_pid.is_empty() || cli.q_used_count > 0
 }
 
-pub fn any_selection(cli: &cli::Cli, f: &Filters) -> bool {
+pub fn any_selection(cli: &parser::Cli, f: &Filters) -> bool {
     cli.all_a
         || cli.all_e
         || cli.opt_a
@@ -76,7 +76,7 @@ pub fn any_selection(cli: &cli::Cli, f: &Filters) -> bool {
 }
 
 pub fn keep_by_filters(
-    cli: &cli::Cli,
+    cli: &parser::Cli,
     st: &PidsStack,
     sc: &SelfCtx,
     f: &Filters,
