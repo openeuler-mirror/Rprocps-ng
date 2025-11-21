@@ -1,10 +1,3 @@
-//! 过滤器集合：从 CLI 派生 PID/PPID/Session/TTY/UID/GID 等过滤条件
-//!
-//! 职责：
-//! - 承载并传递选择条件，供迭代与渲染阶段使用
-//! - 维护 TTY 是否包含未知项的开关，与上游一致
-//!
-//! 兼容性：字段命名与含义对齐 procps-ng 的选择层。
 use crate::cli;
 
 #[derive(Clone, Debug)]

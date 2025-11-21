@@ -8,7 +8,7 @@
 //! 兼容性：字段含义与上游 `ps` 的列来源与人格位语义保持一致。
 use crate::cli;
 use crate::format::Row;
-use crate::selection::{Filters, SelfCtx};
+use crate::select::{Filters, SelfCtx};
 use libproc::PidItem;
 
 pub struct RunCtx<'a> {

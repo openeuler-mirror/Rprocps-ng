@@ -6,7 +6,7 @@ mod display;
 mod driver;
 mod format;
 mod pipeline;
-mod selection;
+mod select;
 mod sort;
 mod tty_util;
 
