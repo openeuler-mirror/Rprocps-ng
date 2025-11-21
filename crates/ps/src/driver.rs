@@ -13,7 +13,7 @@ use crate::display::dispatch_print;
 use crate::select::{
     any_selection, build_filters, quick_mode, read_self_ctx, verify_tty_filters,
 };
-use crate::sort::apply_sort;
+use crate::sortformat::apply_sort;
 use libproc::PidItem;
 
 pub fn run(cli: &cli::Cli) {
