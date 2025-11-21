@@ -1,5 +1,5 @@
 use super::layout::{cmd_body, display_stat, Align, CellSpec, Formatter, LayoutSpec, Style};
-use crate::pipeline::Row;
+use crate::display::Row;
 
 const THREADS_L_SPECS: [CellSpec; 6] = [
     CellSpec { width: 7, align: Align::Right },

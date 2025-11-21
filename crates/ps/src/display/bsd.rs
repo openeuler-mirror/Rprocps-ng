@@ -1,5 +1,5 @@
 use super::layout::{cmd_body, display_stat, fit_end, flags_sum, Align, CellSpec, Formatter, LayoutSpec, Style};
-use crate::pipeline::Row;
+use crate::display::Row;
 
 const BSD_A_SPECS: [CellSpec; 4] = [
     CellSpec { width: 7, align: Align::Right },
@@ -24,7 +24,7 @@ const BSD_LONG_SPECS: [CellSpec; 12] = [
     CellSpec { width: 8, align: Align::Left },
     CellSpec { width: 6, align: Align::Right },
 ];
-const BSD_LONG_SEPS: [&str; 11] = [" ", " ", " ", " ", " ", " ", "", " ", " ", " ", " "];
+const BSD_LONG_SEPS: [&str; 11] = [" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
 pub const BSD_LONG: LayoutSpec = LayoutSpec { specs: &BSD_LONG_SPECS, seps: &BSD_LONG_SEPS };
 
 const BSD_LONG_C_SPECS: [CellSpec; 13] = [
@@ -42,7 +42,7 @@ const BSD_LONG_C_SPECS: [CellSpec; 13] = [
     CellSpec { width: 8, align: Align::Left },
     CellSpec { width: 6, align: Align::Right },
 ];
-const BSD_LONG_C_SEPS: [&str; 12] = [" ", " ", " ", " ", " ", " ", "", " ", " ", " ", " ", " "];
+const BSD_LONG_C_SEPS: [&str; 12] = [" ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " ", " "];
 pub const BSD_LONG_C: LayoutSpec = LayoutSpec { specs: &BSD_LONG_C_SPECS, seps: &BSD_LONG_C_SEPS };
 
 pub const BSD_A_HDRS: [&str; 4] = ["PID", "TTY", "STAT", "TIME"];
