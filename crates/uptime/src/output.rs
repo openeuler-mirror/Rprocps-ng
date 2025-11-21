@@ -1,7 +1,14 @@
+/// 输出格式化模块
+/// 负责将系统数据格式化为各种输出格式
+
 use crate::time;
 
 /// 格式化运行时间为可读格式
-/// 例如: "up 2 days, 3:45" 或 "up 1:23" 或 "up 5 min"
+/// 
+/// # 示例
+/// - "up 2 days, 3:45"
+/// - "up 1:23"
+/// - "up 5 min"
 pub fn format_uptime(uptime_secs: f64) -> String {
     let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 {
         uptime_secs as u64
@@ -24,9 +31,13 @@ pub fn format_uptime(uptime_secs: f64) -> String {
     }
 }
 
-/// 格式化完整的 uptime 输出行
-/// 包含当前时间、运行时间、用户数和负载平均值
-pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
+/// 格式化完整的 uptime 输出行（默认格式）
+/// 
+/// 包含：当前时间、运行时间、用户数和负载平均值
+/// 
+/// # 示例
+/// " 03:27:24 up 11:15,  1 user,  load average: 0.73, 0.59, 0.49"
+pub fn format_default(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
     let (h, m, s) = time::now_hms();
     let up = format_uptime(uptime_secs);
     let users_text = if users == 1 {
@@ -40,8 +51,10 @@ pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) 
     )
 }
 
-/// 格式化运行时间为友好的可读格式
-/// 例如: "up 2 days, 3 hours, 45 minutes"
+/// 格式化运行时间为友好的可读格式（--pretty）
+/// 
+/// # 示例
+/// "up 2 days, 3 hours, 45 minutes"
 pub fn format_pretty(uptime_secs: f64) -> String {
     let secs = if uptime_secs.is_finite() && uptime_secs >= 0.0 {
         uptime_secs as u64
@@ -78,8 +91,12 @@ pub fn format_pretty(uptime_secs: f64) -> String {
     }
 }
 
-/// 格式化原始数据输出
+/// 格式化原始数据输出（--raw）
+/// 
 /// 格式: epoch uptime users load1 load5 load15
+/// 
+/// # 示例
+/// "1763753271 40563.360000 1 0.56 0.56 0.49"
 pub fn format_raw(
     epoch_secs: i64,
     uptime_secs: f64,
@@ -100,8 +117,12 @@ pub fn format_raw(
     )
 }
 
-/// 格式化系统启动时间
+/// 格式化系统启动时间（--since）
+/// 
 /// 格式: YYYY-MM-DD HH:MM:SS
+/// 
+/// # 示例
+/// "2025-11-21 16:11:48"
 pub fn format_since(epoch_secs: u64) -> String {
     time::format_timestamp(epoch_secs)
 }
@@ -142,5 +163,12 @@ mod tests {
         assert!(result.contains("1609459200"));
         assert!(result.contains("3600"));
         assert!(result.contains("2"));
+    }
+
+    #[test]
+    fn test_format_default() {
+        let result = format_default(3600.0, 1, 0.5, 0.6, 0.7);
+        assert!(result.contains("1 user"));
+        assert!(result.contains("load average"));
     }
 }
