@@ -98,7 +98,7 @@ pub fn print_upstream_help() {
         "For more details see free(1).",
     ];
     for l in lines {
-        println!("{}", l);
+        println!("{l}");
     }
 }
 

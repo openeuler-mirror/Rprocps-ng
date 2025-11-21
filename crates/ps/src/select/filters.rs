@@ -58,7 +58,7 @@ pub fn build_filters(cli: &parser::Cli) -> Result<Filters, ()> {
             } else if let Some(n) = libproc::gid_by_name(f) {
                 rgid_filters.push(n);
             } else {
-                eprintln!("ps: No group named '{}'", f);
+                eprintln!("ps: No group named '{f}'");
                 return Err(());
             }
         }
@@ -73,8 +73,8 @@ pub fn build_filters(cli: &parser::Cli) -> Result<Filters, ()> {
             } else if let Some(n) = libproc::gid_by_name(f) {
                 egid_filters.push(n);
             } else {
-                eprintln!("ps: Invalid process group: {}", f);
-                eprintln!("ps: No group named '{}'", f);
+                eprintln!("ps: Invalid process group: {f}");
+                eprintln!("ps: No group named '{f}'");
                 return Err(());
             }
         }
@@ -89,7 +89,7 @@ pub fn build_filters(cli: &parser::Cli) -> Result<Filters, ()> {
             } else if let Some(n) = libproc::uid_by_name(f) {
                 euid_filters.push(n);
             } else {
-                eprintln!("ps: No user named '{}'", f);
+                eprintln!("ps: No user named '{f}'");
                 return Err(());
             }
         }
@@ -104,7 +104,7 @@ pub fn build_filters(cli: &parser::Cli) -> Result<Filters, ()> {
             } else if let Some(n) = libproc::uid_by_name(f) {
                 ruid_filters.push(n);
             } else {
-                eprintln!("ps: No user named '{}'", f);
+                eprintln!("ps: No user named '{f}'");
                 return Err(());
             }
         }

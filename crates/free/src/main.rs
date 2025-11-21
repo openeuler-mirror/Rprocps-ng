@@ -19,17 +19,16 @@ fn main() {
             let sval = if s.fract() == 0.0 {
                 format!("{}", s as i64)
             } else {
-                format!("{}", s)
+                format!("{s}")
             };
-            eprintln!("free: seconds argument `{}' is not positive number", sval);
+            eprintln!("free: seconds argument `{sval}' is not positive number");
             std::process::exit(1);
         }
     }
     if let Some(n) = cli.count {
         if n <= 0 {
             eprintln!(
-                "free: failed to parse count argument: '{}': Numerical result out of range",
-                n
+                "free: failed to parse count argument: '{n}': Numerical result out of range"
             );
             std::process::exit(1);
         }

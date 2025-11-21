@@ -70,7 +70,7 @@ pub fn parse() -> Cli {
         }
     }
     if let Some(ch) = invalid_short {
-        println!("uptime: invalid option -- '{}'", ch);
+        println!("uptime: invalid option -- '{ch}'");
         print_upstream_help();
         std::process::exit(1);
     }
@@ -99,7 +99,7 @@ pub fn print_upstream_help() {
         "For more details see uptime(1).",
     ];
     for l in lines {
-        println!("{}", l);
+        println!("{l}");
     }
 }
 

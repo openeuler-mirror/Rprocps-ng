@@ -3,13 +3,11 @@ pub fn screen_cols() -> usize {
     unsafe {
         let mut ws: libc::winsize = std::mem::zeroed();
         for &fd in [libc::STDOUT_FILENO, libc::STDERR_FILENO, libc::STDIN_FILENO].iter() {
-            if libc::isatty(fd) == 1 {
-                if libc::ioctl(fd, libc::TIOCGWINSZ, &mut ws) == 0 {
-                    if ws.ws_col > 0 {
+            if libc::isatty(fd) == 1
+                && libc::ioctl(fd, libc::TIOCGWINSZ, &mut ws) == 0
+                    && ws.ws_col > 0 {
                         return ws.ws_col as usize;
                     }
-                }
-            }
         }
     }
     std::env::var("COLUMNS")

@@ -48,18 +48,18 @@ impl std::fmt::Display for Error {
             Error::NotImplemented => write!(f, "not implemented"),
             Error::Io => write!(f, "I/O error"),
             Error::Parse => write!(f, "parse error"),
-            Error::IoPath { source, path } => write!(f, "I/O error on {}: {}", path, source),
+            Error::IoPath { source, path } => write!(f, "I/O error on {path}: {source}"),
             Error::ParseField { field, message } => match message {
-                Some(m) => write!(f, "parse error in field {}: {}", field, m),
-                None => write!(f, "parse error in field {}", field),
+                Some(m) => write!(f, "parse error in field {field}: {m}"),
+                None => write!(f, "parse error in field {field}"),
             },
-            Error::NotFound { entity } => write!(f, "not found: {}", entity),
-            Error::PermissionDenied { path } => write!(f, "permission denied: {}", path),
-            Error::Unsupported { feature } => write!(f, "unsupported: {}", feature),
+            Error::NotFound { entity } => write!(f, "not found: {entity}"),
+            Error::PermissionDenied { path } => write!(f, "permission denied: {path}"),
+            Error::Unsupported { feature } => write!(f, "unsupported: {feature}"),
             Error::ProcfsUnavailable => write!(f, "procfs unavailable"),
-            Error::Utf8 { message } => write!(f, "UTF-8 error: {}", message),
+            Error::Utf8 { message } => write!(f, "UTF-8 error: {message}"),
             Error::SyscallFailed { name, errno } => {
-                write!(f, "syscall {} failed with errno {}", name, errno)
+                write!(f, "syscall {name} failed with errno {errno}")
             }
         }
     }

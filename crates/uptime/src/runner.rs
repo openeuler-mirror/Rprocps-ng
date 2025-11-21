@@ -58,12 +58,12 @@ pub fn run(cli: &cli::Cli) {
             let epoch = crate::format::now_epoch();
             let since_epoch = (epoch as f64 - cu).max(0.0) as u64;
             let s = crate::format::format_since(since_epoch);
-            println!("{}", s);
+            println!("{s}");
             return;
         } else {
             let btime = libproc::read_btime().unwrap_or_default();
             let s = crate::format::format_since(btime);
-            println!("{}", s);
+            println!("{s}");
             return;
         }
     }
@@ -75,7 +75,7 @@ pub fn run(cli: &cli::Cli) {
         };
         let users = libproc::users().unwrap_or_default();
         let s = crate::format::format_raw(epoch, sys_uptime_secs, users, av1, av5, av15);
-        println!("{}", s);
+        println!("{s}");
         return;
     }
     let uptime_secs = if use_container {
@@ -88,7 +88,7 @@ pub fn run(cli: &cli::Cli) {
     };
     if mode == Mode::Pretty {
         let s = crate::format::format_pretty(uptime_secs);
-        println!("{}", s);
+        println!("{s}");
         return;
     }
     let (av1, av5, av15) = match libproc::read_loadavg() {
@@ -97,5 +97,5 @@ pub fn run(cli: &cli::Cli) {
     };
     let users = libproc::users().unwrap_or_default();
     let line = crate::format::format_line(uptime_secs, users, av1, av5, av15);
-    println!("{}", line);
+    println!("{line}");
 }

@@ -11,9 +11,9 @@ pub fn format_cputime_ticks(utime_ticks: u64, stime_ticks: u64) -> String {
     let mins = rem2 / 60;
     let s = rem2 % 60;
     if days > 0 {
-        format!("{}-{:02}:{:02}:{:02}", days, hours, mins, s)
+        format!("{days}-{hours:02}:{mins:02}:{s:02}")
     } else {
-        format!("{:02}:{:02}:{:02}", hours, mins, s)
+        format!("{hours:02}:{mins:02}:{s:02}")
     }
 }
 

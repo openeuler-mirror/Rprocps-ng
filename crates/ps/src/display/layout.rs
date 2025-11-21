@@ -21,7 +21,7 @@ pub fn flags_sum(flags: Option<i32>) -> i32 {
     const PF_FORKNOEXEC: i32 = 0x00000040;
     const PF_SUPERPRIV: i32 = 0x00000100;
     match flags {
-        Some(fl) => ((fl & PF_FORKNOEXEC != 0) as i32) * 1 + ((fl & PF_SUPERPRIV != 0) as i32) * 4,
+        Some(fl) => i32::from((fl & PF_FORKNOEXEC) != 0) + i32::from((fl & PF_SUPERPRIV) != 0) * 4,
         None => 0,
     }
 }
@@ -40,20 +40,20 @@ pub fn line_with_body(prefix: &str, body: &str) -> String {
         let remain = cols.saturating_sub(prefix.len());
         let mut b = body.to_string();
         if b.len() > remain { b.truncate(remain); }
-        format!("{}{}", prefix, b)
+        format!("{prefix}{b}")
     } else {
-        format!("{}{}", prefix, body)
+        format!("{prefix}{body}")
     }
 }
 
 pub fn fmt_line(spec: &LayoutSpec, values: &[String], body: &str, truncate: bool) -> String {
     let prefix = spec.prefix(values, true);
-    if truncate { line_with_body(&prefix, body) } else { format!("{}{}", prefix, body) }
+    if truncate { line_with_body(&prefix, body) } else { format!("{prefix}{body}") }
 }
 
 pub fn fmt_head(spec: &LayoutSpec, labels: &[&str], tail: &str) -> String {
     let head = spec.header(labels);
-    format!("{}{}", head, tail)
+    format!("{head}{tail}")
 }
 
 pub struct Style {
@@ -69,7 +69,7 @@ impl Style {
 }
 
 pub fn fmt_cell(s: &str, width: usize, align: Align) -> String {
-    match align { Align::Left => format!("{:<width$}", s, width = width), Align::Right => format!("{:>width$}", s, width = width) }
+    match align { Align::Left => format!("{s:<width$}"), Align::Right => format!("{s:>width$}") }
 }
 
 pub fn fmt_prefix(values: &[String], specs: &[CellSpec], seps: &[&str], trailing_space: bool) -> String {
@@ -102,7 +102,7 @@ pub trait Formatter {
     fn print(&self, rows: &[Row]) { let mut out = std::io::stdout(); self.print_to(&mut out, rows); }
     fn print_to(&self, w: &mut dyn std::io::Write, rows: &[Row]) {
         let header = self.style().header();
-        let _ = writeln!(w, "{}", header);
-        for r in rows { let vals = self.values(r); let body = self.body(r); let line = self.style().line(&vals, &body); let _ = writeln!(w, "{}", line); }
+        let _ = writeln!(w, "{header}");
+        for r in rows { let vals = self.values(r); let body = self.body(r); let line = self.style().line(&vals, &body); let _ = writeln!(w, "{line}"); }
     }
 }
