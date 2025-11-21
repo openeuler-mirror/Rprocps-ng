@@ -68,6 +68,10 @@ pub enum ItemId {
     // 其他
     Flags,
     Wchan,
+    
+    // 文件系统相关
+    Exe,
+    Root,
 }
 
 /// Item trait - 定义如何从 ProcessData 中提取特定字段

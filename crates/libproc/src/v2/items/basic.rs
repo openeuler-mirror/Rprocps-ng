@@ -177,6 +177,56 @@ impl Item for Wchan {
     }
 }
 
+/// 可执行文件路径（/proc/[pid]/exe）
+pub struct Exe;
+
+impl Item for Exe {
+    const ID: ItemId = ItemId::Exe;
+    type Value = String;
+    
+    fn extract(data: &ProcessData) -> Result<String> {
+        use std::fs;
+        use crate::v2::Error;
+        
+        let path = format!("/proc/{}/exe", data.pid);
+        fs::read_link(&path)
+            .map_err(|e| Error::Io(e))
+            .and_then(|p| {
+                p.to_str()
+                    .map(String::from)
+                    .ok_or_else(|| Error::ParseError {
+                        field: "exe".to_string(),
+                        message: "Invalid UTF-8 in exe path".to_string(),
+                    })
+            })
+    }
+}
+
+/// 进程根目录（/proc/[pid]/root）
+pub struct Root;
+
+impl Item for Root {
+    const ID: ItemId = ItemId::Root;
+    type Value = String;
+    
+    fn extract(data: &ProcessData) -> Result<String> {
+        use std::fs;
+        use crate::v2::Error;
+        
+        let path = format!("/proc/{}/root", data.pid);
+        fs::read_link(&path)
+            .map_err(|e| Error::Io(e))
+            .and_then(|p| {
+                p.to_str()
+                    .map(String::from)
+                    .ok_or_else(|| Error::ParseError {
+                        field: "root".to_string(),
+                        message: "Invalid UTF-8 in root path".to_string(),
+                    })
+            })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,5 +279,34 @@ mod tests {
         let num_threads = process.get::<NumThreads>().unwrap();
         // 至少有一个线程
         assert!(num_threads >= 1);
+    }
+    
+    #[test]
+    fn test_exe_item() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        // PID 1 (init/systemd) 应该有可执行文件路径
+        let exe = process.get::<Exe>();
+        // 某些系统上可能因为权限问题无法读取，所以使用 is_ok() 或检查内容
+        if let Ok(exe_path) = exe {
+            assert!(!exe_path.is_empty());
+            // 通常是 /sbin/init 或 /usr/lib/systemd/systemd
+            assert!(exe_path.contains("init") || exe_path.contains("systemd"));
+        }
+    }
+    
+    #[test]
+    fn test_root_item() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        // PID 1 的根目录通常是 /
+        let root = process.get::<Root>();
+        if let Ok(root_path) = root {
+            assert!(!root_path.is_empty());
+            // 通常应该是 /
+            assert_eq!(root_path, "/");
+        }
     }
 }
