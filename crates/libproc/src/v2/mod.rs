@@ -44,6 +44,7 @@ mod process;
 mod process_data;
 mod proc_info;
 mod process_tree;
+mod monitor;
 
 // 公开 items 模块
 pub mod items;
@@ -53,6 +54,11 @@ pub mod tree {
     //! 进程树构建和遍历功能
     pub use super::process_tree::{ProcessNode, ProcessTree, TreeStats};
 }
+
+// 公开进程监控模块
+pub use monitor::{
+    ProcessEvent, ProcessSnapshot, ProcessMonitor, MonitorStats, MonitorBuilder,
+};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
