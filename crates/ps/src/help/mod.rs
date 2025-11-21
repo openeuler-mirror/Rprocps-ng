@@ -176,5 +176,5 @@ pub fn print_upstream_version() {
 }
 
 pub fn print_format_specifiers() {
-    crate::format::specs::print_format_specifiers();
+    crate::output::print_format_specifiers();
 }
