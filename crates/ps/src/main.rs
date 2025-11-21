@@ -2,12 +2,10 @@ mod help;
 mod output;
 mod parser;
 mod display;
-mod driver;
 mod select;
 mod stacktrace;
 mod sortformat;
 mod global;
-mod tty_util;
 
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
 fn handle_format_specifiers(cli: &parser::Cli) -> bool {
@@ -147,5 +145,5 @@ fn main() {
     if handle_version(&cli) {
         return;
     }
-    driver::run(&cli);
+    global::run(&cli);
 }
