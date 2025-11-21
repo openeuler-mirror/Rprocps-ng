@@ -34,7 +34,7 @@ impl Mode {
 
 /// 判断是否应该使用容器运行时间
 fn should_use_container(cli: &Cli) -> bool {
-    cli.container || libproc::container_env_enabled()
+    cli.container || SystemData::container_env_enabled()
 }
 
 /// 运行 uptime 应用
@@ -309,7 +309,7 @@ mod tests {
         };
         // 如果没有设置环境变量，应该返回 false
         let result = should_use_container(&cli);
-        assert!(!result || libproc::container_env_enabled());
+        assert!(!result || SystemData::container_env_enabled());
     }
 
     #[test]

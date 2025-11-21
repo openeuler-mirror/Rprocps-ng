@@ -7,7 +7,6 @@ mod cli;
 mod query;
 
 fn main() {
-    libproc::init();
     let pid_entries = cli::parse();
     let exit_code = query::run(&pid_entries);
     std::process::exit(exit_code);
