@@ -5,7 +5,7 @@ pub mod parser;
 pub mod validator;
 pub mod help;
 
-pub use args::{ParsedArgs, RawArgs, SelectionArgs, FormatArgs, SortArgs, OutputArgs, SpecialCommand, ThreadsFormat};
+pub use args::{ParsedArgs, RawArgs, SelectionArgs, FormatArgs, SortArgs, OutputArgs, SpecialCommand, ThreadsFormat, BsdFlags, SortKey};
 pub use parser::parse;
 pub use validator::validate;
 pub use help::{print_help, print_version, print_format_specifiers};
