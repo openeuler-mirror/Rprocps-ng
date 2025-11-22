@@ -3,7 +3,7 @@
 use super::PsError;
 use crate::config::PsConfig;
 use crate::collector::{ProcessCollector, DataMapper};
-use crate::domain::formatter::{create_formatter, ProcessFormatter};
+use crate::domain::formatter::create_formatter;
 use crate::domain::selector::create_selector;
 use crate::domain::sorter::create_sorter;
 use crate::renderer::TableRenderer;
@@ -31,7 +31,7 @@ impl PsApp {
         
         // 2. 映射到领域模型
         let mapper = DataMapper::new();
-        let mut processes = mapper.map_all(raw_data)?;
+        let processes = mapper.map_all(raw_data)?;
         
         // 3. 选择进程
         let selector = create_selector(&self.config.selection);

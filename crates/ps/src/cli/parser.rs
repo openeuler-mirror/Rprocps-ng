@@ -1,6 +1,6 @@
 //! 命令行参数解析器
 
-use super::{ParsedArgs, ParseError, RawArgs, SelectionArgs, FormatArgs, SortArgs, OutputArgs, SpecialCommand, BsdFlags, ThreadsFormat, SortKey};
+use super::{ParsedArgs, ParseError, RawArgs, SpecialCommand, ThreadsFormat, SortKey};
 
 /// 解析命令行参数
 pub fn parse(raw: RawArgs) -> Result<ParsedArgs, ParseError> {
