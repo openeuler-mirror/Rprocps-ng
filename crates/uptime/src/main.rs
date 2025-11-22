@@ -1,6 +1,8 @@
 // 新架构的模块声明
 mod error;
 mod collector;
+mod formatter;
+mod config;
 
 // 旧模块（待重构）
 mod app;
