@@ -227,6 +227,31 @@ impl Item for Root {
     }
 }
 
+/// 当前工作目录（/proc/[pid]/cwd）
+pub struct Cwd;
+
+impl Item for Cwd {
+    const ID: ItemId = ItemId::Cwd;
+    type Value = String;
+    
+    fn extract(data: &ProcessData) -> Result<String> {
+        use std::fs;
+        use crate::Error;
+        
+        let path = format!("/proc/{}/cwd", data.pid);
+        fs::read_link(&path)
+            .map_err(|e| Error::Io(e))
+            .and_then(|p| {
+                p.to_str()
+                    .map(String::from)
+                    .ok_or_else(|| Error::ParseError {
+                        field: "cwd".to_string(),
+                        message: "Invalid UTF-8 in cwd path".to_string(),
+                    })
+            })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

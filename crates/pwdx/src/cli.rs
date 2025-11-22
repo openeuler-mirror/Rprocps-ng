@@ -2,143 +2,264 @@
 //!
 //! 手动解析参数以完全对齐原生 pwdx 的行为，包括错误消息格式
 
-/// 表示一个 PID 条目，包含原始字符串
-#[derive(Debug, Clone)]
-pub struct PidEntry {
-    /// 原始输入的字符串（用于输出，保留前导零等格式）
-    pub original: String,
-}
+use crate::types::{Config, OutputFormat, SortBy, WatchConfig};
 
 /// 解析命令行参数
 ///
 /// 完全对齐原生 pwdx 的参数解析行为：
 /// - 支持 -h/--help 和 -V/--version
 /// - 验证 PID 必须是正整数
-/// - 保留原始字符串用于输出（处理前导零等情况）
-pub fn parse() -> Vec<PidEntry> {
-    let mut has_positional: bool = false;
-    let mut invalid_short: Option<char> = None;
-    let mut invalid_any: Option<String> = None;
-    let mut help_flag: bool = false;
-    let mut version_flag: bool = false;
-    let mut pid_entries: Vec<PidEntry> = Vec::new();
-    let mut args = std::env::args();
-    let _prog = args.next();
-    for a in args {
-        if a.is_empty() {
+/// - 支持扩展选项（JSON、表格、监控等）
+pub fn parse() -> Result<Config, String> {
+    let mut config = Config::default();
+    let mut args = std::env::args().skip(1);
+    
+    while let Some(arg) = args.next() {
+        if arg.is_empty() {
             continue;
         }
-        if a.starts_with("--") {
-            match a.as_str() {
+        
+        if arg.starts_with("--") {
+            // 长选项
+            match arg.as_str() {
                 "--help" => {
-                    help_flag = true;
+                    config.help = true;
+                    return Ok(config);
                 }
                 "--version" => {
-                    version_flag = true;
+                    config.version = true;
+                    return Ok(config);
+                }
+                "--json" => {
+                    config.output_format = OutputFormat::Json;
+                }
+                "--table" => {
+                    config.output_format = OutputFormat::Table;
+                }
+                "--path-only" => {
+                    config.output_format = OutputFormat::PathOnly;
+                }
+                "--watch" => {
+                    config.watch_mode = Some(WatchConfig::default());
+                }
+                "--quiet" => {
+                    config.quiet = true;
+                }
+                "--only-existing" => {
+                    config.filter_options.only_existing = true;
+                }
+                "--only-accessible" => {
+                    config.filter_options.only_accessible = true;
+                }
+                "--interval" => {
+                    let interval = parse_next_arg(&mut args, "--interval")?;
+                    config.watch_mode.get_or_insert_with(WatchConfig::default).interval = interval;
+                }
+                "--count" => {
+                    let count = parse_next_arg(&mut args, "--count")?;
+                    config.watch_mode.get_or_insert_with(WatchConfig::default).max_iterations = Some(count);
+                }
+                "--clear" => {
+                    config.watch_mode.get_or_insert_with(WatchConfig::default).clear_screen = true;
+                }
+                "--filter" => {
+                    let prefix = args.next().ok_or_else(|| {
+                        format!("pwdx: option '--filter' requires an argument")
+                    })?;
+                    config.filter_options.path_prefix = Some(prefix);
+                }
+                "--sort" => {
+                    let sort_str = args.next().ok_or_else(|| {
+                        format!("pwdx: option '--sort' requires an argument")
+                    })?;
+                    config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
                 }
                 _ => {
-                    invalid_any = Some(a);
-                    break;
+                    return Err(format!("pwdx: unrecognized option '{}'", arg));
                 }
             }
-        } else if a.starts_with('-') {
-            let s = a.as_str();
-            if s.len() >= 2 {
-                let tail = &s[1..];
-                for ch in tail.chars() {
-                    match ch {
-                        'h' => {
-                            help_flag = true;
-                        }
-                        'V' => {
-                            version_flag = true;
-                        }
-                        x => {
-                            invalid_short = Some(x);
-                            break;
-                        }
+        } else if arg.starts_with('-') && arg.len() > 1 {
+            // 短选项
+            let chars: Vec<char> = arg.chars().skip(1).collect();
+            for ch in chars {
+                match ch {
+                    'h' => {
+                        config.help = true;
+                        return Ok(config);
+                    }
+                    'V' => {
+                        config.version = true;
+                        return Ok(config);
+                    }
+                    'q' => {
+                        config.quiet = true;
+                    }
+                    'j' => {
+                        config.output_format = OutputFormat::Json;
+                    }
+                    't' => {
+                        config.output_format = OutputFormat::Table;
+                    }
+                    'p' => {
+                        config.output_format = OutputFormat::PathOnly;
+                    }
+                    'w' => {
+                        config.watch_mode = Some(WatchConfig::default());
+                    }
+                    'i' => {
+                        let interval = parse_next_arg(&mut args, "-i")?;
+                        config.watch_mode.get_or_insert_with(WatchConfig::default).interval = interval;
+                    }
+                    'n' => {
+                        let count = parse_next_arg(&mut args, "-n")?;
+                        config.watch_mode.get_or_insert_with(WatchConfig::default).max_iterations = Some(count);
+                    }
+                    'c' => {
+                        config.watch_mode.get_or_insert_with(WatchConfig::default).clear_screen = true;
+                    }
+                    'f' => {
+                        let prefix = args.next().ok_or_else(|| {
+                            format!("pwdx: option '-f' requires an argument")
+                        })?;
+                        config.filter_options.path_prefix = Some(prefix);
+                    }
+                    's' => {
+                        let sort_str = args.next().ok_or_else(|| {
+                            format!("pwdx: option '-s' requires an argument")
+                        })?;
+                        config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
+                    }
+                    _ => {
+                        return Err(format!("pwdx: invalid option -- '{}'", ch));
                     }
                 }
-                if invalid_short.is_some() {
-                    break;
-                }
-            } else {
-                has_positional = true;
             }
         } else {
-            has_positional = true;
-            // 验证 PID 是否为有效数字
-            match a.parse::<i32>() {
+            // PID 参数
+            match arg.parse::<i32>() {
                 Ok(pid) => {
-                    // PID 0 是无效的
-                    if pid == 0 {
-                        eprintln!("pwdx: invalid process id: {a}");
-                        std::process::exit(1);
+                    if pid <= 0 {
+                        return Err(format!("pwdx: invalid process id: {}", arg));
                     }
-                    // 保留原始字符串用于输出
-                    // 对于带前导零的 PID（如 "001"），原版 pwdx 会保留原始格式
-                    // 但由于 /proc 目录中不存在带前导零的目录名，查找会失败
-                    pid_entries.push(PidEntry { original: a });
+                    config.pids.push(pid);
                 }
                 Err(_) => {
-                    eprintln!("pwdx: invalid process id: {a}");
-                    std::process::exit(1);
+                    return Err(format!("pwdx: invalid process id: {}", arg));
                 }
             }
         }
     }
-    if let Some(ch) = invalid_short {
-        eprintln!("pwdx: invalid option -- '{ch}'");
-        print_help_stderr();
-        std::process::exit(1);
+    
+    // 验证配置
+    validate(&config)?;
+    
+    Ok(config)
+}
+
+/// 解析下一个参数为数值
+fn parse_next_arg<T: std::str::FromStr, I: Iterator<Item = String>>(
+    args: &mut I,
+    option: &str,
+) -> Result<T, String> {
+    let value_str = args.next().ok_or_else(|| {
+        format!("pwdx: option '{}' requires an argument", option)
+    })?;
+    
+    value_str.parse::<T>().map_err(|_| {
+        format!("pwdx: invalid argument for '{}': {}", option, value_str)
+    })
+}
+
+/// 验证配置
+fn validate(config: &Config) -> Result<(), String> {
+    // 如果不是帮助或版本，必须提供 PID
+    if !config.help && !config.version && config.pids.is_empty() {
+        return Err("pwdx: no process id specified".to_string());
     }
-    if let Some(opt) = invalid_any {
-        eprintln!("pwdx: unrecognized option '{opt}'");
-        print_help_stderr();
-        std::process::exit(1);
+    
+    // JSON 格式不支持监控模式（因为需要持续输出有效的 JSON）
+    if config.watch_mode.is_some() && config.output_format == OutputFormat::Json {
+        return Err("pwdx: watch mode not supported with JSON output".to_string());
     }
-    if help_flag {
-        print_help();
-        std::process::exit(0);
-    }
-    if version_flag {
-        print_version();
-        std::process::exit(0);
-    }
-    if !has_positional {
-        print_help_stderr();
-        std::process::exit(1);
-    }
-    pid_entries
+    
+    Ok(())
 }
 
 /// 打印帮助信息到标准输出
-fn print_help() {
+pub fn print_help() {
     println!();
     println!("Usage:");
     println!(" pwdx [options] pid...");
     println!();
     println!("Options:");
-    println!(" -h, --help     display this help and exit");
-    println!(" -V, --version  output version information and exit");
+    println!(" -h, --help              display this help and exit");
+    println!(" -V, --version           output version information and exit");
+    println!(" -q, --quiet             quiet mode, no output");
+    println!();
+    println!("Output formats:");
+    println!(" -j, --json              JSON format output");
+    println!(" -t, --table             table format output");
+    println!(" -p, --path-only         output paths only");
+    println!();
+    println!("Watch mode:");
+    println!(" -w, --watch             continuous monitoring");
+    println!(" -i, --interval <secs>   refresh interval (default: 1)");
+    println!(" -n, --count <num>       number of iterations");
+    println!(" -c, --clear             clear screen on each update");
+    println!();
+    println!("Filtering:");
+    println!(" -f, --filter <prefix>   filter by path prefix");
+    println!(" -s, --sort <type>       sort by: pid, path, none");
+    println!("     --only-existing     show only existing processes");
+    println!("     --only-accessible   show only accessible processes");
     println!();
     println!("For more details see pwdx(1).");
 }
 
-/// 打印帮助信息到标准错误输出
-fn print_help_stderr() {
-    eprintln!();
-    eprintln!("Usage:");
-    eprintln!(" pwdx [options] pid...");
-    eprintln!();
-    eprintln!("Options:");
-    eprintln!(" -h, --help     display this help and exit");
-    eprintln!(" -V, --version  output version information and exit");
-    eprintln!();
-    eprintln!("For more details see pwdx(1).");
+/// 打印版本信息
+pub fn print_version() {
+    println!("pwdx from procps-ng 4.0.5 (Rust rewrite)");
 }
 
-/// 打印版本信息
-fn print_version() {
-    println!("pwdx from procps-ng 4.0.5");
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_basic_pid() {
+        // 模拟命令行参数
+        std::env::set_var("TEST_ARGS", "1234");
+        // 注意：实际测试中需要模拟 std::env::args()
+        // 这里只是示例结构
+    }
+
+    #[test]
+    fn test_validate_no_pids() {
+        let config = Config::default();
+        assert!(validate(&config).is_err());
+    }
+
+    #[test]
+    fn test_validate_with_help() {
+        let mut config = Config::default();
+        config.help = true;
+        assert!(validate(&config).is_ok());
+    }
+
+    #[test]
+    fn test_validate_watch_with_json() {
+        let mut config = Config::default();
+        config.pids = vec![1234];
+        config.watch_mode = Some(WatchConfig::default());
+        config.output_format = OutputFormat::Json;
+        assert!(validate(&config).is_err());
+    }
+
+    #[test]
+    fn test_sort_by_from_str() {
+        assert!(matches!(SortBy::from_str("pid"), Ok(SortBy::Pid)));
+        assert!(matches!(SortBy::from_str("path"), Ok(SortBy::Path)));
+        assert!(matches!(SortBy::from_str("none"), Ok(SortBy::None)));
+        assert!(SortBy::from_str("invalid").is_err());
+    }
 }
