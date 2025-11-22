@@ -3,26 +3,36 @@ mod error;
 mod collector;
 mod formatter;
 mod config;
-
-// 旧模块（待重构）
-mod app;
+mod runner;
 mod cli;
+
+// 旧模块（保留用于测试对比）
+#[cfg(test)]
+mod app;
+#[cfg(test)]
 mod data;
+#[cfg(test)]
 mod output;
+#[cfg(test)]
 mod time;
 
 fn main() {
-    let cli = cli::parse();
+    // 解析命令行参数
+    let cli_args = cli::parse();
     
-    if cli.help {
+    // 处理帮助选项
+    if cli_args.help {
         cli::print_help();
         return;
     }
     
-    if cli.version {
+    // 处理版本选项
+    if cli_args.version {
         cli::print_version();
         return;
     }
     
-    app::run(&cli);
+    // 创建配置并执行
+    let config = config::Config::from_cli(&cli_args);
+    runner::run(&config);
 }
