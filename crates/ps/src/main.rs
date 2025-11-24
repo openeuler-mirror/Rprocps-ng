@@ -1,6 +1,7 @@
 mod cli;
 mod help;
 mod output;
+mod parser;
 mod display;
 mod driver;
 mod format;
