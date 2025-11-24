@@ -1,5 +1,5 @@
 use super::sort_spec::parse_sort_specs;
-use crate::format::Row;
+use crate::pipeline::Row;
 
 pub fn apply_sort(rows: &mut [Row], keys: &[String]) {
     use std::cmp::Ordering;

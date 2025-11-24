@@ -1,18 +1,57 @@
 use crate::parser;
-use crate::format::{self, Row};
+use crate::pipeline::Row;
+
+mod layout;
+mod bsd;
+mod long;
+mod threads;
+mod default;
+
+#[derive(Clone, Copy)]
+pub enum PsFormat {
+    Default,
+    BsdShort,
+    BsdLong,
+    BsdLongC,
+    SysvLong,
+    SysvLongC,
+    ThreadsDefault,
+    ThreadsL,
+    ThreadsSpid,
+    ThreadsSpidDefault,
+}
+
+fn formatter(fmt: PsFormat) -> &'static dyn layout::Formatter {
+    match fmt {
+        PsFormat::Default => &default::DEFAULT_FORMATTER,
+        PsFormat::BsdShort => &bsd::BSD_A_FORMATTER,
+        PsFormat::BsdLong => &bsd::BSD_LONG_FORMATTER,
+        PsFormat::BsdLongC => &bsd::BSD_LONG_C_FORMATTER,
+        PsFormat::SysvLong => &long::LONG_FORMATTER,
+        PsFormat::SysvLongC => &long::LONG_C_FORMATTER,
+        PsFormat::ThreadsDefault => &threads::THREADS_DEFAULT_FORMATTER,
+        PsFormat::ThreadsL => &threads::THREADS_L_FORMATTER,
+        PsFormat::ThreadsSpid => &threads::THREADS_SPID_FORMATTER,
+        PsFormat::ThreadsSpidDefault => &threads::THREADS_SPID_DEFAULT_FORMATTER,
+    }
+}
+
+fn render(fmt: PsFormat, rows: &[Row]) {
+    formatter(fmt).print(rows);
+}
 
 pub fn dispatch_print(cli: &parser::Cli, rows: &[Row]) {
     let fmt = if cli.opt_long_l {
         if cli.bsd_long_personality {
             if cli.opt_c_sched {
-                format::PsFormat::BsdLongC
+                PsFormat::BsdLongC
             } else {
-                format::PsFormat::BsdLong
+                PsFormat::BsdLong
             }
         } else if cli.opt_c_sched {
-            format::PsFormat::SysvLongC
+            PsFormat::SysvLongC
         } else {
-            format::PsFormat::SysvLong
+            PsFormat::SysvLong
         }
     } else if cli.l_threads {
         if cli.a_positional
@@ -29,9 +68,9 @@ pub fn dispatch_print(cli: &parser::Cli, rows: &[Row]) {
             || cli.u_bsd_personality
             || cli.user_blank_list
         {
-            format::PsFormat::ThreadsL
+            PsFormat::ThreadsL
         } else {
-            format::PsFormat::ThreadsDefault
+            PsFormat::ThreadsDefault
         }
     } else if cli.threads_t_cap {
         if cli.a_positional
@@ -48,9 +87,9 @@ pub fn dispatch_print(cli: &parser::Cli, rows: &[Row]) {
             || cli.u_bsd_personality
             || cli.user_blank_list
         {
-            format::PsFormat::ThreadsSpid
+            PsFormat::ThreadsSpid
         } else {
-            format::PsFormat::ThreadsSpidDefault
+            PsFormat::ThreadsSpidDefault
         }
     } else if cli.a_positional
         || cli.r_positional
@@ -72,9 +111,9 @@ pub fn dispatch_print(cli: &parser::Cli, rows: &[Row]) {
         || cli.s_bsd_personality
         || !cli.sort_keys.is_empty()
     {
-        format::PsFormat::BsdShort
+        PsFormat::BsdShort
     } else {
-        format::PsFormat::Default
+        PsFormat::Default
     };
-    format::render(fmt, rows);
+    render(fmt, rows);
 }

@@ -7,7 +7,7 @@
 //!
 //! 兼容性：字段含义与上游 `ps` 的列来源与人格位语义保持一致。
 use crate::parser;
-use crate::format::Row;
+use super::Row;
 use crate::select::{Filters, SelfCtx};
 use libproc::PidItem;
 

@@ -8,7 +8,7 @@
 //! 兼容性：优先级与早退路径遵循 procps-ng，字段派生与显示规则严格复刻。
 use super::RunCtx;
 use crate::parser;
-use crate::format::Row;
+use super::Row;
 use crate::select::keep_by_filters;
 use crate::tty_util::{tty_display, update_available_ttys};
 use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo};
