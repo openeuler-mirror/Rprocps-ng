@@ -23,13 +23,12 @@ use clap::Parser;
 mod bsd_extras;
 mod common;
 mod gnu_args;
-mod help;
 
 use bsd_extras::parse_bsd_tokens;
 #[cfg(test)]
 use bsd_extras::{apply_bsd_flag, handle_simple_bsd_token};
 use gnu_args::parse_raw_args;
-pub use help::*;
+pub use crate::help::*;
 
 /// ps 的命令行状态，兼容 GNU 与 BSD 语义；字段命名与行为保持与上游一致
 #[derive(Clone, Debug, Parser)]
