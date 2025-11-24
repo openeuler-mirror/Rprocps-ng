@@ -7,6 +7,7 @@ mod driver;
 mod format;
 mod pipeline;
 mod select;
+mod stacktrace;
 mod sort;
 mod tty_util;
 
@@ -118,6 +119,7 @@ fn handle_version(cli: &cli::Cli) -> bool {
 /// 程序入口：初始化 libproc，解析 CLI，执行早退校验与帮助/版本分发，最后进入运行器
 fn main() {
     libproc::init();
+    stacktrace::init_stack_trace("ps");
     let cli = cli::parse();
     if handle_format_specifiers(&cli) {
         return;
