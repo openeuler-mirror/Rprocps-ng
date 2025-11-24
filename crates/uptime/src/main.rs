@@ -1,10 +1,12 @@
+mod app;
 mod cli;
-mod format;
-mod runner;
+mod data;
+mod output;
 mod time;
 
 fn main() {
     libproc::init();
+    
     let cli = cli::parse();
     
     if cli.help {
@@ -17,5 +19,5 @@ fn main() {
         return;
     }
     
-    runner::run(&cli);
+    app::run(&cli);
 }
