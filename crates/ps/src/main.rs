@@ -8,7 +8,7 @@ mod format;
 mod pipeline;
 mod select;
 mod stacktrace;
-mod sort;
+mod sortformat;
 mod tty_util;
 
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
