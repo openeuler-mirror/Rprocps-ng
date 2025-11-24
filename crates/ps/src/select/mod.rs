@@ -1,10 +1,12 @@
 mod filters;
 mod self_ctx;
 mod validate;
+mod tty_set;
 
 pub use filters::{build_filters, Filters};
 pub use self_ctx::{read_self_ctx, SelfCtx};
 pub use validate::verify_tty_filters;
+pub use tty_set::update_available_ttys;
 
 use crate::parser;
 use libproc::PidsStack;
