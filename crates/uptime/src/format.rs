@@ -25,14 +25,14 @@ pub fn format_uptime(uptime_secs: f64) -> String {
     let minutes = (rem % 3_600) / 60;
     if days > 0 {
         if days == 1 {
-            format!("up {} day, {:>2}:{:02}", days, hours, minutes)
+            format!("up {days} day, {hours:>2}:{minutes:02}")
         } else {
-            format!("up {} days, {:>2}:{:02}", days, hours, minutes)
+            format!("up {days} days, {hours:>2}:{minutes:02}")
         }
     } else if hours > 0 {
-        format!("up {:>2}:{:02}", hours, minutes)
+        format!("up {hours:>2}:{minutes:02}")
     } else {
-        format!("up {} min", minutes)
+        format!("up {minutes} min")
     }
 }
 
@@ -42,11 +42,10 @@ pub fn format_line(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) 
     let users_text = if users == 1 {
         "1 user".to_string()
     } else {
-        format!("{} users", users)
+        format!("{users} users")
     };
     format!(
-        " {:02}:{:02}:{:02} {},  {},  load average: {:.2}, {:.2}, {:.2}",
-        h, m, s, up, users_text, av1, av5, av15
+        " {h:02}:{m:02}:{s:02} {up},  {users_text},  load average: {av1:.2}, {av5:.2}, {av15:.2}"
     )
 }
 
@@ -65,21 +64,21 @@ pub fn format_pretty(uptime_secs: f64) -> String {
         if days == 1 {
             parts.push("1 day".to_string());
         } else {
-            parts.push(format!("{} days", days));
+            parts.push(format!("{days} days"));
         }
     }
     if hours > 0 {
         if hours == 1 {
             parts.push("1 hour".to_string());
         } else {
-            parts.push(format!("{} hours", hours));
+            parts.push(format!("{hours} hours"));
         }
     }
     if minutes > 0 {
         if minutes == 1 {
             parts.push("1 minute".to_string());
         } else {
-            parts.push(format!("{} minutes", minutes));
+            parts.push(format!("{minutes} minutes"));
         }
     }
     if parts.is_empty() {
@@ -123,8 +122,7 @@ pub fn format_since(epoch_secs: u64) -> String {
         let m = tm.tm_min;
         let s = tm.tm_sec;
         format!(
-            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
-            year, mon, day, h, m, s
+            "{year:04}-{mon:02}-{day:02} {h:02}:{m:02}:{s:02}"
         )
     }
 }

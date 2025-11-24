@@ -193,14 +193,14 @@ fn resolve_cmd_full(cli: &parser::Cli, st: &libproc::PidsStack, cmd: &str) -> Op
                 if let Some(stat) = st.stat.as_deref() {
                     if let Some(idx) = base.find(" <defunct>") {
                         let name_only = base[..idx].to_string();
-                        base = format!("[{}] <defunct>", name_only);
+                        base = format!("[{name_only}] <defunct>");
                     } else if stat.starts_with('Z') {
-                        base = format!("[{}] <defunct>", base);
+                        base = format!("[{base}] <defunct>");
                     } else {
-                        base = format!("[{}]", base);
+                        base = format!("[{base}]");
                     }
                 } else {
-                    base = format!("[{}]", base);
+                    base = format!("[{base}]");
                 }
                 Some(base)
             }
@@ -211,7 +211,7 @@ fn resolve_cmd_full(cli: &parser::Cli, st: &libproc::PidsStack, cmd: &str) -> Op
         if !envs.is_empty() {
             let base = cmd_full.clone().unwrap_or_else(|| cmd.to_string());
             let env_str = envs.join(" ");
-            cmd_full = Some(format!("{} {}", base, env_str));
+            cmd_full = Some(format!("{base} {env_str}"));
         } else if cmd_full.is_none() { cmd_full = Some(cmd.to_string()); }
     }
     cmd_full
@@ -368,13 +368,13 @@ pub fn build_thread_row(cli: &parser::Cli, pid: i32, tst: &libproc::PidsStack) -
                 if let Some(stat) = tst.stat.as_deref() {
                     if let Some(idx) = base.find(" <defunct>") {
                         let name_only = base[..idx].to_string();
-                        base = format!("[{}] <defunct>", name_only);
+                        base = format!("[{name_only}] <defunct>");
                     } else if stat.starts_with('Z') {
-                        base = format!("[{}] <defunct>", base);
+                        base = format!("[{base}] <defunct>");
                     } else {
-                        base = format!("[{}]", base);
+                        base = format!("[{base}]");
                     }
-                } else { base = format!("[{}]", base); }
+                } else { base = format!("[{base}]"); }
                 Some(base)
             }
         }
@@ -384,7 +384,7 @@ pub fn build_thread_row(cli: &parser::Cli, pid: i32, tst: &libproc::PidsStack) -
         if !envs.is_empty() {
             let base = cmd_full2.clone().unwrap_or_else(|| cmd2.clone());
             let env_str = envs.join(" ");
-            cmd_full2 = Some(format!("{} {}", base, env_str));
+            cmd_full2 = Some(format!("{base} {env_str}"));
         } else if cmd_full2.is_none() { cmd_full2 = Some(cmd2.clone()); }
     }
     Row {

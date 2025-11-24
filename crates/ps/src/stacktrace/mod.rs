@@ -47,7 +47,7 @@ pub fn debug(method: i32, prog_name: &str) {
             for line in out.lines() {
                 if let Some(first) = line.chars().next() {
                     if first == '#' {
-                        eprintln!("{}", line);
+                        eprintln!("{line}");
                     }
                 }
             }

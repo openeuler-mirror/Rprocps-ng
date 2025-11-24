@@ -96,8 +96,6 @@ pub fn run(cli: &parser::Cli) {
     let items = pids_items(cli);
     let mut info = if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
         libproc::pids_new_from_list(&items[..], &cli.quick_pid)
-    } else if cli.h_threads || cli.l_threads || cli.threads_t_cap {
-        libproc::pids_new(&items[..])
     } else {
         libproc::pids_new(&items[..])
     };

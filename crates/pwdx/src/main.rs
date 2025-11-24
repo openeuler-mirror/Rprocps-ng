@@ -12,13 +12,13 @@ fn main() {
     if cli.help { return; }
     if cli.version { return; }
     for pid in cli.pids {
-        let link = format!("/proc/{}/cwd", pid);
+        let link = format!("/proc/{pid}/cwd");
         match std::fs::read_link(&link) {
             Ok(p) => {
                 println!("{}: {}", pid, p.to_string_lossy());
             }
             Err(_) => {
-                eprintln!("{}: No such process", pid);
+                eprintln!("{pid}: No such process");
             }
         }
     }

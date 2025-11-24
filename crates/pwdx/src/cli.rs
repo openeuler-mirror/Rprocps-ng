@@ -47,12 +47,12 @@ pub fn parse() -> Cli {
         }
     }
     if let Some(ch) = invalid_short {
-        eprintln!("pwdx: invalid option -- '{}'", ch);
+        eprintln!("pwdx: invalid option -- '{ch}'");
         print_upstream_help_stderr();
         std::process::exit(1);
     }
     if let Some(opt) = invalid_any { 
-        eprintln!("pwdx: unrecognized option '{}'", opt);
+        eprintln!("pwdx: unrecognized option '{opt}'");
         print_upstream_help_stderr(); 
         std::process::exit(1); 
     }
@@ -74,7 +74,7 @@ pub fn print_upstream_help() {
         "",
         "For more details see pwdx(1).",
     ];
-    for l in lines { println!("{}", l); }
+    for l in lines { println!("{l}"); }
 }
 
 pub fn print_upstream_help_stderr() {
@@ -89,7 +89,7 @@ pub fn print_upstream_help_stderr() {
         "",
         "For more details see pwdx(1).",
     ];
-    for l in lines { eprintln!("{}", l); }
+    for l in lines { eprintln!("{l}"); }
 }
 
 pub fn print_upstream_version() {

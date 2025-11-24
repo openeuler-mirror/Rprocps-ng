@@ -1,4 +1,3 @@
-use libproc;
 
 #[derive(Clone, Debug)]
 pub struct SelfCtx {

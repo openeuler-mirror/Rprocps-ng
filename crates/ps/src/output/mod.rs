@@ -200,6 +200,6 @@ pub const FORMAT_SPECIFIERS: &[(&str, &str)] = &[
 
 pub fn print_format_specifiers() {
     for (code, header) in FORMAT_SPECIFIERS.iter() {
-        println!("{:<12} {:<8}", code, header);
+        println!("{code:<12} {header:<8}");
     }
 }

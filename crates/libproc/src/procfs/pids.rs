@@ -224,7 +224,7 @@ pub fn threads_new(items: &[PidItem]) -> ThreadsInfo {
     let mut pairs: Vec<(i32, i32)> = Vec::new();
     let pids = list_pids().unwrap_or_default();
     for pid in pids {
-        let path = format!("/proc/{}/task", pid);
+        let path = format!("/proc/{pid}/task");
         if let Ok(rd) = std::fs::read_dir(&path) {
             for ent in rd.flatten() {
                 let ft = match ent.file_type() {
@@ -374,7 +374,7 @@ pub fn threads_get(info: &mut ThreadsInfo, fetch: FetchType) -> Option<PidsStack
 
 /// 列出某进程的所有线程 TID（按数值升序）
 pub fn list_task_tids(pid: i32) -> Result<Vec<i32>> {
-    let path = format!("/proc/{}/task", pid);
+    let path = format!("/proc/{pid}/task");
     let mut v: Vec<i32> = Vec::new();
     let rd = std::fs::read_dir(&path).map_err(|e| Error::IoPath {
         source: e,
@@ -524,13 +524,13 @@ pub fn read_task_stat(pid: i32, tid: i32) -> Result<StatInfo> {
 }
 
 pub fn read_task_status(pid: i32, tid: i32) -> Result<String> {
-    let path = format!("/proc/{}/task/{}/status", pid, tid);
+    let path = format!("/proc/{pid}/task/{tid}/status");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
-    let path = format!("/proc/{}/task/{}/comm", pid, tid);
+    let path = format!("/proc/{pid}/task/{tid}/comm");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
     if is_zombie_task(pid, tid) {
@@ -540,7 +540,7 @@ pub fn read_task_comm(pid: i32, tid: i32) -> Result<String> {
 }
 
 pub fn read_proc_wchan(pid: i32) -> Result<Option<String>> {
-    match std::fs::read_to_string(format!("/proc/{}/wchan", pid)) {
+    match std::fs::read_to_string(format!("/proc/{pid}/wchan")) {
         Ok(s) => {
             let t = s.trim();
             if t.is_empty() || t == "0" || t == "-" {
@@ -668,9 +668,9 @@ pub fn tty_name_from_nr(tty_nr: i32) -> Option<String> {
     let major = (dev >> 8) & 0xfff;
     let minor = (dev & 0xff) | ((dev >> 12) & 0xfffff00);
     if major == 136 {
-        Some(format!("pts/{}", minor))
+        Some(format!("pts/{minor}"))
     } else if major == 4 {
-        Some(format!("tty{}", minor))
+        Some(format!("tty{minor}"))
     } else {
         None
     }
@@ -845,13 +845,13 @@ fn stat_string(si: &StatInfo, pid: i32, has_tty: bool, session: Option<i32>) -> 
 }
 
 pub fn read_proc_status(pid: i32) -> Result<String> {
-    let path = format!("/proc/{}/status", pid);
+    let path = format!("/proc/{pid}/status");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 pub fn read_proc_statm(pid: i32) -> Result<String> {
-    let path = format!("/proc/{}/statm", pid);
+    let path = format!("/proc/{pid}/statm");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
@@ -867,7 +867,7 @@ pub fn read_proc_environ(pid: i32) -> Result<Vec<String>> {
 }
 
 pub fn read_proc_comm(pid: i32) -> Result<String> {
-    let path = format!("/proc/{}/comm", pid);
+    let path = format!("/proc/{pid}/comm");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     let mut comm = parse_comm_str(&s);
     if is_zombie_pid(pid) {
@@ -878,28 +878,28 @@ pub fn read_proc_comm(pid: i32) -> Result<String> {
 
 /// 读取 `/proc/<pid>/stat` 原始文本，不做解析
 pub fn read_proc_stat_raw(pid: i32) -> Result<String> {
-    let path = format!("/proc/{}/stat", pid);
+    let path = format!("/proc/{pid}/stat");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 /// 读取 `/proc/<pid>/task/<tid>/stat` 原始文本，不做解析
 pub fn read_task_stat_raw(pid: i32, tid: i32) -> Result<String> {
-    let path = format!("/proc/{}/task/{}/stat", pid, tid);
+    let path = format!("/proc/{pid}/task/{tid}/stat");
     let s = std::fs::read_to_string(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(s)
 }
 
 /// 读取 `/proc/<pid>/cmdline` 原始字节，不做解析
 pub fn read_proc_cmdline_bytes(pid: i32) -> Result<Vec<u8>> {
-    let path = format!("/proc/{}/cmdline", pid);
+    let path = format!("/proc/{pid}/cmdline");
     let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(b)
 }
 
 /// 读取 `/proc/<pid>/environ` 原始字节，不做解析
 pub fn read_proc_environ_bytes(pid: i32) -> Result<Vec<u8>> {
-    let path = format!("/proc/{}/environ", pid);
+    let path = format!("/proc/{pid}/environ");
     let b = std::fs::read(&path).map_err(|e| Error::IoPath { source: e, path })?;
     Ok(b)
 }
@@ -943,82 +943,9 @@ pub fn read_proc_statm_info(pid: i32) -> Result<StatmInfo> {
     parse_statm_str(&s)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_parse_cmdline_bytes_basic() {
-        let b = b"bash\0-c\0echo\0";
-        let v = parse_cmdline_bytes(b);
-        assert_eq!(v, vec!["bash", "-c", "echo"]);
-    }
-
-    #[test]
-    fn test_tty_name_from_nr_major4_minor1() {
-        let dev = (4 << 8) | 1;
-        let s = tty_name_from_nr(dev);
-        assert_eq!(s, Some("tty1".to_string()));
-    }
-
-    #[test]
-    fn test_tty_name_from_nr_major136_minor3() {
-        let dev = (136 << 8) | 3;
-        let s = tty_name_from_nr(dev);
-        assert_eq!(s, Some("pts/3".to_string()));
-    }
-
-    #[test]
-    fn test_parse_statm_str_basic() {
-        let s = "100 20 5 10 0 15 7";
-        let m = parse_statm_str(s).unwrap();
-        assert_eq!(m.size_pages, 100);
-        assert_eq!(m.resident_pages, 20);
-        assert_eq!(m.shared_pages, 5);
-        assert_eq!(m.text_pages, 10);
-        assert_eq!(m.lib_pages, 0);
-        assert_eq!(m.data_pages, 15);
-        assert_eq!(m.dt, 7);
-    }
-
-    #[test]
-    fn test_parse_stat_str_basic() {
-        let rest = "R 1 2 3 1025 5 6 0 0 0 0 11 12 13 14 15 16 17 0 19 1048576 0 0 0 0 0 0 0 0 0 0 0 wchan_val";
-        let s = format!("1234 (bash) {}", rest);
-        let si = parse_stat_str(&s).unwrap();
-        assert_eq!(si.state, 'R');
-        assert_eq!(si.ppid, 1);
-        assert_eq!(si.pgrp, 2);
-        assert_eq!(si.session, 3);
-        assert_eq!(si.tty_nr, 1025);
-        assert_eq!(si.tpgid, 5);
-        assert_eq!(si.flags, 6);
-        assert_eq!(si.utime_ticks, 11);
-        assert_eq!(si.stime_ticks, 12);
-        assert_eq!(si.cutime_ticks, 13);
-        assert_eq!(si.cstime_ticks, 14);
-        assert_eq!(si.priority, 15);
-        assert_eq!(si.nice, 16);
-        assert_eq!(si.num_threads, 17);
-        assert_eq!(si.starttime_ticks, 19);
-        assert_eq!(si.vsize_bytes, 1048576);
-        assert_eq!(si.wchan_addr, Some("wchan_val".to_string()));
-    }
-
-    #[test]
-    fn test_parse_stat_str_error_close_paren() {
-        let s = "1234 bash R 1 2 3 0 0 0 0 0 11 12 13 14 15 16 17 0 19 0";
-        let err = parse_stat_str(&s).unwrap_err();
-        match err {
-            Error::ParseField { field, .. } => assert_eq!(field, "comm_close_paren"),
-            _ => panic!("unexpected error variant"),
-        }
-    }
-}
-
 pub fn read_proc_tty_name(pid: i32) -> Result<Option<String>> {
     for fd in [0, 1, 2] {
-        let link = format!("/proc/{}/fd/{}", pid, fd);
+        let link = format!("/proc/{pid}/fd/{fd}");
         if let Ok(p) = std::fs::read_link(&link) {
             let s = p.to_string_lossy();
             if s.starts_with("/dev/") && s != "/dev/null" {
@@ -1038,7 +965,7 @@ fn is_zombie_pid(pid: i32) -> bool {
                     .map(|rest| rest.trim_start().starts_with('Z'))
             })
             .unwrap_or(false),
-        Err(_) => match std::fs::read_to_string(format!("/proc/{}/stat", pid)) {
+        Err(_) => match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
             Ok(stat) => {
                 let close = stat.rfind(')').unwrap_or(0);
                 let rest = stat[close + 1..].trim_start();
@@ -1058,7 +985,7 @@ fn is_zombie_task(pid: i32, tid: i32) -> bool {
                     .map(|rest| rest.trim_start().starts_with('Z'))
             })
             .unwrap_or(false),
-        Err(_) => match std::fs::read_to_string(format!("/proc/{}/task/{}/stat", pid, tid)) {
+        Err(_) => match std::fs::read_to_string(format!("/proc/{pid}/task/{tid}/stat")) {
             Ok(stat) => {
                 let close = stat.rfind(')').unwrap_or(0);
                 let rest = stat[close + 1..].trim_start();
@@ -1166,4 +1093,77 @@ fn extract_ids_from_status(status: &str) -> (Option<u32>, Option<u32>, Option<u3
         }
     }
     (ruid, euid, rgid, egid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_cmdline_bytes_basic() {
+        let b = b"bash\0-c\0echo\0";
+        let v = parse_cmdline_bytes(b);
+        assert_eq!(v, vec!["bash", "-c", "echo"]);
+    }
+
+    #[test]
+    fn test_tty_name_from_nr_major4_minor1() {
+        let dev = (4 << 8) | 1;
+        let s = tty_name_from_nr(dev);
+        assert_eq!(s, Some("tty1".to_string()));
+    }
+
+    #[test]
+    fn test_tty_name_from_nr_major136_minor3() {
+        let dev = (136 << 8) | 3;
+        let s = tty_name_from_nr(dev);
+        assert_eq!(s, Some("pts/3".to_string()));
+    }
+
+    #[test]
+    fn test_parse_statm_str_basic() {
+        let s = "100 20 5 10 0 15 7";
+        let m = parse_statm_str(s).unwrap();
+        assert_eq!(m.size_pages, 100);
+        assert_eq!(m.resident_pages, 20);
+        assert_eq!(m.shared_pages, 5);
+        assert_eq!(m.text_pages, 10);
+        assert_eq!(m.lib_pages, 0);
+        assert_eq!(m.data_pages, 15);
+        assert_eq!(m.dt, 7);
+    }
+
+    #[test]
+    fn test_parse_stat_str_basic() {
+        let rest = "R 1 2 3 1025 5 6 0 0 0 0 11 12 13 14 15 16 17 0 19 1048576 0 0 0 0 0 0 0 0 0 0 0 wchan_val";
+        let s = format!("1234 (bash) {rest}");
+        let si = parse_stat_str(&s).unwrap();
+        assert_eq!(si.state, 'R');
+        assert_eq!(si.ppid, 1);
+        assert_eq!(si.pgrp, 2);
+        assert_eq!(si.session, 3);
+        assert_eq!(si.tty_nr, 1025);
+        assert_eq!(si.tpgid, 5);
+        assert_eq!(si.flags, 6);
+        assert_eq!(si.utime_ticks, 11);
+        assert_eq!(si.stime_ticks, 12);
+        assert_eq!(si.cutime_ticks, 13);
+        assert_eq!(si.cstime_ticks, 14);
+        assert_eq!(si.priority, 15);
+        assert_eq!(si.nice, 16);
+        assert_eq!(si.num_threads, 17);
+        assert_eq!(si.starttime_ticks, 19);
+        assert_eq!(si.vsize_bytes, 1048576);
+        assert_eq!(si.wchan_addr, Some("wchan_val".to_string()));
+    }
+
+    #[test]
+    fn test_parse_stat_str_error_close_paren() {
+        let s = "1234 bash R 1 2 3 0 0 0 0 0 11 12 13 14 15 16 17 0 19 0";
+        let err = parse_stat_str(s).unwrap_err();
+        match err {
+            Error::ParseField { field, .. } => assert_eq!(field, "comm_close_paren"),
+            _ => panic!("unexpected error variant"),
+        }
+    }
 }

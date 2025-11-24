@@ -1,11 +1,11 @@
 fn print_lines(lines: &[&str], stderr: bool) {
     if stderr {
         for l in lines {
-            eprintln!("{}", l);
+            eprintln!("{l}");
         }
     } else {
         for l in lines {
-            println!("{}", l);
+            println!("{l}");
         }
     }
 }
