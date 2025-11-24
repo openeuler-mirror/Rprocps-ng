@@ -9,7 +9,7 @@
 use super::RunCtx;
 use crate::cli;
 use crate::format::Row;
-use crate::selection::keep_by_filters;
+use crate::select::keep_by_filters;
 use crate::tty_util::{tty_display, update_available_ttys};
 use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo};
 
