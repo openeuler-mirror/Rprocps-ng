@@ -30,6 +30,9 @@ pub mod errors;
 pub mod procfs;
 pub mod sysinfo;
 
+// v2 API - 新一代进程信息接口
+pub mod v2;
+
 pub use compat::{
     container_env_enabled, ensure_compat, format_cputime_ticks, gid_by_name, hz, pagesize,
     sched_class_code, screen_cols, stdout_is_tty, uid_by_name, uptime_secs,
