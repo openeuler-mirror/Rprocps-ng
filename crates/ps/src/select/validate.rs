@@ -6,10 +6,10 @@
 //!
 //! 兼容性：错误消息与触发条件严格与 procps-ng 一致。
 use super::Filters;
-use crate::cli;
+use crate::parser;
 
 pub fn verify_tty_filters(
-    cli: &cli::Cli,
+    cli: &parser::Cli,
     f: &Filters,
     available_ttys: &[String],
 ) -> Result<(), ()> {
@@ -20,7 +20,7 @@ pub fn verify_tty_filters(
             }
             if available_ttys.binary_search(t).is_err() {
                 eprintln!("error: TTY could not be found ");
-                crate::cli::print_upstream_help_stderr();
+                crate::help::print_upstream_help_stderr();
                 return Err(());
             }
         }

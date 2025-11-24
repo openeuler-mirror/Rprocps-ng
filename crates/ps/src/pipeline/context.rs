@@ -6,13 +6,13 @@
 //! - 保留线程迭代标志、采集项与 quick/选择存在性等执行期开关
 //!
 //! 兼容性：字段含义与上游 `ps` 的列来源与人格位语义保持一致。
-use crate::cli;
+use crate::parser;
 use crate::format::Row;
 use crate::select::{Filters, SelfCtx};
 use libproc::PidItem;
 
 pub struct RunCtx<'a> {
-    pub cli: &'a cli::Cli,
+    pub cli: &'a parser::Cli,
     pub self_ctx: SelfCtx,
     pub filters: Filters,
     pub available_ttys: Vec<String>,
@@ -25,7 +25,7 @@ pub struct RunCtx<'a> {
 
 impl<'a> RunCtx<'a> {
     pub fn new(
-        cli: &'a cli::Cli,
+        cli: &'a parser::Cli,
         self_ctx: SelfCtx,
         filters: Filters,
         items: &[PidItem],

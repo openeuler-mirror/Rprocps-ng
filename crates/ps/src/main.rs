@@ -1,4 +1,3 @@
-mod cli;
 mod help;
 mod output;
 mod parser;
@@ -13,19 +12,19 @@ mod global;
 mod tty_util;
 
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
-fn handle_format_specifiers(cli: &cli::Cli) -> bool {
+fn handle_format_specifiers(cli: &parser::Cli) -> bool {
     if cli.show_format_specifiers {
-        cli::print_format_specifiers();
+        help::print_format_specifiers();
         return true;
     }
     false
 }
 
 /// 当检测到不支持的 BSD 选项时，打印错误与帮助；返回是否已处理（早退）
-fn handle_unsupported_bsd(cli: &cli::Cli) -> bool {
+fn handle_unsupported_bsd(cli: &parser::Cli) -> bool {
     if cli.unsupported_bsd {
         eprintln!("error: unsupported option (BSD syntax)");
-        cli::print_upstream_help_stderr();
+        help::print_upstream_help_stderr();
         return true;
     }
     false
@@ -33,7 +32,7 @@ fn handle_unsupported_bsd(cli: &cli::Cli) -> bool {
 
 /// 校验 quick 模式（q/-q/--quick-pid）的使用次数与不可组合约束
 /// 失败返回 Err(()) 并打印上游一致的错误信息
-fn validate_quick(cli: &cli::Cli) -> Result<(), ()> {
+fn validate_quick(cli: &parser::Cli) -> Result<(), ()> {
     if !cli.quick_pid.is_empty() || cli.q_used_count > 0 {
         if cli.q_used_count > 1 {
             eprintln!("q/-q/--quick-pid can only be used once.");
@@ -65,25 +64,25 @@ fn validate_quick(cli: &cli::Cli) -> Result<(), ()> {
 }
 
 /// 校验 TTY 空白列表错误路径（仅 GNU 语义生效，BSD 人格下不报错）
-fn validate_tty_blank(cli: &cli::Cli) -> Result<(), ()> {
+fn validate_tty_blank(cli: &parser::Cli) -> Result<(), ()> {
     if cli.tty_blank_list && !cli.t_bsd_personality {
         eprintln!("error: process ID list syntax error ");
-        cli::print_upstream_help_stderr();
+        help::print_upstream_help_stderr();
         return Err(());
     }
     Ok(())
 }
 
 /// 校验选择器冲突：-a 与 BSD x，或 -d 与 BSD x 与 r 的组合
-fn validate_selection_conflicts(cli: &cli::Cli) -> Result<(), ()> {
+fn validate_selection_conflicts(cli: &parser::Cli) -> Result<(), ()> {
     if cli.opt_a && cli.x_positional {
         eprintln!("error: process selection options conflict");
-        cli::print_upstream_help_stderr();
+        help::print_upstream_help_stderr();
         return Err(());
     }
     if cli.opt_d && cli.x_positional && cli.r_positional {
         eprintln!("error: process selection options conflict");
-        cli::print_upstream_help_stderr();
+        help::print_upstream_help_stderr();
         return Err(());
     }
     Ok(())
@@ -91,17 +90,17 @@ fn validate_selection_conflicts(cli: &cli::Cli) -> Result<(), ()> {
 
 /// 分发帮助页面：根据 `--help <section>` 或其短别名打印对应内容
 /// 返回是否已处理（早退）
-fn dispatch_help(cli: &cli::Cli) -> bool {
+fn dispatch_help(cli: &parser::Cli) -> bool {
     if let Some(section) = cli.help.as_deref() {
         match section {
-            "UPSTREAM" => cli::print_upstream_help(),
-            "simple" | "s" => cli::print_help_simple(),
-            "list" | "l" => cli::print_help_list(),
-            "output" | "o" => cli::print_help_output(),
-            "threads" | "t" => cli::print_help_threads(),
-            "misc" | "m" => cli::print_help_misc(),
-            "all" | "a" => cli::print_help_all(),
-            _ => cli::print_upstream_help(),
+            "UPSTREAM" => help::print_upstream_help(),
+            "simple" | "s" => help::print_help_simple(),
+            "list" | "l" => help::print_help_list(),
+            "output" | "o" => help::print_help_output(),
+            "threads" | "t" => help::print_help_threads(),
+            "misc" | "m" => help::print_help_misc(),
+            "all" | "a" => help::print_help_all(),
+            _ => help::print_upstream_help(),
         }
         return true;
     }
@@ -109,9 +108,9 @@ fn dispatch_help(cli: &cli::Cli) -> bool {
 }
 
 /// 打印版本信息；返回是否已处理（早退）
-fn handle_version(cli: &cli::Cli) -> bool {
+fn handle_version(cli: &parser::Cli) -> bool {
     if cli.version {
-        cli::print_upstream_version();
+        help::print_upstream_version();
         return true;
     }
     false
@@ -121,7 +120,7 @@ fn handle_version(cli: &cli::Cli) -> bool {
 fn main() {
     libproc::init();
     stacktrace::init_stack_trace("ps");
-    let cli = cli::parse();
+    let cli = parser::parse();
     if handle_format_specifiers(&cli) {
         return;
     }

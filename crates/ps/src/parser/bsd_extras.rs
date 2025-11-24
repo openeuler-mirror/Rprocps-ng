@@ -1,4 +1,4 @@
-use crate::cli::Cli;
+use super::Cli;
 use super::common::*;
 
 pub fn apply_bsd_flag(ch: char, c: &mut Cli) -> bool {
