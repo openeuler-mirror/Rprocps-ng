@@ -4,6 +4,7 @@ members = [
     "crates/free",
     "crates/uptime",
     "crates/ps",
+    "crates/pwdx",
     "crates/local",
 ]
 resolver = "2"
