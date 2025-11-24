@@ -1,5 +1,5 @@
 use super::layout::{Align, CellSpec, Formatter, LayoutSpec, Style};
-use crate::pipeline::Row;
+use crate::display::Row;
 
 const DEFAULT_SPECS: [CellSpec; 3] = [
     CellSpec { width: 7, align: Align::Right },

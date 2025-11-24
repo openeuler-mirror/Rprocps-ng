@@ -1,4 +1,4 @@
-use crate::pipeline::Row;
+use crate::display::Row;
 
 #[derive(Clone, Copy)]
 pub enum Align {

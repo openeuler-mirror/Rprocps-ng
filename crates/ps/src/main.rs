@@ -3,7 +3,6 @@ mod output;
 mod parser;
 mod display;
 mod driver;
-mod pipeline;
 mod select;
 mod stacktrace;
 mod sortformat;
