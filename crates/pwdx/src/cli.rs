@@ -11,12 +11,18 @@ pub struct Cli {
     pub version: bool,
 }
 
-pub fn parse() -> Cli {
+pub struct PidEntry {
+    pub pid: i32,
+    pub original: String,
+}
+
+pub fn parse() -> Vec<PidEntry> {
     let mut has_positional: bool = false;
     let mut invalid_short: Option<char> = None;
     let mut invalid_any: Option<String> = None;
     let mut help_flag: bool = false;
     let mut version_flag: bool = false;
+    let mut pid_entries: Vec<PidEntry> = Vec::new();
     let mut args = std::env::args();
     let _prog = args.next();
     for a in args {
@@ -44,6 +50,27 @@ pub fn parse() -> Cli {
             }
         } else {
             has_positional = true;
+            // 验证 PID 是否为有效数字
+            match a.parse::<i32>() {
+                Ok(pid) => {
+                    // PID 0 是无效的
+                    if pid == 0 {
+                        eprintln!("pwdx: invalid process id: {a}");
+                        std::process::exit(1);
+                    }
+                    // 对于带前导零的 PID，原版 pwdx 会保留原始字符串
+                    // 但实际查找时使用解析后的数字值
+                    // 由于带前导零的字符串解析后会去掉前导零，
+                    // 如果原始字符串和解析后的数字不匹配，说明有前导零
+                    // 这种情况下，原版 pwdx 会使用原始字符串作为 PID 来查找
+                    // 但 /proc/<pid> 目录名不会有前导零，所以会找不到
+                    pid_entries.push(PidEntry { pid, original: a });
+                }
+                Err(_) => {
+                    eprintln!("pwdx: invalid process id: {a}");
+                    std::process::exit(1);
+                }
+            }
         }
     }
     if let Some(ch) = invalid_short {
@@ -51,15 +78,15 @@ pub fn parse() -> Cli {
         print_upstream_help_stderr();
         std::process::exit(1);
     }
-    if let Some(opt) = invalid_any { 
+    if let Some(opt) = invalid_any {
         eprintln!("pwdx: unrecognized option '{opt}'");
-        print_upstream_help_stderr(); 
-        std::process::exit(1); 
+        print_upstream_help_stderr();
+        std::process::exit(1);
     }
     if help_flag { print_upstream_help(); std::process::exit(0); }
     if version_flag { print_upstream_version(); std::process::exit(0); }
     if !has_positional { print_upstream_help_stderr(); std::process::exit(1); }
-    Cli::parse()
+    pid_entries
 }
 
 pub fn print_upstream_help() {
