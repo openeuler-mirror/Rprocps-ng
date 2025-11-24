@@ -7,6 +7,10 @@ mod stacktrace;
 mod sortformat;
 mod global;
 
+fn init_locale_and_textdomain() {}
+fn init_timezone() {}
+fn init_signal_handlers() {}
+
 /// 处理 BSD `L` 格式说明输出；返回是否已处理（早退）
 fn handle_format_specifiers(cli: &parser::Cli) -> bool {
     if cli.show_format_specifiers {
@@ -121,15 +125,23 @@ fn handle_version(cli: &parser::Cli) -> bool {
 
 /// 程序入口：初始化 libproc，解析 CLI，执行早退校验与帮助/版本分发，最后进入运行器
 fn main() {
+    let prog_name = std::env::args().next().unwrap_or_else(|| "ps".to_string());
     libproc::init();
-    stacktrace::init_stack_trace("ps");
+    let _ = libproc::hz();
+    init_locale_and_textdomain();
+    init_timezone();
+    stacktrace::init_stack_trace(&prog_name);
+    init_signal_handlers();
+
     let cli = parser::parse();
+
     if handle_format_specifiers(&cli) {
         return;
     }
     if handle_unsupported_bsd(&cli) {
         return;
     }
+
     if validate_quick(&cli).is_err() {
         return;
     }
@@ -139,11 +151,13 @@ fn main() {
     if validate_selection_conflicts(&cli).is_err() {
         return;
     }
+
     if dispatch_help(&cli) {
         return;
     }
     if handle_version(&cli) {
         return;
     }
+
     global::run(&cli);
 }
