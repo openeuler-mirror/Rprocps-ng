@@ -43,9 +43,16 @@ mod item;
 mod process;
 mod process_data;
 mod proc_info;
+mod process_tree;
 
 // 公开 items 模块
 pub mod items;
+
+// 公开进程树模块
+pub mod tree {
+    //! 进程树构建和遍历功能
+    pub use super::process_tree::{ProcessNode, ProcessTree, TreeStats};
+}
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};

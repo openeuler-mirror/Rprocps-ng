@@ -181,6 +181,35 @@ info.clear_cache();
 info.remove_from_cache(1);
 ```
 
+### 进程树操作
+
+```rust
+use libproc::v2::{ProcInfo, tree::ProcessTree};
+
+let info = ProcInfo::new();
+
+// 构建进程树
+let tree = ProcessTree::build(&info)?;
+
+// 获取树的统计信息
+let stats = tree.stats();
+println!("Total processes: {}", stats.total_processes);
+println!("Max depth: {}", stats.max_depth);
+
+// 查找进程的子进程
+let children = tree.children(1);
+println!("Init has {} children", children.len());
+
+// 查找进程的祖先
+let ancestors = tree.ancestors(current_pid);
+println!("Ancestors: {:?}", ancestors);
+
+// 遍历进程树
+tree.level_order_traverse(|node, level| {
+    println!("Level {}: PID {}", level, node.pid);
+});
+```
+
 ## 性能特性
 
 1. **懒加载**: 字段只在首次访问时读取
@@ -246,6 +275,7 @@ cargo run --example v2_basic_usage
 cargo run --example v2_io_stats
 cargo run --example v2_net_stats
 cargo run --example v2_threads
+cargo run --example v2_process_tree
 ```
 
 运行性能基准测试：
@@ -259,16 +289,17 @@ cargo bench --bench v2_benchmarks
 2. ✅ 43个Item类型（基本、时间、用户/组、内存、I/O、网络、线程）
 3. ✅ 懒加载和智能缓存
 4. ✅ 性能基准测试（缓存加速118倍）
-5. ✅ 完整的文档和示例
-6. ✅ 54个单元测试（100%通过）
+5. ✅ 进程树构建和遍历
+6. ✅ 完整的文档和示例
+7. ✅ 61个单元测试（100%通过）
 
 ## 未来计划
 
-1. 添加进程树构建功能
-2. 实现进程监控功能
-3. 优化缓存策略（自动过期）
-4. 添加更多高级Item类型
-5. 逐步迁移现有工具到v2 API
+1. 实现进程监控功能
+2. 优化缓存策略（自动过期、LRU）
+3. 添加更多高级Item类型
+4. 逐步迁移现有工具到v2 API
+5. 发布到crates.io
 
 ## 文档
 
