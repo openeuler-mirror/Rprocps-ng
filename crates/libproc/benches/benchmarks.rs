@@ -2,7 +2,7 @@
 //!
 //! 运行方式: cargo bench --bench v2_benchmarks
 
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 use std::time::Instant;
 
 /// 基准测试：创建ProcInfo实例

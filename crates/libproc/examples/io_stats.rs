@@ -1,6 +1,6 @@
 //! 演示如何使用 libproc v2 API 查询进程 I/O 统计信息
 
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== libproc v2 I/O Statistics Example ===\n");

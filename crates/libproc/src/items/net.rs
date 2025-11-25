@@ -2,8 +2,8 @@
 //!
 //! 这些 Item 从 /proc/[pid]/net/ 目录中读取进程的网络统计信息。
 
-use crate::v2::{Item, ItemId, Result};
-use crate::v2::process_data::ProcessData;
+use crate::{Item, ItemId, Result};
+use crate::process_data::ProcessData;
 
 /// TCP 连接数
 ///

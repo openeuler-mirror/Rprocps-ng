@@ -1,6 +1,6 @@
 //! libproc v2 基本使用示例
 
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== libproc v2 API 示例 ===\n");

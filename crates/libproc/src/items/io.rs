@@ -2,8 +2,8 @@
 //!
 //! 这些 Item 从 /proc/[pid]/io 文件中读取进程的 I/O 统计信息。
 
-use crate::v2::{Item, ItemId, Result};
-use crate::v2::process_data::ProcessData;
+use crate::{Item, ItemId, Result};
+use crate::process_data::ProcessData;
 
 /// 从磁盘读取的字节数
 ///

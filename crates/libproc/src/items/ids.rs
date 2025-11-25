@@ -1,8 +1,8 @@
 //! 用户和组 ID 相关的 Items
 
-use crate::v2::item::{Item, ItemId};
-use crate::v2::process_data::ProcessData;
-use crate::v2::{Error, Result};
+use crate::item::{Item, ItemId};
+use crate::process_data::ProcessData;
+use crate::{Error, Result};
 
 /// 有效用户 ID
 pub struct Euid;
@@ -151,7 +151,7 @@ impl Item for Fgid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v2::ProcInfo;
+    use crate::ProcInfo;
     
     #[test]
     fn test_euid_item() {

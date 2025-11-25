@@ -2,8 +2,8 @@
 //!
 //! 演示如何使用 libproc v2 API 构建和遍历进程树
 
-use libproc::v2::{ProcInfo, tree::ProcessTree};
-use libproc::v2::items::Comm;
+use libproc::{ProcInfo, tree::ProcessTree};
+use libproc::items::Comm;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== libproc v2 Process Tree Example ===\n");

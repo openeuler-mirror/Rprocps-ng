@@ -1,6 +1,6 @@
 //! 演示如何使用 libproc v2 API 查询进程线程信息
 
-use libproc::v2::{ProcInfo, items::*};
+use libproc::{ProcInfo, items::*};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== libproc v2 Thread Information Example ===\n");

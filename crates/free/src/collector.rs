@@ -2,7 +2,7 @@
 //!
 //! 负责从系统收集内存信息并计算统计数据。
 
-use libproc::v2::{MemInfoData, SysInfo};
+use libproc::{MemInfoData, SysInfo};
 use crate::cli::Cli;
 use crate::models::*;
 

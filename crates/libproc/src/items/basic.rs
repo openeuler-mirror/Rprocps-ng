@@ -1,8 +1,8 @@
 //! 基本进程信息 Items
 
-use crate::v2::item::{Item, ItemId};
-use crate::v2::process_data::ProcessData;
-use crate::v2::Result;
+use crate::item::{Item, ItemId};
+use crate::process_data::ProcessData;
+use crate::Result;
 
 /// 进程 ID
 pub struct Pid;
@@ -168,7 +168,7 @@ impl Item for Wchan {
     
     fn extract(data: &ProcessData) -> Result<String> {
         use std::fs;
-        use crate::v2::Error;
+        use crate::Error;
         
         let path = format!("/proc/{}/wchan", data.pid);
         fs::read_to_string(&path)
@@ -186,7 +186,7 @@ impl Item for Exe {
     
     fn extract(data: &ProcessData) -> Result<String> {
         use std::fs;
-        use crate::v2::Error;
+        use crate::Error;
         
         let path = format!("/proc/{}/exe", data.pid);
         fs::read_link(&path)
@@ -211,7 +211,7 @@ impl Item for Root {
     
     fn extract(data: &ProcessData) -> Result<String> {
         use std::fs;
-        use crate::v2::Error;
+        use crate::Error;
         
         let path = format!("/proc/{}/root", data.pid);
         fs::read_link(&path)
@@ -230,7 +230,7 @@ impl Item for Root {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v2::ProcInfo;
+    use crate::ProcInfo;
     
     #[test]
     fn test_pid_item() {

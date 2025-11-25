@@ -10,7 +10,7 @@ mod filter;
 mod output;
 mod types;
 
-use libproc::v2::ProcInfo;
+use libproc::ProcInfo;
 
 fn main() {
     // 解析命令行参数

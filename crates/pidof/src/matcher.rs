@@ -3,7 +3,7 @@
 //! 使用 libproc V2 API 的类型安全接口
 
 use crate::types::Config;
-use libproc::v2::{Process, items::*};
+use libproc::{Process, items::*};
 use std::path::Path;
 
 /// 判断进程是否匹配指定的程序名

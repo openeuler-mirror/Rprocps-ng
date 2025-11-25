@@ -2,8 +2,8 @@
 //!
 //! 演示如何使用 libproc v2 API 监控进程变化
 
-use libproc::v2::{ProcInfo, ProcessEvent, ProcessMonitor, MonitorStats};
-use libproc::v2::items::Comm;
+use libproc::{ProcInfo, ProcessEvent, ProcessMonitor, MonitorStats};
+use libproc::items::Comm;
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
