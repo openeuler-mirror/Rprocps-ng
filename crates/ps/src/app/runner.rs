@@ -21,7 +21,7 @@ impl PsApp {
     /// 运行应用
     pub fn run(&self) -> Result<(), PsError> {
         // 1. 收集进程数据
-        let collector = ProcessCollector::new();
+        let mut collector = ProcessCollector::new();
         let raw_data = match &self.config.selection.mode {
             crate::config::SelectionMode::Quick(pids) => {
                 collector.collect_pids(pids)?
