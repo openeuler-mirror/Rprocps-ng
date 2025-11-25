@@ -3,7 +3,6 @@
 //! 提供LRU缓存和自动过期机制，优化进程数据的内存使用。
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// LRU缓存条目
