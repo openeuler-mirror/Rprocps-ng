@@ -1,0 +1,30 @@
+use super::layout::{Align, CellSpec, Formatter, LayoutSpec, Style};
+use crate::display::Row;
+
+const DEFAULT_SPECS: [CellSpec; 3] = [
+    CellSpec { width: 7, align: Align::Right },
+    CellSpec { width: 7, align: Align::Left },
+    CellSpec { width: 9, align: Align::Right },
+];
+const DEFAULT_SEPS: [&str; 2] = [" ", " "];
+pub const DEFAULT_SPEC: LayoutSpec = LayoutSpec { specs: &DEFAULT_SPECS, seps: &DEFAULT_SEPS };
+pub const DEFAULT_HDRS: [&str; 3] = ["PID", "TTY", "TIME"];
+pub const DEFAULT_STYLE: Style = Style { spec: &DEFAULT_SPEC, labels: &DEFAULT_HDRS, tail: "CMD", truncate: false };
+
+pub(crate) struct DefaultFormatter;
+
+impl Formatter for DefaultFormatter {
+    fn style(&self) -> &Style { &DEFAULT_STYLE }
+    fn values(&self, r: &Row) -> Vec<String> {
+        if r.is_thread {
+            vec!["-".to_string(), "-".to_string(), r.time.clone()]
+        } else {
+            vec![r.pid.to_string(), r.tty.clone(), r.time.clone()]
+        }
+    }
+    fn body(&self, r: &Row) -> String {
+        if r.is_thread { "-".to_string() } else { r.cmd.clone() }
+    }
+}
+
+pub(crate) static DEFAULT_FORMATTER: DefaultFormatter = DefaultFormatter;
