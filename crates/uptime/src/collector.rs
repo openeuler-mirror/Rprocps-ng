@@ -258,9 +258,8 @@ mod tests {
         let collector = SystemCollector::new(false);
         let users = collector.get_users();
         assert!(users.is_ok());
-        // 用户数应该是非负数
-        let users_val = users.unwrap();
-        assert!(users_val >= 0);
+        // 用户数是 u32 类型，总是非负的
+        let _users_val = users.unwrap();
     }
 
     #[test]
@@ -303,7 +302,7 @@ mod tests {
         let data = data.unwrap();
         assert!(data.uptime_secs > 0.0);
         assert!(data.boot_time > 946684800);
-        assert!(data.users >= 0);
+        // users 是 u32 类型，总是非负的，无需检查
         assert!(data.load_avg.one_min >= 0.0);
         assert!(data.current_time > 1577836800);
     }

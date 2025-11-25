@@ -12,8 +12,10 @@ pub struct Config {
     /// 是否使用容器模式
     pub container_mode: bool,
     /// 是否显示帮助
+    #[allow(dead_code)]
     pub help: bool,
     /// 是否显示版本
+    #[allow(dead_code)]
     pub version: bool,
 }
 
