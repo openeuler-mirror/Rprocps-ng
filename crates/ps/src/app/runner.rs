@@ -3,7 +3,9 @@
 use super::PsError;
 use crate::config::PsConfig;
 use crate::collector::{ProcessCollector, DataMapper};
-use crate::domain::formatter::{DefaultFormatter, BsdFormatter, ProcessFormatter};
+use crate::domain::formatter::{create_formatter, ProcessFormatter};
+use crate::domain::selector::create_selector;
+use crate::domain::sorter::create_sorter;
 use crate::renderer::TableRenderer;
 
 /// PS 应用
@@ -29,21 +31,21 @@ impl PsApp {
         
         // 2. 映射到领域模型
         let mapper = DataMapper::new();
-        let processes = mapper.map_all(raw_data)?;
+        let mut processes = mapper.map_all(raw_data)?;
         
-        // 3. 选择进程（TODO: 实现选择逻辑）
-        let selected = processes;
+        // 3. 选择进程
+        let selector = create_selector(&self.config.selection);
+        let selected: Vec<_> = processes.into_iter()
+            .filter(|p| selector.should_select(p))
+            .collect();
         
-        // 4. 排序进程（TODO: 实现排序逻辑）
-        let sorted = selected;
+        // 4. 排序进程
+        let sorter = create_sorter(&self.config.sort);
+        let mut sorted = selected;
+        sorted.sort_by(|a, b| sorter.compare(a, b));
         
         // 5. 格式化输出
-        let formatter: Box<dyn ProcessFormatter> = match self.config.format.style {
-            crate::config::FormatStyle::BsdShort | crate::config::FormatStyle::BsdLong => {
-                Box::new(BsdFormatter)
-            }
-            _ => Box::new(DefaultFormatter)
-        };
+        let formatter = create_formatter(&self.config.format);
         
         let formatted: Vec<_> = sorted.iter()
             .map(|p| formatter.format(p))
