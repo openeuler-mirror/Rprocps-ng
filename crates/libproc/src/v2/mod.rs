@@ -54,6 +54,16 @@ pub use proc_info::ProcInfo;
 
 // 导出常用的 Item 类型
 pub use items::{
-    Pid, Ppid, Comm, Cmdline, State, Euid, Ruid, Egid, Rgid,
-    Utime, Stime, Session, TtyNr, Priority, Nice,
+    // 基本信息
+    Pid, Ppid, Comm, Cmdline, State, Session, TtyNr, Priority, Nice,
+    // 用户和组
+    Euid, Ruid, Suid, Fuid, Egid, Rgid, Sgid, Fgid,
+    // 时间
+    Utime, Stime, Cutime, Cstime, Starttime,
+    // 内存
+    VsizeBytes, RssBytes,
+    // I/O 统计
+    ReadBytes, WriteBytes, RChar, WChar, SyscR, SyscW, CancelledWriteBytes,
+    // 网络信息
+    TcpConnections, Tcp6Connections, UdpSockets, Udp6Sockets, UnixSockets,
 };
