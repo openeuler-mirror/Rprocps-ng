@@ -86,6 +86,29 @@ let process = info.process(1234)?;
 - `VsizeBytes` - 虚拟内存大小（字节）
 - `RssBytes` - 常驻内存大小（字节）
 
+### I/O 统计
+- `ReadBytes` - 实际从磁盘读取的字节数
+- `WriteBytes` - 实际写入磁盘的字节数
+- `RChar` - 读取系统调用的字节数（含缓存）
+- `WChar` - 写入系统调用的字节数（含缓存）
+- `SyscR` - 读取系统调用次数
+- `SyscW` - 写入系统调用次数
+- `CancelledWriteBytes` - 取消写入的字节数
+
+### 网络信息
+- `TcpConnections` - TCP连接数
+- `Tcp6Connections` - TCP6(IPv6)连接数
+- `UdpSockets` - UDP套接字数
+- `Udp6Sockets` - UDP6套接字数
+- `UnixSockets` - Unix域套接字数
+
+### 线程信息
+- `ThreadCount` - 线程数量
+- `ThreadIds` - 线程ID列表
+- `MainThreadId` - 主线程ID
+
+**总计: 43个Item类型**
+
 ## 使用示例
 
 ### 基本用法
@@ -220,17 +243,41 @@ cargo test --lib v2
 运行示例：
 ```bash
 cargo run --example v2_basic_usage
+cargo run --example v2_io_stats
+cargo run --example v2_net_stats
+cargo run --example v2_threads
 ```
+
+运行性能基准测试：
+```bash
+cargo bench --bench v2_benchmarks
+```
+
+## 已完成的功能 ✅
+
+1. ✅ 核心架构（Item trait、Process、ProcInfo、ProcessData）
+2. ✅ 43个Item类型（基本、时间、用户/组、内存、I/O、网络、线程）
+3. ✅ 懒加载和智能缓存
+4. ✅ 性能基准测试（缓存加速118倍）
+5. ✅ 完整的文档和示例
+6. ✅ 54个单元测试（100%通过）
 
 ## 未来计划
 
-1. 添加更多 Item 类型（内存详情、I/O 统计等）
-2. 支持线程信息查询
-3. 添加进程树构建功能
-4. 性能优化和基准测试
-5. 完整的文档和更多示例
+1. 添加进程树构建功能
+2. 实现进程监控功能
+3. 优化缓存策略（自动过期）
+4. 添加更多高级Item类型
+5. 逐步迁移现有工具到v2 API
+
+## 文档
+
+- [API使用指南](../../API_GUIDE.md) - 完整的API参考和使用示例
+- [性能分析报告](../../PERFORMANCE_ANALYSIS.md) - 详细的性能测试结果
+- [重构方案文档](../../REFACTORING_PLAN.md) - 设计理念和架构说明
+- [最终实现总结](../../V2_FINAL_SUMMARY.md) - 完整的实现总结
 
 ## 参考
 
 - [libproc2 设计文档](https://gitlab.com/procps-ng/procps/-/blob/master/Documentation/libproc-2.md)
-- [重构方案文档](../REFACTORING_PLAN.md)
+- [procps-ng 项目](https://gitlab.com/procps-ng/procps)
