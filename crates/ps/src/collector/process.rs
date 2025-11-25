@@ -19,9 +19,9 @@ pub struct ProcessCollector {
 /// 缓存的进程信息
 #[derive(Debug, Clone)]
 struct CachedProcessInfo {
-    utime: u64,
-    stime: u64,
-    timestamp: std::time::Instant,
+    _utime: u64,
+    _stime: u64,
+    _timestamp: std::time::Instant,
 }
 
 impl ProcessCollector {
@@ -111,9 +111,9 @@ impl ProcessCollector {
         
         // 更新缓存
         self.cache.insert(pid, CachedProcessInfo {
-            utime,
-            stime,
-            timestamp: std::time::Instant::now(),
+            _utime: utime,
+            _stime: stime,
+            _timestamp: std::time::Instant::now(),
         });
         
         Ok(ProcessData {
@@ -270,14 +270,14 @@ mod tests {
         
         // 添加一些缓存
         collector.cache.insert(1, CachedProcessInfo {
-            utime: 100,
-            stime: 50,
-            timestamp: std::time::Instant::now(),
+            _utime: 100,
+            _stime: 50,
+            _timestamp: std::time::Instant::now(),
         });
         collector.cache.insert(999999, CachedProcessInfo {
-            utime: 100,
-            stime: 50,
-            timestamp: std::time::Instant::now(),
+            _utime: 100,
+            _stime: 50,
+            _timestamp: std::time::Instant::now(),
         });
         
         // 清理缓存，只保留 PID 1

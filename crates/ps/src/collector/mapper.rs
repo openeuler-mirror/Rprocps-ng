@@ -8,13 +8,13 @@ use crate::domain::{Process, ProcessState};
 /// 数据映射器
 pub struct DataMapper {
     /// 系统启动时间（用于计算进程启动时间）
-    boot_time: u64,
+    _boot_time: u64,
 }
 
 impl DataMapper {
     pub fn new() -> Self {
         Self {
-            boot_time: Self::get_boot_time(),
+            _boot_time: Self::get_boot_time(),
         }
     }
     
