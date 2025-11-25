@@ -1,7 +1,7 @@
 //! /proc/meminfo 解析器
 
 use std::fs;
-use std::io::{self, BufRead};
+use std::io;
 
 /// 内存信息结构
 #[derive(Clone, Debug, Default)]

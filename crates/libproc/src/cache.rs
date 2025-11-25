@@ -278,12 +278,6 @@ where
         removed
     }
     
-    /// 更新访问顺序
-    fn update_access_order(&mut self, key: &K) {
-        self.access_order.retain(|k| k != key);
-        self.access_order.insert(0, key.clone());
-    }
-    
     /// 驱逐最少使用的条目
     fn evict_lru(&mut self) {
         if let Some(key) = self.access_order.pop() {

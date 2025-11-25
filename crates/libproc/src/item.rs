@@ -72,6 +72,7 @@ pub enum ItemId {
     // 文件系统相关
     Exe,
     Root,
+    Cwd,
 }
 
 /// Item trait - 定义如何从 ProcessData 中提取特定字段

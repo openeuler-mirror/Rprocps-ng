@@ -1,13 +1,41 @@
 //! pwdx：重构版 pwdx，显示指定进程的工作目录（CWD）
 //!
-//! 对齐上游行为：读取 `/proc/<pid>/cwd`，在无法读取时返回错误提示（如权限不足）。
-//! 模块化目标：入口仅负责参数解析与调度，底层解析与兼容性由 `libproc` 与 `local` 提供。
+//! 采用模块化架构，充分利用 libproc API 的类型安全、懒加载和缓存特性。
+//! 支持多种输出格式、监控模式、过滤和排序等高级功能。
 
+mod types;
 mod cli;
 mod query;
+mod formatter;
+mod runner;
 
 fn main() {
-    let pid_entries = cli::parse();
-    let exit_code = query::run(&pid_entries);
+    // 1. 解析命令行参数
+    let config = match cli::parse() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("{}", e);
+            std::process::exit(2);
+        }
+    };
+    
+    // 2. 处理帮助和版本选项
+    if config.help {
+        cli::print_help();
+        std::process::exit(0);
+    }
+    
+    if config.version {
+        cli::print_version();
+        std::process::exit(0);
+    }
+    
+    // 3. 创建 ProcInfo 实例
+    let info = libproc::ProcInfo::new();
+    
+    // 4. 执行命令
+    let exit_code = runner::run(&info, &config);
+    
+    // 5. 退出
     std::process::exit(exit_code);
 }
