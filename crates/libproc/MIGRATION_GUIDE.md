@@ -1,26 +1,22 @@
-# libproc V2 迁移指南
+# libproc 迁移指南
 
 ## 概述
 
-libproc 已完成从 V1 到 V2 的重大升级。V2 版本现已成为正式实现，V1 API 已被完全移除。本文档提供了各工具迁移到新 API 的详细指南。
+libproc 已完成重大升级，采用全新的类型安全 API 设计。旧的 API 已被完全移除，本文档提供了各工具迁移到新 API 的详细指南。
 
 ## 主要变更
 
 ### 1. 模块结构变更
 
-**之前 (V1 + V2 共存):**
+**之前 (旧 API):**
 ```rust
-// V1 API (已删除)
+// 旧 API (已删除)
 use libproc::{init, hz, pagesize};
 use libproc::procfs::{read_stat_for, TaskId};
 use libproc::sysinfo::{read_uptime, read_meminfo};
-
-// V2 API (在 v2 模块下)
-use libproc::v2::{ProcInfo, SysInfo};
-use libproc::v2::items::*;
 ```
 
-**现在 (仅 V2，已提升到根级别):**
+**现在 (新 API):**
 ```rust
 // 新的统一 API
 use libproc::{ProcInfo, SysInfo};
@@ -29,54 +25,61 @@ use libproc::items::*;
 
 ### 2. API 变更总结
 
-| 功能 | V1 API (已删除) | V2 API (现在) |
-|------|----------------|---------------|
+| 功能 | 旧 API (已删除) | 新 API |
+|------|----------------|--------|
 | 进程信息 | `PidsInfo`, `PidsStack` | `ProcInfo`, `Process` |
 | 系统信息 | `read_meminfo()`, `read_uptime()` | `SysInfo::new().meminfo()` |
 | 字段访问 | `stack.get(PidItem::Pid)` | `process.get::<Pid>()` |
 | 进程遍历 | `pids_get(info, FetchType::Next)` | `info.processes()` |
 
-## 工具迁移计划
+## 工具迁移状态
 
 ### ✅ 已完成迁移的工具
 
 #### 1. free
-- **状态**: 已完全迁移到 V2
+- **状态**: ✅ 已完全迁移
 - **文件**: `crates/free/src/collector.rs`
 - **使用的 API**:
   - `libproc::SysInfo`
   - `libproc::MemInfoData`
-- **无需额外操作**
+- **编译状态**: 通过
 
 #### 2. pidof
-- **状态**: 已完全迁移到 V2
+- **状态**: ✅ 已完全迁移
 - **文件**: `crates/pidof/src/finder.rs`, `crates/pidof/src/matcher.rs`
 - **使用的 API**:
   - `libproc::ProcInfo`
   - `libproc::Process`
   - `libproc::items::*`
-- **无需额外操作**
+- **编译状态**: 通过
 
-#### 3. uptime
-- **状态**: 使用 V1 API，但 V1 已删除
-- **文件**: `crates/uptime/src/data.rs`
-- **当前问题**: 依赖已删除的 V1 函数
-- **需要迁移**: ⚠️ **高优先级**
+#### 3. local
+- **状态**: ✅ 已完全迁移
+- **文件**: `crates/local/src/fs.rs`, `crates/local/src/parse.rs`
+- **修改**: 移除对 libproc 错误类型的依赖，改用标准 Rust 类型
+- **编译状态**: 通过
 
 #### 4. pwdx
-- **状态**: 不依赖 libproc 的进程 API
-- **文件**: `crates/pwdx/src/query.rs`
-- **说明**: 直接读取 `/proc/[pid]/cwd`，无需迁移
+- **状态**: ✅ 已完全迁移
+- **文件**: `crates/pwdx/src/main.rs`
+- **修改**: 更新导入路径，移除不存在的 `init()` 调用
+- **编译状态**: 通过
 
-### ⚠️ 需要迁移的工具
+#### 5. uptime
+- **状态**: ✅ 已完全迁移
+- **文件**: `crates/uptime/src/data.rs`
+- **修改**: 完全重写，直接读取 `/proc` 文件而非使用 libproc API
+- **编译状态**: 通过
+
+### ⚠️ 待迁移的工具
 
 #### 1. ps (高优先级)
-- **状态**: 完全依赖 V1 API
+- **状态**: ⏳ 未迁移，完全依赖旧 API
 - **影响文件**:
   - `crates/ps/src/global/mod.rs`
   - `crates/ps/src/select/mod.rs`
   - `crates/ps/src/display/*.rs`
-- **当前使用的 V1 API**:
+- **当前使用的旧 API**:
   ```rust
   use libproc::{FetchType, PidsInfo, PidsStack, ThreadsInfo, PidItem};
   ```
@@ -123,90 +126,14 @@ use libproc::items::*;
    // 或使用 ProcInfo 获取线程信息
    ```
 
-#### 2. uptime (中优先级)
-- **状态**: 使用已删除的 V1 函数
-- **影响文件**:
-  - `crates/uptime/src/data.rs`
-- **当前使用的 V1 API**:
-  ```rust
-  libproc::read_uptime()
-  libproc::users()
-  libproc::read_loadavg()
-  libproc::read_container_uptime()
-  libproc::read_btime()
-  ```
-- **迁移复杂度**: 低
-- **预计工作量**: 半天
-
-**迁移方案**:
-
-由于 V2 目前主要关注进程信息，uptime 需要的系统级函数需要重新实现或保留。
-
-**选项 A: 在 libproc 中添加系统信息 API**
-```rust
-// 在 libproc/src/sysinfo.rs 中添加
-impl SysInfo {
-    pub fn uptime(&self) -> Result<UptimeData> { ... }
-    pub fn loadavg(&self) -> Result<LoadAvg> { ... }
-    pub fn boot_time(&self) -> Result<u64> { ... }
-    pub fn users(&self) -> Result<u32> { ... }
-}
-```
-
-**选项 B: 在 uptime 中直接读取 /proc 文件**
-```rust
-// 在 crates/uptime/src/data.rs 中
-fn read_uptime() -> io::Result<f64> {
-    let content = fs::read_to_string("/proc/uptime")?;
-    // 解析...
-}
-```
-
-**推荐**: 选项 A，保持 API 一致性
-
-#### 3. local (低优先级)
-- **状态**: 仅使用 V1 的错误类型
-- **影响文件**:
-  - `crates/local/src/fs.rs`
-  - `crates/local/src/parse.rs`
-- **当前使用的 V1 API**:
-  ```rust
-  use libproc::errors::{Error, Result};
-  ```
-- **迁移复杂度**: 极低
-- **预计工作量**: 10分钟
-
-**迁移步骤**:
-```rust
-// 之前
-use libproc::errors::{Error, Result};
-
-// 之后
-use libproc::{Error, Result};
-```
-
-## 迁移优先级
-
-### 立即需要 (阻塞编译)
-1. **uptime** - 使用已删除的函数，需要立即修复
-2. **local** - 简单的导入路径更新
-
-### 高优先级 (核心功能)
-3. **ps** - 最复杂的工具，需要完整重写进程遍历逻辑
-
-### 已完成
-- ✅ free
-- ✅ pidof
-- ✅ pwdx (无需迁移)
-
-## V2 API 优势
+## 新 API 优势
 
 ### 1. 类型安全
 ```rust
-// V1: 运行时错误
+// 旧 API: 运行时错误
 let pid: String = stack.get(PidItem::Pid)?; // 编译通过，运行时panic
 
-// V2: 编译时错误
+// 新 API: 编译时错误
 let pid: String = process.get::<Pid>()?; // 编译失败，类型不匹配
 ```
 
@@ -217,14 +144,14 @@ let pid: String = process.get::<Pid>()?; // 编译失败，类型不匹配
 
 ### 3. 更好的 API 设计
 ```rust
-// V1: 紧耦合
+// 旧 API: 紧耦合
 let mut info = pids_new(&items);
 loop {
     let stack = pids_get(&mut info, FetchType::Next);
     // ...
 }
 
-// V2: 解耦、符合 Rust 习惯
+// 新 API: 解耦、符合 Rust 习惯
 let info = ProcInfo::new();
 for process in info.processes()? {
     // ...
@@ -235,8 +162,8 @@ for process in info.processes()? {
 
 ### 对于每个工具:
 
-- [ ] 识别所有 V1 API 使用
-- [ ] 规划 V2 API 替代方案
+- [ ] 识别所有旧 API 使用
+- [ ] 规划新 API 替代方案
 - [ ] 更新导入语句
 - [ ] 重写核心逻辑
 - [ ] 更新测试
@@ -246,20 +173,27 @@ for process in info.processes()? {
 
 ## 获取帮助
 
-- **API 文档**: 查看 `crates/libproc/src/lib.rs` 中的文档注释
+- **API 文档**: 查看 [API_GUIDE.md](API_GUIDE.md)
 - **示例代码**: 参考 `crates/libproc/examples/` 目录
 - **已迁移工具**: 参考 `free` 和 `pidof` 的实现
 
-## 时间表
+## 迁移时间表
 
-| 工具 | 优先级 | 预计工作量 | 目标完成时间 |
-|------|--------|-----------|-------------|
-| local | 高 | 10分钟 | 立即 |
-| uptime | 高 | 半天 | 1天内 |
-| ps | 中 | 2-3天 | 1周内 |
+| 工具 | 状态 | 预计工作量 |
+|------|------|-----------|
+| free | ✅ 完成 | - |
+| pidof | ✅ 完成 | - |
+| local | ✅ 完成 | - |
+| pwdx | ✅ 完成 | - |
+| uptime | ✅ 完成 | - |
+| ps | ⏳ 待迁移 | 2-3天 |
 
 ## 总结
 
-libproc V2 提供了更安全、更快速、更符合 Rust 习惯的 API。虽然迁移需要一些工作，但长期来看将大大提升代码质量和维护性。
+libproc 新 API 提供了更安全、更快速、更符合 Rust 习惯的接口。目前 5/6 的工具已成功迁移，仅剩 ps 工具需要完成迁移工作。
 
-优先完成 `uptime` 和 `local` 的迁移以恢复编译，然后逐步迁移 `ps` 工具。
+新 API 的主要优势：
+- 🚀 更好的性能（零开销抽象 + 智能缓存）
+- 🔒 更强的类型安全（编译时检查）
+- 📦 更清晰的 API 设计（Item trait 模式）
+- 🎯 更好的可维护性（模块化设计）
