@@ -1,4 +1,6 @@
 mod cli;
+mod models;
+mod collector;
 mod format;
 mod runner;
 mod units;

@@ -1,0 +1,348 @@
+//! 内存信息收集器
+//!
+//! 负责从系统收集内存信息并计算统计数据。
+
+use libproc::v2::{MemInfoData, SysInfo};
+use crate::cli::Cli;
+use crate::models::*;
+
+/// 内存信息收集器
+///
+/// 使用 libproc V2 API 收集系统内存信息，并根据命令行选项计算相应的统计数据。
+pub struct MemoryCollector {
+    sysinfo: SysInfo,
+}
+
+impl MemoryCollector {
+    /// 创建新的收集器
+    pub fn new() -> Self {
+        Self {
+            sysinfo: SysInfo::new(),
+        }
+    }
+
+    /// 收集内存信息
+    ///
+    /// 根据命令行选项收集并计算相应的内存统计信息。
+    ///
+    /// # 错误
+    ///
+    /// 如果无法读取 /proc/meminfo，返回错误。
+    pub fn collect(&self, cli: &Cli) -> Result<MemoryInfo, String> {
+        // 获取原始内存信息
+        let meminfo = self.sysinfo.meminfo()
+            .map_err(|e| format!("Failed to read memory info: {}", e))?;
+
+        // 计算基本内存统计
+        let memory = self.compute_memory_stats(&meminfo);
+
+        // 创建 MemoryInfo
+        let mut info = MemoryInfo::new(memory);
+
+        // 根据选项添加额外统计
+        if cli.lohi {
+            info = info.with_lowhigh(self.compute_lowhigh_stats(&meminfo));
+        }
+
+        if cli.committed {
+            info = info.with_commit(self.compute_commit_stats(&meminfo));
+        }
+
+        if cli.wide {
+            info = info.with_wide(self.compute_wide_stats(&meminfo));
+        }
+
+        Ok(info)
+    }
+
+    /// 计算基本内存统计
+    ///
+    /// 遵循 procps-ng 的算法：
+    /// - used = total - available (如果 available 存在)
+    /// - used = total - free - buff_cache (如果 available 不存在，旧内核)
+    fn compute_memory_stats(&self, meminfo: &MemInfoData) -> MemoryStats {
+        let total = meminfo.mem_total;
+        let free = meminfo.mem_free;
+        let shared = meminfo.shmem;
+        let buff_cache = meminfo.buffers + meminfo.cached + meminfo.sreclaimable;
+
+        // 计算可用内存
+        let available = if meminfo.mem_available > 0 {
+            meminfo.mem_available
+        } else {
+            // 旧内核回退算法
+            let mut avail = free + buff_cache;
+            if avail > total {
+                avail = total;
+            }
+            avail
+        };
+
+        // 计算已用内存
+        let used = if meminfo.mem_available > 0 {
+            // 新内核：used = total - available
+            total.saturating_sub(meminfo.mem_available)
+        } else {
+            // 旧内核：used = total - free - buff_cache
+            total.saturating_sub(free).saturating_sub(buff_cache)
+        };
+
+        // 交换空间统计
+        let swap_total = meminfo.swap_total;
+        let swap_free = meminfo.swap_free;
+        let swap_used = swap_total.saturating_sub(swap_free);
+
+        MemoryStats {
+            total,
+            used,
+            free,
+            shared,
+            buff_cache,
+            available,
+            swap_total,
+            swap_used,
+            swap_free,
+        }
+    }
+
+    /// 计算 Low/High 内存统计
+    ///
+    /// 在32位系统上，内存被分为 Low 和 High 两部分。
+    /// 在64位系统上，这些值通常为 0。
+    fn compute_lowhigh_stats(&self, meminfo: &MemInfoData) -> LowHighStats {
+        // Low 内存总量
+        let low_total = if meminfo.low_total > 0 {
+            meminfo.low_total
+        } else if meminfo.high_total > 0 {
+            // 如果没有 LowTotal 但有 HighTotal，计算 Low = Total - High
+            meminfo.mem_total.saturating_sub(meminfo.high_total)
+        } else {
+            // 64位系统，所有内存都是 Low
+            meminfo.mem_total
+        };
+
+        // Low 内存空闲
+        let low_free = if meminfo.low_free > 0 {
+            meminfo.low_free
+        } else if meminfo.high_free > 0 {
+            // 如果没有 LowFree 但有 HighFree，计算 Low = Free - High
+            meminfo.mem_free.saturating_sub(meminfo.high_free)
+        } else {
+            // 64位系统
+            meminfo.mem_free
+        };
+
+        // High 内存
+        let high_total = meminfo.high_total;
+        let high_free = meminfo.high_free;
+
+        // 计算已用
+        let low_used = low_total.saturating_sub(low_free);
+        let high_used = high_total.saturating_sub(high_free);
+
+        LowHighStats {
+            low_total,
+            low_used,
+            low_free,
+            high_total,
+            high_used,
+            high_free,
+        }
+    }
+
+    /// 计算提交内存统计
+    fn compute_commit_stats(&self, meminfo: &MemInfoData) -> CommitStats {
+        let limit = meminfo.commit_limit;
+        let committed = meminfo.committed_as;
+        let free = limit.saturating_sub(committed);
+
+        CommitStats {
+            limit,
+            committed,
+            free,
+        }
+    }
+
+    /// 计算 Wide 模式统计
+    ///
+    /// 在 wide 模式下，分别显示 buffers 和 cache。
+    fn compute_wide_stats(&self, meminfo: &MemInfoData) -> WideStats {
+        WideStats {
+            buffers: meminfo.buffers,
+            cache: meminfo.cached + meminfo.sreclaimable,
+        }
+    }
+
+    /// 清除缓存
+    ///
+    /// 在循环模式下调用此方法以获取最新的内存信息。
+    pub fn clear_cache(&self) {
+        self.sysinfo.clear_cache();
+    }
+}
+
+impl Default for MemoryCollector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 创建测试用的 MemInfoData
+    fn create_test_meminfo() -> MemInfoData {
+        MemInfoData {
+            mem_total: 16_000_000,      // 16 GB
+            mem_free: 4_000_000,         // 4 GB
+            mem_available: 8_000_000,    // 8 GB
+            buffers: 500_000,            // 500 MB
+            cached: 3_000_000,           // 3 GB
+            sreclaimable: 500_000,       // 500 MB
+            shmem: 100_000,              // 100 MB
+            swap_total: 8_000_000,       // 8 GB
+            swap_free: 6_000_000,        // 6 GB
+            swap_cached: 0,
+            commit_limit: 20_000_000,    // 20 GB
+            committed_as: 12_000_000,    // 12 GB
+            active: 0,
+            active_file: 0,
+            active_anon: 0,
+            inactive: 0,
+            inactive_file: 0,
+            inactive_anon: 0,
+            dirty: 0,
+            writeback: 0,
+            anon_pages: 0,
+            mapped: 0,
+            slab: 0,
+            page_tables: 0,
+            hugepages_total: 0,
+            hugepages_free: 0,
+            hugepages_rsvd: 0,
+            hugepages_surp: 0,
+            hugepagesize: 0,
+            high_total: 0,
+            high_free: 0,
+            low_total: 0,
+            low_free: 0,
+            sunreclaim: 0,
+            kernel_stack: 0,
+            unevictable: 0,
+            mlocked: 0,
+            kreclaimable: 0,
+            hugetlb: 0,
+            anon_huge_pages: 0,
+            file_huge_pages: 0,
+            file_pmd_mapped: 0,
+        }
+    }
+
+    #[test]
+    fn test_compute_memory_stats_with_available() {
+        let collector = MemoryCollector::new();
+        let meminfo = create_test_meminfo();
+        let stats = collector.compute_memory_stats(&meminfo);
+
+        assert_eq!(stats.total, 16_000_000);
+        assert_eq!(stats.free, 4_000_000);
+        assert_eq!(stats.available, 8_000_000);
+        assert_eq!(stats.shared, 100_000);
+        assert_eq!(stats.buff_cache, 4_000_000); // 500k + 3000k + 500k
+        
+        // used = total - available
+        assert_eq!(stats.used, 8_000_000);
+        
+        // swap
+        assert_eq!(stats.swap_total, 8_000_000);
+        assert_eq!(stats.swap_free, 6_000_000);
+        assert_eq!(stats.swap_used, 2_000_000);
+    }
+
+    #[test]
+    fn test_compute_memory_stats_without_available() {
+        let collector = MemoryCollector::new();
+        let mut meminfo = create_test_meminfo();
+        meminfo.mem_available = 0; // 模拟旧内核
+
+        let stats = collector.compute_memory_stats(&meminfo);
+
+        assert_eq!(stats.total, 16_000_000);
+        assert_eq!(stats.free, 4_000_000);
+        
+        // available = free + buff_cache
+        assert_eq!(stats.available, 8_000_000);
+        
+        // used = total - free - buff_cache
+        assert_eq!(stats.used, 8_000_000);
+    }
+
+    #[test]
+    fn test_compute_lowhigh_stats_64bit() {
+        let collector = MemoryCollector::new();
+        let meminfo = create_test_meminfo();
+        let stats = collector.compute_lowhigh_stats(&meminfo);
+
+        // 64位系统：所有内存都是 Low
+        assert_eq!(stats.low_total, 16_000_000);
+        assert_eq!(stats.low_free, 4_000_000);
+        assert_eq!(stats.low_used, 12_000_000);
+        assert_eq!(stats.high_total, 0);
+        assert_eq!(stats.high_free, 0);
+        assert_eq!(stats.high_used, 0);
+    }
+
+    #[test]
+    fn test_compute_lowhigh_stats_32bit() {
+        let collector = MemoryCollector::new();
+        let mut meminfo = create_test_meminfo();
+        meminfo.high_total = 4_000_000;
+        meminfo.high_free = 1_000_000;
+
+        let stats = collector.compute_lowhigh_stats(&meminfo);
+
+        // Low = Total - High
+        assert_eq!(stats.low_total, 12_000_000);
+        assert_eq!(stats.low_free, 3_000_000);
+        assert_eq!(stats.low_used, 9_000_000);
+        assert_eq!(stats.high_total, 4_000_000);
+        assert_eq!(stats.high_free, 1_000_000);
+        assert_eq!(stats.high_used, 3_000_000);
+    }
+
+    #[test]
+    fn test_compute_commit_stats() {
+        let collector = MemoryCollector::new();
+        let meminfo = create_test_meminfo();
+        let stats = collector.compute_commit_stats(&meminfo);
+
+        assert_eq!(stats.limit, 20_000_000);
+        assert_eq!(stats.committed, 12_000_000);
+        assert_eq!(stats.free, 8_000_000);
+    }
+
+    #[test]
+    fn test_compute_wide_stats() {
+        let collector = MemoryCollector::new();
+        let meminfo = create_test_meminfo();
+        let stats = collector.compute_wide_stats(&meminfo);
+
+        assert_eq!(stats.buffers, 500_000);
+        assert_eq!(stats.cache, 3_500_000); // cached + sreclaimable
+    }
+
+    #[test]
+    fn test_collector_new() {
+        let collector = MemoryCollector::new();
+        // 只是确保可以创建
+        assert!(true);
+    }
+
+    #[test]
+    fn test_collector_default() {
+        let collector = MemoryCollector::default();
+        // 只是确保可以创建
+        assert!(true);
+    }
+}
