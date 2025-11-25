@@ -45,6 +45,7 @@ mod process_data;
 mod proc_info;
 mod process_tree;
 mod monitor;
+mod cache;
 
 // 公开 items 模块
 pub mod items;
@@ -59,6 +60,9 @@ pub mod tree {
 pub use monitor::{
     ProcessEvent, ProcessSnapshot, ProcessMonitor, MonitorStats, MonitorBuilder,
 };
+
+// 公开缓存模块
+pub use cache::{LruCache, CacheConfig, CacheStats};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
