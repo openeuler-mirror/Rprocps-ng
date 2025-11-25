@@ -102,4 +102,6 @@ pub use items::{
     TcpConnections, Tcp6Connections, UdpSockets, Udp6Sockets, UnixSockets,
     // 线程信息
     ThreadCount, ThreadIds, MainThreadId,
+    // 文件系统相关
+    Exe, Root,
 };

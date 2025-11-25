@@ -1,0 +1,17 @@
+[package]
+name = "pidof"
+version = "0.2.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Find the process ID of a running program"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "pidof"
+path = "src/main.rs"
+
+[dependencies]
+libproc = { path = "../libproc" }
+
+[dev-dependencies]
+# 用于集成测试
