@@ -5,8 +5,6 @@ mod output;
 mod time;
 
 fn main() {
-    libproc::init();
-    
     let cli = cli::parse();
     
     if cli.help {
