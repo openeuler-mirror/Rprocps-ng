@@ -2,9 +2,7 @@
 
 pub mod table;
 
-pub use table::TableRenderer;
-
-use crate::domain::formatter::FormattedRow;
+pub use table::{TableRenderer, Alignment, ColumnConfig};
 
 /// 渲染错误
 #[derive(Debug)]
