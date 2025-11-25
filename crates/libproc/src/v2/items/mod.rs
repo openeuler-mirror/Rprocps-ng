@@ -9,6 +9,7 @@ pub mod ids;
 pub mod memory;
 pub mod io;
 pub mod net;
+pub mod threads;
 
 // 重新导出所有 Item 类型，方便使用
 pub use basic::*;
@@ -17,3 +18,4 @@ pub use ids::*;
 pub use memory::*;
 pub use io::*;
 pub use net::*;
+pub use threads::*;
