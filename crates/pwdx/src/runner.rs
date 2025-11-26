@@ -149,7 +149,7 @@ fn calculate_exit_code(results: &[CwdResult]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{CwdMetadata, FilterOptions, OutputFormat, SortBy};
+    use crate::types::{CwdMetadata, OutputFormat, SortBy};
 
     #[test]
     fn test_calculate_exit_code() {
@@ -271,10 +271,12 @@ mod tests {
     #[test]
     fn test_run_once_basic() {
         let info = ProcInfo::new();
-        let mut config = Config::default();
-        config.pids = vec![std::process::id() as i32];
-        config.output_format = OutputFormat::Standard;
-        config.quiet = true; // 避免输出干扰测试
+        let config = Config {
+            pids: vec![std::process::id() as i32],
+            output_format: OutputFormat::Standard,
+            quiet: true, // 避免输出干扰测试
+            ..Default::default()
+        };
 
         let exit_code = run_once(&info, &config);
         assert_eq!(exit_code, 0); // 应该能成功查询自己的进程

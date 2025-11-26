@@ -35,16 +35,16 @@ impl Formatter {
         for result in results {
             match result {
                 CwdResult::Success { pid, cwd, .. } => {
-                    println!("{}: {}", pid, cwd);
+                    println!("{pid}: {cwd}");
                 }
                 CwdResult::NotFound { pid } => {
-                    eprintln!("{}: No such process", pid);
+                    eprintln!("{pid}: No such process");
                 }
                 CwdResult::PermissionDenied { pid } => {
-                    eprintln!("{}: Permission denied", pid);
+                    eprintln!("{pid}: Permission denied");
                 }
                 CwdResult::InvalidSymlink { pid, error } => {
-                    eprintln!("{}: {}", pid, error);
+                    eprintln!("{pid}: {error}");
                 }
             }
         }
@@ -59,25 +59,24 @@ impl Formatter {
             match result {
                 CwdResult::Success { pid, cwd, metadata } => {
                     print!("  {{");
-                    print!("\"pid\":{},", pid);
+                    print!("\"pid\":{pid},");
                     print!("\"cwd\":\"{}\",", escape_json(cwd));
                     print!("\"status\":\"success\"");
                     if let Some(comm) = &metadata.comm {
                         print!(",\"comm\":\"{}\"", escape_json(comm));
                     }
                     if let Some(state) = metadata.state {
-                        print!(",\"state\":\"{}\"", state);
+                        print!(",\"state\":\"{state}\"");
                     }
-                    println!("}}{}", comma);
+                    println!("}}{comma}");
                 }
                 CwdResult::NotFound { pid } => {
                     println!(
-                        "  {{\"pid\":{},\"status\":\"not_found\",\"error\":\"No such process\"}}{}",
-                        pid, comma
+                        "  {{\"pid\":{pid},\"status\":\"not_found\",\"error\":\"No such process\"}}{comma}"
                     );
                 }
                 CwdResult::PermissionDenied { pid } => {
-                    println!("  {{\"pid\":{},\"status\":\"permission_denied\",\"error\":\"Permission denied\"}}{}", pid, comma);
+                    println!("  {{\"pid\":{pid},\"status\":\"permission_denied\",\"error\":\"Permission denied\"}}{comma}");
                 }
                 CwdResult::InvalidSymlink { pid, error } => {
                     println!(
@@ -110,21 +109,16 @@ impl Formatter {
         for result in results {
             match result {
                 CwdResult::Success { pid, cwd, .. } => {
-                    println!(
-                        "{:>width$}  OK          {}",
-                        pid,
-                        cwd,
-                        width = max_pid_width
-                    );
+                    println!("{pid:>max_pid_width$}  OK          {cwd}");
                 }
                 CwdResult::NotFound { pid } => {
-                    println!("{:>width$}  NOT_FOUND   -", pid, width = max_pid_width);
+                    println!("{pid:>max_pid_width$}  NOT_FOUND   -");
                 }
                 CwdResult::PermissionDenied { pid } => {
-                    println!("{:>width$}  DENIED      -", pid, width = max_pid_width);
+                    println!("{pid:>max_pid_width$}  DENIED      -");
                 }
                 CwdResult::InvalidSymlink { pid, .. } => {
-                    println!("{:>width$}  ERROR       -", pid, width = max_pid_width);
+                    println!("{pid:>max_pid_width$}  ERROR       -");
                 }
             }
         }
@@ -134,7 +128,7 @@ impl Formatter {
     fn format_path_only(&self, results: &[CwdResult]) {
         for result in results {
             if let Some(cwd) = result.cwd() {
-                println!("{}", cwd);
+                println!("{cwd}");
             }
         }
     }

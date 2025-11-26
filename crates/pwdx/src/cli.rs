@@ -72,19 +72,19 @@ pub fn parse() -> Result<Config, String> {
                         .clear_screen = true;
                 }
                 "--filter" => {
-                    let prefix = args
-                        .next()
-                        .ok_or_else(|| format!("pwdx: option '--filter' requires an argument"))?;
+                    let prefix = args.next().ok_or_else(|| {
+                        "pwdx: option '--filter' requires an argument".to_string()
+                    })?;
                     config.filter_options.path_prefix = Some(prefix);
                 }
                 "--sort" => {
                     let sort_str = args
                         .next()
-                        .ok_or_else(|| format!("pwdx: option '--sort' requires an argument"))?;
+                        .ok_or_else(|| "pwdx: option '--sort' requires an argument".to_string())?;
                     config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
                 }
                 _ => {
-                    return Err(format!("pwdx: unrecognized option '{}'", arg));
+                    return Err(format!("pwdx: unrecognized option '{arg}'"));
                 }
             }
         } else if arg.starts_with('-') && arg.len() > 1 {
@@ -138,17 +138,17 @@ pub fn parse() -> Result<Config, String> {
                     'f' => {
                         let prefix = args
                             .next()
-                            .ok_or_else(|| format!("pwdx: option '-f' requires an argument"))?;
+                            .ok_or_else(|| "pwdx: option '-f' requires an argument".to_string())?;
                         config.filter_options.path_prefix = Some(prefix);
                     }
                     's' => {
                         let sort_str = args
                             .next()
-                            .ok_or_else(|| format!("pwdx: option '-s' requires an argument"))?;
+                            .ok_or_else(|| "pwdx: option '-s' requires an argument".to_string())?;
                         config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
                     }
                     _ => {
-                        return Err(format!("pwdx: invalid option -- '{}'", ch));
+                        return Err(format!("pwdx: invalid option -- '{ch}'"));
                     }
                 }
             }
@@ -157,12 +157,12 @@ pub fn parse() -> Result<Config, String> {
             match arg.parse::<i32>() {
                 Ok(pid) => {
                     if pid <= 0 {
-                        return Err(format!("pwdx: invalid process id: {}", arg));
+                        return Err(format!("pwdx: invalid process id: {arg}"));
                     }
                     config.pids.push(pid);
                 }
                 Err(_) => {
-                    return Err(format!("pwdx: invalid process id: {}", arg));
+                    return Err(format!("pwdx: invalid process id: {arg}"));
                 }
             }
         }
@@ -181,11 +181,11 @@ fn parse_next_arg<T: std::str::FromStr, I: Iterator<Item = String>>(
 ) -> Result<T, String> {
     let value_str = args
         .next()
-        .ok_or_else(|| format!("pwdx: option '{}' requires an argument", option))?;
+        .ok_or_else(|| format!("pwdx: option '{option}' requires an argument"))?;
 
     value_str
         .parse::<T>()
-        .map_err(|_| format!("pwdx: invalid argument for '{}': {}", option, value_str))
+        .map_err(|_| format!("pwdx: invalid argument for '{option}': {value_str}"))
 }
 
 /// 验证配置
@@ -259,17 +259,21 @@ mod tests {
 
     #[test]
     fn test_validate_with_help() {
-        let mut config = Config::default();
-        config.help = true;
+        let config = Config {
+            help: true,
+            ..Default::default()
+        };
         assert!(validate(&config).is_ok());
     }
 
     #[test]
     fn test_validate_watch_with_json() {
-        let mut config = Config::default();
-        config.pids = vec![1234];
-        config.watch_mode = Some(WatchConfig::default());
-        config.output_format = OutputFormat::Json;
+        let config = Config {
+            pids: vec![1234],
+            watch_mode: Some(WatchConfig::default()),
+            output_format: OutputFormat::Json,
+            ..Default::default()
+        };
         assert!(validate(&config).is_err());
     }
 
