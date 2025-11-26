@@ -110,10 +110,7 @@ pub fn format_raw(
         0.0
     };
 
-    format!(
-        "{} {:.6} {} {:.2} {:.2} {:.2}",
-        epoch_secs, uptime, users, av1, av5, av15
-    )
+    format!("{epoch_secs} {uptime:.6} {users} {av1:.2} {av5:.2} {av15:.2}")
 }
 
 /// 格式化系统启动时间（--since）
