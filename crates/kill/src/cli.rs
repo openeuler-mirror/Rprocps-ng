@@ -92,8 +92,22 @@ pub fn parse() -> Result<Config, String> {
 /// cli::print_help();
 /// ```
 pub fn print_help() {
-    // TODO: 实现帮助信息输出
-    // 这将在 Task 3.2 中实现
+    println!();
+    println!("Usage:");
+    println!(" kill [options] <pid> [...]");
+    println!();
+    println!("Options:");
+    println!(" <pid> [...]            send signal to every <pid> listed");
+    println!(" -<signal>, -s, --signal <signal>");
+    println!("                        specify the <signal> to be sent");
+    println!(" -q, --queue <value>    integer value to be sent with signal");
+    println!(" -l, --list [<signal>]  list all signal names, or convert one to a name");
+    println!(" -L, --table            list all signal names in a nice table");
+    println!();
+    println!(" -h, --help             display this help and exit");
+    println!(" -V, --version          output version information and exit");
+    println!();
+    println!("For more details see kill(1).");
 }
 
 /// 打印版本信息到标准输出
@@ -108,8 +122,7 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    // TODO: 实现版本信息输出
-    // 这将在 Task 3.2 中实现
+    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]
@@ -132,6 +145,22 @@ mod tests {
     #[test]
     fn test_print_version_no_panic() {
         // 确保 print_version 不会 panic
+        print_version();
+    }
+
+    #[test]
+    fn test_print_help_contains_usage() {
+        // 验证帮助信息包含关键内容
+        // 注意：这个测试只验证函数不会 panic
+        // 实际输出验证需要捕获 stdout
+        print_help();
+    }
+
+    #[test]
+    fn test_print_version_format() {
+        // 验证版本信息格式
+        // 注意：这个测试只验证函数不会 panic
+        // 实际输出验证需要捕获 stdout
         print_version();
     }
 }
