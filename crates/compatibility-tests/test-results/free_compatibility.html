@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Test Suite Report: free command tests</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .summary { background: #f5f5f5; padding: 15px; margin: 20px 0; }
+        .summary-item { margin: 5px 0; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #4CAF50; color: white; }
+        tr.passed { background: #f1f8f4; }
+        tr.failed { background: #fef1f1; }
+        .passed-count { color: #4CAF50; font-weight: bold; }
+        .failed-count { color: #f44336; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Test Suite Report: free command tests</h1>
+    
+    <div class="summary">
+        <h2>Summary</h2>
+        <div class="summary-item"><strong>Total Tests:</strong> 11</div>
+        <div class="summary-item"><strong>Passed:</strong> <span class="passed-count">10</span> (90%)</div>
+        <div class="summary-item"><strong>Failed:</strong> <span class="failed-count">1</span></div>
+        <div class="summary-item"><strong>Duration:</strong> 20ms</div>
+    </div>
+    
+    <h2>Test Results</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Status</th>
+                <th>Test Name</th>
+                <th>Duration</th>
+                <th>Result</th>
+            </tr>
+        </thead>
+        <tbody>
+
+        <tr class="failed">
+            <td>✗</td>
+            <td>free default</td>
+            <td>6ms</td>
+            <td>✗ Different:
+  - stdout differs
+</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -h</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -m</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -g</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -k</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -b</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -t</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -w</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -l</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -h -t</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        <tr class="passed">
+            <td>✓</td>
+            <td>free -h -w</td>
+            <td>1ms</td>
+            <td>✓ Identical</td>
+        </tr>
+
+        </tbody>
+    </table>
+</body>
+</html>

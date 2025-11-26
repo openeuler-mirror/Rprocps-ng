@@ -6,5 +6,6 @@ members = [
     "crates/ps",
     "crates/pwdx",
     "crates/pidof",
+    "crates/compatibility-tests",
 ]
 resolver = "2"
