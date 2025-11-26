@@ -100,10 +100,7 @@ firefox test-results/*.html
 - ✅ 预定义的测试套件（free、uptime、ps、pidof、pwdx）
 
 详细文档请参考：
-- [测试框架总览](TESTING_FRAMEWORK.md) - 快速了解框架
-- [快速开始指南](tests/framework/QUICKSTART.md) - 5分钟上手
-- [详细使用文档](tests/framework/README.md) - 完整功能说明
-- [实现状态](tests/framework/IMPLEMENTATION_STATUS.md) - 当前进度
+- [测试框架详细文档](tests/framework/README.md) - 框架API说明
 
 ### 传统验证方法
 
@@ -115,7 +112,15 @@ firefox test-results/*.html
 - 区域设置验证：在不同 `LC_ALL`/`LANG` 下验证格式与单位一致性。
 - 退出码验证：构造错误场景（无权限/无进程/非法参数）比对退出码与错误文案。
 
+## 📚 文档
+
+- **[文档中心](docs/README.md)** - 文档导航入口
+- **[架构文档](docs/ARCHITECTURE.md)** - 项目整体架构和各工具设计
+- **[各工具架构设计](docs/architecture/)** - 详细的架构文档
+
 ## 开发指南
+
+**快速概览**：
 - 模块划分：`cli`（参数解析）、`procfs`（数据采集）、`format`（格式化）、`sysinfo`（统计/单位换算）、`signals`、`compat`（兼容层）。
 - 错误处理：统一使用 `Result`，细分为 I/O、解析、格式化、终端等错误域；所有错误文案对齐上游。
 - 性能优化：避免重复系统调用，合理缓存，控制分配，使用切片与零拷贝；保持输出兼容为前提。
