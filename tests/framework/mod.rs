@@ -2,20 +2,23 @@
 //!
 //! 提供用于对比 Rust 实现与原生 procps-ng 工具输出的测试框架
 
-pub mod executor;
-pub mod validator;
+#![allow(dead_code)]
+#![allow(unused_imports)]
+
 pub mod comparator;
 pub mod config;
-pub mod reporter;
+pub mod executor;
 pub mod helpers;
 pub mod numeric;
+pub mod reporter;
+pub mod validator;
 
-pub use executor::{TestExecutor, TestCase, TestSuite};
-pub use validator::{OutputValidator, ValidationResult, ValidationError};
-pub use comparator::{ComparisonResult, ByteLevelComparator, StructuredComparator};
+pub use comparator::ComparisonResult;
 pub use config::TestConfig;
-pub use reporter::{TestReporter, ReportFormat};
+pub use executor::{TestCase, TestExecutor, TestSuite};
 pub use helpers::*;
+pub use reporter::{ReportFormat, TestReporter};
+pub use validator::OutputValidator;
 
 /// 测试结果
 #[derive(Debug, Clone)]

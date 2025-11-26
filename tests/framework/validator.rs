@@ -1,5 +1,5 @@
 //! 输出验证器
-//! 
+//!
 //! 提供验证输出一致性的接口和实现
 
 use std::fmt;
@@ -14,13 +14,9 @@ pub enum ValidationError {
         actual: String,
     },
     /// 格式错误
-    FormatError {
-        message: String,
-    },
+    FormatError { message: String },
     /// 解析错误
-    ParseError {
-        message: String,
-    },
+    ParseError { message: String },
     /// 其他错误
     Other(String),
 }
@@ -28,16 +24,23 @@ pub enum ValidationError {
 impl fmt::Display for ValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ValidationError::OutputMismatch { field, expected, actual } => {
-                write!(f, "Field '{}' mismatch: expected '{}', got '{}'", field, expected, actual)
+            ValidationError::OutputMismatch {
+                field,
+                expected,
+                actual,
+            } => {
+                write!(
+                    f,
+                    "Field '{field}' mismatch: expected '{expected}', got '{actual}'"
+                )
             }
             ValidationError::FormatError { message } => {
-                write!(f, "Format error: {}", message)
+                write!(f, "Format error: {message}")
             }
             ValidationError::ParseError { message } => {
-                write!(f, "Parse error: {}", message)
+                write!(f, "Parse error: {message}")
             }
-            ValidationError::Other(msg) => write!(f, "{}", msg),
+            ValidationError::Other(msg) => write!(f, "{msg}"),
         }
     }
 }
@@ -51,7 +54,7 @@ pub type ValidationResult = Result<(), ValidationError>;
 pub trait OutputValidator: Send + Sync {
     /// 验证两个输出是否一致
     fn validate(&self, native: &str, rust: &str) -> ValidationResult;
-    
+
     /// 获取验证器名称
     fn name(&self) -> &str {
         "OutputValidator"
@@ -118,11 +121,7 @@ impl LineValidator {
     }
 
     fn process_line(&self, line: &str) -> Option<String> {
-        let line = if self.trim_lines {
-            line.trim()
-        } else {
-            line
-        };
+        let line = if self.trim_lines { line.trim() } else { line };
 
         if self.ignore_empty_lines && line.is_empty() {
             None
@@ -160,7 +159,8 @@ impl OutputValidator for LineValidator {
             });
         }
 
-        for (i, (native_line, rust_line)) in native_lines.iter().zip(rust_lines.iter()).enumerate() {
+        for (i, (native_line, rust_line)) in native_lines.iter().zip(rust_lines.iter()).enumerate()
+        {
             if native_line != rust_line {
                 return Err(ValidationError::OutputMismatch {
                     field: format!("line {}", i + 1),
@@ -236,7 +236,9 @@ mod tests {
     #[test]
     fn test_line_validator_trim() {
         let validator = LineValidator::new().trim_lines(true);
-        assert!(validator.validate("line1  \n  line2", "line1\nline2").is_ok());
+        assert!(validator
+            .validate("line1  \n  line2", "line1\nline2")
+            .is_ok());
     }
 
     #[test]

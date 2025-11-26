@@ -1,10 +1,10 @@
 //! 测试框架使用示例
-//! 
+//!
 //! 演示如何使用测试框架进行对比测试
 
 mod framework;
 
-use framework::{TestExecutor, TestCase, TestSuite, TestConfig, TestReporter, ReportFormat};
+use framework::{TestCase, TestConfig, TestExecutor, TestReporter, TestSuite};
 use std::path::PathBuf;
 
 #[test]
@@ -18,24 +18,26 @@ fn example_free_test() {
     let executor = TestExecutor::new(config);
 
     // 创建测试用例
-    let test = TestCase::new("free -h test")
-        .command("free -h");
+    let test = TestCase::new("free -h test").command("free -h");
 
     // 执行测试
     match executor.run_test(&test) {
         Ok(result) => {
-            println!("Test result: {}", if result.passed() { "PASSED" } else { "FAILED" });
+            println!(
+                "Test result: {}",
+                if result.passed() { "PASSED" } else { "FAILED" }
+            );
             println!("Duration: {}ms", result.duration_ms);
-            
+
             // 生成报告
             let reporter = TestReporter::text();
             let report = reporter.generate_report(&result);
-            println!("\n{}", report);
-            
+            println!("\n{report}");
+
             assert!(result.passed(), "Test should pass");
         }
         Err(e) => {
-            panic!("Test execution failed: {}", e);
+            panic!("Test execution failed: {e}");
         }
     }
 }
@@ -60,19 +62,19 @@ fn example_test_suite() {
             println!("Passed: {}", result.passed_count());
             println!("Failed: {}", result.failed_count());
             println!("Pass Rate: {:.1}%", result.pass_rate() * 100.0);
-            
+
             // 生成HTML报告
             let reporter = TestReporter::html();
             let report = reporter.generate_suite_report(&result);
-            
+
             // 保存报告到文件
             std::fs::write("test-results/example_suite_report.html", report)
                 .expect("Failed to write report");
-            
+
             println!("\nHTML report saved to: test-results/example_suite_report.html");
         }
         Err(e) => {
-            panic!("Test suite execution failed: {}", e);
+            panic!("Test suite execution failed: {e}");
         }
     }
 }
@@ -86,8 +88,7 @@ fn example_uptime_test() {
 
     let executor = TestExecutor::new(config);
 
-    let test = TestCase::new("uptime test")
-        .command("uptime");
+    let test = TestCase::new("uptime test").command("uptime");
 
     match executor.run_test(&test) {
         Ok(result) => {
@@ -95,7 +96,7 @@ fn example_uptime_test() {
             println!("{}", reporter.generate_report(&result));
         }
         Err(e) => {
-            eprintln!("Test failed: {}", e);
+            eprintln!("Test failed: {e}");
         }
     }
 }

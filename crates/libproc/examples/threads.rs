@@ -71,9 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for (pid, comm, thread_count, main_tid) in processes.iter().take(15) {
         let display_comm = if comm.len() > 25 { &comm[..25] } else { comm };
-        println!(
-            "{pid:<8} {display_comm:<25} {thread_count:>10} {main_tid:>10}"
-        );
+        println!("{pid:<8} {display_comm:<25} {thread_count:>10} {main_tid:>10}");
     }
 
     // 统计信息

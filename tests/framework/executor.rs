@@ -1,11 +1,13 @@
 //! 测试执行引擎
-//! 
+//!
 //! 负责执行原生和 Rust 实现的命令，并捕获输出
 
+use crate::framework::{
+    ComparisonResult, OutputValidator, TestConfig, TestResult, TestSuiteResult,
+};
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
-use crate::framework::{TestConfig, TestResult, TestSuiteResult, ComparisonResult, OutputValidator};
 
 /// 测试用例
 #[derive(Debug, Clone)]
@@ -98,7 +100,7 @@ impl TestExecutor {
 
         // 执行原生命令
         let native_output = self.execute_native(&test.command, &test.args)?;
-        
+
         // 执行 Rust 实现
         let rust_output = self.execute_rust(&test.command, &test.args)?;
 
@@ -107,7 +109,10 @@ impl TestExecutor {
         // 对比输出
         let comparison = self.compare_outputs(&native_output, &rust_output, test);
 
-        let passed = matches!(comparison, ComparisonResult::Identical | ComparisonResult::AcceptableDiff { .. });
+        let passed = matches!(
+            comparison,
+            ComparisonResult::Identical | ComparisonResult::AcceptableDiff { .. }
+        );
 
         Ok(TestResult {
             test_id: test.id.clone(),
@@ -180,10 +185,18 @@ impl TestExecutor {
 
         let output = Command::new(binary)
             .args(args)
-            .stdout(if self.config.capture_stdout { Stdio::piped() } else { Stdio::inherit() })
-            .stderr(if self.config.capture_stderr { Stdio::piped() } else { Stdio::inherit() })
+            .stdout(if self.config.capture_stdout {
+                Stdio::piped()
+            } else {
+                Stdio::inherit()
+            })
+            .stderr(if self.config.capture_stderr {
+                Stdio::piped()
+            } else {
+                Stdio::inherit()
+            })
             .output()
-            .map_err(|e| format!("Failed to execute {:?}: {}", binary, e))?;
+            .map_err(|e| format!("Failed to execute {binary:?}: {e}"))?;
 
         let duration = start.elapsed();
 
@@ -203,7 +216,10 @@ impl TestExecutor {
         _test: &TestCase,
     ) -> ComparisonResult {
         // 使用简单的字节级对比
-        if native.stdout == rust.stdout && native.stderr == rust.stderr && native.exit_code == rust.exit_code {
+        if native.stdout == rust.stdout
+            && native.stderr == rust.stderr
+            && native.exit_code == rust.exit_code
+        {
             ComparisonResult::Identical
         } else {
             let mut differences = Vec::new();
@@ -232,9 +248,8 @@ mod tests {
 
     #[test]
     fn test_case_creation() {
-        let test = TestCase::new("test_free")
-            .command("free -h");
-        
+        let test = TestCase::new("test_free").command("free -h");
+
         assert_eq!(test.command, "free");
         assert_eq!(test.args, vec!["-h"]);
     }
@@ -244,7 +259,7 @@ mod tests {
         let suite = TestSuite::new("free_tests")
             .add_test(TestCase::new("test1").command("free"))
             .add_test(TestCase::new("test2").command("free -h"));
-        
+
         assert_eq!(suite.tests.len(), 2);
     }
 }

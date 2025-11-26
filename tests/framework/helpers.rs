@@ -1,5 +1,5 @@
 //! 测试辅助函数
-//! 
+//!
 //! 提供常用的测试套件创建和辅助功能
 
 use crate::framework::{TestCase, TestSuite};
@@ -75,7 +75,7 @@ mod tests {
     fn test_create_free_suite() {
         let suite = create_free_test_suite();
         assert_eq!(suite.name, "free command tests");
-        assert!(suite.tests.len() > 0);
+        assert!(!suite.tests.is_empty());
     }
 
     #[test]
