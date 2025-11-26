@@ -12,5 +12,5 @@
 .idea/**/dictionaries/
 target/
 .vscode/
-test_results/*
+test-results/
 
