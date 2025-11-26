@@ -53,8 +53,10 @@ use std::collections::HashMap;
 #[derive(Debug, Clone)]
 pub struct SignalParser {
     /// 从信号名称（完整名称和短名称）到 StandardSignal 的映射
+    #[allow(dead_code)]
     name_map: HashMap<String, StandardSignal>,
     /// 从信号编号到 StandardSignal 的映射
+    #[allow(dead_code)]
     number_map: HashMap<i32, StandardSignal>,
 }
 
@@ -74,7 +76,7 @@ impl SignalParser {
 
         // 填充所有标准信号的映射
         // 这将在 Task 2.2 中实现
-        
+
         Self {
             name_map,
             number_map,
@@ -118,12 +120,12 @@ impl SignalParser {
     pub fn parse(&self, spec: &str) -> Result<Signal, SendError> {
         // 去除前后空格
         let spec = spec.trim();
-        
+
         // 处理空字符串
         if spec.is_empty() {
             return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 优先级 1: 尝试实时信号解析
         // 检查是否包含 "RT"（不区分大小写）
         let spec_upper = spec.to_uppercase();
@@ -135,7 +137,7 @@ impl SignalParser {
             // 如果包含 RT 但解析失败，继续尝试其他格式
             // 例如 "SIGTRAP" 包含 "RT" 但不是实时信号
         }
-        
+
         // 优先级 2: 尝试数字解析
         // 检查是否为纯数字或负数（以 '-' 或数字开头）
         let first_char = spec.chars().next().unwrap();
@@ -148,7 +150,7 @@ impl SignalParser {
             // 不继续尝试名称解析，因为用户明确指定了数字
             return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 优先级 3: 尝试名称解析
         // 标准信号名称（SIGTERM, TERM 等）
         self.parse_name(spec)
@@ -170,27 +172,23 @@ impl SignalParser {
     fn parse_number(&self, spec: &str) -> Result<Signal, SendError> {
         // 去除前导空格
         let spec = spec.trim();
-        
+
         // 处理空字符串
         if spec.is_empty() {
-            return Err(SendError::InvalidSignal {
-                signal: 0,
-            });
+            return Err(SendError::InvalidSignal { signal: 0 });
         }
 
         // 解析数字，支持负数
-        let num: i32 = spec.parse().map_err(|_| SendError::InvalidSignal {
-            signal: 0,
-        })?;
+        let num: i32 = spec
+            .parse()
+            .map_err(|_| SendError::InvalidSignal { signal: 0 })?;
 
         // 将负数转换为正数（为了兼容性）
         let num = num.abs();
 
         // 检查是否为 0（无效）
         if num == 0 {
-            return Err(SendError::InvalidSignal {
-                signal: 0,
-            });
+            return Err(SendError::InvalidSignal { signal: 0 });
         }
 
         // 标准信号范围：1-31
@@ -213,9 +211,7 @@ impl SignalParser {
         }
 
         // 信号编号超出有效范围
-        Err(SendError::InvalidSignal {
-            signal: num,
-        })
+        Err(SendError::InvalidSignal { signal: num })
     }
 
     /// 解析命名格式的信号规范
@@ -234,14 +230,12 @@ impl SignalParser {
     fn parse_name(&self, spec: &str) -> Result<Signal, SendError> {
         // 去除前后空格
         let spec = spec.trim();
-        
+
         // 处理空字符串
         if spec.is_empty() {
-            return Err(SendError::InvalidSignal {
-                signal: 0,
-            });
+            return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 使用 StandardSignal::from_name() 进行解析
         // 该方法已经支持：
         // - 完整名称（SIGTERM）
@@ -251,11 +245,9 @@ impl SignalParser {
         if let Some(std_sig) = StandardSignal::from_name(spec) {
             return Ok(Signal::Standard(std_sig));
         }
-        
+
         // 未知的信号名称
-        Err(SendError::InvalidSignal {
-            signal: 0,
-        })
+        Err(SendError::InvalidSignal { signal: 0 })
     }
 
     /// 解析实时信号规范
@@ -279,88 +271,76 @@ impl SignalParser {
     fn parse_realtime(&self, spec: &str) -> Result<Signal, SendError> {
         // 去除前后空格并转换为大写
         let spec = spec.trim().to_uppercase();
-        
+
         // 处理空字符串
         if spec.is_empty() {
             return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 实时信号的最大偏移量（0-30，共31个实时信号）
         // SIGRTMIN=34 (offset 0), SIGRTMAX=64 (offset 30)
         const MAX_OFFSET: u8 = 30;
-        
+
         // 检查是否包含 RTMIN
-        if spec.starts_with("SIGRTMIN") || spec.starts_with("RTMIN") {
-            // 移除前缀
-            let rest = if spec.starts_with("SIGRTMIN") {
-                &spec[8..]  // "SIGRTMIN".len() = 8
-            } else {
-                &spec[5..]  // "RTMIN".len() = 5
-            };
-            
+        if let Some(rest) = spec
+            .strip_prefix("SIGRTMIN")
+            .or_else(|| spec.strip_prefix("RTMIN"))
+        {
             // 如果没有后缀，返回 SIGRTMIN (偏移量 0)
             if rest.is_empty() {
                 return Ok(Signal::Realtime(0));
             }
-            
+
             // 处理 SIGRTMIN+N 格式
-            if rest.starts_with('+') {
-                let offset_str = &rest[1..];
-                let offset: u8 = offset_str.parse().map_err(|_| SendError::InvalidSignal {
-                    signal: 0,
-                })?;
-                
+            if let Some(offset_str) = rest.strip_prefix('+') {
+                let offset: u8 = offset_str
+                    .parse()
+                    .map_err(|_| SendError::InvalidSignal { signal: 0 })?;
+
                 // 验证偏移量范围
                 if offset > MAX_OFFSET {
                     return Err(SendError::InvalidSignal {
                         signal: (34 + offset as i32),
                     });
                 }
-                
+
                 return Ok(Signal::Realtime(offset));
             }
-            
+
             // 无效的格式
             return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 检查是否包含 RTMAX
-        if spec.starts_with("SIGRTMAX") || spec.starts_with("RTMAX") {
-            // 移除前缀
-            let rest = if spec.starts_with("SIGRTMAX") {
-                &spec[8..]  // "SIGRTMAX".len() = 8
-            } else {
-                &spec[5..]  // "RTMAX".len() = 5
-            };
-            
-            // 如果没有后缀，返回 SIGRTMAX (偏移量 31)
+        if let Some(rest) = spec
+            .strip_prefix("SIGRTMAX")
+            .or_else(|| spec.strip_prefix("RTMAX"))
+        {
+            // 如果没有后缀，返回 SIGRTMAX (偏移量 30)
             if rest.is_empty() {
                 return Ok(Signal::Realtime(MAX_OFFSET));
             }
-            
+
             // 处理 SIGRTMAX-N 格式
-            if rest.starts_with('-') {
-                let offset_str = &rest[1..];
-                let offset: u8 = offset_str.parse().map_err(|_| SendError::InvalidSignal {
-                    signal: 0,
-                })?;
-                
+            if let Some(offset_str) = rest.strip_prefix('-') {
+                let offset: u8 = offset_str
+                    .parse()
+                    .map_err(|_| SendError::InvalidSignal { signal: 0 })?;
+
                 // 验证偏移量范围
                 if offset > MAX_OFFSET {
-                    return Err(SendError::InvalidSignal {
-                        signal: 0,
-                    });
+                    return Err(SendError::InvalidSignal { signal: 0 });
                 }
-                
-                // SIGRTMAX - N = 31 - N
+
+                // SIGRTMAX - N = 30 - N
                 let result_offset = MAX_OFFSET - offset;
                 return Ok(Signal::Realtime(result_offset));
             }
-            
+
             // 无效的格式
             return Err(SendError::InvalidSignal { signal: 0 });
         }
-        
+
         // 不是实时信号格式
         Err(SendError::InvalidSignal { signal: 0 })
     }
@@ -409,28 +389,32 @@ impl SignalParser {
     ///  5) SIGTRAP      6) SIGABRT      7) SIGBUS       8) SIGFPE
     /// ...
     /// ```
+    #[allow(dead_code)]
     fn format_table(&self) -> String {
         let mut output = String::new();
-        
+
         // 获取所有标准信号（1-31）
         let signals: Vec<(i32, &str)> = (1..=31)
-            .filter_map(|num| {
-                StandardSignal::from_number(num).map(|sig| (num, sig.name()))
-            })
+            .filter_map(|num| StandardSignal::from_number(num).map(|sig| (num, sig.name())))
             .collect();
-        
+
         // 每行4列的表格布局
         const COLS: usize = 4;
         const COL_WIDTH: usize = 16;
-        
+
         for chunk in signals.chunks(COLS) {
             for (num, name) in chunk {
                 // 格式：" 1) SIGHUP      "
-                output.push_str(&format!("{:2}) {:<width$}", num, name, width = COL_WIDTH - 4));
+                output.push_str(&format!(
+                    "{:2}) {:<width$}",
+                    num,
+                    name,
+                    width = COL_WIDTH - 4
+                ));
             }
             output.push('\n');
         }
-        
+
         output
     }
 
@@ -440,6 +424,7 @@ impl SignalParser {
     /// ```text
     /// HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM
     /// ```
+    #[allow(dead_code)]
     fn format_oneline(&self) -> String {
         // 获取所有标准信号的短名称（移除 SIG 前缀）
         let names: Vec<String> = (1..=31)
@@ -447,7 +432,7 @@ impl SignalParser {
                 StandardSignal::from_number(num).map(|sig| sig.short_name().to_string())
             })
             .collect();
-        
+
         // 用空格连接所有名称
         names.join(" ")
     }
@@ -461,10 +446,11 @@ impl SignalParser {
     /// # 返回值
     ///
     /// 包含信号信息的格式化字符串
+    #[allow(dead_code)]
     fn format_query(&self, spec: &str) -> Result<String, SendError> {
         // 解析信号规范
         let signal = self.parse(spec)?;
-        
+
         // 返回信号的短名称（移除 SIG 前缀）
         match signal {
             Signal::Standard(std_sig) => Ok(std_sig.short_name().to_string()),
@@ -503,16 +489,16 @@ mod tests {
     }
 
     // Task 2.4: parse_number() 方法测试
-    
+
     #[test]
     fn test_parse_number_standard_signals() {
         let parser = SignalParser::new();
-        
+
         // 测试所有标准信号 (1-31)
         for i in 1..=31 {
             let result = parser.parse_number(&i.to_string());
             assert!(result.is_ok(), "信号 {} 应该有效", i);
-            
+
             if let Ok(Signal::Standard(sig)) = result {
                 assert_eq!(sig.number(), i, "信号编号应该匹配");
             } else {
@@ -524,12 +510,12 @@ mod tests {
     #[test]
     fn test_parse_number_realtime_signals() {
         let parser = SignalParser::new();
-        
+
         // 测试实时信号范围 (34-64)
         for i in 34..=64 {
             let result = parser.parse_number(&i.to_string());
             assert!(result.is_ok(), "实时信号 {} 应该有效", i);
-            
+
             if let Ok(Signal::Realtime(offset)) = result {
                 assert_eq!(offset as i32, i - 34, "实时信号偏移量应该正确");
             } else {
@@ -541,27 +527,27 @@ mod tests {
     #[test]
     fn test_parse_number_specific_signals() {
         let parser = SignalParser::new();
-        
+
         // SIGTERM (15)
         let result = parser.parse_number("15").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // SIGKILL (9)
         let result = parser.parse_number("9").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         // SIGHUP (1)
         let result = parser.parse_number("1").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGHUP));
-        
+
         // SIGRTMIN (34)
         let result = parser.parse_number("34").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // SIGRTMIN+5 (39)
         let result = parser.parse_number("39").unwrap();
         assert_eq!(result, Signal::Realtime(5));
-        
+
         // SIGRTMAX (64)
         let result = parser.parse_number("64").unwrap();
         assert_eq!(result, Signal::Realtime(30));
@@ -570,14 +556,14 @@ mod tests {
     #[test]
     fn test_parse_number_negative() {
         let parser = SignalParser::new();
-        
+
         // 负数应该被转换为正数
         let result = parser.parse_number("-15").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_number("-9").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         let result = parser.parse_number("-34").unwrap();
         assert_eq!(result, Signal::Realtime(0));
     }
@@ -585,15 +571,15 @@ mod tests {
     #[test]
     fn test_parse_number_with_whitespace() {
         let parser = SignalParser::new();
-        
+
         // 前导空格
         let result = parser.parse_number("  15").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 尾随空格
         let result = parser.parse_number("15  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 前后空格
         let result = parser.parse_number("  15  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
@@ -602,36 +588,48 @@ mod tests {
     #[test]
     fn test_parse_number_invalid_zero() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_number("0");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 0 }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 0 }
+        ));
     }
 
     #[test]
     fn test_parse_number_invalid_empty() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_number("");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse_number("   ");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
     }
 
     #[test]
     fn test_parse_number_invalid_non_numeric() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_number("abc");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse_number("15a");
         assert!(result.is_err());
-        
+
         let result = parser.parse_number("a15");
         assert!(result.is_err());
     }
@@ -639,44 +637,59 @@ mod tests {
     #[test]
     fn test_parse_number_invalid_out_of_range() {
         let parser = SignalParser::new();
-        
+
         // 32-33 之间的间隙（标准信号和实时信号之间）
         let result = parser.parse_number("32");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 32 }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 32 }
+        ));
+
         let result = parser.parse_number("33");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 33 }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 33 }
+        ));
+
         // 超过 SIGRTMAX
         let result = parser.parse_number("65");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 65 }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 65 }
+        ));
+
         let result = parser.parse_number("100");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 100 }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 100 }
+        ));
+
         let result = parser.parse_number("999");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 999 }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 999 }
+        ));
     }
 
     #[test]
     fn test_parse_number_boundary_values() {
         let parser = SignalParser::new();
-        
+
         // 标准信号边界
-        assert!(parser.parse_number("1").is_ok());  // 最小标准信号
+        assert!(parser.parse_number("1").is_ok()); // 最小标准信号
         assert!(parser.parse_number("31").is_ok()); // 最大标准信号
-        
+
         // 实时信号边界
         assert!(parser.parse_number("34").is_ok()); // SIGRTMIN
         assert!(parser.parse_number("64").is_ok()); // SIGRTMAX
-        
+
         // 无效边界
-        assert!(parser.parse_number("0").is_err());  // 小于最小值
+        assert!(parser.parse_number("0").is_err()); // 小于最小值
         assert!(parser.parse_number("32").is_err()); // 间隙开始
         assert!(parser.parse_number("33").is_err()); // 间隙结束
         assert!(parser.parse_number("65").is_err()); // 大于最大值
@@ -685,113 +698,116 @@ mod tests {
     #[test]
     fn test_parse_number_edge_cases() {
         let parser = SignalParser::new();
-        
+
         // 负零
         let result = parser.parse_number("-0");
         assert!(result.is_err());
-        
+
         // 大负数
         let result = parser.parse_number("-999");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 999 }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { signal: 999 }
+        ));
     }
 
     // Task 2.5: parse_name() 方法测试
-    
+
     #[test]
     fn test_parse_name_full_names() {
         let parser = SignalParser::new();
-        
+
         // 测试完整名称（大写）
         let result = parser.parse_name("SIGTERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("SIGKILL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         let result = parser.parse_name("SIGHUP").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGHUP));
-        
+
         let result = parser.parse_name("SIGINT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGINT));
-        
+
         let result = parser.parse_name("SIGQUIT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGQUIT));
     }
-    
+
     #[test]
     fn test_parse_name_short_names() {
         let parser = SignalParser::new();
-        
+
         // 测试短名称（大写）
         let result = parser.parse_name("TERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("KILL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         let result = parser.parse_name("HUP").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGHUP));
-        
+
         let result = parser.parse_name("INT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGINT));
-        
+
         let result = parser.parse_name("QUIT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGQUIT));
     }
-    
+
     #[test]
     fn test_parse_name_case_insensitive() {
         let parser = SignalParser::new();
-        
+
         // 测试不区分大小写
         let result = parser.parse_name("sigterm").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("SigTerm").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("SIGTERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("term").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("Term").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse_name("TERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
     }
-    
+
     #[test]
     fn test_parse_name_aliases() {
         let parser = SignalParser::new();
-        
+
         // 测试信号别名
         let result = parser.parse_name("SIGPOLL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         let result = parser.parse_name("POLL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         let result = parser.parse_name("SIGUNUSED").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGSYS));
-        
+
         let result = parser.parse_name("UNUSED").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGSYS));
-        
+
         let result = parser.parse_name("IOT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
-        
+
         let result = parser.parse_name("CLD").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGCHLD));
     }
-    
+
     #[test]
     fn test_parse_name_all_standard_signals() {
         let parser = SignalParser::new();
-        
+
         // 测试所有标准信号的完整名称
         let signals = [
             ("SIGHUP", StandardSignal::SIGHUP),
@@ -826,93 +842,102 @@ mod tests {
             ("SIGPWR", StandardSignal::SIGPWR),
             ("SIGSYS", StandardSignal::SIGSYS),
         ];
-        
+
         for (name, expected) in signals {
             let result = parser.parse_name(name).unwrap();
             assert_eq!(result, Signal::Standard(expected), "解析 {} 失败", name);
         }
     }
-    
+
     #[test]
     fn test_parse_name_with_whitespace() {
         let parser = SignalParser::new();
-        
+
         // 前导空格
         let result = parser.parse_name("  SIGTERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 尾随空格
         let result = parser.parse_name("SIGTERM  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 前后空格
         let result = parser.parse_name("  SIGTERM  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 短名称带空格
         let result = parser.parse_name("  TERM  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
     }
-    
+
     #[test]
     fn test_parse_name_invalid_empty() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_name("");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse_name("   ");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
     }
-    
+
     #[test]
     fn test_parse_name_invalid_unknown() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_name("INVALID");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse_name("SIGFOO");
         assert!(result.is_err());
-        
+
         let result = parser.parse_name("FOO");
         assert!(result.is_err());
-        
+
         let result = parser.parse_name("SIG");
         assert!(result.is_err());
-        
+
         let result = parser.parse_name("123");
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_parse_name_mixed_case_aliases() {
         let parser = SignalParser::new();
-        
+
         // 测试别名的不区分大小写
         let result = parser.parse_name("sigpoll").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         let result = parser.parse_name("SigPoll").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         let result = parser.parse_name("iot").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
-        
+
         let result = parser.parse_name("Iot").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
-        
+
         let result = parser.parse_name("cld").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGCHLD));
     }
-    
+
     #[test]
     fn test_parse_name_roundtrip() {
         let parser = SignalParser::new();
-        
+
         // 测试往返转换：signal -> name -> signal
         let signals = [
             StandardSignal::SIGHUP,
@@ -921,12 +946,12 @@ mod tests {
             StandardSignal::SIGKILL,
             StandardSignal::SIGUSR1,
         ];
-        
+
         for sig in signals {
             // 完整名称
             let result = parser.parse_name(sig.name()).unwrap();
             assert_eq!(result, Signal::Standard(sig));
-            
+
             // 短名称
             let result = parser.parse_name(sig.short_name()).unwrap();
             assert_eq!(result, Signal::Standard(sig));
@@ -934,232 +959,241 @@ mod tests {
     }
 
     // Task 2.6: parse_realtime() 方法测试
-    
+
     #[test]
     fn test_parse_realtime_sigrtmin() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMIN (偏移量 0)
         let result = parser.parse_realtime("SIGRTMIN").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // RTMIN (短格式)
         let result = parser.parse_realtime("RTMIN").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // 不区分大小写
         let result = parser.parse_realtime("sigrtmin").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         let result = parser.parse_realtime("rtmin").unwrap();
         assert_eq!(result, Signal::Realtime(0));
     }
-    
+
     #[test]
     fn test_parse_realtime_sigrtmax() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMAX (偏移量 30)
         let result = parser.parse_realtime("SIGRTMAX").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // RTMAX (短格式)
         let result = parser.parse_realtime("RTMAX").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // 不区分大小写
         let result = parser.parse_realtime("sigrtmax").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         let result = parser.parse_realtime("rtmax").unwrap();
         assert_eq!(result, Signal::Realtime(30));
     }
-    
+
     #[test]
     fn test_parse_realtime_sigrtmin_plus() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMIN+0
         let result = parser.parse_realtime("SIGRTMIN+0").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // SIGRTMIN+1
         let result = parser.parse_realtime("SIGRTMIN+1").unwrap();
         assert_eq!(result, Signal::Realtime(1));
-        
+
         // SIGRTMIN+15 (中间值)
         let result = parser.parse_realtime("SIGRTMIN+15").unwrap();
         assert_eq!(result, Signal::Realtime(15));
-        
+
         // SIGRTMIN+30 (最大偏移量)
         let result = parser.parse_realtime("SIGRTMIN+30").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // RTMIN+5 (短格式)
         let result = parser.parse_realtime("RTMIN+5").unwrap();
         assert_eq!(result, Signal::Realtime(5));
-        
+
         // 不区分大小写
         let result = parser.parse_realtime("sigrtmin+10").unwrap();
         assert_eq!(result, Signal::Realtime(10));
-        
+
         let result = parser.parse_realtime("rtmin+20").unwrap();
         assert_eq!(result, Signal::Realtime(20));
     }
-    
+
     #[test]
     fn test_parse_realtime_sigrtmax_minus() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMAX-0 (等于 SIGRTMAX)
         let result = parser.parse_realtime("SIGRTMAX-0").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // SIGRTMAX-1
         let result = parser.parse_realtime("SIGRTMAX-1").unwrap();
         assert_eq!(result, Signal::Realtime(29));
-        
+
         // SIGRTMAX-15 (中间值)
         let result = parser.parse_realtime("SIGRTMAX-15").unwrap();
         assert_eq!(result, Signal::Realtime(15));
-        
+
         // SIGRTMAX-30 (等于 SIGRTMIN)
         let result = parser.parse_realtime("SIGRTMAX-30").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // RTMAX-5 (短格式)
         let result = parser.parse_realtime("RTMAX-5").unwrap();
         assert_eq!(result, Signal::Realtime(25));
-        
+
         // 不区分大小写
         let result = parser.parse_realtime("sigrtmax-10").unwrap();
         assert_eq!(result, Signal::Realtime(20));
-        
+
         let result = parser.parse_realtime("rtmax-20").unwrap();
         assert_eq!(result, Signal::Realtime(10));
     }
-    
+
     #[test]
     fn test_parse_realtime_with_whitespace() {
         let parser = SignalParser::new();
-        
+
         // 前导空格
         let result = parser.parse_realtime("  SIGRTMIN").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // 尾随空格
         let result = parser.parse_realtime("SIGRTMIN  ").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // 前后空格
         let result = parser.parse_realtime("  SIGRTMIN+5  ").unwrap();
         assert_eq!(result, Signal::Realtime(5));
-        
+
         let result = parser.parse_realtime("  SIGRTMAX-3  ").unwrap();
         assert_eq!(result, Signal::Realtime(27));
     }
-    
+
     #[test]
     fn test_parse_realtime_boundary_values() {
         let parser = SignalParser::new();
-        
+
         // 最小偏移量
         let result = parser.parse_realtime("SIGRTMIN+0").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // 最大偏移量
         let result = parser.parse_realtime("SIGRTMIN+30").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // SIGRTMAX 边界
         let result = parser.parse_realtime("SIGRTMAX-0").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         let result = parser.parse_realtime("SIGRTMAX-30").unwrap();
         assert_eq!(result, Signal::Realtime(0));
     }
-    
+
     #[test]
     fn test_parse_realtime_invalid_empty() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse_realtime("");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse_realtime("   ");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
     }
-    
+
     #[test]
     fn test_parse_realtime_invalid_offset_out_of_range() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMIN+31 (超出范围)
         let result = parser.parse_realtime("SIGRTMIN+31");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         // SIGRTMIN+100 (远超范围)
         let result = parser.parse_realtime("SIGRTMIN+100");
         assert!(result.is_err());
-        
+
         // SIGRTMAX-31 (超出范围)
         let result = parser.parse_realtime("SIGRTMAX-31");
         assert!(result.is_err());
-        
+
         // SIGRTMAX-100 (远超范围)
         let result = parser.parse_realtime("SIGRTMAX-100");
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_parse_realtime_invalid_format() {
         let parser = SignalParser::new();
-        
+
         // 无效的操作符
         let result = parser.parse_realtime("SIGRTMIN-5");
         assert!(result.is_err());
-        
+
         let result = parser.parse_realtime("SIGRTMAX+5");
         assert!(result.is_err());
-        
+
         // 无效的偏移量格式
         let result = parser.parse_realtime("SIGRTMIN+");
         assert!(result.is_err());
-        
+
         let result = parser.parse_realtime("SIGRTMAX-");
         assert!(result.is_err());
-        
+
         let result = parser.parse_realtime("SIGRTMIN+abc");
         assert!(result.is_err());
-        
+
         let result = parser.parse_realtime("SIGRTMAX-xyz");
         assert!(result.is_err());
-        
+
         // 不是实时信号格式
         let result = parser.parse_realtime("SIGTERM");
         assert!(result.is_err());
-        
+
         let result = parser.parse_realtime("INVALID");
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_parse_realtime_equivalence() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMIN 和 SIGRTMAX-30 应该相等
         let min = parser.parse_realtime("SIGRTMIN").unwrap();
         let max_minus_30 = parser.parse_realtime("SIGRTMAX-30").unwrap();
         assert_eq!(min, max_minus_30);
-        
+
         // SIGRTMAX 和 SIGRTMIN+30 应该相等
         let max = parser.parse_realtime("SIGRTMAX").unwrap();
         let min_plus_30 = parser.parse_realtime("SIGRTMIN+30").unwrap();
         assert_eq!(max, min_plus_30);
-        
+
         // SIGRTMIN+15 和 SIGRTMAX-15 应该相等
         let min_plus_15 = parser.parse_realtime("SIGRTMIN+15").unwrap();
         let max_minus_15 = parser.parse_realtime("SIGRTMAX-15").unwrap();
@@ -1167,219 +1201,228 @@ mod tests {
     }
 
     // Task 2.7: parse() 主解析方法测试
-    
+
     #[test]
     fn test_parse_realtime_signals() {
         let parser = SignalParser::new();
-        
+
         // SIGRTMIN
         let result = parser.parse("SIGRTMIN").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // RTMIN
         let result = parser.parse("RTMIN").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // SIGRTMIN+5
         let result = parser.parse("SIGRTMIN+5").unwrap();
         assert_eq!(result, Signal::Realtime(5));
-        
+
         // SIGRTMAX
         let result = parser.parse("SIGRTMAX").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // SIGRTMAX-10
         let result = parser.parse("SIGRTMAX-10").unwrap();
         assert_eq!(result, Signal::Realtime(20));
     }
-    
+
     #[test]
     fn test_parse_numeric_signals() {
         let parser = SignalParser::new();
-        
+
         // 标准信号
         let result = parser.parse("9").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         let result = parser.parse("15").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 实时信号（数字格式）
         let result = parser.parse("34").unwrap();
         assert_eq!(result, Signal::Realtime(0));
-        
+
         let result = parser.parse("64").unwrap();
         assert_eq!(result, Signal::Realtime(30));
-        
+
         // 负数
         let result = parser.parse("-9").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
     }
-    
+
     #[test]
     fn test_parse_named_signals() {
         let parser = SignalParser::new();
-        
+
         // 完整名称
         let result = parser.parse("SIGTERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse("SIGKILL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         // 短名称
         let result = parser.parse("TERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse("KILL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         // 不区分大小写
         let result = parser.parse("sigterm").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         let result = parser.parse("term").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
     }
-    
+
     #[test]
     fn test_parse_signal_aliases() {
         let parser = SignalParser::new();
-        
+
         // SIGPOLL -> SIGIO
         let result = parser.parse("SIGPOLL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         let result = parser.parse("POLL").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
-        
+
         // IOT -> SIGABRT
         let result = parser.parse("IOT").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
-        
+
         // CLD -> SIGCHLD
         let result = parser.parse("CLD").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGCHLD));
     }
-    
+
     #[test]
     fn test_parse_priority_realtime_over_name() {
         let parser = SignalParser::new();
-        
+
         // "SIGRTMIN" 应该被解析为实时信号，而不是尝试作为标准信号名称
         let result = parser.parse("SIGRTMIN").unwrap();
         assert!(matches!(result, Signal::Realtime(_)));
         assert_eq!(result, Signal::Realtime(0));
-        
+
         // "RTMAX" 应该被解析为实时信号
         let result = parser.parse("RTMAX").unwrap();
         assert!(matches!(result, Signal::Realtime(_)));
         assert_eq!(result, Signal::Realtime(30));
     }
-    
+
     #[test]
     fn test_parse_priority_number_over_name() {
         let parser = SignalParser::new();
-        
+
         // "9" 应该被解析为数字，即使 "9" 可能看起来像名称的一部分
         let result = parser.parse("9").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
-        
+
         // "-15" 应该被解析为负数
         let result = parser.parse("-15").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
     }
-    
+
     #[test]
     fn test_parse_sigtrap_not_realtime() {
         let parser = SignalParser::new();
-        
+
         // "SIGTRAP" 包含 "RT" 但应该被解析为标准信号
         // 因为实时信号解析会失败，然后回退到名称解析
         let result = parser.parse("SIGTRAP").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTRAP));
-        
+
         // 短名称也应该工作
         let result = parser.parse("TRAP").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTRAP));
     }
-    
+
     #[test]
     fn test_parse_with_whitespace() {
         let parser = SignalParser::new();
-        
+
         // 前导空格
         let result = parser.parse("  SIGTERM").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 尾随空格
         let result = parser.parse("SIGTERM  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 前后空格
         let result = parser.parse("  15  ").unwrap();
         assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
-        
+
         // 实时信号带空格
         let result = parser.parse("  SIGRTMIN+5  ").unwrap();
         assert_eq!(result, Signal::Realtime(5));
     }
-    
+
     #[test]
     fn test_parse_invalid_empty() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse("");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse("   ");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
     }
-    
+
     #[test]
     fn test_parse_invalid_signal_name() {
         let parser = SignalParser::new();
-        
+
         let result = parser.parse("INVALID");
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
-        
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::InvalidSignal { .. }
+        ));
+
         let result = parser.parse("SIGFOO");
         assert!(result.is_err());
-        
+
         let result = parser.parse("FOO");
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_parse_invalid_number() {
         let parser = SignalParser::new();
-        
+
         // 无效的数字应该返回错误，不会回退到名称解析
         let result = parser.parse("0");
         assert!(result.is_err());
-        
+
         let result = parser.parse("999");
         assert!(result.is_err());
-        
+
         let result = parser.parse("32");
         assert!(result.is_err());
-        
+
         let result = parser.parse("33");
         assert!(result.is_err());
     }
-    
+
     #[test]
     fn test_parse_all_standard_signals_by_number() {
         let parser = SignalParser::new();
-        
+
         // 测试所有标准信号编号（1-31）
         for i in 1..=31 {
             let result = parser.parse(&i.to_string());
             assert!(result.is_ok(), "信号 {} 应该有效", i);
-            
+
             if let Ok(Signal::Standard(sig)) = result {
                 assert_eq!(sig.number(), i, "信号编号应该匹配");
             } else {
@@ -1387,11 +1430,11 @@ mod tests {
             }
         }
     }
-    
+
     #[test]
     fn test_parse_all_standard_signals_by_name() {
         let parser = SignalParser::new();
-        
+
         // 测试一些关键的标准信号名称
         let signals = [
             ("SIGHUP", StandardSignal::SIGHUP),
@@ -1402,7 +1445,7 @@ mod tests {
             ("SIGSTOP", StandardSignal::SIGSTOP),
             ("SIGCONT", StandardSignal::SIGCONT),
         ];
-        
+
         for (name, expected) in signals {
             let result = parser.parse(name).unwrap();
             assert_eq!(result, Signal::Standard(expected), "解析 {} 失败", name);
@@ -1410,73 +1453,73 @@ mod tests {
     }
 
     // Task 2.8: 信号列表功能测试
-    
+
     #[test]
     fn test_list_signals_table_format() {
         let parser = SignalParser::new();
-        
+
         let output = parser.list_signals(ListFormat::Table);
-        
+
         // 验证输出不为空
         assert!(!output.is_empty());
-        
+
         // 验证包含所有标准信号
         assert!(output.contains("SIGHUP"));
         assert!(output.contains("SIGINT"));
         assert!(output.contains("SIGTERM"));
         assert!(output.contains("SIGKILL"));
-        
+
         // 验证格式：包含编号和括号
         assert!(output.contains("1)"));
         assert!(output.contains("9)"));
         assert!(output.contains("15)"));
-        
+
         // 验证有多行（表格格式）
         assert!(output.contains('\n'));
         let lines: Vec<&str> = output.lines().collect();
         assert!(lines.len() >= 7); // 31个信号，每行4个，至少7行
     }
-    
+
     #[test]
     fn test_list_signals_oneline_format() {
         let parser = SignalParser::new();
-        
+
         let output = parser.list_signals(ListFormat::OneLine);
-        
+
         // 验证输出不为空
         assert!(!output.is_empty());
-        
+
         // 验证包含短名称（不带 SIG 前缀）
         assert!(output.contains("HUP"));
         assert!(output.contains("INT"));
         assert!(output.contains("TERM"));
         assert!(output.contains("KILL"));
-        
+
         // 验证不包含完整名称（带 SIG 前缀）
         assert!(!output.contains("SIGHUP"));
         assert!(!output.contains("SIGINT"));
-        
+
         // 验证是单行格式（不包含换行符）
         assert!(!output.contains('\n'));
-        
+
         // 验证用空格分隔
         assert!(output.contains(' '));
         let names: Vec<&str> = output.split_whitespace().collect();
         assert_eq!(names.len(), 31); // 31个标准信号
     }
-    
+
     #[test]
     fn test_format_table_structure() {
         let parser = SignalParser::new();
-        
+
         let output = parser.format_table();
-        
+
         // 验证表格结构
         let lines: Vec<&str> = output.lines().collect();
-        
+
         // 31个信号，每行4列，应该有8行（7行满的+1行3个）
         assert_eq!(lines.len(), 8, "应该有8行");
-        
+
         // 每行应该有4列（除了最后一行有3列）
         for (i, line) in lines.iter().enumerate() {
             // 计算这一行有多少个 ')' 字符（每个信号一个）
@@ -1489,95 +1532,93 @@ mod tests {
                 assert_eq!(cols, 3, "最后一行应该有 3 列，实际有 {}", cols);
             }
         }
-        
+
         // 验证信号编号顺序
         assert!(output.contains(" 1)"));
         assert!(output.contains(" 2)"));
         assert!(output.contains("31)"));
     }
-    
+
     #[test]
     fn test_format_oneline_all_signals() {
         let parser = SignalParser::new();
-        
+
         let output = parser.format_oneline();
-        
+
         // 验证包含所有31个标准信号的短名称
         let expected_names = [
-            "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "BUS", "FPE",
-            "KILL", "USR1", "SEGV", "USR2", "PIPE", "ALRM", "TERM",
-            "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU",
-            "URG", "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH", "IO",
-            "PWR", "SYS"
+            "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "BUS", "FPE", "KILL", "USR1", "SEGV",
+            "USR2", "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN",
+            "TTOU", "URG", "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS",
         ];
-        
+
         for name in &expected_names {
             assert!(output.contains(name), "输出应该包含 {}", name);
         }
     }
-    
+
     #[test]
     fn test_format_query_standard_signal() {
         let parser = SignalParser::new();
-        
+
         // 测试数字格式
         let result = parser.format_query("15").unwrap();
         assert_eq!(result, "TERM");
-        
+
         let result = parser.format_query("9").unwrap();
         assert_eq!(result, "KILL");
-        
+
         // 测试完整名称
         let result = parser.format_query("SIGTERM").unwrap();
         assert_eq!(result, "TERM");
-        
+
         let result = parser.format_query("SIGKILL").unwrap();
         assert_eq!(result, "KILL");
-        
+
         // 测试短名称
         let result = parser.format_query("TERM").unwrap();
         assert_eq!(result, "TERM");
-        
+
         let result = parser.format_query("KILL").unwrap();
         assert_eq!(result, "KILL");
     }
-    
+
     #[test]
     fn test_format_query_realtime_signal() {
         let parser = SignalParser::new();
-        
+
         // 测试实时信号
         let result = parser.format_query("SIGRTMIN").unwrap();
         assert_eq!(result, "34");
-        
+
         let result = parser.format_query("SIGRTMIN+5").unwrap();
         assert_eq!(result, "39");
-        
+
         let result = parser.format_query("SIGRTMAX").unwrap();
         assert_eq!(result, "64");
-        
+
         let result = parser.format_query("SIGRTMAX-10").unwrap();
         assert_eq!(result, "54");
-        
+
         // 测试数字格式的实时信号
         let result = parser.format_query("34").unwrap();
         assert_eq!(result, "34");
-        
+
         let result = parser.format_query("64").unwrap();
         assert_eq!(result, "64");
     }
-    
+
     #[test]
     fn test_format_query_invalid_signal() {
         let parser = SignalParser::new();
-        
+
         // 测试无效信号
         let result = parser.format_query("INVALID");
         assert!(result.is_err());
-        
+
         let result = parser.format_query("999");
         assert!(result.is_err());
-        
+
         let result = parser.format_query("");
         assert!(result.is_err());
     }

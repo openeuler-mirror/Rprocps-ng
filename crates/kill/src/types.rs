@@ -2408,126 +2408,267 @@ mod tests {
     }
 }
 
-    #[test]
-    fn test_standard_signal_from_number() {
-        // 测试所有有效的信号编号
-        assert_eq!(StandardSignal::from_number(1), Some(StandardSignal::SIGHUP));
-        assert_eq!(StandardSignal::from_number(2), Some(StandardSignal::SIGINT));
-        assert_eq!(StandardSignal::from_number(3), Some(StandardSignal::SIGQUIT));
-        assert_eq!(StandardSignal::from_number(4), Some(StandardSignal::SIGILL));
-        assert_eq!(StandardSignal::from_number(5), Some(StandardSignal::SIGTRAP));
-        assert_eq!(StandardSignal::from_number(6), Some(StandardSignal::SIGABRT));
-        assert_eq!(StandardSignal::from_number(7), Some(StandardSignal::SIGBUS));
-        assert_eq!(StandardSignal::from_number(8), Some(StandardSignal::SIGFPE));
-        assert_eq!(StandardSignal::from_number(9), Some(StandardSignal::SIGKILL));
-        assert_eq!(StandardSignal::from_number(10), Some(StandardSignal::SIGUSR1));
-        assert_eq!(StandardSignal::from_number(11), Some(StandardSignal::SIGSEGV));
-        assert_eq!(StandardSignal::from_number(12), Some(StandardSignal::SIGUSR2));
-        assert_eq!(StandardSignal::from_number(13), Some(StandardSignal::SIGPIPE));
-        assert_eq!(StandardSignal::from_number(14), Some(StandardSignal::SIGALRM));
-        assert_eq!(StandardSignal::from_number(15), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_number(16), Some(StandardSignal::SIGSTKFLT));
-        assert_eq!(StandardSignal::from_number(17), Some(StandardSignal::SIGCHLD));
-        assert_eq!(StandardSignal::from_number(18), Some(StandardSignal::SIGCONT));
-        assert_eq!(StandardSignal::from_number(19), Some(StandardSignal::SIGSTOP));
-        assert_eq!(StandardSignal::from_number(20), Some(StandardSignal::SIGTSTP));
-        assert_eq!(StandardSignal::from_number(21), Some(StandardSignal::SIGTTIN));
-        assert_eq!(StandardSignal::from_number(22), Some(StandardSignal::SIGTTOU));
-        assert_eq!(StandardSignal::from_number(23), Some(StandardSignal::SIGURG));
-        assert_eq!(StandardSignal::from_number(24), Some(StandardSignal::SIGXCPU));
-        assert_eq!(StandardSignal::from_number(25), Some(StandardSignal::SIGXFSZ));
-        assert_eq!(StandardSignal::from_number(26), Some(StandardSignal::SIGVTALRM));
-        assert_eq!(StandardSignal::from_number(27), Some(StandardSignal::SIGPROF));
-        assert_eq!(StandardSignal::from_number(28), Some(StandardSignal::SIGWINCH));
-        assert_eq!(StandardSignal::from_number(29), Some(StandardSignal::SIGIO));
-        assert_eq!(StandardSignal::from_number(30), Some(StandardSignal::SIGPWR));
-        assert_eq!(StandardSignal::from_number(31), Some(StandardSignal::SIGSYS));
-    }
+#[test]
+fn test_standard_signal_from_number() {
+    // 测试所有有效的信号编号
+    assert_eq!(StandardSignal::from_number(1), Some(StandardSignal::SIGHUP));
+    assert_eq!(StandardSignal::from_number(2), Some(StandardSignal::SIGINT));
+    assert_eq!(
+        StandardSignal::from_number(3),
+        Some(StandardSignal::SIGQUIT)
+    );
+    assert_eq!(StandardSignal::from_number(4), Some(StandardSignal::SIGILL));
+    assert_eq!(
+        StandardSignal::from_number(5),
+        Some(StandardSignal::SIGTRAP)
+    );
+    assert_eq!(
+        StandardSignal::from_number(6),
+        Some(StandardSignal::SIGABRT)
+    );
+    assert_eq!(StandardSignal::from_number(7), Some(StandardSignal::SIGBUS));
+    assert_eq!(StandardSignal::from_number(8), Some(StandardSignal::SIGFPE));
+    assert_eq!(
+        StandardSignal::from_number(9),
+        Some(StandardSignal::SIGKILL)
+    );
+    assert_eq!(
+        StandardSignal::from_number(10),
+        Some(StandardSignal::SIGUSR1)
+    );
+    assert_eq!(
+        StandardSignal::from_number(11),
+        Some(StandardSignal::SIGSEGV)
+    );
+    assert_eq!(
+        StandardSignal::from_number(12),
+        Some(StandardSignal::SIGUSR2)
+    );
+    assert_eq!(
+        StandardSignal::from_number(13),
+        Some(StandardSignal::SIGPIPE)
+    );
+    assert_eq!(
+        StandardSignal::from_number(14),
+        Some(StandardSignal::SIGALRM)
+    );
+    assert_eq!(
+        StandardSignal::from_number(15),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_number(16),
+        Some(StandardSignal::SIGSTKFLT)
+    );
+    assert_eq!(
+        StandardSignal::from_number(17),
+        Some(StandardSignal::SIGCHLD)
+    );
+    assert_eq!(
+        StandardSignal::from_number(18),
+        Some(StandardSignal::SIGCONT)
+    );
+    assert_eq!(
+        StandardSignal::from_number(19),
+        Some(StandardSignal::SIGSTOP)
+    );
+    assert_eq!(
+        StandardSignal::from_number(20),
+        Some(StandardSignal::SIGTSTP)
+    );
+    assert_eq!(
+        StandardSignal::from_number(21),
+        Some(StandardSignal::SIGTTIN)
+    );
+    assert_eq!(
+        StandardSignal::from_number(22),
+        Some(StandardSignal::SIGTTOU)
+    );
+    assert_eq!(
+        StandardSignal::from_number(23),
+        Some(StandardSignal::SIGURG)
+    );
+    assert_eq!(
+        StandardSignal::from_number(24),
+        Some(StandardSignal::SIGXCPU)
+    );
+    assert_eq!(
+        StandardSignal::from_number(25),
+        Some(StandardSignal::SIGXFSZ)
+    );
+    assert_eq!(
+        StandardSignal::from_number(26),
+        Some(StandardSignal::SIGVTALRM)
+    );
+    assert_eq!(
+        StandardSignal::from_number(27),
+        Some(StandardSignal::SIGPROF)
+    );
+    assert_eq!(
+        StandardSignal::from_number(28),
+        Some(StandardSignal::SIGWINCH)
+    );
+    assert_eq!(StandardSignal::from_number(29), Some(StandardSignal::SIGIO));
+    assert_eq!(
+        StandardSignal::from_number(30),
+        Some(StandardSignal::SIGPWR)
+    );
+    assert_eq!(
+        StandardSignal::from_number(31),
+        Some(StandardSignal::SIGSYS)
+    );
+}
 
-    #[test]
-    fn test_standard_signal_from_number_invalid() {
-        // 测试无效的信号编号
-        assert_eq!(StandardSignal::from_number(0), None);
-        assert_eq!(StandardSignal::from_number(32), None);
-        assert_eq!(StandardSignal::from_number(33), None);
-        assert_eq!(StandardSignal::from_number(-1), None);
-        assert_eq!(StandardSignal::from_number(100), None);
-    }
+#[test]
+fn test_standard_signal_from_number_invalid() {
+    // 测试无效的信号编号
+    assert_eq!(StandardSignal::from_number(0), None);
+    assert_eq!(StandardSignal::from_number(32), None);
+    assert_eq!(StandardSignal::from_number(33), None);
+    assert_eq!(StandardSignal::from_number(-1), None);
+    assert_eq!(StandardSignal::from_number(100), None);
+}
 
-    #[test]
-    fn test_standard_signal_from_name_full() {
-        // 测试完整名称（大写）
-        assert_eq!(StandardSignal::from_name("SIGTERM"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("SIGKILL"), Some(StandardSignal::SIGKILL));
-        assert_eq!(StandardSignal::from_name("SIGHUP"), Some(StandardSignal::SIGHUP));
-        assert_eq!(StandardSignal::from_name("SIGINT"), Some(StandardSignal::SIGINT));
-        assert_eq!(StandardSignal::from_name("SIGQUIT"), Some(StandardSignal::SIGQUIT));
-    }
+#[test]
+fn test_standard_signal_from_name_full() {
+    // 测试完整名称（大写）
+    assert_eq!(
+        StandardSignal::from_name("SIGTERM"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGKILL"),
+        Some(StandardSignal::SIGKILL)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGHUP"),
+        Some(StandardSignal::SIGHUP)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGINT"),
+        Some(StandardSignal::SIGINT)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGQUIT"),
+        Some(StandardSignal::SIGQUIT)
+    );
+}
 
-    #[test]
-    fn test_standard_signal_from_name_short() {
-        // 测试短名称（大写）
-        assert_eq!(StandardSignal::from_name("TERM"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("KILL"), Some(StandardSignal::SIGKILL));
-        assert_eq!(StandardSignal::from_name("HUP"), Some(StandardSignal::SIGHUP));
-        assert_eq!(StandardSignal::from_name("INT"), Some(StandardSignal::SIGINT));
-        assert_eq!(StandardSignal::from_name("QUIT"), Some(StandardSignal::SIGQUIT));
-    }
+#[test]
+fn test_standard_signal_from_name_short() {
+    // 测试短名称（大写）
+    assert_eq!(
+        StandardSignal::from_name("TERM"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("KILL"),
+        Some(StandardSignal::SIGKILL)
+    );
+    assert_eq!(
+        StandardSignal::from_name("HUP"),
+        Some(StandardSignal::SIGHUP)
+    );
+    assert_eq!(
+        StandardSignal::from_name("INT"),
+        Some(StandardSignal::SIGINT)
+    );
+    assert_eq!(
+        StandardSignal::from_name("QUIT"),
+        Some(StandardSignal::SIGQUIT)
+    );
+}
 
-    #[test]
-    fn test_standard_signal_from_name_case_insensitive() {
-        // 测试不区分大小写
-        assert_eq!(StandardSignal::from_name("sigterm"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("SigTerm"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("SIGTERM"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("term"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("Term"), Some(StandardSignal::SIGTERM));
-        assert_eq!(StandardSignal::from_name("TERM"), Some(StandardSignal::SIGTERM));
-    }
+#[test]
+fn test_standard_signal_from_name_case_insensitive() {
+    // 测试不区分大小写
+    assert_eq!(
+        StandardSignal::from_name("sigterm"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SigTerm"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGTERM"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("term"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("Term"),
+        Some(StandardSignal::SIGTERM)
+    );
+    assert_eq!(
+        StandardSignal::from_name("TERM"),
+        Some(StandardSignal::SIGTERM)
+    );
+}
 
-    #[test]
-    fn test_standard_signal_from_name_aliases() {
-        // 测试别名
-        assert_eq!(StandardSignal::from_name("SIGPOLL"), Some(StandardSignal::SIGIO));
-        assert_eq!(StandardSignal::from_name("POLL"), Some(StandardSignal::SIGIO));
-        assert_eq!(StandardSignal::from_name("SIGUNUSED"), Some(StandardSignal::SIGSYS));
-        assert_eq!(StandardSignal::from_name("UNUSED"), Some(StandardSignal::SIGSYS));
-        assert_eq!(StandardSignal::from_name("IOT"), Some(StandardSignal::SIGABRT));
-        assert_eq!(StandardSignal::from_name("CLD"), Some(StandardSignal::SIGCHLD));
-    }
+#[test]
+fn test_standard_signal_from_name_aliases() {
+    // 测试别名
+    assert_eq!(
+        StandardSignal::from_name("SIGPOLL"),
+        Some(StandardSignal::SIGIO)
+    );
+    assert_eq!(
+        StandardSignal::from_name("POLL"),
+        Some(StandardSignal::SIGIO)
+    );
+    assert_eq!(
+        StandardSignal::from_name("SIGUNUSED"),
+        Some(StandardSignal::SIGSYS)
+    );
+    assert_eq!(
+        StandardSignal::from_name("UNUSED"),
+        Some(StandardSignal::SIGSYS)
+    );
+    assert_eq!(
+        StandardSignal::from_name("IOT"),
+        Some(StandardSignal::SIGABRT)
+    );
+    assert_eq!(
+        StandardSignal::from_name("CLD"),
+        Some(StandardSignal::SIGCHLD)
+    );
+}
 
-    #[test]
-    fn test_standard_signal_from_name_invalid() {
-        // 测试无效名称
-        assert_eq!(StandardSignal::from_name("INVALID"), None);
-        assert_eq!(StandardSignal::from_name("SIG"), None);
-        assert_eq!(StandardSignal::from_name(""), None);
-        assert_eq!(StandardSignal::from_name("SIGFOO"), None);
-    }
+#[test]
+fn test_standard_signal_from_name_invalid() {
+    // 测试无效名称
+    assert_eq!(StandardSignal::from_name("INVALID"), None);
+    assert_eq!(StandardSignal::from_name("SIG"), None);
+    assert_eq!(StandardSignal::from_name(""), None);
+    assert_eq!(StandardSignal::from_name("SIGFOO"), None);
+}
 
-    #[test]
-    fn test_standard_signal_from_number_roundtrip() {
-        // 测试往返转换：number -> signal -> number
-        for i in 1..=31 {
-            if let Some(sig) = StandardSignal::from_number(i) {
-                assert_eq!(sig.number(), i);
-            }
+#[test]
+fn test_standard_signal_from_number_roundtrip() {
+    // 测试往返转换：number -> signal -> number
+    for i in 1..=31 {
+        if let Some(sig) = StandardSignal::from_number(i) {
+            assert_eq!(sig.number(), i);
         }
     }
+}
 
-    #[test]
-    fn test_standard_signal_from_name_roundtrip() {
-        // 测试往返转换：signal -> name -> signal
-        let signals = [
-            StandardSignal::SIGHUP,
-            StandardSignal::SIGINT,
-            StandardSignal::SIGTERM,
-            StandardSignal::SIGKILL,
-            StandardSignal::SIGUSR1,
-        ];
+#[test]
+fn test_standard_signal_from_name_roundtrip() {
+    // 测试往返转换：signal -> name -> signal
+    let signals = [
+        StandardSignal::SIGHUP,
+        StandardSignal::SIGINT,
+        StandardSignal::SIGTERM,
+        StandardSignal::SIGKILL,
+        StandardSignal::SIGUSR1,
+    ];
 
-        for sig in signals {
-            assert_eq!(StandardSignal::from_name(sig.name()), Some(sig));
-            assert_eq!(StandardSignal::from_name(sig.short_name()), Some(sig));
-        }
+    for sig in signals {
+        assert_eq!(StandardSignal::from_name(sig.name()), Some(sig));
+        assert_eq!(StandardSignal::from_name(sig.short_name()), Some(sig));
     }
+}
