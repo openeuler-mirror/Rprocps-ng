@@ -85,10 +85,10 @@
 - [x] 添加文档注释
 
 #### 1.8 定义 SendResult 结构体
-- [ ] 定义 `SendResult` 结构体
-- [ ] 添加字段（target, success, error）
-- [ ] 实现 `Debug` trait
-- [ ] 添加文档注释
+- [x] 定义 `SendResult` 结构体
+- [x] 添加字段（target, signal, result）
+- [x] 实现 `Debug` trait
+- [x] 添加文档注释
 
 #### 1.9 运行类型测试
 - [ ] 编译检查所有类型定义
