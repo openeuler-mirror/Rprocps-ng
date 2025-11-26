@@ -51,12 +51,12 @@
 - [x] 添加文档注释
 
 #### 1.3 定义 Signal 枚举
-- [ ] 定义 `Signal` 枚举（Standard 和 Realtime 变体）
-- [ ] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
-- [ ] 实现 `number()` 方法
-- [ ] 实现 `name()` 方法
-- [ ] 实现 `Display` trait
-- [ ] 添加单元测试
+- [x] 定义 `Signal` 枚举（Standard 和 Realtime 变体）
+- [x] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
+- [x] 实现 `number()` 方法
+- [x] 实现 `name()` 方法
+- [x] 实现 `Display` trait
+- [x] 添加单元测试
 
 #### 1.4 定义 Target 枚举
 - [ ] 定义 `Target` 枚举（Process, ProcessGroup, AllProcesses）

@@ -354,6 +354,196 @@ impl fmt::Display for StandardSignal {
     }
 }
 
+/// 信号类型
+///
+/// 该枚举统一表示标准 POSIX 信号和实时信号，提供类型安全的信号抽象。
+///
+/// # 变体
+///
+/// - [`Standard`](Signal::Standard): 标准 POSIX 信号（1-31）
+/// - [`Realtime`](Signal::Realtime): 实时信号（SIGRTMIN-SIGRTMAX，偏移量 0-31）
+///
+/// # 设计优势
+///
+/// - **类型安全**: 区分标准信号和实时信号，避免混淆
+/// - **统一接口**: 提供统一的方法访问信号属性
+/// - **零成本抽象**: 编译后等同于整数，无运行时开销
+///
+/// # 实时信号说明
+///
+/// Linux 系统通常提供 32 个实时信号（SIGRTMIN 到 SIGRTMAX）。
+/// 实时信号的实际编号通常从 34 开始（SIGRTMIN = 34），但这个值可能因系统而异。
+/// 本实现使用偏移量（0-31）来表示实时信号，实际编号 = SIGRTMIN + 偏移量。
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::{Signal, StandardSignal};
+///
+/// // 标准信号
+/// let term = Signal::Standard(StandardSignal::SIGTERM);
+/// assert_eq!(term.number(), 15);
+/// assert_eq!(term.name(), "SIGTERM");
+///
+/// // 实时信号
+/// let rt = Signal::Realtime(5);  // SIGRTMIN+5
+/// assert_eq!(rt.number(), 39);   // 假设 SIGRTMIN = 34
+/// assert_eq!(rt.name(), "SIGRTMIN+5");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Signal {
+    /// 标准 POSIX 信号
+    Standard(StandardSignal),
+    
+    /// 实时信号（偏移量 0-31，表示 SIGRTMIN+offset）
+    Realtime(u8),
+}
+
+impl Signal {
+    /// Linux 系统的 SIGRTMIN 值（通常为 34）
+    pub const SIGRTMIN: i32 = 34;
+    
+    /// 实时信号的最大偏移量（31，表示 SIGRTMAX = SIGRTMIN + 31）
+    pub const SIGRTMAX_OFFSET: u8 = 31;
+
+    /// 返回信号的数值
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert_eq!(sig.number(), 15);
+    ///
+    /// let rt = Signal::Realtime(5);
+    /// assert_eq!(rt.number(), 39);  // SIGRTMIN(34) + 5
+    /// ```
+    #[inline]
+    pub const fn number(self) -> i32 {
+        match self {
+            Self::Standard(sig) => sig.number(),
+            Self::Realtime(offset) => Self::SIGRTMIN + offset as i32,
+        }
+    }
+
+    /// 返回信号的名称
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert_eq!(sig.name(), "SIGTERM");
+    ///
+    /// let rt = Signal::Realtime(0);
+    /// assert_eq!(rt.name(), "SIGRTMIN");
+    ///
+    /// let rt5 = Signal::Realtime(5);
+    /// assert_eq!(rt5.name(), "SIGRTMIN+5");
+    /// ```
+    pub fn name(self) -> String {
+        match self {
+            Self::Standard(sig) => sig.name().to_string(),
+            Self::Realtime(0) => "SIGRTMIN".to_string(),
+            Self::Realtime(offset) => format!("SIGRTMIN+{offset}"),
+        }
+    }
+
+    /// 返回信号的简短名称（不含 SIG 前缀）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert_eq!(sig.short_name(), "TERM");
+    ///
+    /// let rt = Signal::Realtime(0);
+    /// assert_eq!(rt.short_name(), "RTMIN");
+    ///
+    /// let rt5 = Signal::Realtime(5);
+    /// assert_eq!(rt5.short_name(), "RTMIN+5");
+    /// ```
+    pub fn short_name(self) -> String {
+        match self {
+            Self::Standard(sig) => sig.short_name().to_string(),
+            Self::Realtime(0) => "RTMIN".to_string(),
+            Self::Realtime(offset) => format!("RTMIN+{offset}"),
+        }
+    }
+
+    /// 返回信号的描述
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert_eq!(sig.description(), "Termination");
+    ///
+    /// let rt = Signal::Realtime(5);
+    /// assert_eq!(rt.description(), "Real-time signal 5");
+    /// ```
+    pub fn description(self) -> String {
+        match self {
+            Self::Standard(sig) => sig.description().to_string(),
+            Self::Realtime(offset) => format!("Real-time signal {offset}"),
+        }
+    }
+
+    /// 检查是否为标准信号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert!(sig.is_standard());
+    ///
+    /// let rt = Signal::Realtime(5);
+    /// assert!(!rt.is_standard());
+    /// ```
+    #[inline]
+    pub const fn is_standard(self) -> bool {
+        matches!(self, Self::Standard(_))
+    }
+
+    /// 检查是否为实时信号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::Standard(StandardSignal::SIGTERM);
+    /// assert!(!sig.is_realtime());
+    ///
+    /// let rt = Signal::Realtime(5);
+    /// assert!(rt.is_realtime());
+    /// ```
+    #[inline]
+    pub const fn is_realtime(self) -> bool {
+        matches!(self, Self::Realtime(_))
+    }
+}
+
+impl fmt::Display for Signal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.name())
+    }
+}
+
+impl From<StandardSignal> for Signal {
+    fn from(sig: StandardSignal) -> Self {
+        Self::Standard(sig)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,5 +633,144 @@ mod tests {
         let sig1 = StandardSignal::SIGTERM;
         let sig2 = sig1;
         assert_eq!(sig1, sig2);
+    }
+    // Signal 枚举测试
+    #[test]
+    fn test_signal_standard_number() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(sig.number(), 15);
+        
+        let sig = Signal::Standard(StandardSignal::SIGKILL);
+        assert_eq!(sig.number(), 9);
+    }
+
+    #[test]
+    fn test_signal_realtime_number() {
+        let sig = Signal::Realtime(0);
+        assert_eq!(sig.number(), 34);  // SIGRTMIN
+        
+        let sig = Signal::Realtime(5);
+        assert_eq!(sig.number(), 39);  // SIGRTMIN + 5
+        
+        let sig = Signal::Realtime(31);
+        assert_eq!(sig.number(), 65);  // SIGRTMAX
+    }
+
+    #[test]
+    fn test_signal_standard_name() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(sig.name(), "SIGTERM");
+        
+        let sig = Signal::Standard(StandardSignal::SIGKILL);
+        assert_eq!(sig.name(), "SIGKILL");
+    }
+
+    #[test]
+    fn test_signal_realtime_name() {
+        let sig = Signal::Realtime(0);
+        assert_eq!(sig.name(), "SIGRTMIN");
+        
+        let sig = Signal::Realtime(5);
+        assert_eq!(sig.name(), "SIGRTMIN+5");
+        
+        let sig = Signal::Realtime(31);
+        assert_eq!(sig.name(), "SIGRTMIN+31");
+    }
+
+    #[test]
+    fn test_signal_short_name() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(sig.short_name(), "TERM");
+        
+        let sig = Signal::Realtime(0);
+        assert_eq!(sig.short_name(), "RTMIN");
+        
+        let sig = Signal::Realtime(5);
+        assert_eq!(sig.short_name(), "RTMIN+5");
+    }
+
+    #[test]
+    fn test_signal_description() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(sig.description(), "Termination");
+        
+        let sig = Signal::Realtime(5);
+        assert_eq!(sig.description(), "Real-time signal 5");
+    }
+
+    #[test]
+    fn test_signal_is_standard() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert!(sig.is_standard());
+        assert!(!sig.is_realtime());
+    }
+
+    #[test]
+    fn test_signal_is_realtime() {
+        let sig = Signal::Realtime(5);
+        assert!(sig.is_realtime());
+        assert!(!sig.is_standard());
+    }
+
+    #[test]
+    fn test_signal_enum_display() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(format!("{sig}"), "SIGTERM");
+        
+        let sig = Signal::Realtime(0);
+        assert_eq!(format!("{sig}"), "SIGRTMIN");
+        
+        let sig = Signal::Realtime(5);
+        assert_eq!(format!("{sig}"), "SIGRTMIN+5");
+    }
+
+    #[test]
+    fn test_signal_enum_debug() {
+        let sig = Signal::Standard(StandardSignal::SIGTERM);
+        assert!(format!("{sig:?}").contains("Standard"));
+        
+        let sig = Signal::Realtime(5);
+        assert!(format!("{sig:?}").contains("Realtime"));
+    }
+
+    #[test]
+    fn test_signal_enum_equality() {
+        let sig1 = Signal::Standard(StandardSignal::SIGTERM);
+        let sig2 = Signal::Standard(StandardSignal::SIGTERM);
+        assert_eq!(sig1, sig2);
+        
+        let sig3 = Signal::Standard(StandardSignal::SIGKILL);
+        assert_ne!(sig1, sig3);
+        
+        let sig4 = Signal::Realtime(5);
+        let sig5 = Signal::Realtime(5);
+        assert_eq!(sig4, sig5);
+        
+        let sig6 = Signal::Realtime(10);
+        assert_ne!(sig4, sig6);
+    }
+
+    #[test]
+    fn test_signal_from_standard() {
+        let sig: Signal = StandardSignal::SIGTERM.into();
+        assert_eq!(sig, Signal::Standard(StandardSignal::SIGTERM));
+        assert_eq!(sig.number(), 15);
+    }
+
+    #[test]
+    fn test_signal_copy_trait() {
+        let sig1 = Signal::Standard(StandardSignal::SIGTERM);
+        let sig2 = sig1;
+        assert_eq!(sig1, sig2);
+        
+        let sig3 = Signal::Realtime(5);
+        let sig4 = sig3;
+        assert_eq!(sig3, sig4);
+    }
+
+    #[test]
+    fn test_signal_constants() {
+        assert_eq!(Signal::SIGRTMIN, 34);
+        assert_eq!(Signal::SIGRTMAX_OFFSET, 31);
     }
 }
