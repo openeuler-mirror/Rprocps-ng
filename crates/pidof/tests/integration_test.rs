@@ -84,13 +84,13 @@ fn test_nonexistent_process() {
 #[test]
 fn test_single_shot_option() {
     let output = Command::new(pidof_bin())
-        .args(&["-s", "systemd"])
+        .args(["-s", "systemd"])
         .output()
         .expect("Failed to execute pidof");
 
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let pids: Vec<&str> = stdout.trim().split_whitespace().collect();
+        let pids: Vec<&str> = stdout.split_whitespace().collect();
 
         // single-shot 应该只返回一个 PID
         assert_eq!(pids.len(), 1);
@@ -101,7 +101,7 @@ fn test_single_shot_option() {
 #[test]
 fn test_quiet_option() {
     let output = Command::new(pidof_bin())
-        .args(&["-q", "systemd"])
+        .args(["-q", "systemd"])
         .output()
         .expect("Failed to execute pidof");
 
@@ -117,7 +117,7 @@ fn test_quiet_option() {
 fn test_custom_separator() {
     // 查找可能有多个实例的进程
     let output = Command::new(pidof_bin())
-        .args(&["-S", ",", "bash"])
+        .args(["-S", ",", "bash"])
         .output()
         .expect("Failed to execute pidof");
 
@@ -142,14 +142,14 @@ fn test_omit_pid_option() {
 
     if output1.status.success() {
         let stdout1 = String::from_utf8_lossy(&output1.stdout);
-        let pids1: Vec<&str> = stdout1.trim().split_whitespace().collect();
+        let pids1: Vec<&str> = stdout1.split_whitespace().collect();
 
         if pids1.len() > 1 {
             // 忽略第一个 PID
             let omit_pid = pids1[0];
 
             let output2 = Command::new(pidof_bin())
-                .args(&["-o", omit_pid, "bash"])
+                .args(["-o", omit_pid, "bash"])
                 .output()
                 .expect("Failed to execute pidof");
 
@@ -195,7 +195,7 @@ fn test_missing_program_name() {
 #[test]
 fn test_multiple_programs() {
     let output = Command::new(pidof_bin())
-        .args(&["systemd", "init"])
+        .args(["systemd", "init"])
         .output()
         .expect("Failed to execute pidof");
 
