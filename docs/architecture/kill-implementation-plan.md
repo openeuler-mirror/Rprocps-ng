@@ -67,9 +67,9 @@
 - [x] 添加单元测试
 
 #### 1.5 定义 ListFormat 枚举
-- [ ] 定义 `ListFormat` 枚举（Table, OneLine, Query）
-- [ ] 实现必要的 traits
-- [ ] 添加文档注释
+- [x] 定义 `ListFormat` 枚举（Table, OneLine, Query）
+- [x] 实现必要的 traits
+- [x] 添加文档注释
 
 #### 1.6 定义 Config 结构体
 - [ ] 定义 `Config` 结构体

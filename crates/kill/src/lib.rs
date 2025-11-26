@@ -1,0 +1,21 @@
+//! kill 命令库
+//!
+//! 本库提供了发送信号到进程的功能，实现了 POSIX kill 命令的核心功能。
+//!
+//! # 模块
+//!
+//! - [`types`]: 核心类型定义（信号、目标、配置等）
+//!
+//! # 示例
+//!
+//! ```no_run
+//! use kill::types::{Signal, StandardSignal, Target};
+//!
+//! // 创建信号
+//! let signal = Signal::Standard(StandardSignal::SIGTERM);
+//!
+//! // 创建目标
+//! let target = Target::Process(1234);
+//! ```
+
+pub mod types;
