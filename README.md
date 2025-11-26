@@ -76,6 +76,37 @@ Rprocps-ng/
   - `target/release/top`（交互式）
 
 ## 兼容性验证
+
+### 自动化测试框架
+
+本项目实现了全面的测试验证框架，用于确保 Rust 实现与原生 procps-ng 的输出**完全一致**。
+
+**快速开始**：
+```bash
+# 编译工具
+cargo build
+
+# 运行所有兼容性测试
+cargo test test_all_commands_compatibility --test compatibility_tests -- --ignored --nocapture
+
+# 查看 HTML 报告
+firefox test-results/*.html
+```
+
+**主要特性**：
+- ✅ 多种验证策略（字节级、行级、正则表达式）
+- ✅ 智能处理动态数据（时间戳、PID）
+- ✅ 详细的差异分析和可视化报告
+- ✅ 预定义的测试套件（free、uptime、ps、pidof、pwdx）
+
+详细文档请参考：
+- [测试框架总览](TESTING_FRAMEWORK.md) - 快速了解框架
+- [快速开始指南](tests/framework/QUICKSTART.md) - 5分钟上手
+- [详细使用文档](tests/framework/README.md) - 完整功能说明
+- [实现状态](tests/framework/IMPLEMENTATION_STATUS.md) - 当前进度
+
+### 传统验证方法
+
 - 快速对比：
   - `diff -u <(free) <(target/release/free)`
   - `diff -u <(uptime) <(target/release/uptime)`
