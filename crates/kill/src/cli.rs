@@ -35,7 +35,7 @@
 //! ```
 
 use crate::signal::SignalParser;
-use crate::types::{Config, ListFormat};
+use crate::types::{Config, ListFormat, Target};
 
 /// 命令行参数解析器
 ///
@@ -300,16 +300,45 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             }
                             _ => {
                                 // 可能是短格式信号（如 -9, -TERM, -SIGKILL）
-                                // 尝试将整个 opts 字符串解析为信号
+                                // 或者是负数 PID（如 -1, -5678）
+
+                                // 策略：
+                                // 1. 如果是纯数字且在信号范围内（1-31），优先作为信号
+                                // 2. 如果是纯数字但超出信号范围，作为 PID
+                                // 3. 如果不是纯数字，尝试作为信号名称
+
+                                if opts.chars().all(|c| c.is_ascii_digit()) {
+                                    if let Ok(num) = opts.parse::<i32>() {
+                                        // 1-31 范围内，优先作为信号
+                                        if (1..=31).contains(&num) {
+                                            let parser = SignalParser::new();
+                                            if let Ok(signal) = parser.parse(opts) {
+                                                config.signal = signal;
+                                                break;
+                                            }
+                                        }
+                                        // 超出信号范围或解析失败，作为负数 PID
+                                        let pid = -num;
+                                        match Target::parse(pid) {
+                                            Ok(target) => {
+                                                config.targets.push(target);
+                                                break;
+                                            }
+                                            Err(e) => {
+                                                return Err(e);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 不是纯数字，尝试作为信号名称解析
                                 let parser = SignalParser::new();
                                 match parser.parse(opts) {
                                     Ok(signal) => {
                                         config.signal = signal;
-                                        // 信号解析成功，退出循环
                                         break;
                                     }
                                     Err(_) => {
-                                        // 不是有效的信号格式，返回未知选项错误
                                         return Err(format!("unknown option: -{ch}"));
                                     }
                                 }
@@ -318,7 +347,25 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                     }
                 }
             } else {
-                // TODO: 处理目标 PID（将在 Task 3.8 中实现）
+                // 处理目标 PID 参数
+                // 尝试将参数解析为整数
+                match arg.parse::<i32>() {
+                    Ok(pid) => {
+                        // 使用 Target::parse() 解析 PID
+                        match Target::parse(pid) {
+                            Ok(target) => {
+                                config.targets.push(target);
+                            }
+                            Err(e) => {
+                                return Err(e);
+                            }
+                        }
+                    }
+                    Err(_) => {
+                        // 不是有效的整数
+                        return Err(format!("invalid PID: {arg}"));
+                    }
+                }
             }
         }
 
@@ -921,5 +968,141 @@ mod tests {
         let config = result.unwrap();
         assert!(config.verbose);
         assert!(config.list_signals);
+    }
+
+    // Task 3.8: 目标解析测试
+
+    #[test]
+    fn test_parse_single_pid() {
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets.len(), 1);
+        assert_eq!(config.targets[0], Target::Process(1234));
+    }
+
+    #[test]
+    fn test_parse_multiple_pids() {
+        let args = vec!["1234".to_string(), "5678".to_string(), "9012".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets.len(), 3);
+        assert_eq!(config.targets[0], Target::Process(1234));
+        assert_eq!(config.targets[1], Target::Process(5678));
+        assert_eq!(config.targets[2], Target::Process(9012));
+    }
+
+    #[test]
+    fn test_parse_negative_pid_process_group() {
+        let args = vec!["-5678".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets.len(), 1);
+        assert_eq!(config.targets[0], Target::ProcessGroup(5678));
+    }
+
+    #[test]
+    fn test_parse_signal_one_as_sighup() {
+        // -1 在命令行中会被解析为信号 SIGHUP（信号1）
+        // 这是符合预期的行为，因为 -数字 格式优先作为信号
+        let args = vec!["-1".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGHUP)
+        );
+        assert_eq!(config.targets.len(), 1);
+        assert_eq!(config.targets[0], Target::Process(1234));
+    }
+
+    #[test]
+    fn test_parse_pid_zero_invalid() {
+        let args = vec!["0".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID: 0"));
+    }
+
+    #[test]
+    fn test_parse_invalid_pid_non_numeric() {
+        let args = vec!["abc".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid PID: abc");
+    }
+
+    #[test]
+    fn test_parse_signal_and_pids() {
+        let args = vec!["-9".to_string(), "1234".to_string(), "5678".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+        assert_eq!(config.targets.len(), 2);
+        assert_eq!(config.targets[0], Target::Process(1234));
+        assert_eq!(config.targets[1], Target::Process(5678));
+    }
+
+    #[test]
+    fn test_parse_signal_option_and_pids() {
+        let args = vec![
+            "-s".to_string(),
+            "TERM".to_string(),
+            "1234".to_string(),
+            "5678".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+        assert_eq!(config.targets.len(), 2);
+        assert_eq!(config.targets[0], Target::Process(1234));
+        assert_eq!(config.targets[1], Target::Process(5678));
+    }
+
+    #[test]
+    fn test_parse_verbose_and_pids() {
+        let args = vec!["-v".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert_eq!(config.targets.len(), 1);
+        assert_eq!(config.targets[0], Target::Process(1234));
+    }
+
+    #[test]
+    fn test_parse_mixed_targets() {
+        // 测试混合目标：正数 PID 和负数 PID（进程组）
+        // 注意：-1 到 -31 会被解析为信号，所以使用 -100 作为进程组示例
+        let args = vec!["1234".to_string(), "-5678".to_string(), "-100".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets.len(), 3);
+        assert_eq!(config.targets[0], Target::Process(1234));
+        assert_eq!(config.targets[1], Target::ProcessGroup(5678));
+        assert_eq!(config.targets[2], Target::ProcessGroup(100));
     }
 }
