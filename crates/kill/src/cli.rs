@@ -205,6 +205,10 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 return Err("option '--signal' requires an argument".to_string());
                             }
                         }
+                        "verbose" => {
+                            // -v/--verbose 选项：启用详细输出模式
+                            config.verbose = true;
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -288,6 +292,11 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
 
                                 // -s 选项处理完毕，退出循环
                                 break;
+                            }
+                            'v' => {
+                                // -v 选项：启用详细输出模式
+                                config.verbose = true;
+                                // 继续处理可能的其他短选项组合
                             }
                             _ => {
                                 // 可能是短格式信号（如 -9, -TERM, -SIGKILL）
@@ -858,5 +867,59 @@ mod tests {
         let result = parser.parse();
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("unknown option"));
+    }
+
+    // Task 3.7: 其他选项测试
+
+    #[test]
+    fn test_parse_verbose_short_option() {
+        let args = vec!["-v".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_parse_verbose_long_option() {
+        let args = vec!["--verbose".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_parse_verbose_default_false() {
+        let args = vec![];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(!config.verbose);
+    }
+
+    #[test]
+    fn test_parse_verbose_with_other_options() {
+        let args = vec!["-v".to_string(), "-l".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert!(config.list_signals);
+    }
+
+    #[test]
+    fn test_parse_verbose_combined_with_list() {
+        let args = vec!["--verbose".to_string(), "--list".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert!(config.list_signals);
     }
 }
