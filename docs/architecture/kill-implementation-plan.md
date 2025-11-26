@@ -59,12 +59,12 @@
 - [x] 添加单元测试
 
 #### 1.4 定义 Target 枚举
-- [ ] 定义 `Target` 枚举（Process, ProcessGroup, AllProcesses）
-- [ ] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
-- [ ] 实现 `parse()` 方法
-- [ ] 实现 `as_pid()` 方法
-- [ ] 实现 `Display` trait
-- [ ] 添加单元测试
+- [x] 定义 `Target` 枚举（Process, ProcessGroup, AllProcesses）
+- [x] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
+- [x] 实现 `parse()` 方法
+- [x] 实现 `as_pid()` 方法
+- [x] 实现 `Display` trait
+- [x] 添加单元测试
 
 #### 1.5 定义 ListFormat 枚举
 - [ ] 定义 `ListFormat` 枚举（Table, OneLine, Query）

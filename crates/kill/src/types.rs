@@ -544,6 +544,179 @@ impl From<StandardSignal> for Signal {
     }
 }
 
+/// 目标进程类型
+///
+/// 该枚举表示信号发送的目标，提供类型安全的目标抽象。
+///
+/// # 变体
+///
+/// - [`Process`](Target::Process): 单个进程（PID > 0）
+/// - [`ProcessGroup`](Target::ProcessGroup): 进程组（PID < 0，表示 -PID 的进程组）
+/// - [`AllProcesses`](Target::AllProcesses): 所有进程（PID = -1）
+///
+/// # 设计优势
+///
+/// - **类型安全**: 避免使用魔法数字（-1 表示所有进程）
+/// - **语义化**: 清晰表达目标类型的意图
+/// - **易于理解**: 代码可读性高，减少错误
+///
+/// # POSIX 语义
+///
+/// 根据 POSIX 标准，kill 系统调用的 PID 参数有特殊含义：
+/// - `pid > 0`: 发送信号到指定进程
+/// - `pid == 0`: 发送信号到当前进程组的所有进程
+/// - `pid == -1`: 发送信号到所有有权限发送的进程
+/// - `pid < -1`: 发送信号到进程组 |pid| 的所有进程
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::Target;
+///
+/// // 单个进程
+/// let target = Target::Process(1234);
+/// assert_eq!(target.as_pid(), 1234);
+///
+/// // 进程组
+/// let target = Target::ProcessGroup(5678);
+/// assert_eq!(target.as_pid(), -5678);
+///
+/// // 所有进程
+/// let target = Target::AllProcesses;
+/// assert_eq!(target.as_pid(), -1);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Target {
+    /// 单个进程（PID > 0）
+    Process(i32),
+    
+    /// 进程组（进程组 ID，对应 PID = -pgid）
+    ProcessGroup(i32),
+    
+    /// 所有进程（PID = -1）
+    AllProcesses,
+}
+
+impl Target {
+    /// 从 PID 解析目标
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID，遵循 POSIX 语义
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(Target)`: 成功解析的目标
+    /// - `Err(String)`: 无效的 PID（0 或过小的负数）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Target;
+    ///
+    /// // 正数 PID - 单个进程
+    /// let target = Target::parse(1234).unwrap();
+    /// assert_eq!(target, Target::Process(1234));
+    ///
+    /// // -1 - 所有进程
+    /// let target = Target::parse(-1).unwrap();
+    /// assert_eq!(target, Target::AllProcesses);
+    ///
+    /// // 负数 PID - 进程组
+    /// let target = Target::parse(-5678).unwrap();
+    /// assert_eq!(target, Target::ProcessGroup(5678));
+    ///
+    /// // 0 是无效的
+    /// assert!(Target::parse(0).is_err());
+    /// ```
+    pub fn parse(pid: i32) -> Result<Self, String> {
+        match pid {
+            0 => Err("invalid PID: 0 is not allowed".to_string()),
+            -1 => Ok(Self::AllProcesses),
+            pid if pid > 0 => Ok(Self::Process(pid)),
+            pid => Ok(Self::ProcessGroup(-pid)),
+        }
+    }
+
+    /// 返回用于系统调用的 PID 值
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Target;
+    ///
+    /// assert_eq!(Target::Process(1234).as_pid(), 1234);
+    /// assert_eq!(Target::ProcessGroup(5678).as_pid(), -5678);
+    /// assert_eq!(Target::AllProcesses.as_pid(), -1);
+    /// ```
+    #[inline]
+    pub const fn as_pid(self) -> i32 {
+        match self {
+            Self::Process(pid) => pid,
+            Self::ProcessGroup(pgid) => -pgid,
+            Self::AllProcesses => -1,
+        }
+    }
+
+    /// 检查是否为单个进程
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Target;
+    ///
+    /// assert!(Target::Process(1234).is_process());
+    /// assert!(!Target::ProcessGroup(5678).is_process());
+    /// assert!(!Target::AllProcesses.is_process());
+    /// ```
+    #[inline]
+    pub const fn is_process(self) -> bool {
+        matches!(self, Self::Process(_))
+    }
+
+    /// 检查是否为进程组
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Target;
+    ///
+    /// assert!(!Target::Process(1234).is_process_group());
+    /// assert!(Target::ProcessGroup(5678).is_process_group());
+    /// assert!(!Target::AllProcesses.is_process_group());
+    /// ```
+    #[inline]
+    pub const fn is_process_group(self) -> bool {
+        matches!(self, Self::ProcessGroup(_))
+    }
+
+    /// 检查是否为所有进程
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Target;
+    ///
+    /// assert!(!Target::Process(1234).is_all_processes());
+    /// assert!(!Target::ProcessGroup(5678).is_all_processes());
+    /// assert!(Target::AllProcesses.is_all_processes());
+    /// ```
+    #[inline]
+    pub const fn is_all_processes(self) -> bool {
+        matches!(self, Self::AllProcesses)
+    }
+}
+
+impl fmt::Display for Target {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Process(pid) => write!(f, "process {pid}"),
+            Self::ProcessGroup(pgid) => write!(f, "process group {pgid}"),
+            Self::AllProcesses => write!(f, "all processes"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -772,5 +945,107 @@ mod tests {
     fn test_signal_constants() {
         assert_eq!(Signal::SIGRTMIN, 34);
         assert_eq!(Signal::SIGRTMAX_OFFSET, 31);
+    }
+
+    // Target 枚举测试
+    #[test]
+    fn test_target_parse_process() {
+        let target = Target::parse(1234).unwrap();
+        assert_eq!(target, Target::Process(1234));
+        assert_eq!(target.as_pid(), 1234);
+    }
+
+    #[test]
+    fn test_target_parse_all_processes() {
+        let target = Target::parse(-1).unwrap();
+        assert_eq!(target, Target::AllProcesses);
+        assert_eq!(target.as_pid(), -1);
+    }
+
+    #[test]
+    fn test_target_parse_process_group() {
+        let target = Target::parse(-5678).unwrap();
+        assert_eq!(target, Target::ProcessGroup(5678));
+        assert_eq!(target.as_pid(), -5678);
+    }
+
+    #[test]
+    fn test_target_parse_invalid_zero() {
+        let result = Target::parse(0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID"));
+    }
+
+    #[test]
+    fn test_target_as_pid() {
+        assert_eq!(Target::Process(1234).as_pid(), 1234);
+        assert_eq!(Target::ProcessGroup(5678).as_pid(), -5678);
+        assert_eq!(Target::AllProcesses.as_pid(), -1);
+    }
+
+    #[test]
+    fn test_target_is_process() {
+        assert!(Target::Process(1234).is_process());
+        assert!(!Target::ProcessGroup(5678).is_process());
+        assert!(!Target::AllProcesses.is_process());
+    }
+
+    #[test]
+    fn test_target_is_process_group() {
+        assert!(!Target::Process(1234).is_process_group());
+        assert!(Target::ProcessGroup(5678).is_process_group());
+        assert!(!Target::AllProcesses.is_process_group());
+    }
+
+    #[test]
+    fn test_target_is_all_processes() {
+        assert!(!Target::Process(1234).is_all_processes());
+        assert!(!Target::ProcessGroup(5678).is_all_processes());
+        assert!(Target::AllProcesses.is_all_processes());
+    }
+
+    #[test]
+    fn test_target_display() {
+        assert_eq!(format!("{}", Target::Process(1234)), "process 1234");
+        assert_eq!(format!("{}", Target::ProcessGroup(5678)), "process group 5678");
+        assert_eq!(format!("{}", Target::AllProcesses), "all processes");
+    }
+
+    #[test]
+    fn test_target_debug() {
+        assert!(format!("{:?}", Target::Process(1234)).contains("Process"));
+        assert!(format!("{:?}", Target::ProcessGroup(5678)).contains("ProcessGroup"));
+        assert!(format!("{:?}", Target::AllProcesses).contains("AllProcesses"));
+    }
+
+    #[test]
+    fn test_target_equality() {
+        assert_eq!(Target::Process(1234), Target::Process(1234));
+        assert_ne!(Target::Process(1234), Target::Process(5678));
+        
+        assert_eq!(Target::ProcessGroup(1234), Target::ProcessGroup(1234));
+        assert_ne!(Target::ProcessGroup(1234), Target::ProcessGroup(5678));
+        
+        assert_eq!(Target::AllProcesses, Target::AllProcesses);
+        assert_ne!(Target::Process(1234), Target::AllProcesses);
+    }
+
+    #[test]
+    fn test_target_copy() {
+        let target1 = Target::Process(1234);
+        let target2 = target1;
+        assert_eq!(target1, target2);
+    }
+
+    #[test]
+    fn test_target_parse_edge_cases() {
+        // 最大正数 PID
+        assert_eq!(Target::parse(i32::MAX).unwrap(), Target::Process(i32::MAX));
+        
+        // 最小负数（除了 -1）
+        assert_eq!(Target::parse(-2).unwrap(), Target::ProcessGroup(2));
+        
+        // 大的负数
+        assert_eq!(Target::parse(-999999).unwrap(), Target::ProcessGroup(999999));
     }
 }
