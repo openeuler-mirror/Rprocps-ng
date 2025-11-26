@@ -1,12 +1,12 @@
 //! CLI 层扩展测试
-//! 
+//!
 //! 覆盖命令行参数解析的各种场景，包括：
 //! - 正常功能测试
 //! - 边界值测试
 //! - 异常和错误测试
 //! - 参数组合测试
 
-use ps::cli::{parse, validate, RawArgs, ParsedArgs, SpecialCommand, ThreadsFormat};
+use ps::cli::{parse, validate, ParsedArgs, RawArgs, SpecialCommand, ThreadsFormat};
 
 // ============================================================================
 // 正常功能测试
@@ -26,7 +26,7 @@ fn test_parse_gnu_all_processes() {
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "-A".to_string()]);
     let result = parse(raw).unwrap();
     assert!(result.selection.all);
-    
+
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "-e".to_string()]);
     let result = parse(raw).unwrap();
     assert!(result.selection.all);
@@ -44,7 +44,7 @@ fn test_parse_gnu_deselect() {
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "-N".to_string()]);
     let result = parse(raw).unwrap();
     assert!(result.selection.deselect);
-    
+
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "--deselect".to_string()]);
     let result = parse(raw).unwrap();
     assert!(result.selection.deselect);
@@ -59,7 +59,11 @@ fn test_parse_pid_single() {
 
 #[test]
 fn test_parse_pid_multiple_comma() {
-    let raw = RawArgs::from_vec(vec!["ps".to_string(), "-p".to_string(), "1,2,3".to_string()]);
+    let raw = RawArgs::from_vec(vec![
+        "ps".to_string(),
+        "-p".to_string(),
+        "1,2,3".to_string(),
+    ]);
     let result = parse(raw).unwrap();
     assert_eq!(result.selection.pids, vec![1, 2, 3]);
 }
@@ -118,7 +122,7 @@ fn test_parse_format_threads() {
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "-L".to_string()]);
     let result = parse(raw).unwrap();
     assert_eq!(result.format.threads, ThreadsFormat::ShowLwp);
-    
+
     let raw = RawArgs::from_vec(vec!["ps".to_string(), "-m".to_string()]);
     let result = parse(raw).unwrap();
     assert_eq!(result.format.threads, ThreadsFormat::ShowThreads);
@@ -133,7 +137,7 @@ fn test_parse_sort_single_key() {
     ]);
     let result = parse(raw).unwrap();
     // 注意：当前实现可能不支持 --sort，这个测试验证解析行为
-    if result.sort.keys.len() > 0 {
+    if !result.sort.keys.is_empty() {
         assert_eq!(result.sort.keys[0].field, "cpu");
         assert!(!result.sort.keys[0].descending);
     }
@@ -141,14 +145,10 @@ fn test_parse_sort_single_key() {
 
 #[test]
 fn test_parse_sort_descending() {
-    let raw = RawArgs::from_vec(vec![
-        "ps".to_string(),
-        "-k".to_string(),
-        "-cpu".to_string(),
-    ]);
+    let raw = RawArgs::from_vec(vec!["ps".to_string(), "-k".to_string(), "-cpu".to_string()]);
     let result = parse(raw).unwrap();
     // 使用 -k 而不是 --sort
-    if result.sort.keys.len() > 0 {
+    if !result.sort.keys.is_empty() {
         assert!(result.sort.keys[0].descending);
     }
 }
@@ -242,7 +242,10 @@ fn test_parse_help_with_section() {
         "simple".to_string(),
     ]);
     let result = parse(raw).unwrap();
-    assert!(matches!(result.special, Some(SpecialCommand::Help(Some(_)))));
+    assert!(matches!(
+        result.special,
+        Some(SpecialCommand::Help(Some(_)))
+    ));
 }
 
 #[test]
@@ -294,7 +297,7 @@ fn test_parse_many_pids() {
     let pids: Vec<String> = (1..=100).map(|i| i.to_string()).collect();
     let mut args = vec!["ps".to_string(), "-p".to_string()];
     args.push(pids.join(","));
-    
+
     let raw = RawArgs::from_vec(args);
     let result = parse(raw).unwrap();
     assert_eq!(result.selection.pids.len(), 100);
@@ -303,11 +306,7 @@ fn test_parse_many_pids() {
 #[test]
 fn test_parse_very_long_username() {
     let long_name = "a".repeat(256);
-    let raw = RawArgs::from_vec(vec![
-        "ps".to_string(),
-        "-u".to_string(),
-        long_name.clone(),
-    ]);
+    let raw = RawArgs::from_vec(vec!["ps".to_string(), "-u".to_string(), long_name.clone()]);
     let result = parse(raw).unwrap();
     assert_eq!(result.selection.users[0], long_name);
 }
@@ -390,11 +389,7 @@ fn test_parse_negative_width() {
 
 #[test]
 fn test_parse_invalid_pid_format() {
-    let raw = RawArgs::from_vec(vec![
-        "ps".to_string(),
-        "-p".to_string(),
-        "abc".to_string(),
-    ]);
+    let raw = RawArgs::from_vec(vec!["ps".to_string(), "-p".to_string(), "abc".to_string()]);
     let result = parse(raw);
     // 应该能解析，但无效的 PID 会被忽略
     assert!(result.is_ok());
@@ -418,7 +413,7 @@ fn test_validate_quick_mode_with_other_selectors() {
     let mut args = ParsedArgs::default();
     args.selection.quick_pids = vec![1, 2, 3];
     args.selection.all = true;
-    
+
     let result = validate(&args);
     assert!(result.is_err());
 }
@@ -428,7 +423,7 @@ fn test_validate_quick_mode_with_pids() {
     let mut args = ParsedArgs::default();
     args.selection.quick_pids = vec![1, 2, 3];
     args.selection.pids = vec![4, 5, 6];
-    
+
     let result = validate(&args);
     assert!(result.is_err());
 }
@@ -437,7 +432,7 @@ fn test_validate_quick_mode_with_pids() {
 fn test_validate_quick_mode_alone() {
     let mut args = ParsedArgs::default();
     args.selection.quick_pids = vec![1, 2, 3];
-    
+
     let result = validate(&args);
     assert!(result.is_ok());
 }
@@ -445,8 +440,10 @@ fn test_validate_quick_mode_alone() {
 #[test]
 fn test_validate_empty_sort_key() {
     let mut args = ParsedArgs::default();
-    args.sort.keys.push(ps::cli::SortKey::new("".to_string(), false));
-    
+    args.sort
+        .keys
+        .push(ps::cli::SortKey::new("".to_string(), false));
+
     let result = validate(&args);
     assert!(result.is_err());
 }
@@ -488,11 +485,7 @@ fn test_parse_mixed_gnu_bsd() {
 
 #[test]
 fn test_parse_multiple_format_options() {
-    let raw = RawArgs::from_vec(vec![
-        "ps".to_string(),
-        "-l".to_string(),
-        "-f".to_string(),
-    ]);
+    let raw = RawArgs::from_vec(vec!["ps".to_string(), "-l".to_string(), "-f".to_string()]);
     let result = parse(raw).unwrap();
     assert!(result.format.long);
     assert!(result.format.full);

@@ -36,14 +36,14 @@ impl Process {
     pub(crate) fn new(data: Arc<ProcessData>) -> Self {
         Self { data }
     }
-    
+
     /// 获取进程 ID
     ///
     /// 这是唯一总是可用的字段，不会失败。
     pub fn pid(&self) -> i32 {
         self.data.pid
     }
-    
+
     /// 类型安全地获取进程字段
     ///
     /// 使用零大小类型（ZST）作为字段标识符，
@@ -58,7 +58,7 @@ impl Process {
     pub fn get<I: Item>(&self) -> Result<I::Value> {
         I::extract(&self.data)
     }
-    
+
     /// 尝试获取字段，失败时返回 None
     ///
     /// 这是 get() 的便捷版本，将错误转换为 None。
@@ -73,7 +73,7 @@ impl Process {
     pub fn try_get<I: Item>(&self) -> Option<I::Value> {
         self.get::<I>().ok()
     }
-    
+
     /// 获取多个字段
     ///
     /// 这是一个宏辅助方法，允许一次获取多个字段。
@@ -91,9 +91,7 @@ impl Process {
 
 impl std::fmt::Debug for Process {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Process")
-            .field("pid", &self.pid())
-            .finish()
+        f.debug_struct("Process").field("pid", &self.pid()).finish()
     }
 }
 
@@ -146,75 +144,75 @@ macro_rules! get_many {
 mod tests {
     use super::*;
     use crate::process_data::ProcessData;
-    
+
     #[test]
     fn test_process_creation() {
         let data = Arc::new(ProcessData::new(1234));
         let process = Process::new(data);
-        
+
         assert_eq!(process.pid(), 1234);
     }
-    
+
     #[test]
     fn test_process_clone() {
         let data = Arc::new(ProcessData::new(1234));
         let process1 = Process::new(data);
         let process2 = process1.clone();
-        
+
         assert_eq!(process1.pid(), process2.pid());
-        
+
         // 应该共享同一个 Arc
         assert_eq!(Arc::strong_count(&process1.data), 2);
     }
-    
+
     #[test]
     fn test_process_equality() {
         let data1 = Arc::new(ProcessData::new(1234));
         let data2 = Arc::new(ProcessData::new(1234));
         let data3 = Arc::new(ProcessData::new(5678));
-        
+
         let process1 = Process::new(data1);
         let process2 = Process::new(data2);
         let process3 = Process::new(data3);
-        
+
         assert_eq!(process1, process2);
         assert_ne!(process1, process3);
     }
-    
+
     #[test]
     fn test_process_hash() {
         use std::collections::HashSet;
-        
+
         let data1 = Arc::new(ProcessData::new(1234));
         let data2 = Arc::new(ProcessData::new(1234));
         let data3 = Arc::new(ProcessData::new(5678));
-        
+
         let process1 = Process::new(data1);
         let process2 = Process::new(data2);
         let process3 = Process::new(data3);
-        
+
         let mut set = HashSet::new();
         set.insert(process1);
         set.insert(process2); // 应该被认为是重复的
         set.insert(process3);
-        
+
         assert_eq!(set.len(), 2);
     }
-    
+
     #[test]
     fn test_process_debug() {
         let data = Arc::new(ProcessData::new(1234));
         let process = Process::new(data);
-        
+
         let debug_str = format!("{:?}", process);
         assert!(debug_str.contains("1234"));
     }
-    
+
     #[test]
     fn test_process_display() {
         let data = Arc::new(ProcessData::new(1234));
         let process = Process::new(data);
-        
+
         let display_str = format!("{}", process);
         assert_eq!(display_str, "Process(1234)");
     }

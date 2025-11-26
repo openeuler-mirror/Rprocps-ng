@@ -1,5 +1,5 @@
 //! 命令行参数解析
-//! 
+//!
 //! 完全对齐 procps-ng 4.0.5 的 pidof 参数解析行为
 
 use crate::types::Config;
@@ -8,7 +8,7 @@ use crate::types::Config;
 pub fn parse() -> Config {
     let mut config = Config::default();
     let mut args = std::env::args().skip(1);
-    
+
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-s" | "--single-shot" => config.single_shot = true,
@@ -52,12 +52,12 @@ pub fn parse() -> Config {
             }
         }
     }
-    
+
     if config.programs.is_empty() {
         print_usage_stderr();
         std::process::exit(2);
     }
-    
+
     config
 }
 
@@ -112,14 +112,14 @@ pub fn print_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_parse_omit_pids_single() {
         let mut config = Config::default();
         parse_omit_pids(&mut config, "123");
         assert!(config.omit_pids.contains(&123));
     }
-    
+
     #[test]
     fn test_parse_omit_pids_multiple() {
         let mut config = Config::default();
@@ -128,7 +128,7 @@ mod tests {
         assert!(config.omit_pids.contains(&456));
         assert!(config.omit_pids.contains(&789));
     }
-    
+
     #[test]
     fn test_parse_omit_pids_with_spaces() {
         let mut config = Config::default();
@@ -137,7 +137,7 @@ mod tests {
         assert!(config.omit_pids.contains(&456));
         assert!(config.omit_pids.contains(&789));
     }
-    
+
     #[test]
     #[cfg(unix)]
     fn test_parse_omit_pids_ppid() {

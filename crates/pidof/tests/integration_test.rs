@@ -1,7 +1,7 @@
 //! pidof 集成测试
 
-use std::process::Command;
 use std::path::PathBuf;
+use std::process::Command;
 
 /// 获取 pidof 二进制路径
 fn pidof_bin() -> PathBuf {
@@ -21,7 +21,7 @@ fn test_help_option() {
         .arg("--help")
         .output()
         .expect("Failed to execute pidof");
-    
+
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("Usage: pidof"));
@@ -35,7 +35,7 @@ fn test_version_option() {
         .arg("--version")
         .output()
         .expect("Failed to execute pidof");
-    
+
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("pidof"));
@@ -49,14 +49,14 @@ fn test_find_init_process() {
         .arg("systemd")
         .output()
         .expect("Failed to execute pidof");
-    
+
     if !output.status.success() {
         // 如果 systemd 不存在，尝试 init
         let output = Command::new(pidof_bin())
             .arg("init")
             .output()
             .expect("Failed to execute pidof");
-        
+
         assert!(output.status.success());
         let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(stdout.contains("1"));
@@ -72,10 +72,10 @@ fn test_nonexistent_process() {
         .arg("nonexistent_program_xyz_12345")
         .output()
         .expect("Failed to execute pidof");
-    
+
     // 应该返回退出码 1（未找到）
     assert_eq!(output.status.code(), Some(1));
-    
+
     // 输出应该为空
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.trim().is_empty());
@@ -87,11 +87,11 @@ fn test_single_shot_option() {
         .args(&["-s", "systemd"])
         .output()
         .expect("Failed to execute pidof");
-    
+
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let pids: Vec<&str> = stdout.trim().split_whitespace().collect();
-        
+
         // single-shot 应该只返回一个 PID
         assert_eq!(pids.len(), 1);
         assert_eq!(pids[0], "1");
@@ -104,11 +104,11 @@ fn test_quiet_option() {
         .args(&["-q", "systemd"])
         .output()
         .expect("Failed to execute pidof");
-    
+
     // quiet 模式应该没有输出
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.is_empty());
-    
+
     // 但退出码应该是 0（找到了）
     assert!(output.status.success());
 }
@@ -120,10 +120,10 @@ fn test_custom_separator() {
         .args(&["-S", ",", "bash"])
         .output()
         .expect("Failed to execute pidof");
-    
+
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        
+
         // 如果找到多个，应该用逗号分隔
         if stdout.contains(",") {
             assert!(stdout.contains(","));
@@ -139,23 +139,23 @@ fn test_omit_pid_option() {
         .arg("bash")
         .output()
         .expect("Failed to execute pidof");
-    
+
     if output1.status.success() {
         let stdout1 = String::from_utf8_lossy(&output1.stdout);
         let pids1: Vec<&str> = stdout1.trim().split_whitespace().collect();
-        
+
         if pids1.len() > 1 {
             // 忽略第一个 PID
             let omit_pid = pids1[0];
-            
+
             let output2 = Command::new(pidof_bin())
                 .args(&["-o", omit_pid, "bash"])
                 .output()
                 .expect("Failed to execute pidof");
-            
+
             if output2.status.success() {
                 let stdout2 = String::from_utf8_lossy(&output2.stdout);
-                
+
                 // 结果中不应该包含被忽略的 PID
                 assert!(!stdout2.contains(omit_pid));
             }
@@ -169,10 +169,10 @@ fn test_invalid_option() {
         .arg("--invalid-option")
         .output()
         .expect("Failed to execute pidof");
-    
+
     // 应该返回退出码 2（语法错误）
     assert_eq!(output.status.code(), Some(2));
-    
+
     // stderr 应该包含错误消息
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("invalid option") || stderr.contains("unrecognized"));
@@ -183,10 +183,10 @@ fn test_missing_program_name() {
     let output = Command::new(pidof_bin())
         .output()
         .expect("Failed to execute pidof");
-    
+
     // 应该返回退出码 2（语法错误）
     assert_eq!(output.status.code(), Some(2));
-    
+
     // stderr 应该包含使用说明
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("Usage") || stderr.contains("required"));
@@ -198,10 +198,10 @@ fn test_multiple_programs() {
         .args(&["systemd", "init"])
         .output()
         .expect("Failed to execute pidof");
-    
+
     // 应该找到至少一个（PID 1）
     assert!(output.status.success());
-    
+
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("1"));
 }

@@ -1,13 +1,13 @@
 //! Config 层扩展测试
-//! 
+//!
 //! 覆盖配置构建的各种场景，包括：
 //! - 正常功能测试
 //! - 边界值测试
 //! - 优先级测试
 //! - 配置组合测试
 
-use ps::cli::{ParsedArgs, SelectionArgs, FormatArgs, SortArgs, OutputArgs, BsdFlags, SortKey, ThreadsFormat};
-use ps::config::{build, SelectionMode, FormatStyle, SortField};
+use ps::cli::{ParsedArgs, SortKey, ThreadsFormat};
+use ps::config::{build, FormatStyle, SelectionMode, SortField};
 
 // ============================================================================
 // 辅助函数
@@ -34,7 +34,7 @@ fn test_build_selection_quick_mode_priority() {
     let mut args = default_args();
     args.selection.quick_pids = vec![1, 2, 3];
     args.selection.all = true; // 应该被 quick 模式覆盖
-    
+
     let config = build(args).unwrap();
     match config.selection.mode {
         SelectionMode::Quick(pids) => assert_eq!(pids, vec![1, 2, 3]),
@@ -49,13 +49,13 @@ fn test_build_selection_all_modes() {
     args.selection.all = true;
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::All));
-    
+
     // -a 模式
     let mut args = default_args();
     args.selection.all_with_tty = true;
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::AllWithTty));
-    
+
     // -d 模式
     let mut args = default_args();
     args.selection.all_no_leaders = true;
@@ -70,7 +70,7 @@ fn test_build_selection_bsd_flags() {
     args.selection.bsd_flags.x = true;
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::All));
-    
+
     // BSD 'a' 标志
     let mut args = default_args();
     args.selection.bsd_flags.a = true;
@@ -82,7 +82,7 @@ fn test_build_selection_bsd_flags() {
 fn test_build_selection_custom_with_pids() {
     let mut args = default_args();
     args.selection.pids = vec![100, 200, 300];
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::Custom));
 }
@@ -91,7 +91,7 @@ fn test_build_selection_custom_with_pids() {
 fn test_build_selection_custom_with_users() {
     let mut args = default_args();
     args.selection.users = vec!["root".to_string(), "user1".to_string()];
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::Custom));
 }
@@ -102,7 +102,7 @@ fn test_build_selection_custom_with_multiple_criteria() {
     args.selection.pids = vec![1, 2];
     args.selection.users = vec!["root".to_string()];
     args.selection.ttys = vec!["tty1".to_string()];
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::Custom));
 }
@@ -112,7 +112,7 @@ fn test_build_selection_with_negate() {
     let mut args = default_args();
     args.selection.pids = vec![1, 2, 3];
     args.selection.deselect = true;
-    
+
     let config = build(args).unwrap();
     assert!(config.selection.negate);
 }
@@ -125,7 +125,7 @@ fn test_build_selection_priority_order() {
     args.selection.all = true;
     args.selection.pids = vec![2];
     args.selection.users = vec!["root".to_string()];
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::Quick(_)));
 }
@@ -147,7 +147,7 @@ fn test_build_format_custom_priority() {
     let mut args = default_args();
     args.format.custom_format = Some("pid,comm".to_string());
     args.format.long = true; // 应该被自定义格式覆盖
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::Custom));
 }
@@ -156,7 +156,7 @@ fn test_build_format_custom_priority() {
 fn test_build_format_jobs() {
     let mut args = default_args();
     args.format.jobs = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::Jobs));
 }
@@ -165,7 +165,7 @@ fn test_build_format_jobs() {
 fn test_build_format_user_oriented() {
     let mut args = default_args();
     args.format.user_oriented = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::User));
 }
@@ -175,7 +175,7 @@ fn test_build_format_long_sysv() {
     let mut args = default_args();
     args.format.long = true;
     args.format.bsd_personality = false;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::SysVLong));
 }
@@ -185,7 +185,7 @@ fn test_build_format_long_bsd() {
     let mut args = default_args();
     args.format.long = true;
     args.format.bsd_personality = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::BsdLong));
 }
@@ -194,7 +194,7 @@ fn test_build_format_long_bsd() {
 fn test_build_format_full() {
     let mut args = default_args();
     args.format.full = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::SysVLong));
 }
@@ -203,7 +203,7 @@ fn test_build_format_full() {
 fn test_build_format_extra_full() {
     let mut args = default_args();
     args.format.extra_full = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::SysVLong));
 }
@@ -212,7 +212,7 @@ fn test_build_format_extra_full() {
 fn test_build_format_bsd_short() {
     let mut args = default_args();
     args.format.bsd_personality = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::BsdShort));
 }
@@ -221,15 +221,15 @@ fn test_build_format_bsd_short() {
 fn test_build_format_with_threads() {
     let mut args = default_args();
     args.format.threads = ThreadsFormat::ShowLwp;
-    
+
     let config = build(args).unwrap();
     assert!(config.format.show_threads);
-    
+
     let mut args = default_args();
     args.format.threads = ThreadsFormat::ShowThreads;
     let config = build(args).unwrap();
     assert!(config.format.show_threads);
-    
+
     let mut args = default_args();
     args.format.threads = ThreadsFormat::ShowSpid;
     let config = build(args).unwrap();
@@ -243,7 +243,7 @@ fn test_build_format_priority_order() {
     args.format.custom_format = Some("pid".to_string());
     args.format.jobs = true;
     args.format.long = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.format.style, FormatStyle::Custom));
 }
@@ -256,7 +256,7 @@ fn test_build_format_priority_order() {
 fn test_build_sort_default() {
     let args = default_args();
     let config = build(args).unwrap();
-    
+
     // 默认应该有一个排序键（PID）
     assert_eq!(config.sort.keys.len(), 1);
     assert!(matches!(config.sort.keys[0].field, SortField::Pid));
@@ -267,7 +267,7 @@ fn test_build_sort_default() {
 fn test_build_sort_single_key() {
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("cpu".to_string(), false)];
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.sort.keys.len(), 1);
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
@@ -281,7 +281,7 @@ fn test_build_sort_multiple_keys() {
         SortKey::new("mem".to_string(), true),
         SortKey::new("pid".to_string(), false),
     ];
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.sort.keys.len(), 3);
     assert!(config.sort.keys[0].descending);
@@ -296,28 +296,28 @@ fn test_build_sort_field_aliases() {
     args.sort.keys = vec![SortKey::new("cpu".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
-    
+
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("%cpu".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
-    
+
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("pcpu".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
-    
+
     // 内存别名
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("mem".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Memory));
-    
+
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("%mem".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Memory));
-    
+
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("rss".to_string(), false)];
     let config = build(args).unwrap();
@@ -331,37 +331,37 @@ fn test_build_sort_all_standard_fields() {
     args.sort.keys = vec![SortKey::new("pid".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Pid));
-    
+
     // PPID
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("ppid".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Ppid));
-    
+
     // CPU
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("cpu".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
-    
+
     // Memory
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("mem".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Memory));
-    
+
     // Time
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("time".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Time));
-    
+
     // Command
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("cmd".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Command));
-    
+
     // User
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("user".to_string(), false)];
@@ -373,7 +373,7 @@ fn test_build_sort_all_standard_fields() {
 fn test_build_sort_custom_field() {
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("custom_field".to_string(), false)];
-    
+
     let config = build(args).unwrap();
     match &config.sort.keys[0].field {
         SortField::Custom(name) => assert_eq!(name, "custom_field"),
@@ -387,7 +387,7 @@ fn test_build_sort_case_insensitive() {
     args.sort.keys = vec![SortKey::new("CPU".to_string(), false)];
     let config = build(args).unwrap();
     assert!(matches!(config.sort.keys[0].field, SortField::Cpu));
-    
+
     let mut args = default_args();
     args.sort.keys = vec![SortKey::new("PID".to_string(), false)];
     let config = build(args).unwrap();
@@ -402,7 +402,7 @@ fn test_build_sort_case_insensitive() {
 fn test_build_output_default() {
     let args = default_args();
     let config = build(args).unwrap();
-    
+
     assert!(config.output.show_header);
     assert!(config.output.truncate_command);
 }
@@ -411,7 +411,7 @@ fn test_build_output_default() {
 fn test_build_output_no_header() {
     let mut args = default_args();
     args.output.no_header = true;
-    
+
     let config = build(args).unwrap();
     assert!(!config.output.show_header);
 }
@@ -422,7 +422,7 @@ fn test_build_output_width_priority() {
     let mut args = default_args();
     args.output.width = Some(120);
     args.output.columns = Some(80);
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.output.terminal_width, Some(120));
 }
@@ -431,7 +431,7 @@ fn test_build_output_width_priority() {
 fn test_build_output_columns() {
     let mut args = default_args();
     args.output.columns = Some(100);
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.output.terminal_width, Some(100));
 }
@@ -440,7 +440,7 @@ fn test_build_output_columns() {
 fn test_build_output_width_zero() {
     let mut args = default_args();
     args.output.width = Some(0);
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.output.terminal_width, Some(0));
 }
@@ -449,7 +449,7 @@ fn test_build_output_width_zero() {
 fn test_build_output_width_very_large() {
     let mut args = default_args();
     args.output.width = Some(10000);
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.output.terminal_width, Some(10000));
 }
@@ -467,7 +467,7 @@ fn test_build_complex_config_1() {
     args.format.user_oriented = true;
     args.sort.keys = vec![SortKey::new("cpu".to_string(), true)];
     args.output.no_header = true;
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::All));
     assert!(matches!(config.format.style, FormatStyle::User));
@@ -486,7 +486,7 @@ fn test_build_complex_config_2() {
         SortKey::new("pid".to_string(), false),
         SortKey::new("ppid".to_string(), false),
     ];
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::All));
     assert!(matches!(config.format.style, FormatStyle::SysVLong));
@@ -502,7 +502,7 @@ fn test_build_complex_config_3() {
     args.selection.users = vec!["root".to_string()];
     args.format.long = true;
     args.output.width = Some(120);
-    
+
     let config = build(args).unwrap();
     assert!(matches!(config.selection.mode, SelectionMode::Custom));
     assert!(matches!(config.format.style, FormatStyle::SysVLong));
@@ -525,9 +525,9 @@ fn test_build_empty_selection() {
 fn test_build_many_sort_keys() {
     let mut args = default_args();
     args.sort.keys = (0..20)
-        .map(|i| SortKey::new(format!("field{}", i), i % 2 == 0))
+        .map(|i| SortKey::new(format!("field{i}"), i % 2 == 0))
         .collect();
-    
+
     let config = build(args).unwrap();
     assert_eq!(config.sort.keys.len(), 20);
 }
@@ -540,7 +540,7 @@ fn test_build_all_format_flags() {
     args.format.extra_full = true;
     args.format.user_oriented = true;
     args.format.jobs = true;
-    
+
     // 应该根据优先级选择一个
     let config = build(args).unwrap();
     // jobs 优先级最高
@@ -553,7 +553,7 @@ fn test_build_conflicting_selections() {
     args.selection.all = true;
     args.selection.all_with_tty = true;
     args.selection.all_no_leaders = true;
-    
+
     // 应该根据优先级选择一个
     let config = build(args).unwrap();
     // all 优先级最高
@@ -562,10 +562,14 @@ fn test_build_conflicting_selections() {
 
 #[test]
 fn test_build_with_all_thread_formats() {
-    for thread_format in [ThreadsFormat::ShowLwp, ThreadsFormat::ShowThreads, ThreadsFormat::ShowSpid] {
+    for thread_format in [
+        ThreadsFormat::ShowLwp,
+        ThreadsFormat::ShowThreads,
+        ThreadsFormat::ShowSpid,
+    ] {
         let mut args = default_args();
         args.format.threads = thread_format;
-        
+
         let config = build(args).unwrap();
         assert!(config.format.show_threads);
     }

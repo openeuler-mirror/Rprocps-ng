@@ -15,13 +15,13 @@ impl Formatter {
     pub fn new(format: OutputFormat, quiet: bool) -> Self {
         Self { format, quiet }
     }
-    
+
     /// 格式化并输出结果
     pub fn format_and_print(&self, results: &[CwdResult]) {
         if self.quiet {
             return;
         }
-        
+
         match self.format {
             OutputFormat::Standard => self.format_standard(results),
             OutputFormat::Json => self.format_json(results),
@@ -29,7 +29,7 @@ impl Formatter {
             OutputFormat::PathOnly => self.format_path_only(results),
         }
     }
-    
+
     /// 标准格式: "pid: /path"
     fn format_standard(&self, results: &[CwdResult]) {
         for result in results {
@@ -49,13 +49,13 @@ impl Formatter {
             }
         }
     }
-    
+
     /// JSON 格式
     fn format_json(&self, results: &[CwdResult]) {
         println!("[");
         for (i, result) in results.iter().enumerate() {
             let comma = if i < results.len() - 1 { "," } else { "" };
-            
+
             match result {
                 CwdResult::Success { pid, cwd, metadata } => {
                     print!("  {{");
@@ -71,19 +71,27 @@ impl Formatter {
                     println!("}}{}", comma);
                 }
                 CwdResult::NotFound { pid } => {
-                    println!("  {{\"pid\":{},\"status\":\"not_found\",\"error\":\"No such process\"}}{}", pid, comma);
+                    println!(
+                        "  {{\"pid\":{},\"status\":\"not_found\",\"error\":\"No such process\"}}{}",
+                        pid, comma
+                    );
                 }
                 CwdResult::PermissionDenied { pid } => {
                     println!("  {{\"pid\":{},\"status\":\"permission_denied\",\"error\":\"Permission denied\"}}{}", pid, comma);
                 }
                 CwdResult::InvalidSymlink { pid, error } => {
-                    println!("  {{\"pid\":{},\"status\":\"error\",\"error\":\"{}\"}}{}", pid, escape_json(error), comma);
+                    println!(
+                        "  {{\"pid\":{},\"status\":\"error\",\"error\":\"{}\"}}{}",
+                        pid,
+                        escape_json(error),
+                        comma
+                    );
                 }
             }
         }
         println!("]");
     }
-    
+
     /// 表格格式
     fn format_table(&self, results: &[CwdResult]) {
         // 计算列宽
@@ -93,16 +101,21 @@ impl Formatter {
             .max()
             .unwrap_or(3)
             .max(3);
-        
+
         // 打印表头
         println!("{:>width$}  STATUS      CWD", "PID", width = max_pid_width);
         println!("{}", "-".repeat(max_pid_width + 60));
-        
+
         // 打印数据
         for result in results {
             match result {
                 CwdResult::Success { pid, cwd, .. } => {
-                    println!("{:>width$}  OK          {}", pid, cwd, width = max_pid_width);
+                    println!(
+                        "{:>width$}  OK          {}",
+                        pid,
+                        cwd,
+                        width = max_pid_width
+                    );
                 }
                 CwdResult::NotFound { pid } => {
                     println!("{:>width$}  NOT_FOUND   -", pid, width = max_pid_width);
@@ -116,7 +129,7 @@ impl Formatter {
             }
         }
     }
-    
+
     /// 只输出路径
     fn format_path_only(&self, results: &[CwdResult]) {
         for result in results {
@@ -154,7 +167,7 @@ mod tests {
         let formatter = Formatter::new(OutputFormat::Standard, false);
         assert_eq!(formatter.format, OutputFormat::Standard);
         assert!(!formatter.quiet);
-        
+
         let formatter = Formatter::new(OutputFormat::Json, true);
         assert_eq!(formatter.format, OutputFormat::Json);
         assert!(formatter.quiet);
@@ -163,14 +176,12 @@ mod tests {
     #[test]
     fn test_quiet_mode() {
         let formatter = Formatter::new(OutputFormat::Standard, true);
-        let results = vec![
-            CwdResult::Success {
-                pid: 1234,
-                cwd: "/home/user".to_string(),
-                metadata: CwdMetadata::new(),
-            },
-        ];
-        
+        let results = vec![CwdResult::Success {
+            pid: 1234,
+            cwd: "/home/user".to_string(),
+            metadata: CwdMetadata::new(),
+        }];
+
         // 在 quiet 模式下不应该有输出
         // 这个测试只是确保不会 panic
         formatter.format_and_print(&results);

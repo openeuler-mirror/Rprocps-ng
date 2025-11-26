@@ -2,7 +2,7 @@
 
 pub mod table;
 
-pub use table::{TableRenderer, Alignment, ColumnConfig};
+pub use table::{Alignment, ColumnConfig, TableRenderer};
 
 /// 渲染错误
 #[derive(Debug)]
@@ -14,8 +14,8 @@ pub enum RenderError {
 impl std::fmt::Display for RenderError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RenderError::IoError(e) => write!(f, "IO error: {}", e),
-            RenderError::FormatError(msg) => write!(f, "Format error: {}", msg),
+            RenderError::IoError(e) => write!(f, "IO error: {e}"),
+            RenderError::FormatError(msg) => write!(f, "Format error: {msg}"),
         }
     }
 }

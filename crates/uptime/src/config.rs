@@ -1,5 +1,5 @@
 //! 配置模块
-//! 
+//!
 //! 定义命令行配置和输出模式
 
 use crate::cli::Cli;
@@ -46,7 +46,7 @@ impl Config {
 
 impl OutputMode {
     /// 从 CLI 参数确定输出模式
-    /// 
+    ///
     /// 优先级：raw > since > pretty > default
     pub fn from_cli(cli: &Cli) -> Self {
         if cli.raw {

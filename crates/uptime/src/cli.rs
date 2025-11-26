@@ -31,13 +31,13 @@ pub struct Cli {
 /// 验证参数是否有效
 fn validate_args() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
-    
+
     // 跳过程序名
     for arg in args.iter().skip(1) {
         if arg.is_empty() {
             return Err("Empty argument".to_string());
         }
-        
+
         // 检查长选项
         if let Some(long_opt) = arg.strip_prefix("--") {
             if !matches!(
@@ -52,7 +52,7 @@ fn validate_args() -> Result<(), String> {
             if short_opts.is_empty() {
                 return Err("Invalid option '-'".to_string());
             }
-            
+
             for ch in short_opts.chars() {
                 if !matches!(ch, 'h' | 'V' | 'c' | 'p' | 'r' | 's') {
                     return Err(format!("invalid option -- '{}'", ch));
@@ -64,7 +64,7 @@ fn validate_args() -> Result<(), String> {
             return Err(format!("unexpected argument: {}", arg));
         }
     }
-    
+
     Ok(())
 }
 
@@ -78,7 +78,7 @@ pub fn parse() -> Cli {
         print_help();
         std::process::exit(1);
     }
-    
+
     Cli::parse()
 }
 
@@ -121,7 +121,7 @@ mod tests {
             since: false,
             version: false,
         };
-        
+
         assert!(!cli.help);
         assert!(!cli.container);
         assert!(!cli.pretty);
@@ -140,7 +140,7 @@ mod tests {
             since: true,
             version: true,
         };
-        
+
         assert!(cli.help);
         assert!(cli.container);
         assert!(cli.pretty);
@@ -159,7 +159,7 @@ mod tests {
             since: true,
             version: false,
         };
-        
+
         let cloned = cli.clone();
         assert_eq!(cli.help, cloned.help);
         assert_eq!(cli.container, cloned.container);
@@ -179,7 +179,7 @@ mod tests {
             since: false,
             version: false,
         };
-        
+
         let debug_str = format!("{:?}", cli);
         assert!(!debug_str.is_empty());
     }
@@ -215,20 +215,87 @@ mod tests {
     #[test]
     fn test_cli_single_flag_combinations() {
         let flags = vec![
-            ("help", Cli { help: true, container: false, pretty: false, raw: false, since: false, version: false }),
-            ("container", Cli { help: false, container: true, pretty: false, raw: false, since: false, version: false }),
-            ("pretty", Cli { help: false, container: false, pretty: true, raw: false, since: false, version: false }),
-            ("raw", Cli { help: false, container: false, pretty: false, raw: true, since: false, version: false }),
-            ("since", Cli { help: false, container: false, pretty: false, raw: false, since: true, version: false }),
-            ("version", Cli { help: false, container: false, pretty: false, raw: false, since: false, version: true }),
+            (
+                "help",
+                Cli {
+                    help: true,
+                    container: false,
+                    pretty: false,
+                    raw: false,
+                    since: false,
+                    version: false,
+                },
+            ),
+            (
+                "container",
+                Cli {
+                    help: false,
+                    container: true,
+                    pretty: false,
+                    raw: false,
+                    since: false,
+                    version: false,
+                },
+            ),
+            (
+                "pretty",
+                Cli {
+                    help: false,
+                    container: false,
+                    pretty: true,
+                    raw: false,
+                    since: false,
+                    version: false,
+                },
+            ),
+            (
+                "raw",
+                Cli {
+                    help: false,
+                    container: false,
+                    pretty: false,
+                    raw: true,
+                    since: false,
+                    version: false,
+                },
+            ),
+            (
+                "since",
+                Cli {
+                    help: false,
+                    container: false,
+                    pretty: false,
+                    raw: false,
+                    since: true,
+                    version: false,
+                },
+            ),
+            (
+                "version",
+                Cli {
+                    help: false,
+                    container: false,
+                    pretty: false,
+                    raw: false,
+                    since: false,
+                    version: true,
+                },
+            ),
         ];
 
         for (name, cli) in flags {
             // 验证只有一个标志被设置
-            let count = [cli.help, cli.container, cli.pretty, cli.raw, cli.since, cli.version]
-                .iter()
-                .filter(|&&x| x)
-                .count();
+            let count = [
+                cli.help,
+                cli.container,
+                cli.pretty,
+                cli.raw,
+                cli.since,
+                cli.version,
+            ]
+            .iter()
+            .filter(|&&x| x)
+            .count();
             assert_eq!(count, 1, "Flag {} should be the only one set", name);
         }
     }
@@ -243,7 +310,7 @@ mod tests {
             since: false,
             version: false,
         };
-        
+
         assert!(!cli.help);
         assert!(cli.container);
         assert!(cli.pretty);
@@ -263,7 +330,7 @@ mod tests {
             since: true,
             version: false,
         };
-        
+
         // 应该能够创建，即使标志冲突
         assert!(cli.pretty);
         assert!(cli.raw);
@@ -289,23 +356,23 @@ mod tests {
             since: false,
             version: false,
         };
-        
+
         // 测试字段可以被修改
         cli.help = true;
         assert!(cli.help);
-        
+
         cli.container = true;
         assert!(cli.container);
-        
+
         cli.pretty = true;
         assert!(cli.pretty);
-        
+
         cli.raw = true;
         assert!(cli.raw);
-        
+
         cli.since = true;
         assert!(cli.since);
-        
+
         cli.version = true;
         assert!(cli.version);
     }
@@ -322,7 +389,7 @@ mod tests {
             since: false,
             version: true,
         };
-        
+
         // 两个标志都可以同时设置
         assert!(cli.help);
         assert!(cli.version);
@@ -331,9 +398,30 @@ mod tests {
     #[test]
     fn test_container_with_output_modes() {
         let modes = vec![
-            Cli { help: false, container: true, pretty: true, raw: false, since: false, version: false },
-            Cli { help: false, container: true, pretty: false, raw: true, since: false, version: false },
-            Cli { help: false, container: true, pretty: false, raw: false, since: true, version: false },
+            Cli {
+                help: false,
+                container: true,
+                pretty: true,
+                raw: false,
+                since: false,
+                version: false,
+            },
+            Cli {
+                help: false,
+                container: true,
+                pretty: false,
+                raw: true,
+                since: false,
+                version: false,
+            },
+            Cli {
+                help: false,
+                container: true,
+                pretty: false,
+                raw: false,
+                since: true,
+                version: false,
+            },
         ];
 
         for cli in modes {
@@ -353,7 +441,7 @@ mod tests {
             since: true,
             version: false,
         };
-        
+
         // 所有输出模式都可以同时设置（虽然只会使用一个）
         assert!(cli.pretty);
         assert!(cli.raw);

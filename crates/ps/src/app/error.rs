@@ -1,8 +1,8 @@
 //! 应用错误类型
 
 use crate::cli::{ParseError, ValidationError};
-use crate::config::ConfigError;
 use crate::collector::CollectionError;
+use crate::config::ConfigError;
 use crate::renderer::RenderError;
 
 /// PS 应用错误
@@ -11,17 +11,17 @@ pub enum PsError {
     // CLI 层错误
     ParseError(ParseError),
     ValidationError(ValidationError),
-    
+
     // 应用层错误
     ConfigError(ConfigError),
-    
+
     // 基础设施层错误
     CollectionError(CollectionError),
     RenderError(RenderError),
-    
+
     // 系统错误
     IoError(std::io::Error),
-    
+
     // 其他错误
     Other(String),
 }
@@ -29,13 +29,13 @@ pub enum PsError {
 impl std::fmt::Display for PsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PsError::ParseError(e) => write!(f, "Parse error: {}", e),
-            PsError::ValidationError(e) => write!(f, "Validation error: {}", e),
-            PsError::ConfigError(e) => write!(f, "Config error: {}", e),
-            PsError::CollectionError(e) => write!(f, "Collection error: {}", e),
-            PsError::RenderError(e) => write!(f, "Render error: {}", e),
-            PsError::IoError(e) => write!(f, "IO error: {}", e),
-            PsError::Other(msg) => write!(f, "{}", msg),
+            PsError::ParseError(e) => write!(f, "Parse error: {e}"),
+            PsError::ValidationError(e) => write!(f, "Validation error: {e}"),
+            PsError::ConfigError(e) => write!(f, "Config error: {e}"),
+            PsError::CollectionError(e) => write!(f, "Collection error: {e}"),
+            PsError::RenderError(e) => write!(f, "Render error: {e}"),
+            PsError::IoError(e) => write!(f, "IO error: {e}"),
+            PsError::Other(msg) => write!(f, "{msg}"),
         }
     }
 }

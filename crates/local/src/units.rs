@@ -15,4 +15,3 @@ pub fn scale_bytes(bytes: u64, s: Scale) -> f64 {
         Scale::Gibi => (bytes as f64) / (1024.0 * 1024.0 * 1024.0),
     }
 }
-

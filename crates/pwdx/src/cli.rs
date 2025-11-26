@@ -13,12 +13,12 @@ use crate::types::{Config, OutputFormat, SortBy, WatchConfig};
 pub fn parse() -> Result<Config, String> {
     let mut config = Config::default();
     let mut args = std::env::args().skip(1);
-    
+
     while let Some(arg) = args.next() {
         if arg.is_empty() {
             continue;
         }
-        
+
         if arg.starts_with("--") {
             // 长选项
             match arg.as_str() {
@@ -53,25 +53,34 @@ pub fn parse() -> Result<Config, String> {
                 }
                 "--interval" => {
                     let interval = parse_next_arg(&mut args, "--interval")?;
-                    config.watch_mode.get_or_insert_with(WatchConfig::default).interval = interval;
+                    config
+                        .watch_mode
+                        .get_or_insert_with(WatchConfig::default)
+                        .interval = interval;
                 }
                 "--count" => {
                     let count = parse_next_arg(&mut args, "--count")?;
-                    config.watch_mode.get_or_insert_with(WatchConfig::default).max_iterations = Some(count);
+                    config
+                        .watch_mode
+                        .get_or_insert_with(WatchConfig::default)
+                        .max_iterations = Some(count);
                 }
                 "--clear" => {
-                    config.watch_mode.get_or_insert_with(WatchConfig::default).clear_screen = true;
+                    config
+                        .watch_mode
+                        .get_or_insert_with(WatchConfig::default)
+                        .clear_screen = true;
                 }
                 "--filter" => {
-                    let prefix = args.next().ok_or_else(|| {
-                        format!("pwdx: option '--filter' requires an argument")
-                    })?;
+                    let prefix = args
+                        .next()
+                        .ok_or_else(|| format!("pwdx: option '--filter' requires an argument"))?;
                     config.filter_options.path_prefix = Some(prefix);
                 }
                 "--sort" => {
-                    let sort_str = args.next().ok_or_else(|| {
-                        format!("pwdx: option '--sort' requires an argument")
-                    })?;
+                    let sort_str = args
+                        .next()
+                        .ok_or_else(|| format!("pwdx: option '--sort' requires an argument"))?;
                     config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
                 }
                 _ => {
@@ -108,25 +117,34 @@ pub fn parse() -> Result<Config, String> {
                     }
                     'i' => {
                         let interval = parse_next_arg(&mut args, "-i")?;
-                        config.watch_mode.get_or_insert_with(WatchConfig::default).interval = interval;
+                        config
+                            .watch_mode
+                            .get_or_insert_with(WatchConfig::default)
+                            .interval = interval;
                     }
                     'n' => {
                         let count = parse_next_arg(&mut args, "-n")?;
-                        config.watch_mode.get_or_insert_with(WatchConfig::default).max_iterations = Some(count);
+                        config
+                            .watch_mode
+                            .get_or_insert_with(WatchConfig::default)
+                            .max_iterations = Some(count);
                     }
                     'c' => {
-                        config.watch_mode.get_or_insert_with(WatchConfig::default).clear_screen = true;
+                        config
+                            .watch_mode
+                            .get_or_insert_with(WatchConfig::default)
+                            .clear_screen = true;
                     }
                     'f' => {
-                        let prefix = args.next().ok_or_else(|| {
-                            format!("pwdx: option '-f' requires an argument")
-                        })?;
+                        let prefix = args
+                            .next()
+                            .ok_or_else(|| format!("pwdx: option '-f' requires an argument"))?;
                         config.filter_options.path_prefix = Some(prefix);
                     }
                     's' => {
-                        let sort_str = args.next().ok_or_else(|| {
-                            format!("pwdx: option '-s' requires an argument")
-                        })?;
+                        let sort_str = args
+                            .next()
+                            .ok_or_else(|| format!("pwdx: option '-s' requires an argument"))?;
                         config.filter_options.sort_by = SortBy::from_str(&sort_str)?;
                     }
                     _ => {
@@ -149,10 +167,10 @@ pub fn parse() -> Result<Config, String> {
             }
         }
     }
-    
+
     // 验证配置
     validate(&config)?;
-    
+
     Ok(config)
 }
 
@@ -161,13 +179,13 @@ fn parse_next_arg<T: std::str::FromStr, I: Iterator<Item = String>>(
     args: &mut I,
     option: &str,
 ) -> Result<T, String> {
-    let value_str = args.next().ok_or_else(|| {
-        format!("pwdx: option '{}' requires an argument", option)
-    })?;
-    
-    value_str.parse::<T>().map_err(|_| {
-        format!("pwdx: invalid argument for '{}': {}", option, value_str)
-    })
+    let value_str = args
+        .next()
+        .ok_or_else(|| format!("pwdx: option '{}' requires an argument", option))?;
+
+    value_str
+        .parse::<T>()
+        .map_err(|_| format!("pwdx: invalid argument for '{}': {}", option, value_str))
 }
 
 /// 验证配置
@@ -176,12 +194,12 @@ fn validate(config: &Config) -> Result<(), String> {
     if !config.help && !config.version && config.pids.is_empty() {
         return Err("pwdx: no process id specified".to_string());
     }
-    
+
     // JSON 格式不支持监控模式（因为需要持续输出有效的 JSON）
     if config.watch_mode.is_some() && config.output_format == OutputFormat::Json {
         return Err("pwdx: watch mode not supported with JSON output".to_string());
     }
-    
+
     Ok(())
 }
 

@@ -8,7 +8,7 @@ pub struct Process {
     pub ppid: i32,
     pub pgid: i32,
     pub sid: i32,
-    
+
     // 用户和组
     pub uid: u32,
     pub euid: u32,
@@ -16,36 +16,36 @@ pub struct Process {
     pub egid: u32,
     pub user: String,
     pub group: String,
-    
+
     // 状态
     pub state: ProcessState,
     pub nice: i32,
     pub priority: i32,
-    
+
     // 时间
     pub start_time: u64,
     pub cpu_time: u64,
     pub cpu_percent: f64,
-    
+
     // 内存
     pub vsize: u64,
     pub rss: u64,
     pub mem_percent: f64,
-    
+
     // TTY
     pub tty_nr: i32,
     pub tty_name: Option<String>,
-    
+
     // 命令
     pub comm: String,
     pub cmdline: Vec<String>,
     pub exe: Option<String>,
-    
+
     // 线程
     pub num_threads: i32,
     pub is_thread: bool,
     pub lwp: Option<i32>,
-    
+
     // 其他
     pub wchan: Option<String>,
     pub flags: u32,
@@ -70,17 +70,17 @@ impl Process {
     pub fn has_tty(&self) -> bool {
         self.tty_nr != 0 || self.tty_name.is_some()
     }
-    
+
     /// 是否是会话领导者
     pub fn is_session_leader(&self) -> bool {
         self.pid == self.sid
     }
-    
+
     /// 是否正在运行
     pub fn is_running(&self) -> bool {
         self.state == ProcessState::Running
     }
-    
+
     /// 获取显示的命令
     pub fn display_command(&self, full: bool) -> String {
         if full && !self.cmdline.is_empty() {
@@ -105,7 +105,7 @@ impl ProcessState {
             _ => ProcessState::Unknown,
         }
     }
-    
+
     /// 转换为字符
     pub fn to_char(&self) -> char {
         match self {

@@ -1,6 +1,5 @@
 /// 应用主逻辑模块
 /// 负责协调各个模块完成 uptime 命令的功能
-
 use crate::{cli::Cli, data::SystemData, output, time};
 
 /// 输出模式
@@ -41,7 +40,7 @@ fn should_use_container(cli: &Cli) -> bool {
 pub fn run(cli: &Cli) {
     let mode = Mode::from_cli(cli);
     let use_container = should_use_container(cli);
-    
+
     match mode {
         Mode::Since => run_since_mode(use_container),
         Mode::Raw => run_raw_mode(),
@@ -68,17 +67,10 @@ fn run_raw_mode() {
     let sys_data = SystemData::fetch();
     let epoch = time::now_epoch();
     let (av1, av5, av15) = sys_data.load_avg;
-    
+
     println!(
         "{}",
-        output::format_raw(
-            epoch,
-            sys_data.uptime_secs,
-            sys_data.users,
-            av1,
-            av5,
-            av15
-        )
+        output::format_raw(epoch, sys_data.uptime_secs, sys_data.users, av1, av5, av15)
     );
 }
 
@@ -94,7 +86,7 @@ fn run_default_mode(use_container: bool) {
     let sys_data = SystemData::fetch();
     let uptime = SystemData::get_uptime(use_container, sys_data.uptime_secs);
     let (av1, av5, av15) = sys_data.load_avg;
-    
+
     println!(
         "{}",
         output::format_default(uptime, sys_data.users, av1, av5, av15)

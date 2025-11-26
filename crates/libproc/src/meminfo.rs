@@ -54,16 +54,16 @@ pub struct MemInfo {
 pub fn read_meminfo() -> io::Result<MemInfo> {
     let content = fs::read_to_string("/proc/meminfo")?;
     let mut meminfo = MemInfo::default();
-    
+
     for line in content.lines() {
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < 2 {
             continue;
         }
-        
+
         let key = parts[0].trim_end_matches(':');
         let value = parts[1].parse::<u64>().unwrap_or(0);
-        
+
         match key {
             "MemTotal" => meminfo.mem_total = value,
             "MemFree" => meminfo.mem_free = value,
@@ -110,6 +110,6 @@ pub fn read_meminfo() -> io::Result<MemInfo> {
             _ => {}
         }
     }
-    
+
     Ok(meminfo)
 }

@@ -1,14 +1,17 @@
 //! CLI 层：命令行参数解析和验证
 
 pub mod args;
+pub mod help;
 pub mod parser;
 pub mod validator;
-pub mod help;
 
-pub use args::{ParsedArgs, RawArgs, SelectionArgs, FormatArgs, SortArgs, OutputArgs, SpecialCommand, ThreadsFormat, BsdFlags, SortKey};
+pub use args::{
+    BsdFlags, FormatArgs, OutputArgs, ParsedArgs, RawArgs, SelectionArgs, SortArgs, SortKey,
+    SpecialCommand, ThreadsFormat,
+};
+pub use help::{print_format_specifiers, print_help, print_version};
 pub use parser::parse;
 pub use validator::validate;
-pub use help::{print_help, print_version, print_format_specifiers};
 
 use std::fmt;
 
@@ -24,10 +27,10 @@ pub enum ParseError {
 impl fmt::Display for ParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ParseError::InvalidArgument(msg) => write!(f, "Invalid argument: {}", msg),
-            ParseError::MissingValue(opt) => write!(f, "Missing value for option: {}", opt),
-            ParseError::ConflictingOptions(a, b) => write!(f, "Conflicting options: {} and {}", a, b),
-            ParseError::UnknownOption(opt) => write!(f, "Unknown option: {}", opt),
+            ParseError::InvalidArgument(msg) => write!(f, "Invalid argument: {msg}"),
+            ParseError::MissingValue(opt) => write!(f, "Missing value for option: {opt}"),
+            ParseError::ConflictingOptions(a, b) => write!(f, "Conflicting options: {a} and {b}"),
+            ParseError::UnknownOption(opt) => write!(f, "Unknown option: {opt}"),
         }
     }
 }
@@ -45,9 +48,9 @@ pub enum ValidationError {
 impl fmt::Display for ValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ValidationError::OptionConflict(msg) => write!(f, "Option conflict: {}", msg),
-            ValidationError::InvalidCombination(msg) => write!(f, "Invalid combination: {}", msg),
-            ValidationError::InvalidValue(msg) => write!(f, "Invalid value: {}", msg),
+            ValidationError::OptionConflict(msg) => write!(f, "Option conflict: {msg}"),
+            ValidationError::InvalidCombination(msg) => write!(f, "Invalid combination: {msg}"),
+            ValidationError::InvalidValue(msg) => write!(f, "Invalid value: {msg}"),
         }
     }
 }

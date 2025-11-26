@@ -14,4 +14,3 @@ pub fn to_code(sig: Sig) -> i32 {
         Sig::Hup => libc::SIGHUP,
     }
 }
-

@@ -10,7 +10,7 @@ pub struct Utime;
 impl Item for Utime {
     const ID: ItemId = ItemId::Utime;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<u64> {
         let stat = data.stat()?;
         Ok(stat.utime)
@@ -23,7 +23,7 @@ pub struct Stime;
 impl Item for Stime {
     const ID: ItemId = ItemId::Stime;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<u64> {
         let stat = data.stat()?;
         Ok(stat.stime)
@@ -36,7 +36,7 @@ pub struct Cutime;
 impl Item for Cutime {
     const ID: ItemId = ItemId::Cutime;
     type Value = i64;
-    
+
     fn extract(data: &ProcessData) -> Result<i64> {
         let stat = data.stat()?;
         Ok(stat.cutime)
@@ -49,7 +49,7 @@ pub struct Cstime;
 impl Item for Cstime {
     const ID: ItemId = ItemId::Cstime;
     type Value = i64;
-    
+
     fn extract(data: &ProcessData) -> Result<i64> {
         let stat = data.stat()?;
         Ok(stat.cstime)
@@ -62,7 +62,7 @@ pub struct Starttime;
 impl Item for Starttime {
     const ID: ItemId = ItemId::Starttime;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<u64> {
         let stat = data.stat()?;
         Ok(stat.starttime)
@@ -73,34 +73,34 @@ impl Item for Starttime {
 mod tests {
     use super::*;
     use crate::ProcInfo;
-    
+
     #[test]
     fn test_utime_item() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let utime = process.get::<Utime>().unwrap();
         // init/systemd 应该有一些用户态时间
         assert!(utime > 0);
     }
-    
+
     #[test]
     fn test_stime_item() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let stime = process.get::<Stime>().unwrap();
         // init/systemd 应该有一些内核态时间
         assert!(stime > 0);
     }
-    
+
     #[test]
     fn test_starttime_item() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let starttime = process.get::<Starttime>().unwrap();
-        // init/systemd 的启动时间应该很早（接近 0）
-        assert!(starttime >= 0);
+        // init/systemd 的启动时间应该是一个有效值
+        assert!(starttime < u64::MAX);
     }
 }
