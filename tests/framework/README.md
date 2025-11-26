@@ -90,6 +90,68 @@ for test_result in &result.results {
             println!("✓ {} 通过容差验证", test_result.test_name);
         }
     }
+
+### 5. 使用格式验证器（Phase 2 新功能）
+
+验证输出的格式一致性，包括列对齐、表格结构等：
+
+```rust
+use framework::{OutputValidator, FormatValidator};
+
+// 创建格式验证器
+let validator = FormatValidator::new()
+    .check_alignment(true)           // 检查列对齐
+    .check_table_structure(true)     // 检查表格结构
+    .whitespace_tolerance(2);        // 允许2个字符的对齐差异
+
+// 验证输出
+validator.validate(native_output, rust_output)?;
+```
+
+**适用场景**:
+- 验证表格输出的列对齐
+- 检查字段数量一致性
+- 验证空白字符的精确性
+
+### 6. 使用标准化器（Phase 2 新功能）
+
+处理动态数据，如时间戳、PID等，使其可以进行一致性比较：
+
+```rust
+use framework::Normalizer;
+
+// 创建标准化器
+let normalizer = Normalizer::new()
+    .normalize_timestamps(true)  // 标准化时间戳
+    .normalize_pids(false)       // 不标准化 PID
+    .normalize_addresses(true);  // 标准化内存地址
+
+// 标准化并比较
+let native_norm = normalizer.normalize(native_output);
+let rust_norm = normalizer.normalize(rust_output);
+
+assert_eq!(native_norm, rust_norm);
+```
+
+**适用场景**:
+- `uptime` 命令：时间戳会变化
+- `ps` 命令：进程 ID 和时间戳
+- 任何包含动态数据的输出
+
+**PID 映射器**:
+
+```rust
+use framework::PidMapper;
+
+let mut mapper = PidMapper::new();
+
+// 自动建立 PID 映射
+mapper.build_mapping(native_output, rust_output);
+
+// 使用映射标准化输出
+let normalized = mapper.map_pids(rust_output);
+```
+
 }
 ```
 

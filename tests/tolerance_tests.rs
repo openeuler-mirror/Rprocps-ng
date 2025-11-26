@@ -4,7 +4,9 @@
 
 mod framework;
 
-use framework::{OutputValidator, TestCase, TestConfig, TestExecutor, TestSuite, ToleranceValidator};
+use framework::{
+    OutputValidator, TestCase, TestConfig, TestExecutor, TestSuite, ToleranceValidator,
+};
 use std::path::PathBuf;
 
 #[test]
@@ -55,17 +57,14 @@ fn test_free_with_tolerance() {
                     tolerance_passed += 1;
                 }
                 Err(e) => {
-                    println!("  ✗ Still failed: {}", e);
+                    println!("  ✗ Still failed: {e}");
                 }
             }
         }
     }
 
     println!("\n--- Summary ---");
-    println!(
-        "Original pass rate: {:.1}%",
-        result.pass_rate() * 100.0
-    );
+    println!("Original pass rate: {:.1}%", result.pass_rate() * 100.0);
     println!(
         "With tolerance: {}/{} tests passed",
         result.passed_count() + tolerance_passed,

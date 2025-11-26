@@ -61,12 +61,12 @@ impl ToleranceValidator {
     /// 检查两个数值是否在容差范围内
     fn numbers_match(&self, a: f64, b: f64) -> bool {
         let abs_diff = (a - b).abs();
-        
+
         // 检查绝对容差
         if abs_diff <= self.absolute_tolerance {
             return true;
         }
-        
+
         // 检查相对容差
         let max_val = a.abs().max(b.abs());
         if max_val > 0.0 {
@@ -75,7 +75,7 @@ impl ToleranceValidator {
                 return true;
             }
         }
-        
+
         false
     }
 
@@ -125,7 +125,7 @@ impl OutputValidator for ToleranceValidator {
         for ((pos_n, num_n), (_pos_r, num_r)) in native_nums.iter().zip(rust_nums.iter()) {
             if !self.numbers_match(*num_n, *num_r) {
                 return Err(ValidationError::OutputMismatch {
-                    field: format!("number at position {}", pos_n),
+                    field: format!("number at position {pos_n}"),
                     expected: num_n.to_string(),
                     actual: num_r.to_string(),
                 });
@@ -143,8 +143,7 @@ impl OutputValidator for ToleranceValidator {
         if native_text != rust_text {
             return Err(ValidationError::FormatError {
                 message: format!(
-                    "Text structure differs:\nNative: {}\nRust:   {}",
-                    native_text, rust_text
+                    "Text structure differs:\nNative: {native_text}\nRust:   {rust_text}"
                 ),
             });
         }
