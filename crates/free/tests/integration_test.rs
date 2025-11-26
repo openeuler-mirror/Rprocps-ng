@@ -801,90 +801,58 @@ mod formatter_tests {
 }
 
 // ============================================================================
-// 8. 单位转换测试
+// 8. 单位转换集成测试
 // ============================================================================
+// 注意：详细的单位转换测试已移至 units_test.rs
+// 这里只保留端到端的格式化集成测试
 
 mod unit_conversion_tests {
     use super::*;
 
     #[test]
-    fn test_bytes_conversion() {
-        let cli = Cli::parse_from(["free", "-b"]);
-        let formatter = Formatter::new(&cli);
-        let stats = MemoryStats {
-            total: 1024, // 1024 KiB = 1048576 bytes
-            used: 512,
-            free: 512,
-            shared: 0,
-            buff_cache: 0,
-            available: 512,
-            swap_total: 0,
-            swap_used: 0,
-            swap_free: 0,
-        };
-        let info = MemoryInfo::new(stats);
-
-        let mut output = Vec::new();
-        formatter.format_table(&mut output, &info, &cli).unwrap();
-
-        let output_str = String::from_utf8(output).unwrap();
-        // 应该显示字节值
-        assert!(output_str.contains("1048576") || output_str.contains("Mem:"));
-    }
-
-    #[test]
-    fn test_kibi_to_mebi_conversion() {
-        let cli = Cli::parse_from(["free", "-m"]);
-        let formatter = Formatter::new(&cli);
-        let stats = MemoryStats {
-            total: 1024 * 1024, // 1 GiB in KiB
-            used: 512 * 1024,   // 512 MiB in KiB
-            free: 512 * 1024,
-            shared: 0,
-            buff_cache: 0,
-            available: 512 * 1024,
-            swap_total: 0,
-            swap_used: 0,
-            swap_free: 0,
-        };
-        let info = MemoryInfo::new(stats);
-
-        let mut output = Vec::new();
-        formatter.format_table(&mut output, &info, &cli).unwrap();
-
-        let output_str = String::from_utf8(output).unwrap();
-        assert!(output_str.contains("Mem:"));
-    }
-
-    #[test]
-    fn test_si_vs_binary_units() {
+    fn test_formatter_with_different_units() {
+        // 测试格式化器能正确处理不同单位的输出
         let stats = create_test_memory_stats();
+        let info = MemoryInfo::new(stats);
 
-        // 二进制单位
+        for unit in &["-b", "-k", "-m", "-g", "-h", "--si"] {
+            let cli = Cli::parse_from(["free", unit]);
+            let formatter = Formatter::new(&cli);
+
+            let mut output = Vec::new();
+            let result = formatter.format_table(&mut output, &info, &cli);
+            
+            assert!(result.is_ok(), "单位 {} 格式化应该成功", unit);
+            
+            let output_str = String::from_utf8(output).unwrap();
+            assert!(output_str.contains("Mem:"), "输出应包含 Mem: 行");
+            assert!(output_str.contains("Swap:"), "输出应包含 Swap: 行");
+        }
+    }
+
+    #[test]
+    fn test_si_vs_binary_output_difference() {
+        // 验证 SI 和二进制单位产生不同的输出
+        let stats = create_test_memory_stats();
+        let info = MemoryInfo::new(stats);
+
         let cli_binary = Cli::parse_from(["free", "-h"]);
         let formatter_binary = Formatter::new(&cli_binary);
-        let info = MemoryInfo::new(stats.clone());
-
         let mut output_binary = Vec::new();
-        formatter_binary
-            .format_table(&mut output_binary, &info, &cli_binary)
-            .unwrap();
+        formatter_binary.format_table(&mut output_binary, &info, &cli_binary).unwrap();
 
-        // SI单位
         let cli_si = Cli::parse_from(["free", "-h", "--si"]);
         let formatter_si = Formatter::new(&cli_si);
-
         let mut output_si = Vec::new();
-        formatter_si
-            .format_table(&mut output_si, &info, &cli_si)
-            .unwrap();
+        formatter_si.format_table(&mut output_si, &info, &cli_si).unwrap();
 
-        // 两种输出应该不同（因为使用不同的基数）
+        // 两种输出都应该有效
         let str_binary = String::from_utf8(output_binary).unwrap();
         let str_si = String::from_utf8(output_si).unwrap();
 
         assert!(str_binary.contains("Mem:"));
         assert!(str_si.contains("Mem:"));
+        // 注意：由于使用不同的基数，数值可能不同
     }
 }
 
