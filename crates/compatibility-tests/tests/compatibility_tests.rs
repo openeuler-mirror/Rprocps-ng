@@ -13,9 +13,22 @@ use std::path::PathBuf;
 
 /// 创建测试配置
 fn test_config() -> TestConfig {
+    // 使用 CARGO_MANIFEST_DIR 环境变量找到项目根目录
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR")
+        .expect("CARGO_MANIFEST_DIR not set");
+    let workspace_root = PathBuf::from(manifest_dir)
+        .parent()
+        .and_then(|p| p.parent())
+        .map(|p| p.to_path_buf())
+        .expect("Failed to find workspace root");
+    
+    let rust_binary = workspace_root.join("target/debug");
+    
+    println!("Rust binary path: {:?}", rust_binary);
+    
     TestConfig::new()
         .native_binary(PathBuf::from("/usr/bin"))
-        .rust_binary(PathBuf::from("./target/debug"))
+        .rust_binary(rust_binary)
 }
 
 #[test]

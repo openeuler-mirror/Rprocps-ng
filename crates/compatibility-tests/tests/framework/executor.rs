@@ -24,7 +24,6 @@ impl TestCase {
             name,
             command: String::new(),
             args: Vec::new(),
-            validator: None,
         }
     }
 
