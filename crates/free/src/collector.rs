@@ -2,9 +2,9 @@
 //!
 //! 负责从系统收集内存信息并计算统计数据。
 
-use libproc::{MemInfoData, SysInfo};
 use crate::cli::Cli;
 use crate::models::*;
+use libproc::{MemInfoData, SysInfo};
 
 /// 内存信息收集器
 ///
@@ -30,8 +30,10 @@ impl MemoryCollector {
     /// 如果无法读取 /proc/meminfo，返回错误。
     pub fn collect(&self, cli: &Cli) -> Result<MemoryInfo, String> {
         // 获取原始内存信息
-        let meminfo = self.sysinfo.meminfo()
-            .map_err(|e| format!("Failed to read memory info: {}", e))?;
+        let meminfo = self
+            .sysinfo
+            .meminfo()
+            .map_err(|e| format!("Failed to read memory info: {e}"))?;
 
         // 计算基本内存统计
         let memory = self.compute_memory_stats(&meminfo);
@@ -194,18 +196,18 @@ mod tests {
     // 创建测试用的 MemInfoData
     fn create_test_meminfo() -> MemInfoData {
         MemInfoData {
-            mem_total: 16_000_000,      // 16 GB
-            mem_free: 4_000_000,         // 4 GB
-            mem_available: 8_000_000,    // 8 GB
-            buffers: 500_000,            // 500 MB
-            cached: 3_000_000,           // 3 GB
-            sreclaimable: 500_000,       // 500 MB
-            shmem: 100_000,              // 100 MB
-            swap_total: 8_000_000,       // 8 GB
-            swap_free: 6_000_000,        // 6 GB
+            mem_total: 16_000_000,    // 16 GB
+            mem_free: 4_000_000,      // 4 GB
+            mem_available: 8_000_000, // 8 GB
+            buffers: 500_000,         // 500 MB
+            cached: 3_000_000,        // 3 GB
+            sreclaimable: 500_000,    // 500 MB
+            shmem: 100_000,           // 100 MB
+            swap_total: 8_000_000,    // 8 GB
+            swap_free: 6_000_000,     // 6 GB
             swap_cached: 0,
-            commit_limit: 20_000_000,    // 20 GB
-            committed_as: 12_000_000,    // 12 GB
+            commit_limit: 20_000_000, // 20 GB
+            committed_as: 12_000_000, // 12 GB
             active: 0,
             active_file: 0,
             active_anon: 0,
@@ -250,10 +252,10 @@ mod tests {
         assert_eq!(stats.available, 8_000_000);
         assert_eq!(stats.shared, 100_000);
         assert_eq!(stats.buff_cache, 4_000_000); // 500k + 3000k + 500k
-        
+
         // used = total - available
         assert_eq!(stats.used, 8_000_000);
-        
+
         // swap
         assert_eq!(stats.swap_total, 8_000_000);
         assert_eq!(stats.swap_free, 6_000_000);
@@ -270,10 +272,10 @@ mod tests {
 
         assert_eq!(stats.total, 16_000_000);
         assert_eq!(stats.free, 4_000_000);
-        
+
         // available = free + buff_cache
         assert_eq!(stats.available, 8_000_000);
-        
+
         // used = total - free - buff_cache
         assert_eq!(stats.used, 8_000_000);
     }
@@ -334,15 +336,13 @@ mod tests {
 
     #[test]
     fn test_collector_new() {
-        let collector = MemoryCollector::new();
-        // 只是确保可以创建
-        assert!(true);
+        let _collector = MemoryCollector::new();
+        // 确保可以创建
     }
 
     #[test]
     fn test_collector_default() {
-        let collector = MemoryCollector::default();
-        // 只是确保可以创建
-        assert!(true);
+        let _collector = MemoryCollector::default();
+        // 确保可以创建
     }
 }

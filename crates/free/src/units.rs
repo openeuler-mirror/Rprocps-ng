@@ -47,7 +47,7 @@ impl UnitConverter {
     /// 从命令行参数创建转换器
     pub fn from_cli(cli: &Cli) -> Self {
         let unit = Self::select_unit(cli);
-        
+
         Self {
             unit,
             human_readable: cli.human_readable,

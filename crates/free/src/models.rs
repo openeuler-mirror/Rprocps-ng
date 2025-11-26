@@ -5,7 +5,7 @@
 /// 内存统计信息
 ///
 /// 包含计算好的内存使用统计，所有值的单位取决于用户选择的单位。
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MemoryStats {
     /// 总内存
     pub total: u64,
@@ -25,22 +25,6 @@ pub struct MemoryStats {
     pub swap_used: u64,
     /// 空闲交换空间
     pub swap_free: u64,
-}
-
-impl Default for MemoryStats {
-    fn default() -> Self {
-        Self {
-            total: 0,
-            used: 0,
-            free: 0,
-            shared: 0,
-            buff_cache: 0,
-            available: 0,
-            swap_total: 0,
-            swap_used: 0,
-            swap_free: 0,
-        }
-    }
 }
 
 /// Low/High 内存统计（32位系统）
