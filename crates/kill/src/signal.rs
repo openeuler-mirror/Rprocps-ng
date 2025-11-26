@@ -197,9 +197,31 @@ impl SignalParser {
     ///
     /// * `Ok(Signal)` - 有效的信号名称
     /// * `Err(SendError)` - 未知的信号名称
-    fn parse_name(&self, _spec: &str) -> Result<Signal, SendError> {
-        // 实现在 Task 2.5
-        todo!("名称解析将在 Task 2.5 中实现")
+    fn parse_name(&self, spec: &str) -> Result<Signal, SendError> {
+        // 去除前后空格
+        let spec = spec.trim();
+        
+        // 处理空字符串
+        if spec.is_empty() {
+            return Err(SendError::InvalidSignal {
+                signal: 0,
+            });
+        }
+        
+        // 使用 StandardSignal::from_name() 进行解析
+        // 该方法已经支持：
+        // - 完整名称（SIGTERM）
+        // - 短名称（TERM）
+        // - 不区分大小写
+        // - 信号别名（SIGPOLL/SIGIO, IOT/ABRT, CLD/CHLD等）
+        if let Some(std_sig) = StandardSignal::from_name(spec) {
+            return Ok(Signal::Standard(std_sig));
+        }
+        
+        // 未知的信号名称
+        Err(SendError::InvalidSignal {
+            signal: 0,
+        })
     }
 
     /// 解析实时信号规范
@@ -509,6 +531,243 @@ mod tests {
         let result = parser.parse_number("-999");
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { signal: 999 }));
+    }
+
+    // Task 2.5: parse_name() 方法测试
+    
+    #[test]
+    fn test_parse_name_full_names() {
+        let parser = SignalParser::new();
+        
+        // 测试完整名称（大写）
+        let result = parser.parse_name("SIGTERM").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("SIGKILL").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
+        
+        let result = parser.parse_name("SIGHUP").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGHUP));
+        
+        let result = parser.parse_name("SIGINT").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGINT));
+        
+        let result = parser.parse_name("SIGQUIT").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGQUIT));
+    }
+    
+    #[test]
+    fn test_parse_name_short_names() {
+        let parser = SignalParser::new();
+        
+        // 测试短名称（大写）
+        let result = parser.parse_name("TERM").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("KILL").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGKILL));
+        
+        let result = parser.parse_name("HUP").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGHUP));
+        
+        let result = parser.parse_name("INT").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGINT));
+        
+        let result = parser.parse_name("QUIT").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGQUIT));
+    }
+    
+    #[test]
+    fn test_parse_name_case_insensitive() {
+        let parser = SignalParser::new();
+        
+        // 测试不区分大小写
+        let result = parser.parse_name("sigterm").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("SigTerm").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("SIGTERM").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("term").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("Term").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        let result = parser.parse_name("TERM").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+    }
+    
+    #[test]
+    fn test_parse_name_aliases() {
+        let parser = SignalParser::new();
+        
+        // 测试信号别名
+        let result = parser.parse_name("SIGPOLL").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
+        
+        let result = parser.parse_name("POLL").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
+        
+        let result = parser.parse_name("SIGUNUSED").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGSYS));
+        
+        let result = parser.parse_name("UNUSED").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGSYS));
+        
+        let result = parser.parse_name("IOT").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
+        
+        let result = parser.parse_name("CLD").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGCHLD));
+    }
+    
+    #[test]
+    fn test_parse_name_all_standard_signals() {
+        let parser = SignalParser::new();
+        
+        // 测试所有标准信号的完整名称
+        let signals = [
+            ("SIGHUP", StandardSignal::SIGHUP),
+            ("SIGINT", StandardSignal::SIGINT),
+            ("SIGQUIT", StandardSignal::SIGQUIT),
+            ("SIGILL", StandardSignal::SIGILL),
+            ("SIGTRAP", StandardSignal::SIGTRAP),
+            ("SIGABRT", StandardSignal::SIGABRT),
+            ("SIGBUS", StandardSignal::SIGBUS),
+            ("SIGFPE", StandardSignal::SIGFPE),
+            ("SIGKILL", StandardSignal::SIGKILL),
+            ("SIGUSR1", StandardSignal::SIGUSR1),
+            ("SIGSEGV", StandardSignal::SIGSEGV),
+            ("SIGUSR2", StandardSignal::SIGUSR2),
+            ("SIGPIPE", StandardSignal::SIGPIPE),
+            ("SIGALRM", StandardSignal::SIGALRM),
+            ("SIGTERM", StandardSignal::SIGTERM),
+            ("SIGSTKFLT", StandardSignal::SIGSTKFLT),
+            ("SIGCHLD", StandardSignal::SIGCHLD),
+            ("SIGCONT", StandardSignal::SIGCONT),
+            ("SIGSTOP", StandardSignal::SIGSTOP),
+            ("SIGTSTP", StandardSignal::SIGTSTP),
+            ("SIGTTIN", StandardSignal::SIGTTIN),
+            ("SIGTTOU", StandardSignal::SIGTTOU),
+            ("SIGURG", StandardSignal::SIGURG),
+            ("SIGXCPU", StandardSignal::SIGXCPU),
+            ("SIGXFSZ", StandardSignal::SIGXFSZ),
+            ("SIGVTALRM", StandardSignal::SIGVTALRM),
+            ("SIGPROF", StandardSignal::SIGPROF),
+            ("SIGWINCH", StandardSignal::SIGWINCH),
+            ("SIGIO", StandardSignal::SIGIO),
+            ("SIGPWR", StandardSignal::SIGPWR),
+            ("SIGSYS", StandardSignal::SIGSYS),
+        ];
+        
+        for (name, expected) in signals {
+            let result = parser.parse_name(name).unwrap();
+            assert_eq!(result, Signal::Standard(expected), "解析 {} 失败", name);
+        }
+    }
+    
+    #[test]
+    fn test_parse_name_with_whitespace() {
+        let parser = SignalParser::new();
+        
+        // 前导空格
+        let result = parser.parse_name("  SIGTERM").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        // 尾随空格
+        let result = parser.parse_name("SIGTERM  ").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        // 前后空格
+        let result = parser.parse_name("  SIGTERM  ").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+        
+        // 短名称带空格
+        let result = parser.parse_name("  TERM  ").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGTERM));
+    }
+    
+    #[test]
+    fn test_parse_name_invalid_empty() {
+        let parser = SignalParser::new();
+        
+        let result = parser.parse_name("");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        
+        let result = parser.parse_name("   ");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+    }
+    
+    #[test]
+    fn test_parse_name_invalid_unknown() {
+        let parser = SignalParser::new();
+        
+        let result = parser.parse_name("INVALID");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        
+        let result = parser.parse_name("SIGFOO");
+        assert!(result.is_err());
+        
+        let result = parser.parse_name("FOO");
+        assert!(result.is_err());
+        
+        let result = parser.parse_name("SIG");
+        assert!(result.is_err());
+        
+        let result = parser.parse_name("123");
+        assert!(result.is_err());
+    }
+    
+    #[test]
+    fn test_parse_name_mixed_case_aliases() {
+        let parser = SignalParser::new();
+        
+        // 测试别名的不区分大小写
+        let result = parser.parse_name("sigpoll").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
+        
+        let result = parser.parse_name("SigPoll").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGIO));
+        
+        let result = parser.parse_name("iot").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
+        
+        let result = parser.parse_name("Iot").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGABRT));
+        
+        let result = parser.parse_name("cld").unwrap();
+        assert_eq!(result, Signal::Standard(StandardSignal::SIGCHLD));
+    }
+    
+    #[test]
+    fn test_parse_name_roundtrip() {
+        let parser = SignalParser::new();
+        
+        // 测试往返转换：signal -> name -> signal
+        let signals = [
+            StandardSignal::SIGHUP,
+            StandardSignal::SIGINT,
+            StandardSignal::SIGTERM,
+            StandardSignal::SIGKILL,
+            StandardSignal::SIGUSR1,
+        ];
+        
+        for sig in signals {
+            // 完整名称
+            let result = parser.parse_name(sig.name()).unwrap();
+            assert_eq!(result, Signal::Standard(sig));
+            
+            // 短名称
+            let result = parser.parse_name(sig.short_name()).unwrap();
+            assert_eq!(result, Signal::Standard(sig));
+        }
     }
 
     // 更多测试将在后续任务中添加
