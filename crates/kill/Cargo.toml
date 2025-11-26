@@ -1,0 +1,18 @@
+[package]
+name = "kill"
+version = "0.1.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Send signals to processes"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "kill"
+path = "src/main.rs"
+
+[dependencies]
+libproc = { path = "../libproc" }
+libc = "0.2"
+
+[dev-dependencies]
+# 用于集成测试
