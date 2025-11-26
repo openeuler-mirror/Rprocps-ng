@@ -6,6 +6,7 @@
 //!
 //! - [`types`][]: 核心类型定义（信号、目标、配置等）
 //! - [`signal`][]: 信号处理和解析功能
+//! - [`cli`][]: 命令行参数解析
 //!
 //! # 示例
 //!
@@ -24,5 +25,6 @@
 //! // let sig = parser.parse("SIGTERM").unwrap();
 //! ```
 
+pub mod cli;
 pub mod signal;
 pub mod types;
