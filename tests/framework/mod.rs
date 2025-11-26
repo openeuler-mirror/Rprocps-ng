@@ -1,5 +1,5 @@
 //! 测试验证框架核心模块
-//! 
+//!
 //! 提供用于对比 Rust 实现与原生 procps-ng 工具输出的测试框架
 
 pub mod executor;
@@ -7,12 +7,15 @@ pub mod validator;
 pub mod comparator;
 pub mod config;
 pub mod reporter;
+pub mod helpers;
+pub mod numeric;
 
 pub use executor::{TestExecutor, TestCase, TestSuite};
 pub use validator::{OutputValidator, ValidationResult, ValidationError};
 pub use comparator::{ComparisonResult, ByteLevelComparator, StructuredComparator};
 pub use config::TestConfig;
 pub use reporter::{TestReporter, ReportFormat};
+pub use helpers::*;
 
 /// 测试结果
 #[derive(Debug, Clone)]
