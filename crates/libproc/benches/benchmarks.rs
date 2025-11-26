@@ -88,11 +88,10 @@ fn bench_iterate_with_basic_info() -> (std::time::Duration, usize) {
     let count = info
         .processes()
         .unwrap()
-        .filter_map(|p| {
+        .map(|p| {
             let _pid = p.pid();
             let _comm = p.try_get::<Comm>();
             let _state = p.try_get::<State>();
-            Some(())
         })
         .count();
     let elapsed = start.elapsed();
@@ -145,7 +144,7 @@ fn main() {
     }
     let avg = times.iter().sum::<std::time::Duration>() / times.len() as u32;
     println!("1. Create ProcInfo:");
-    println!("   Average: {:?}", avg);
+    println!("   Average: {avg:?}");
     println!("   Min: {:?}", times.iter().min().unwrap());
     println!("   Max: {:?}", times.iter().max().unwrap());
     println!();
@@ -157,7 +156,7 @@ fn main() {
     }
     let avg = times.iter().sum::<std::time::Duration>() / times.len() as u32;
     println!("2. Get Single Process (PID 1):");
-    println!("   Average: {:?}", avg);
+    println!("   Average: {avg:?}");
     println!("   Min: {:?}", times.iter().min().unwrap());
     println!("   Max: {:?}", times.iter().max().unwrap());
     println!();
@@ -169,7 +168,7 @@ fn main() {
     }
     let avg = times.iter().sum::<std::time::Duration>() / times.len() as u32;
     println!("3. Get Basic Fields (4 fields):");
-    println!("   Average: {:?}", avg);
+    println!("   Average: {avg:?}");
     println!("   Min: {:?}", times.iter().min().unwrap());
     println!("   Max: {:?}", times.iter().max().unwrap());
     println!();
@@ -181,7 +180,7 @@ fn main() {
     }
     let avg = times.iter().sum::<std::time::Duration>() / times.len() as u32;
     println!("4. Get All Field Types (15 fields):");
-    println!("   Average: {:?}", avg);
+    println!("   Average: {avg:?}");
     println!("   Min: {:?}", times.iter().min().unwrap());
     println!("   Max: {:?}", times.iter().max().unwrap());
     println!();
@@ -189,24 +188,24 @@ fn main() {
     // 5. 遍历所有进程
     let (elapsed, count) = bench_iterate_all_processes();
     println!("5. Iterate All Processes:");
-    println!("   Time: {:?}", elapsed);
-    println!("   Count: {} processes", count);
+    println!("   Time: {elapsed:?}");
+    println!("   Count: {count} processes");
     println!("   Per process: {:?}", elapsed / count as u32);
     println!();
 
     // 6. 遍历并获取基本信息
     let (elapsed, count) = bench_iterate_with_basic_info();
     println!("6. Iterate with Basic Info:");
-    println!("   Time: {:?}", elapsed);
-    println!("   Count: {} processes", count);
+    println!("   Time: {elapsed:?}");
+    println!("   Count: {count} processes");
     println!("   Per process: {:?}", elapsed / count as u32);
     println!();
 
     // 7. 缓存效果
     let (first, second) = bench_cache_effectiveness();
     println!("7. Cache Effectiveness:");
-    println!("   First access (cold):  {:?}", first);
-    println!("   Second access (hot):  {:?}", second);
+    println!("   First access (cold):  {first:?}");
+    println!("   Second access (hot):  {second:?}");
     println!(
         "   Speedup: {:.2}x",
         first.as_nanos() as f64 / second.as_nanos() as f64
@@ -216,7 +215,7 @@ fn main() {
     // 8. Process克隆
     let elapsed = bench_process_clone();
     println!("8. Process Clone (1000 times):");
-    println!("   Total: {:?}", elapsed);
+    println!("   Total: {elapsed:?}");
     println!("   Per clone: {:?}", elapsed / 1000);
     println!();
 

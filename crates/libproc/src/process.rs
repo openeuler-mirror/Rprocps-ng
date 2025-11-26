@@ -180,6 +180,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::mutable_key_type)]
     fn test_process_hash() {
         use std::collections::HashSet;
 
@@ -204,7 +205,7 @@ mod tests {
         let data = Arc::new(ProcessData::new(1234));
         let process = Process::new(data);
 
-        let debug_str = format!("{:?}", process);
+        let debug_str = format!("{process:?}");
         assert!(debug_str.contains("1234"));
     }
 
@@ -213,7 +214,7 @@ mod tests {
         let data = Arc::new(ProcessData::new(1234));
         let process = Process::new(data);
 
-        let display_str = format!("{}", process);
+        let display_str = format!("{process}");
         assert_eq!(display_str, "Process(1234)");
     }
 }

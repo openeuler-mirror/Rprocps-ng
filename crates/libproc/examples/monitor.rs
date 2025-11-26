@@ -21,15 +21,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_interval(Duration::from_secs(1))
         .on_event(|event| match event {
             ProcessEvent::Created(pid) => {
-                println!("[+] Process created: PID {}", pid);
+                println!("[+] Process created: PID {pid}");
             }
             ProcessEvent::Exited(pid) => {
-                println!("[-] Process exited: PID {}", pid);
+                println!("[-] Process exited: PID {pid}");
             }
             ProcessEvent::StateChanged(pid, old_state, new_state) => {
                 println!(
-                    "[~] Process {} state changed: {} -> {}",
-                    pid, old_state, new_state
+                    "[~] Process {pid} state changed: {old_state} -> {new_state}"
                 );
             }
         });
@@ -81,7 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 'I' => "Idle",
                 _ => "Unknown",
             };
-            println!("  {}: {} ({})", state, count, state_name);
+            println!("  {state}: {count} ({state_name})");
         }
     }
 
@@ -101,7 +100,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !bash_pids.is_empty() {
         println!("Found {} bash processes:", bash_pids.len());
         for &pid in &bash_pids {
-            println!("  PID {}", pid);
+            println!("  PID {pid}");
         }
 
         // 创建新的监控器，只关注这些进程
@@ -111,13 +110,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_interval(Duration::from_secs(1))
             .on_event(move |event| match event {
                 ProcessEvent::Created(pid) if bash_pids.contains(pid) => {
-                    println!("[+] Bash process created: PID {}", pid);
+                    println!("[+] Bash process created: PID {pid}");
                 }
                 ProcessEvent::Exited(pid) if bash_pids.contains(pid) => {
-                    println!("[-] Bash process exited: PID {}", pid);
+                    println!("[-] Bash process exited: PID {pid}");
                 }
                 ProcessEvent::StateChanged(pid, old, new) if bash_pids.contains(pid) => {
-                    println!("[~] Bash process {} state: {} -> {}", pid, old, new);
+                    println!("[~] Bash process {pid} state: {old} -> {new}");
                 }
                 _ => {}
             });
@@ -144,15 +143,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             match event {
                 ProcessEvent::Created(pid) => {
-                    println!("[{}] New process: PID {}", event_count, pid);
+                    println!("[{event_count}] New process: PID {pid}");
                 }
                 ProcessEvent::Exited(pid) => {
-                    println!("[{}] Process exited: PID {}", event_count, pid);
+                    println!("[{event_count}] Process exited: PID {pid}");
                 }
                 ProcessEvent::StateChanged(pid, old, new) => {
                     println!(
-                        "[{}] State change: PID {} ({} -> {})",
-                        event_count, pid, old, new
+                        "[{event_count}] State change: PID {pid} ({old} -> {new})"
                     );
                 }
             }
@@ -162,7 +160,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     println!("\n--- Monitoring Complete ---");
-    println!("Total events detected: {}", event_count);
+    println!("Total events detected: {event_count}");
 
     Ok(())
 }

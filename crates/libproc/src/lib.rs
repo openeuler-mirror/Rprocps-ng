@@ -26,16 +26,16 @@
 //! use libproc::{ProcInfo, items::*};
 //!
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
-//! let info = ProcInfo::new()?;
+//! let info = ProcInfo::new();
 //!
 //! // 获取单个进程
-//! let process = info.get(1)?;
+//! let process = info.process(1)?;
 //! println!("PID: {}", process.get::<Pid>()?);
 //! println!("Comm: {}", process.get::<Comm>()?);
 //! println!("State: {}", process.get::<State>()?);
 //!
 //! // 迭代所有进程
-//! for process in info.iter()? {
+//! for process in info.processes()? {
 //!     if let Ok(comm) = process.get::<Comm>() {
 //!         println!("{}: {}", process.pid(), comm);
 //!     }

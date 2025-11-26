@@ -18,24 +18,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let comm = process.get::<Comm>()?;
     let state = process.get::<State>()?;
 
-    println!("PID: {}", pid);
-    println!("PPID: {}", ppid);
-    println!("Command: {}", comm);
-    println!("State: {}", state);
+    println!("PID: {pid}");
+    println!("PPID: {ppid}");
+    println!("Command: {comm}");
+    println!("State: {state}");
 
     // 4. 获取更多信息
     if let Ok(cmdline) = process.get::<Cmdline>() {
-        println!("Cmdline: {:?}", cmdline);
+        println!("Cmdline: {cmdline:?}");
     }
 
     let utime = process.get::<Utime>()?;
     let stime = process.get::<Stime>()?;
-    println!("User time: {} ticks", utime);
-    println!("System time: {} ticks", stime);
+    println!("User time: {utime} ticks");
+    println!("System time: {stime} ticks");
 
     let euid = process.get::<Euid>()?;
     let egid = process.get::<Egid>()?;
-    println!("EUID: {}, EGID: {}", euid, egid);
+    println!("EUID: {euid}, EGID: {egid}");
 
     // 5. 遍历所有进程
     println!("\n--- 列出前 10 个进程 ---");
@@ -60,11 +60,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if running_count <= 5 {
                 let pid = process.pid();
                 let comm = process.try_get::<Comm>().unwrap_or_else(|| "?".to_string());
-                println!("  PID {} - {}", pid, comm);
+                println!("  PID {pid} - {comm}");
             }
         }
     }
-    println!("总共 {} 个运行中的进程", running_count);
+    println!("总共 {running_count} 个运行中的进程");
 
     Ok(())
 }
