@@ -1190,4 +1190,417 @@ mod tests {
         let result = parser.parse();
         assert!(result.is_ok());
     }
+
+    // Task 3.11: CLI 模块综合测试
+
+    // 测试所有选项组合
+
+    #[test]
+    fn test_combination_signal_and_verbose() {
+        // 测试信号 + verbose 组合
+        let args = vec!["-9".to_string(), "-v".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+        assert!(config.verbose);
+        assert_eq!(config.targets.len(), 1);
+    }
+
+    #[test]
+    fn test_combination_long_signal_and_verbose() {
+        // 测试长格式信号 + verbose 组合
+        let args = vec![
+            "--signal".to_string(),
+            "TERM".to_string(),
+            "--verbose".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_combination_signal_multiple_targets() {
+        // 测试信号 + 多个目标
+        let args = vec![
+            "-s".to_string(),
+            "HUP".to_string(),
+            "100".to_string(),
+            "200".to_string(),
+            "300".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGHUP)
+        );
+        assert_eq!(config.targets.len(), 3);
+    }
+
+    #[test]
+    fn test_combination_realtime_signal_and_targets() {
+        // 测试实时信号 + 目标
+        let args = vec!["-SIGRTMIN+10".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(10));
+        assert_eq!(config.targets.len(), 1);
+    }
+
+    #[test]
+    fn test_combination_verbose_and_list() {
+        // 测试 verbose + list 组合（列表模式不需要目标）
+        let args = vec!["-v".to_string(), "-l".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert!(config.list_signals);
+    }
+
+    // 测试错误情况
+
+    #[test]
+    fn test_error_duplicate_signal_options() {
+        // 测试重复的信号选项（后面的会覆盖前面的）
+        let args = vec![
+            "-9".to_string(),
+            "-15".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        // 最后一个信号应该生效
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_error_signal_option_then_short_format() {
+        // 测试 -s 选项后跟短格式信号
+        let args = vec![
+            "-s".to_string(),
+            "KILL".to_string(),
+            "-TERM".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        // 最后一个信号应该生效
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_error_invalid_pid_format() {
+        // 测试无效的 PID 格式
+        let args = vec!["12.34".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID"));
+    }
+
+    #[test]
+    fn test_error_negative_zero() {
+        // 测试 -0（应该被解析为无效 PID）
+        let args = vec!["-0".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_error_very_large_pid() {
+        // 测试非常大的 PID（超过 i32 范围）
+        let args = vec!["999999999999".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID"));
+    }
+
+    #[test]
+    fn test_error_mixed_valid_invalid_pids() {
+        // 测试混合有效和无效的 PID
+        let args = vec!["1234".to_string(), "invalid".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid PID: invalid");
+    }
+
+    // 测试边界条件
+
+    #[test]
+    fn test_boundary_signal_1() {
+        // 测试信号 1 (SIGHUP) - 最小标准信号
+        let args = vec!["-1".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGHUP)
+        );
+    }
+
+    #[test]
+    fn test_boundary_signal_31() {
+        // 测试信号 31 (SIGSYS) - 最大标准信号
+        let args = vec!["-31".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGSYS)
+        );
+    }
+
+    #[test]
+    fn test_boundary_signal_32() {
+        // 测试信号 32 - 无效信号（在标准和实时之间的间隙）
+        let args = vec!["-s".to_string(), "32".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid signal"));
+    }
+
+    #[test]
+    fn test_boundary_realtime_min() {
+        // 测试 SIGRTMIN (34)
+        let args = vec!["-s".to_string(), "34".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(0));
+    }
+
+    #[test]
+    fn test_boundary_realtime_max() {
+        // 测试 SIGRTMAX (64)
+        let args = vec!["-s".to_string(), "64".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(30));
+    }
+
+    #[test]
+    fn test_boundary_realtime_offset_max() {
+        // 测试 SIGRTMIN+30 (最大偏移量)
+        let args = vec!["-SIGRTMIN+30".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(30));
+    }
+
+    #[test]
+    fn test_boundary_realtime_offset_overflow() {
+        // 测试 SIGRTMIN+31 (超出范围)
+        let args = vec!["-SIGRTMIN+31".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_boundary_pid_1() {
+        // 测试 PID 1 (init 进程)
+        let args = vec!["1".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets[0], Target::Process(1));
+    }
+
+    #[test]
+    fn test_boundary_pid_max_i32() {
+        // 测试最大 i32 PID
+        let args = vec!["2147483647".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets[0], Target::Process(2147483647));
+    }
+
+    #[test]
+    fn test_boundary_process_group_large() {
+        // 测试大的进程组 ID
+        let args = vec!["-1000000".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets[0], Target::ProcessGroup(1000000));
+    }
+
+    // 测试特殊场景
+
+    #[test]
+    fn test_special_empty_string_arg() {
+        // 测试空字符串参数
+        let args = vec!["".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID"));
+    }
+
+    #[test]
+    fn test_special_whitespace_only() {
+        // 测试只有空格的参数
+        let args = vec!["   ".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("invalid PID"));
+    }
+
+    #[test]
+    fn test_special_signal_with_leading_zeros() {
+        // 测试带前导零的信号编号
+        let args = vec!["-s".to_string(), "09".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+    }
+
+    #[test]
+    fn test_special_pid_with_leading_zeros() {
+        // 测试带前导零的 PID
+        let args = vec!["00123".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.targets[0], Target::Process(123));
+    }
+
+    #[test]
+    fn test_special_case_sensitive_signal_names() {
+        // 测试信号名称的大小写敏感性（应该不区分大小写）
+        let args = vec!["-s".to_string(), "term".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_special_mixed_case_signal() {
+        // 测试混合大小写的信号名称
+        let args = vec!["-SiGtErM".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_comprehensive_all_options() {
+        // 综合测试：所有选项组合
+        let args = vec![
+            "--verbose".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+            "1234".to_string(),
+            "5678".to_string(),
+        ];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+        assert_eq!(config.targets.len(), 2);
+        assert_eq!(config.targets[0], Target::Process(1234));
+        assert_eq!(config.targets[1], Target::Process(5678));
+    }
+
+    #[test]
+    fn test_comprehensive_default_signal() {
+        // 测试默认信号（SIGTERM）
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_comprehensive_list_query_all_formats() {
+        // 测试列表查询的所有格式
+        let test_cases = vec![
+            ("15", true),           // 数字
+            ("SIGTERM", true),      // 完整名称
+            ("TERM", true),         // 短名称
+            ("SIGRTMIN", true),     // 实时信号
+            ("SIGRTMIN+5", true),   // 实时信号带偏移
+            ("INVALID", false),     // 无效信号
+        ];
+
+        for (signal, should_succeed) in test_cases {
+            let args = vec!["-l".to_string(), signal.to_string()];
+            let mut parser = ArgParser::new(args.into_iter());
+            let result = parser.parse();
+            assert_eq!(result.is_ok(), should_succeed, "Failed for signal: {}", signal);
+        }
+    }
 }
