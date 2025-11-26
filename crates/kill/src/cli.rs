@@ -36,6 +36,113 @@
 
 use crate::types::Config;
 
+/// 命令行参数解析器
+///
+/// 负责解析和验证 kill 命令的命令行参数。
+/// 使用迭代器模式逐个处理参数。
+///
+/// # 字段
+///
+/// - `args`: 参数迭代器
+/// - `pos`: 当前参数位置（用于错误报告）
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use kill::cli::ArgParser;
+///
+/// let args = vec!["kill".to_string(), "-9".to_string(), "1234".to_string()];
+/// let mut parser = ArgParser::new(args.into_iter().skip(1));
+/// // 解析参数...
+/// ```
+#[derive(Debug)]
+pub struct ArgParser<I: Iterator<Item = String>> {
+    /// 参数迭代器
+    args: I,
+    /// 当前参数位置（用于错误报告）
+    pos: usize,
+}
+
+impl<I: Iterator<Item = String>> ArgParser<I> {
+    /// 创建新的参数解析器
+    ///
+    /// # 参数
+    ///
+    /// - `args`: 参数迭代器（通常是 `std::env::args().skip(1)`）
+    ///
+    /// # 返回值
+    ///
+    /// 返回新的 `ArgParser` 实例
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use kill::cli::ArgParser;
+    ///
+    /// let args = std::env::args().skip(1);
+    /// let parser = ArgParser::new(args);
+    /// ```
+    pub fn new(args: I) -> Self {
+        Self { args, pos: 0 }
+    }
+
+    /// 获取下一个参数
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(String)`: 下一个参数
+    /// - `None`: 没有更多参数
+    fn next_arg(&mut self) -> Option<String> {
+        self.pos += 1;
+        self.args.next()
+    }
+
+    /// 查看下一个参数但不消费
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&String)`: 下一个参数的引用
+    /// - `None`: 没有更多参数
+    ///
+    /// 注意：此方法需要 `Peekable` 迭代器，当前实现暂不支持
+    #[allow(dead_code)]
+    fn peek_arg(&self) -> Option<&String> {
+        // TODO: 需要将 args 改为 Peekable<I> 才能实现
+        None
+    }
+
+    /// 解析所有参数并返回配置
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Config)`: 成功解析的配置
+    /// - `Err(String)`: 解析错误消息
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use kill::cli::ArgParser;
+    ///
+    /// let args = std::env::args().skip(1);
+    /// let mut parser = ArgParser::new(args);
+    /// match parser.parse() {
+    ///     Ok(config) => println!("Parsed config: {:?}", config),
+    ///     Err(e) => eprintln!("Error: {}", e),
+    /// }
+    /// ```
+    pub fn parse(&mut self) -> Result<Config, String> {
+        let config = Config::default();
+
+        // 遍历所有参数（即使现在还不处理它们）
+        while let Some(_arg) = self.next_arg() {
+            // TODO: 实现参数解析逻辑
+            // 这将在 Task 3.4-3.8 中实现
+        }
+
+        Ok(config)
+    }
+}
+
 /// 解析命令行参数
 ///
 /// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
@@ -70,13 +177,9 @@ use crate::types::Config;
 /// }
 /// ```
 pub fn parse() -> Result<Config, String> {
-    let config = Config::default();
-    let _args = std::env::args().skip(1);
-
-    // TODO: 实现参数解析逻辑
-    // 这将在 Task 3.4-3.8 中实现
-
-    Ok(config)
+    let args = std::env::args().skip(1);
+    let mut parser = ArgParser::new(args);
+    parser.parse()
 }
 
 /// 打印帮助信息到标准输出
@@ -162,5 +265,49 @@ mod tests {
         // 注意：这个测试只验证函数不会 panic
         // 实际输出验证需要捕获 stdout
         print_version();
+    }
+
+    // ArgParser 测试
+
+    #[test]
+    fn test_arg_parser_new() {
+        // 测试创建 ArgParser
+        let args = vec!["arg1".to_string(), "arg2".to_string()];
+        let parser = ArgParser::new(args.into_iter());
+        assert_eq!(parser.pos, 0);
+    }
+
+    #[test]
+    fn test_arg_parser_next_arg() {
+        // 测试获取下一个参数
+        let args = vec!["arg1".to_string(), "arg2".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+
+        assert_eq!(parser.next_arg(), Some("arg1".to_string()));
+        assert_eq!(parser.pos, 1);
+
+        assert_eq!(parser.next_arg(), Some("arg2".to_string()));
+        assert_eq!(parser.pos, 2);
+
+        assert_eq!(parser.next_arg(), None);
+        assert_eq!(parser.pos, 3);
+    }
+
+    #[test]
+    fn test_arg_parser_parse_empty() {
+        // 测试解析空参数列表
+        let args: Vec<String> = vec![];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_arg_parser_parse_returns_config() {
+        // 测试解析返回 Config
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
     }
 }
