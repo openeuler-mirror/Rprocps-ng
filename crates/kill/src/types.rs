@@ -394,7 +394,7 @@ impl fmt::Display for StandardSignal {
 pub enum Signal {
     /// 标准 POSIX 信号
     Standard(StandardSignal),
-    
+
     /// 实时信号（偏移量 0-31，表示 SIGRTMIN+offset）
     Realtime(u8),
 }
@@ -402,7 +402,7 @@ pub enum Signal {
 impl Signal {
     /// Linux 系统的 SIGRTMIN 值（通常为 34）
     pub const SIGRTMIN: i32 = 34;
-    
+
     /// 实时信号的最大偏移量（31，表示 SIGRTMAX = SIGRTMIN + 31）
     pub const SIGRTMAX_OFFSET: u8 = 31;
 
@@ -589,10 +589,10 @@ impl From<StandardSignal> for Signal {
 pub enum Target {
     /// 单个进程（PID > 0）
     Process(i32),
-    
+
     /// 进程组（进程组 ID，对应 PID = -pgid）
     ProcessGroup(i32),
-    
+
     /// 所有进程（PID = -1）
     AllProcesses,
 }
@@ -751,7 +751,7 @@ pub enum ListFormat {
     ///  5) SIGTRAP      6) SIGABRT      7) SIGBUS       8) SIGFPE
     /// ```
     Table,
-    
+
     /// 单行格式（空格分隔的信号名称）
     ///
     /// 输出示例：
@@ -759,7 +759,7 @@ pub enum ListFormat {
     /// HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 ...
     /// ```
     OneLine,
-    
+
     /// 查询格式（查询特定信号的名称）
     ///
     /// 输出示例：
@@ -865,27 +865,27 @@ impl fmt::Display for ListFormat {
 pub struct Config {
     /// 要发送的信号（默认为 SIGTERM）
     pub signal: Signal,
-    
+
     /// 目标进程列表
     ///
     /// 可以包含单个进程、进程组或特殊目标（如所有进程）
     pub targets: Vec<Target>,
-    
+
     /// 是否列出信号
     ///
     /// 当设置为 `true` 时，程序将列出所有可用信号而不是发送信号
     pub list_signals: bool,
-    
+
     /// 信号列表的输出格式
     ///
     /// 仅在 `list_signals` 为 `true` 时有效
     pub list_format: Option<ListFormat>,
-    
+
     /// 要查询的信号
     ///
     /// 用于 `-l SIGNAL` 格式，查询特定信号的名称
     pub query_signal: Option<Signal>,
-    
+
     /// 是否启用详细输出
     ///
     /// 当设置为 `true` 时，程序将输出更多信息（如成功发送的信号）
@@ -1132,8 +1132,8 @@ impl SendError {
     /// ```
     pub fn from_errno(errno: i32, pid: i32, signal: i32) -> Self {
         match errno {
-            3 => Self::ProcessNotFound { pid },  // ESRCH
-            1 => Self::PermissionDenied { pid }, // EPERM
+            3 => Self::ProcessNotFound { pid },   // ESRCH
+            1 => Self::PermissionDenied { pid },  // EPERM
             22 => Self::InvalidSignal { signal }, // EINVAL (invalid signal)
             _ => Self::SystemError {
                 errno,
@@ -1271,10 +1271,10 @@ impl std::error::Error for SendError {}
 pub struct SendResult {
     /// 目标进程
     pub target: Target,
-    
+
     /// 发送的信号
     pub signal: Signal,
-    
+
     /// 发送结果
     ///
     /// - `Ok(())`: 成功发送信号
@@ -1547,7 +1547,7 @@ mod tests {
     fn test_signal_standard_number() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(sig.number(), 15);
-        
+
         let sig = Signal::Standard(StandardSignal::SIGKILL);
         assert_eq!(sig.number(), 9);
     }
@@ -1555,20 +1555,20 @@ mod tests {
     #[test]
     fn test_signal_realtime_number() {
         let sig = Signal::Realtime(0);
-        assert_eq!(sig.number(), 34);  // SIGRTMIN
-        
+        assert_eq!(sig.number(), 34); // SIGRTMIN
+
         let sig = Signal::Realtime(5);
-        assert_eq!(sig.number(), 39);  // SIGRTMIN + 5
-        
+        assert_eq!(sig.number(), 39); // SIGRTMIN + 5
+
         let sig = Signal::Realtime(31);
-        assert_eq!(sig.number(), 65);  // SIGRTMAX
+        assert_eq!(sig.number(), 65); // SIGRTMAX
     }
 
     #[test]
     fn test_signal_standard_name() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(sig.name(), "SIGTERM");
-        
+
         let sig = Signal::Standard(StandardSignal::SIGKILL);
         assert_eq!(sig.name(), "SIGKILL");
     }
@@ -1577,10 +1577,10 @@ mod tests {
     fn test_signal_realtime_name() {
         let sig = Signal::Realtime(0);
         assert_eq!(sig.name(), "SIGRTMIN");
-        
+
         let sig = Signal::Realtime(5);
         assert_eq!(sig.name(), "SIGRTMIN+5");
-        
+
         let sig = Signal::Realtime(31);
         assert_eq!(sig.name(), "SIGRTMIN+31");
     }
@@ -1589,10 +1589,10 @@ mod tests {
     fn test_signal_short_name() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(sig.short_name(), "TERM");
-        
+
         let sig = Signal::Realtime(0);
         assert_eq!(sig.short_name(), "RTMIN");
-        
+
         let sig = Signal::Realtime(5);
         assert_eq!(sig.short_name(), "RTMIN+5");
     }
@@ -1601,7 +1601,7 @@ mod tests {
     fn test_signal_description() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(sig.description(), "Termination");
-        
+
         let sig = Signal::Realtime(5);
         assert_eq!(sig.description(), "Real-time signal 5");
     }
@@ -1624,10 +1624,10 @@ mod tests {
     fn test_signal_enum_display() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(format!("{sig}"), "SIGTERM");
-        
+
         let sig = Signal::Realtime(0);
         assert_eq!(format!("{sig}"), "SIGRTMIN");
-        
+
         let sig = Signal::Realtime(5);
         assert_eq!(format!("{sig}"), "SIGRTMIN+5");
     }
@@ -1636,7 +1636,7 @@ mod tests {
     fn test_signal_enum_debug() {
         let sig = Signal::Standard(StandardSignal::SIGTERM);
         assert!(format!("{sig:?}").contains("Standard"));
-        
+
         let sig = Signal::Realtime(5);
         assert!(format!("{sig:?}").contains("Realtime"));
     }
@@ -1646,14 +1646,14 @@ mod tests {
         let sig1 = Signal::Standard(StandardSignal::SIGTERM);
         let sig2 = Signal::Standard(StandardSignal::SIGTERM);
         assert_eq!(sig1, sig2);
-        
+
         let sig3 = Signal::Standard(StandardSignal::SIGKILL);
         assert_ne!(sig1, sig3);
-        
+
         let sig4 = Signal::Realtime(5);
         let sig5 = Signal::Realtime(5);
         assert_eq!(sig4, sig5);
-        
+
         let sig6 = Signal::Realtime(10);
         assert_ne!(sig4, sig6);
     }
@@ -1670,7 +1670,7 @@ mod tests {
         let sig1 = Signal::Standard(StandardSignal::SIGTERM);
         let sig2 = sig1;
         assert_eq!(sig1, sig2);
-        
+
         let sig3 = Signal::Realtime(5);
         let sig4 = sig3;
         assert_eq!(sig3, sig4);
@@ -1742,12 +1742,14 @@ mod tests {
     #[test]
     fn test_target_display() {
         assert_eq!(format!("{}", Target::Process(1234)), "process 1234");
-        assert_eq!(format!("{}", Target::ProcessGroup(5678)), "process group 5678");
+        assert_eq!(
+            format!("{}", Target::ProcessGroup(5678)),
+            "process group 5678"
+        );
         assert_eq!(format!("{}", Target::AllProcesses), "all processes");
     }
 
     #[test]
-
     // SendResult 结构体测试
     #[test]
     fn test_send_result_success() {
@@ -1755,7 +1757,7 @@ mod tests {
             Target::Process(1234),
             Signal::Standard(StandardSignal::SIGTERM),
         );
-        
+
         assert!(result.is_success());
         assert!(!result.is_failure());
         assert!(result.error().is_none());
@@ -1770,7 +1772,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
             SendError::ProcessNotFound { pid: 1234 },
         );
-        
+
         assert!(!result.is_success());
         assert!(result.is_failure());
         assert!(result.error().is_some());
@@ -1785,7 +1787,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
             SendError::ProcessNotFound { pid: 1234 },
         );
-        
+
         let error = result.error().unwrap();
         assert!(error.is_process_not_found());
     }
@@ -1796,7 +1798,7 @@ mod tests {
             Target::Process(1234),
             Signal::Standard(StandardSignal::SIGTERM),
         );
-        
+
         let display = format!("{}", result);
         assert!(display.contains("successfully"));
         assert!(display.contains("SIGTERM"));
@@ -1810,7 +1812,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
             SendError::ProcessNotFound { pid: 1234 },
         );
-        
+
         let display = format!("{}", result);
         assert!(display.contains("failed"));
         assert!(display.contains("SIGTERM"));
@@ -1824,7 +1826,7 @@ mod tests {
             Target::Process(1234),
             Signal::Standard(StandardSignal::SIGTERM),
         );
-        
+
         let debug_str = format!("{:?}", result);
         assert!(debug_str.contains("SendResult"));
         assert!(debug_str.contains("target"));
@@ -1837,7 +1839,7 @@ mod tests {
             Target::Process(1234),
             Signal::Standard(StandardSignal::SIGTERM),
         );
-        
+
         let result2 = result1.clone();
         assert_eq!(result1.target_pid(), result2.target_pid());
         assert_eq!(result1.signal_number(), result2.signal_number());
@@ -1850,7 +1852,7 @@ mod tests {
             Target::ProcessGroup(5678),
             Signal::Standard(StandardSignal::SIGKILL),
         );
-        
+
         assert_eq!(result.target_pid(), -5678);
         assert_eq!(result.signal_number(), 9);
     }
@@ -1861,18 +1863,15 @@ mod tests {
             Target::AllProcesses,
             Signal::Standard(StandardSignal::SIGHUP),
         );
-        
+
         assert_eq!(result.target_pid(), -1);
         assert_eq!(result.signal_number(), 1);
     }
 
     #[test]
     fn test_send_result_with_realtime_signal() {
-        let result = SendResult::success(
-            Target::Process(1234),
-            Signal::Realtime(5),
-        );
-        
+        let result = SendResult::success(Target::Process(1234), Signal::Realtime(5));
+
         assert_eq!(result.signal_number(), 39); // SIGRTMIN(34) + 5
     }
 
@@ -1883,7 +1882,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
             SendError::PermissionDenied { pid: 1 },
         );
-        
+
         assert!(result.is_failure());
         let error = result.error().unwrap();
         assert!(error.is_permission_denied());
@@ -1896,7 +1895,7 @@ mod tests {
             SendError::PermissionDenied { pid: 1 },
             SendError::InvalidSignal { signal: 999 },
         ];
-        
+
         for error in errors {
             let result = SendResult::failure(
                 Target::Process(1234),
@@ -1917,10 +1916,10 @@ mod tests {
     fn test_target_equality() {
         assert_eq!(Target::Process(1234), Target::Process(1234));
         assert_ne!(Target::Process(1234), Target::Process(5678));
-        
+
         assert_eq!(Target::ProcessGroup(1234), Target::ProcessGroup(1234));
         assert_ne!(Target::ProcessGroup(1234), Target::ProcessGroup(5678));
-        
+
         assert_eq!(Target::AllProcesses, Target::AllProcesses);
         assert_ne!(Target::Process(1234), Target::AllProcesses);
     }
@@ -1933,7 +1932,6 @@ mod tests {
     }
 
     #[test]
-
     // SendError 枚举测试
     #[test]
     fn test_send_error_process_not_found() {
@@ -2027,7 +2025,7 @@ mod tests {
         let error1 = SendError::ProcessNotFound { pid: 1234 };
         let error2 = SendError::ProcessNotFound { pid: 1234 };
         let error3 = SendError::ProcessNotFound { pid: 5678 };
-        
+
         assert_eq!(error1, error2);
         assert_ne!(error1, error3);
     }
@@ -2041,12 +2039,15 @@ mod tests {
     fn test_target_parse_edge_cases() {
         // 最大正数 PID
         assert_eq!(Target::parse(i32::MAX).unwrap(), Target::Process(i32::MAX));
-        
+
         // 最小负数（除了 -1）
         assert_eq!(Target::parse(-2).unwrap(), Target::ProcessGroup(2));
-        
+
         // 大的负数
-        assert_eq!(Target::parse(-999999).unwrap(), Target::ProcessGroup(999999));
+        assert_eq!(
+            Target::parse(-999999).unwrap(),
+            Target::ProcessGroup(999999)
+        );
     }
 
     // ListFormat 枚举测试
@@ -2090,7 +2091,7 @@ mod tests {
         assert_eq!(ListFormat::Table, ListFormat::Table);
         assert_eq!(ListFormat::OneLine, ListFormat::OneLine);
         assert_eq!(ListFormat::Query, ListFormat::Query);
-        
+
         assert_ne!(ListFormat::Table, ListFormat::OneLine);
         assert_ne!(ListFormat::OneLine, ListFormat::Query);
         assert_ne!(ListFormat::Table, ListFormat::Query);
