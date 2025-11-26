@@ -34,7 +34,8 @@
 //! let config = cli::parse().expect("Failed to parse arguments");
 //! ```
 
-use crate::types::Config;
+use crate::signal::SignalParser;
+use crate::types::{Config, ListFormat};
 
 /// 命令行参数解析器
 ///
@@ -131,7 +132,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
     /// }
     /// ```
     pub fn parse(&mut self) -> Result<Config, String> {
-        let config = Config::default();
+        let mut config = Config::default();
 
         // 遍历所有参数
         while let Some(arg) = self.next_arg() {
@@ -148,6 +149,44 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             print_version();
                             std::process::exit(0);
                         }
+                        "list" => {
+                            // -l/--list 选项：列出信号或查询特定信号
+                            config.list_signals = true;
+
+                            // 检查是否有下一个参数（可选的信号规范）
+                            if let Some(next_arg) = self.next_arg() {
+                                // 如果下一个参数不是选项，则作为信号规范
+                                if !next_arg.starts_with('-') {
+                                    // 解析信号规范
+                                    let parser = SignalParser::new();
+                                    match parser.parse(&next_arg) {
+                                        Ok(signal) => {
+                                            config.query_signal = Some(signal);
+                                            config.list_format = Some(ListFormat::Query);
+                                        }
+                                        Err(_) => {
+                                            return Err(format!("invalid signal: {next_arg}"));
+                                        }
+                                    }
+                                } else {
+                                    // 下一个参数是选项，需要放回去
+                                    // 但由于我们已经消费了它，这里设置为单行格式
+                                    // 实际上这是一个设计问题，我们需要 peek 功能
+                                    // 暂时先设置为单行格式，并将这个参数作为错误处理
+                                    return Err(format!(
+                                        "unexpected option after --list: {next_arg}"
+                                    ));
+                                }
+                            } else {
+                                // 没有参数，使用单行格式
+                                config.list_format = Some(ListFormat::OneLine);
+                            }
+                        }
+                        "table" => {
+                            // -L/--table 选项：以表格格式列出信号
+                            config.list_signals = true;
+                            config.list_format = Some(ListFormat::Table);
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -156,7 +195,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                 } else {
                     // 处理短选项
                     // 短选项可能是单个字符或多个字符组合
-                    
+
                     // 遍历每个字符
                     #[allow(clippy::never_loop)]
                     for ch in opts.chars() {
@@ -168,6 +207,48 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             'V' => {
                                 print_version();
                                 std::process::exit(0);
+                            }
+                            'l' => {
+                                // -l 选项：列出信号或查询特定信号
+                                config.list_signals = true;
+
+                                // 检查是否有下一个参数（可选的信号规范）
+                                if let Some(next_arg) = self.next_arg() {
+                                    // 如果下一个参数不是选项，则作为信号规范
+                                    if !next_arg.starts_with('-') {
+                                        // 解析信号规范
+                                        let parser = SignalParser::new();
+                                        match parser.parse(&next_arg) {
+                                            Ok(signal) => {
+                                                config.query_signal = Some(signal);
+                                                config.list_format = Some(ListFormat::Query);
+                                            }
+                                            Err(_) => {
+                                                return Err(format!("invalid signal: {next_arg}"));
+                                            }
+                                        }
+                                    } else {
+                                        // 下一个参数是选项，需要放回去
+                                        // 暂时返回错误
+                                        return Err(format!(
+                                            "unexpected option after -l: {next_arg}"
+                                        ));
+                                    }
+                                } else {
+                                    // 没有参数，使用单行格式
+                                    config.list_format = Some(ListFormat::OneLine);
+                                }
+
+                                // -l 选项处理完毕，退出循环
+                                break;
+                            }
+                            'L' => {
+                                // -L 选项：以表格格式列出信号
+                                config.list_signals = true;
+                                config.list_format = Some(ListFormat::Table);
+
+                                // -L 选项处理完毕，退出循环
+                                break;
                             }
                             _ => {
                                 // TODO: 其他短选项将在后续任务中实现
@@ -412,5 +493,145 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
+    }
+
+    // Task 3.5: 信号列表选项测试
+
+    #[test]
+    fn test_parse_list_short_option() {
+        let args = vec!["-l".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::OneLine));
+        assert!(config.query_signal.is_none());
+    }
+
+    #[test]
+    fn test_parse_list_long_option() {
+        let args = vec!["--list".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::OneLine));
+        assert!(config.query_signal.is_none());
+    }
+
+    #[test]
+    fn test_parse_table_short_option() {
+        let args = vec!["-L".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Table));
+        assert!(config.query_signal.is_none());
+    }
+
+    #[test]
+    fn test_parse_table_long_option() {
+        let args = vec!["--table".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Table));
+        assert!(config.query_signal.is_none());
+    }
+
+    #[test]
+    fn test_parse_list_with_signal_number() {
+        let args = vec!["-l".to_string(), "15".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
+    }
+
+    #[test]
+    fn test_parse_list_with_signal_name() {
+        let args = vec!["-l".to_string(), "SIGTERM".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
+    }
+
+    #[test]
+    fn test_parse_list_with_signal_short_name() {
+        let args = vec!["-l".to_string(), "TERM".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
+    }
+
+    #[test]
+    fn test_parse_list_long_with_signal_number() {
+        let args = vec!["--list".to_string(), "9".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
+    }
+
+    #[test]
+    fn test_parse_list_with_invalid_signal() {
+        let args = vec!["-l".to_string(), "INVALID".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid signal: INVALID");
+    }
+
+    #[test]
+    fn test_parse_list_with_invalid_signal_number() {
+        let args = vec!["-l".to_string(), "999".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid signal: 999");
+    }
+
+    #[test]
+    fn test_parse_list_with_realtime_signal() {
+        let args = vec!["-l".to_string(), "SIGRTMIN".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
+    }
+
+    #[test]
+    fn test_parse_list_with_realtime_signal_offset() {
+        let args = vec!["-l".to_string(), "SIGRTMIN+5".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.list_signals);
+        assert_eq!(config.list_format, Some(ListFormat::Query));
+        assert!(config.query_signal.is_some());
     }
 }
