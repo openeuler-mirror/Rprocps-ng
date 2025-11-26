@@ -27,9 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("[-] Process exited: PID {pid}");
             }
             ProcessEvent::StateChanged(pid, old_state, new_state) => {
-                println!(
-                    "[~] Process {pid} state changed: {old_state} -> {new_state}"
-                );
+                println!("[~] Process {pid} state changed: {old_state} -> {new_state}");
             }
         });
 
@@ -149,9 +147,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("[{event_count}] Process exited: PID {pid}");
                 }
                 ProcessEvent::StateChanged(pid, old, new) => {
-                    println!(
-                        "[{event_count}] State change: PID {pid} ({old} -> {new})"
-                    );
+                    println!("[{event_count}] State change: PID {pid} ({old} -> {new})");
                 }
             }
         }

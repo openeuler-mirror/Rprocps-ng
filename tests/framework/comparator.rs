@@ -1,5 +1,5 @@
 //! 输出对比器
-//! 
+//!
 //! 提供多种对比策略来验证输出一致性
 
 use std::fmt;
@@ -10,20 +10,19 @@ pub enum ComparisonResult {
     /// 完全一致
     Identical,
     /// 可接受的差异（如时间戳、PID等动态数据）
-    AcceptableDiff {
-        reason: String,
-    },
+    AcceptableDiff { reason: String },
     /// 不同
-    Different {
-        differences: Vec<String>,
-    },
+    Different { differences: Vec<String> },
     /// 错误
     Error(String),
 }
 
 impl ComparisonResult {
     pub fn is_pass(&self) -> bool {
-        matches!(self, ComparisonResult::Identical | ComparisonResult::AcceptableDiff { .. })
+        matches!(
+            self,
+            ComparisonResult::Identical | ComparisonResult::AcceptableDiff { .. }
+        )
     }
 
     pub fn is_fail(&self) -> bool {
@@ -36,35 +35,26 @@ impl fmt::Display for ComparisonResult {
         match self {
             ComparisonResult::Identical => write!(f, "✓ Identical"),
             ComparisonResult::AcceptableDiff { reason } => {
-                write!(f, "✓ Acceptable difference: {}", reason)
+                write!(f, "✓ Acceptable difference: {reason}")
             }
             ComparisonResult::Different { differences } => {
-                write!(f, "✗ Different:\n")?;
+                writeln!(f, "✗ Different:")?;
                 for diff in differences {
-                    write!(f, "  - {}\n", diff)?;
+                    writeln!(f, "  - {diff}")?;
                 }
                 Ok(())
             }
-            ComparisonResult::Error(e) => write!(f, "✗ Error: {}", e),
+            ComparisonResult::Error(e) => write!(f, "✗ Error: {e}"),
         }
     }
 }
 
 /// 字节级对比器
+#[derive(Default)]
 pub struct ByteLevelComparator {
     pub ignore_timestamps: bool,
     pub ignore_pids: bool,
     pub ignore_dynamic_values: bool,
-}
-
-impl Default for ByteLevelComparator {
-    fn default() -> Self {
-        Self {
-            ignore_timestamps: false,
-            ignore_pids: false,
-            ignore_dynamic_values: false,
-        }
-    }
 }
 
 impl ByteLevelComparator {
@@ -144,14 +134,9 @@ impl ByteLevelComparator {
 }
 
 /// 结构化对比器
+#[derive(Default)]
 pub struct StructuredComparator {
     // 未来可以添加解析器
-}
-
-impl Default for StructuredComparator {
-    fn default() -> Self {
-        Self {}
-    }
 }
 
 impl StructuredComparator {

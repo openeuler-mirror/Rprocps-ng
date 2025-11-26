@@ -1,5 +1,5 @@
 //! 测试报告生成器
-//! 
+//!
 //! 生成各种格式的测试报告
 
 use crate::framework::{TestResult, TestSuiteResult};
@@ -60,62 +60,84 @@ impl TestReporter {
 
     fn generate_text_report(&self, result: &TestResult) -> String {
         let mut report = String::new();
-        
+
         writeln!(report, "Test: {}", result.test_name).unwrap();
         writeln!(report, "ID: {}", result.test_id).unwrap();
-        writeln!(report, "Status: {}", if result.passed { "✓ PASSED" } else { "✗ FAILED" }).unwrap();
+        writeln!(
+            report,
+            "Status: {}",
+            if result.passed {
+                "✓ PASSED"
+            } else {
+                "✗ FAILED"
+            }
+        )
+        .unwrap();
         writeln!(report, "Duration: {}ms", result.duration_ms).unwrap();
         writeln!(report, "Comparison: {}", result.comparison).unwrap();
-        
+
         if let Some(error) = &result.error {
-            writeln!(report, "Error: {}", error).unwrap();
+            writeln!(report, "Error: {error}").unwrap();
         }
-        
+
         if !result.passed {
             writeln!(report, "\n--- Native Output ---").unwrap();
             writeln!(report, "{}", result.native_output).unwrap();
             writeln!(report, "\n--- Rust Output ---").unwrap();
             writeln!(report, "{}", result.rust_output).unwrap();
         }
-        
+
         report
     }
 
     fn generate_text_suite_report(&self, suite: &TestSuiteResult) -> String {
         let mut report = String::new();
-        
+
         writeln!(report, "========================================").unwrap();
         writeln!(report, "Test Suite: {}", suite.suite_name).unwrap();
         writeln!(report, "========================================").unwrap();
         writeln!(report).unwrap();
-        
+
         writeln!(report, "Summary:").unwrap();
         writeln!(report, "  Total:  {}", suite.total_count()).unwrap();
-        writeln!(report, "  Passed: {} ({}%)", 
-            suite.passed_count(), 
+        writeln!(
+            report,
+            "  Passed: {} ({}%)",
+            suite.passed_count(),
             (suite.pass_rate() * 100.0) as u32
-        ).unwrap();
+        )
+        .unwrap();
         writeln!(report, "  Failed: {}", suite.failed_count()).unwrap();
         writeln!(report, "  Duration: {}ms", suite.total_duration_ms).unwrap();
         writeln!(report).unwrap();
-        
+
         if suite.has_failures() {
             writeln!(report, "Failed Tests:").unwrap();
             for result in &suite.results {
                 if result.failed() {
-                    writeln!(report, "  ✗ {} ({}ms)", result.test_name, result.duration_ms).unwrap();
+                    writeln!(
+                        report,
+                        "  ✗ {} ({}ms)",
+                        result.test_name, result.duration_ms
+                    )
+                    .unwrap();
                     writeln!(report, "    {}", result.comparison).unwrap();
                 }
             }
             writeln!(report).unwrap();
         }
-        
+
         writeln!(report, "All Tests:").unwrap();
         for result in &suite.results {
             let status = if result.passed { "✓" } else { "✗" };
-            writeln!(report, "  {} {} ({}ms)", status, result.test_name, result.duration_ms).unwrap();
+            writeln!(
+                report,
+                "  {} {} ({}ms)",
+                status, result.test_name, result.duration_ms
+            )
+            .unwrap();
         }
-        
+
         report
     }
 
@@ -124,8 +146,9 @@ impl TestReporter {
     fn generate_html_report(&self, result: &TestResult) -> String {
         let status_class = if result.passed { "passed" } else { "failed" };
         let status_text = if result.passed { "PASSED" } else { "FAILED" };
-        
-        format!(r#"
+
+        format!(
+            r#"
 <!DOCTYPE html>
 <html>
 <head>
@@ -166,17 +189,20 @@ impl TestReporter {
             result.duration_ms,
             result.comparison,
             if let Some(error) = &result.error {
-                format!("<p><strong>Error:</strong> {}</p>", error)
+                format!("<p><strong>Error:</strong> {error}</p>")
             } else {
                 String::new()
             },
             if !result.passed {
-                format!(r#"
+                format!(
+                    r#"
         <h3>Native Output</h3>
         <div class="output"><pre>{}</pre></div>
         <h3>Rust Output</h3>
         <div class="output"><pre>{}</pre></div>
-"#, result.native_output, result.rust_output)
+"#,
+                    result.native_output, result.rust_output
+                )
             } else {
                 String::new()
             }
@@ -185,22 +211,32 @@ impl TestReporter {
 
     fn generate_html_suite_report(&self, suite: &TestSuiteResult) -> String {
         let mut tests_html = String::new();
-        
+
         for result in &suite.results {
             let status_class = if result.passed { "passed" } else { "failed" };
             let status_symbol = if result.passed { "✓" } else { "✗" };
-            
-            write!(tests_html, r#"
+
+            write!(
+                tests_html,
+                r#"
         <tr class="{}">
             <td>{}</td>
             <td>{}</td>
             <td>{}ms</td>
             <td>{}</td>
         </tr>
-"#, status_class, status_symbol, result.test_name, result.duration_ms, result.comparison).unwrap();
+"#,
+                status_class,
+                status_symbol,
+                result.test_name,
+                result.duration_ms,
+                result.comparison
+            )
+            .unwrap();
         }
-        
-        format!(r#"
+
+        format!(
+            r#"
 <!DOCTYPE html>
 <html>
 <head>
@@ -261,7 +297,8 @@ impl TestReporter {
     // ========== JSON 格式报告 ==========
 
     fn generate_json_report(&self, result: &TestResult) -> String {
-        format!(r#"{{
+        format!(
+            r#"{{
   "test_id": "{}",
   "test_name": "{}",
   "passed": {},
@@ -276,31 +313,36 @@ impl TestReporter {
             result.duration_ms,
             serde_json::to_string(&result.native_output).unwrap_or_else(|_| "null".to_string()),
             serde_json::to_string(&result.rust_output).unwrap_or_else(|_| "null".to_string()),
-            result.error.as_ref().map(|e| serde_json::to_string(e).unwrap_or_else(|_| "null".to_string())).unwrap_or_else(|| "null".to_string())
+            result
+                .error
+                .as_ref()
+                .map(|e| serde_json::to_string(e).unwrap_or_else(|_| "null".to_string()))
+                .unwrap_or_else(|| "null".to_string())
         )
     }
 
     fn generate_json_suite_report(&self, suite: &TestSuiteResult) -> String {
         let mut tests_json = String::new();
-        
+
         for (i, result) in suite.results.iter().enumerate() {
             if i > 0 {
                 tests_json.push_str(",\n    ");
             }
-            write!(tests_json, r#"{{
+            write!(
+                tests_json,
+                r#"{{
       "test_id": "{}",
       "test_name": "{}",
       "passed": {},
       "duration_ms": {}
     }}"#,
-                result.test_id,
-                result.test_name,
-                result.passed,
-                result.duration_ms
-            ).unwrap();
+                result.test_id, result.test_name, result.passed, result.duration_ms
+            )
+            .unwrap();
         }
-        
-        format!(r#"{{
+
+        format!(
+            r#"{{
   "suite_name": "{}",
   "total_count": {},
   "passed_count": {},
@@ -345,7 +387,7 @@ mod tests {
         let reporter = TestReporter::text();
         let result = create_test_result();
         let report = reporter.generate_report(&result);
-        
+
         assert!(report.contains("Test: Test 1"));
         assert!(report.contains("✓ PASSED"));
     }
@@ -355,7 +397,7 @@ mod tests {
         let reporter = TestReporter::html();
         let result = create_test_result();
         let report = reporter.generate_report(&result);
-        
+
         assert!(report.contains("<!DOCTYPE html>"));
         assert!(report.contains("Test 1"));
     }
@@ -365,7 +407,7 @@ mod tests {
         let reporter = TestReporter::json();
         let result = create_test_result();
         let report = reporter.generate_report(&result);
-        
+
         assert!(report.contains("\"test_id\": \"test_1\""));
         assert!(report.contains("\"passed\": true"));
     }
