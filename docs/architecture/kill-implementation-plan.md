@@ -72,10 +72,10 @@
 - [x] 添加文档注释
 
 #### 1.6 定义 Config 结构体
-- [ ] 定义 `Config` 结构体
-- [ ] 添加所有字段（signal, targets, list_signals 等）
-- [ ] 实现 `Debug`, `Clone` traits
-- [ ] 添加文档注释
+- [x] 定义 `Config` 结构体
+- [x] 添加所有字段（signal, targets, list_signals 等）
+- [x] 实现 `Debug`, `Clone` traits
+- [x] 添加文档注释
 
 #### 1.7 定义错误类型
 - [ ] 定义 `SendError` 枚举
