@@ -14,7 +14,7 @@ fn main() {
     let config = match cli::parse() {
         Ok(cfg) => cfg,
         Err(e) => {
-            eprintln!("{}", e);
+            eprintln!("{e}");
             std::process::exit(2);
         }
     };

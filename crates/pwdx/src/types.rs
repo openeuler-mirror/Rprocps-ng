@@ -102,7 +102,7 @@ impl SortBy {
             "pid" => Ok(Self::Pid),
             "path" => Ok(Self::Path),
             "none" => Ok(Self::None),
-            _ => Err(format!("Invalid sort option: {}", s)),
+            _ => Err(format!("Invalid sort option: {s}")),
         }
     }
 }
@@ -187,10 +187,10 @@ impl CwdResult {
 impl fmt::Display for CwdResult {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Success { pid, cwd, .. } => write!(f, "{}: {}", pid, cwd),
-            Self::NotFound { pid } => write!(f, "{}: No such process", pid),
-            Self::PermissionDenied { pid } => write!(f, "{}: Permission denied", pid),
-            Self::InvalidSymlink { pid, error } => write!(f, "{}: {}", pid, error),
+            Self::Success { pid, cwd, .. } => write!(f, "{pid}: {cwd}"),
+            Self::NotFound { pid } => write!(f, "{pid}: No such process"),
+            Self::PermissionDenied { pid } => write!(f, "{pid}: Permission denied"),
+            Self::InvalidSymlink { pid, error } => write!(f, "{pid}: {error}"),
         }
     }
 }

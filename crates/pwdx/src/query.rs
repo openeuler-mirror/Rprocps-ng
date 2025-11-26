@@ -91,13 +91,13 @@ impl CwdQuery {
         let pid = process.pid();
 
         // 检查进程是否存在
-        let proc_path = format!("/proc/{}", pid);
+        let proc_path = format!("/proc/{pid}");
         if !Path::new(&proc_path).exists() {
             return CwdResult::NotFound { pid };
         }
 
         // 检查是否是权限问题
-        let cwd_path = format!("/proc/{}/cwd", pid);
+        let cwd_path = format!("/proc/{pid}/cwd");
         match std::fs::read_link(&cwd_path) {
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                 CwdResult::PermissionDenied { pid }
@@ -138,7 +138,7 @@ mod tests {
                     assert_eq!(pid, 1);
                     assert!(!cwd.is_empty());
                     // 通常是 /
-                    println!("PID 1 cwd: {}", cwd);
+                    println!("PID 1 cwd: {cwd}");
                 }
                 CwdResult::PermissionDenied { pid } => {
                     assert_eq!(pid, 1);
@@ -146,7 +146,7 @@ mod tests {
                 }
                 _ => {
                     // 其他情况也可能发生
-                    println!("Unexpected result for PID 1: {:?}", result);
+                    println!("Unexpected result for PID 1: {result:?}");
                 }
             }
         }
@@ -172,7 +172,7 @@ mod tests {
                     assert!(metadata.state.is_some());
                     assert!(!metadata.is_zombie);
 
-                    println!("Self process cwd: {}", cwd);
+                    println!("Self process cwd: {cwd}");
                     println!("Self process comm: {:?}", metadata.comm);
                 }
                 _ => {
@@ -199,7 +199,7 @@ mod tests {
                 }
                 _ => {
                     // 如果进程恰好存在，也没关系
-                    println!("Process {} exists: {:?}", fake_pid, result);
+                    println!("Process {fake_pid} exists: {result:?}");
                 }
             }
         }
