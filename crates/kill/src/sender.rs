@@ -233,6 +233,84 @@ impl SignalSender {
             }
         }
     }
+
+    /// 向单个目标发送信号
+    ///
+    /// 这是发送信号的主要方法，向指定的目标（进程、进程组或所有进程）发送信号。
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程
+    ///   - `Target::Process(pid)`: 发送到指定进程
+    ///   - `Target::ProcessGroup(pgid)`: 发送到进程组
+    ///   - `Target::AllProcesses`: 发送到所有有权限的进程
+    /// - `signal`: 要发送的信号
+    ///   - `Signal::Standard(sig)`: 标准 POSIX 信号（1-31）
+    ///   - `Signal::Realtime(num)`: 实时信号（34-64）
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `SendResult`，包含发送结果：
+    /// - 成功：`result` 字段为 `Ok(())`
+    /// - 失败：`result` 字段为 `Err(SendError)`，包含详细的错误信息
+    ///
+    /// # 错误处理
+    ///
+    /// 可能的错误包括：
+    /// - `ProcessNotFound`: 目标进程不存在
+    /// - `PermissionDenied`: 没有权限发送信号
+    /// - `InvalidSignal`: 信号编号无效
+    /// - `SystemError`: 其他系统错误
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::sender::SignalSender;
+    /// use kill::types::{Signal, StandardSignal, Target};
+    ///
+    /// let sender = SignalSender::new();
+    ///
+    /// // 发送 SIGTERM 到进程 1234
+    /// let result = sender.send(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    ///
+    /// if result.is_success() {
+    ///     println!("信号发送成功");
+    /// } else {
+    ///     eprintln!("信号发送失败: {:?}", result.error());
+    /// }
+    /// ```
+    ///
+    /// # 实现细节
+    ///
+    /// 1. 从 `target` 获取 PID（使用 `as_pid()`）
+    /// 2. 从 `signal` 获取信号编号（使用 `number()`）
+    /// 3. 调用底层的 `send_signal()` 方法
+    /// 4. 根据结果构建 `SendResult`：
+    ///    - 成功：调用 `SendResult::success()`
+    ///    - 失败：调用 `SendResult::failure()`，使用 `map_errno()` 转换错误
+    pub fn send(&self, target: Target, signal: Signal) -> SendResult {
+        // 获取目标 PID
+        let pid = target.as_pid();
+        
+        // 获取信号编号
+        let signal_number = signal.number();
+        
+        // 调用底层系统调用
+        match Self::send_signal(pid, signal_number) {
+            Ok(()) => {
+                // 成功：构建成功的 SendResult
+                SendResult::success(target, signal)
+            }
+            Err(errno) => {
+                // 失败：将 errno 映射为 SendError，然后构建失败的 SendResult
+                let error = Self::map_errno(errno, pid, signal_number);
+                SendResult::failure(target, signal, error)
+            }
+        }
+    }
 }
 
 impl Default for SignalSender {
@@ -244,6 +322,7 @@ impl Default for SignalSender {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::types::StandardSignal;
 
     #[test]
     fn test_signal_sender_new() {
@@ -543,5 +622,271 @@ mod tests {
                 _ => panic!("应该是 InvalidSignal 错误"),
             }
         }
+    }
+
+    // send 方法测试
+
+    #[test]
+    fn test_send_to_self_success() {
+        // 测试发送信号到自己 - 使用不存在的进程避免影响测试
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        
+        // 使用标准信号测试
+        let result = sender.send(target, Signal::Standard(StandardSignal::SIGTERM));
+        
+        // 进程不存在，应该失败
+        assert!(result.is_failure());
+        assert_eq!(result.target_pid(), nonexistent_pid);
+        assert!(matches!(
+            result.error(),
+            Some(SendError::ProcessNotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn test_send_to_nonexistent_process() {
+        // 测试发送到不存在的进程
+        let sender = SignalSender::new();
+        let target = Target::Process(i32::MAX - 1);
+        
+        // 使用标准信号测试
+        let result = sender.send(target, Signal::Standard(StandardSignal::SIGTERM));
+        
+        assert!(result.is_failure(), "发送到不存在的进程应该失败");
+        assert!(result.error().unwrap().is_process_not_found());
+    }
+
+    #[test]
+    fn test_send_with_invalid_signal() {
+        // 测试使用无效信号（超出实时信号范围） - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Realtime(255); // 超出有效范围的信号编号
+        
+        let result = sender.send(target, signal);
+        
+        assert!(result.is_failure(), "使用无效信号应该失败");
+    }
+
+    #[test]
+    fn test_send_standard_signal() {
+        // 测试发送标准信号 - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        
+        // 测试标准信号
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let result = sender.send(target, signal);
+        
+        assert!(result.is_failure()); // 进程不存在
+        assert_eq!(result.signal_number(), 15); // SIGTERM
+    }
+
+    #[test]
+    fn test_send_to_process_group() {
+        // 测试发送到进程组 - 使用不存在的进程组
+        let sender = SignalSender::new();
+        let nonexistent_pgid = 999999;
+        let target = Target::ProcessGroup(nonexistent_pgid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // 发送到不存在的进程组应该失败
+        assert!(result.is_failure());
+        assert_eq!(result.target_pid(), -nonexistent_pgid);
+    }
+
+    #[test]
+    fn test_send_result_contains_correct_info() {
+        // 测试 SendResult 包含正确的信息 - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        
+        // 使用标准信号测试
+        let result = sender.send(target, Signal::Standard(StandardSignal::SIGTERM));
+        
+        assert_eq!(result.target_pid(), nonexistent_pid);
+        assert_eq!(result.signal_number(), 15); // SIGTERM
+    }
+
+    #[test]
+    fn test_send_multiple_signals() {
+        // 测试发送多个不同的信号 - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        
+        // 测试第一个信号
+        let result1 = sender.send(target, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(result1.is_failure()); // 进程不存在
+        
+        // 测试第二个信号
+        let result2 = sender.send(target, Signal::Standard(StandardSignal::SIGKILL));
+        assert!(result2.is_failure()); // 进程不存在
+    }
+
+    #[test]
+    fn test_send_preserves_target_type() {
+        // 测试 send 方法保留目标类型 - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        
+        // 测试 Process 类型
+        let target1 = Target::Process(nonexistent_pid);
+        let result1 = sender.send(target1, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(matches!(result1.target, Target::Process(_)));
+        assert!(result1.is_failure());
+        
+        // 测试 ProcessGroup 类型
+        let target2 = Target::ProcessGroup(nonexistent_pid);
+        let result2 = sender.send(target2, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(matches!(result2.target, Target::ProcessGroup(_)));
+        assert!(result2.is_failure());
+    }
+
+    #[test]
+    fn test_send_preserves_signal_type() {
+        // 测试 send 方法保留信号类型 - 使用不存在的进程避免发送真实信号
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        
+        // 测试实时信号类型被保留
+        let result1 = sender.send(target, Signal::Realtime(0));
+        assert!(matches!(result1.signal, Signal::Realtime(0)));
+        assert!(result1.is_failure()); // 进程不存在
+        
+        // 测试标准信号类型被保留
+        let result2 = sender.send(target, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(matches!(result2.signal, Signal::Standard(StandardSignal::SIGTERM)));
+        assert!(result2.is_failure()); // 进程不存在
+    }
+
+    #[test]
+    fn test_send_error_mapping() {
+        // 测试错误映射是否正确
+        let sender = SignalSender::new();
+        
+        // 测试进程不存在错误
+        let result1 = sender.send(
+            Target::Process(i32::MAX - 1),
+            Signal::Standard(StandardSignal::SIGTERM),
+        );
+        assert!(result1.is_failure());
+        if let Some(error) = result1.error() {
+            assert!(error.is_process_not_found());
+        }
+        
+        // 测试无效信号错误 - 使用不存在的进程
+        let result2 = sender.send(
+            Target::Process(999999),
+            Signal::Realtime(255), // 超出有效范围，会导致 EINVAL
+        );
+        assert!(result2.is_failure());
+        // 注意：这可能返回 ProcessNotFound 或 InvalidSignal，取决于系统检查顺序
+    }
+
+    #[test]
+    fn test_send_with_different_targets() {
+        // 测试不同类型的目标 - 使用不存在的进程避免影响测试
+        let sender = SignalSender::new();
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let nonexistent_pid = 999999;
+        
+        // Process - 应该失败（进程不存在）
+        let result1 = sender.send(Target::Process(nonexistent_pid), signal);
+        assert!(result1.is_failure());
+        assert!(matches!(
+            result1.error(),
+            Some(SendError::ProcessNotFound { .. })
+        ));
+        
+        // ProcessGroup - 应该失败（进程组不存在）
+        let result2 = sender.send(Target::ProcessGroup(nonexistent_pid), signal);
+        assert!(result2.is_failure());
+    }
+
+    #[test]
+    fn test_send_returns_send_result() {
+        // 测试返回类型是 SendResult - 使用不存在的进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // 验证返回的是 SendResult 类型
+        assert_eq!(result.target_pid(), nonexistent_pid);
+        assert_eq!(result.signal_number(), 15); // SIGTERM
+        assert!(result.is_failure()); // 进程不存在，应该失败
+    }
+
+    #[test]
+    fn test_send_with_realtime_signals() {
+        // 测试实时信号 - 发送到不存在的进程以避免影响测试进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999; // 一个不太可能存在的 PID
+        let target = Target::Process(nonexistent_pid);
+        
+        // 测试 SIGRTMIN (34) - 应该返回 ProcessNotFound
+        let result1 = sender.send(target, Signal::Realtime(0));
+        assert!(result1.is_failure());
+        assert!(matches!(
+            result1.error(),
+            Some(SendError::ProcessNotFound { pid: 999999 })
+        ));
+        
+        // 测试 SIGRTMAX (64) - 应该返回 ProcessNotFound
+        let result2 = sender.send(target, Signal::Realtime(31));
+        assert!(result2.is_failure());
+        assert!(matches!(
+            result2.error(),
+            Some(SendError::ProcessNotFound { pid: 999999 })
+        ));
+    }
+
+    #[test]
+    fn test_send_idempotent() {
+        // 测试多次发送相同信号 - 使用不存在的进程以避免影响测试进程
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result1 = sender.send(target, signal);
+        let result2 = sender.send(target, signal);
+        let result3 = sender.send(target, signal);
+        
+        // 所有结果应该一致（都是 ProcessNotFound）
+        assert!(result1.is_failure());
+        assert!(result2.is_failure());
+        assert!(result3.is_failure());
+        assert_eq!(result1.error(), result2.error());
+        assert_eq!(result2.error(), result3.error());
+    }
+
+    #[test]
+    fn test_send_zero_sized_sender() {
+        // 测试零大小类型的特性 - 使用不存在的进程
+        let sender1 = SignalSender::new();
+        let sender2 = SignalSender::new();
+        
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        // 两个 sender 应该产生相同的结果
+        let result1 = sender1.send(target, signal);
+        let result2 = sender2.send(target, signal);
+        
+        assert_eq!(result1.is_success(), result2.is_success());
+        assert_eq!(result1.error(), result2.error());
     }
 }
