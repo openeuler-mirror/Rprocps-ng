@@ -18,7 +18,7 @@ use std::time::Duration;
 pub fn run(cli: &Cli) -> io::Result<()> {
     let collector = MemoryCollector::new();
     let formatter = Formatter::new(cli);
-    
+
     // 根据选项决定执行模式
     match (cli.refresh_interval, cli.count) {
         // 循环模式（带间隔和计数）
@@ -39,23 +39,18 @@ pub fn run(cli: &Cli) -> io::Result<()> {
 }
 
 /// 单次执行
-fn run_once(
-    collector: &MemoryCollector,
-    formatter: &Formatter,
-    cli: &Cli,
-) -> io::Result<()> {
-    let info = collector.collect(cli)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
-    
+fn run_once(collector: &MemoryCollector, formatter: &Formatter, cli: &Cli) -> io::Result<()> {
+    let info = collector.collect(cli).map_err(io::Error::other)?;
+
     let stdout = io::stdout();
     let mut writer = stdout.lock();
-    
+
     if cli.line {
         formatter.format_line(&mut writer, &info)?;
     } else {
         formatter.format_table(&mut writer, &info, cli)?;
     }
-    
+
     Ok(())
 }
 
@@ -69,22 +64,21 @@ fn run_loop_with_count(
 ) -> io::Result<()> {
     let stdout = io::stdout();
     let mut writer = stdout.lock();
-    
+
     for i in 0..count {
         // 清除缓存以获取最新数据
         collector.clear_cache();
-        
-        let info = collector.collect(cli)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
-        
+
+        let info = collector.collect(cli).map_err(io::Error::other)?;
+
         if cli.line {
             formatter.format_line(&mut writer, &info)?;
         } else {
             formatter.format_table(&mut writer, &info, cli)?;
         }
-        
+
         writer.flush()?;
-        
+
         // 如果不是最后一次，等待间隔并打印空行
         if i + 1 < count {
             if !cli.line {
@@ -93,7 +87,7 @@ fn run_loop_with_count(
             thread::sleep(Duration::from_secs_f64(interval));
         }
     }
-    
+
     Ok(())
 }
 
@@ -106,26 +100,25 @@ fn run_loop_infinite(
 ) -> io::Result<()> {
     let stdout = io::stdout();
     let mut writer = stdout.lock();
-    
+
     loop {
         // 清除缓存以获取最新数据
         collector.clear_cache();
-        
-        let info = collector.collect(cli)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e))?;
-        
+
+        let info = collector.collect(cli).map_err(io::Error::other)?;
+
         if cli.line {
             formatter.format_line(&mut writer, &info)?;
         } else {
             formatter.format_table(&mut writer, &info, cli)?;
         }
-        
+
         writer.flush()?;
-        
+
         if !cli.line {
             writeln!(writer)?;
         }
-        
+
         thread::sleep(Duration::from_secs_f64(interval));
     }
 }
@@ -136,7 +129,7 @@ mod tests {
     use clap::Parser;
 
     fn create_test_cli() -> Cli {
-        Cli::parse_from(&["free"])
+        Cli::parse_from(["free"])
     }
 
     #[test]
@@ -144,7 +137,7 @@ mod tests {
         let cli = create_test_cli();
         let collector = MemoryCollector::new();
         let formatter = Formatter::new(&cli);
-        
+
         // 测试单次执行不会 panic
         let result = run_once(&collector, &formatter, &cli);
         assert!(result.is_ok());
@@ -155,14 +148,14 @@ mod tests {
         let cli = create_test_cli();
         let collector = MemoryCollector::new();
         let formatter = Formatter::new(&cli);
-        
+
         // 收集数据
         let info = collector.collect(&cli).unwrap();
-        
+
         // 格式化输出
         let mut output = Vec::new();
         formatter.format_table(&mut output, &info, &cli).unwrap();
-        
+
         let output_str = String::from_utf8(output).unwrap();
         assert!(output_str.contains("Mem:"));
         assert!(output_str.contains("Swap:"));

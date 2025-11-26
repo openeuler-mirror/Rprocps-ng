@@ -55,7 +55,6 @@ struct TestCli {
 fn test_unit_converter_creation() {
     // 这个测试只是确保模块可以编译
     // 实际的单元测试在 units.rs 的 tests 模块中
-    assert!(true);
 }
 
 #[test]

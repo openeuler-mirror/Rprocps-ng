@@ -60,10 +60,6 @@ pub struct Cli {
     pub version: bool,
 }
 
-pub fn parse() -> Cli {
-    Cli::parse()
-}
-
 pub fn print_upstream_help() {
     let lines = [
         "",
