@@ -29,9 +29,9 @@
 //! 注意
 //! - 当前版本仅提供模块级文档与结构占位；具体实现将按需逐步补充并与各工具集成。
 
-pub mod parse;
-pub mod fs;
 pub mod fmt;
+pub mod fs;
 pub mod nls;
+pub mod parse;
 pub mod signals;
 pub mod units;

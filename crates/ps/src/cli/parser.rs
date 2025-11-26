@@ -1,24 +1,24 @@
 //! 命令行参数解析器
 
-use super::{ParsedArgs, ParseError, RawArgs, SpecialCommand, ThreadsFormat, SortKey};
+use super::{ParseError, ParsedArgs, RawArgs, SortKey, SpecialCommand, ThreadsFormat};
 
 /// 解析命令行参数
 pub fn parse(raw: RawArgs) -> Result<ParsedArgs, ParseError> {
     let args = &raw.args;
-    
+
     // 跳过程序名
     if args.is_empty() {
         return Ok(ParsedArgs::default());
     }
-    
+
     let mut parsed = ParsedArgs::default();
     let mut i = 1; // 跳过程序名 args[0]
-    
+
     // 第一遍：解析 GNU 风格参数（以 - 或 -- 开头）
     let mut extras = Vec::new();
     while i < args.len() {
         let arg = &args[i];
-        
+
         if arg.starts_with("--") {
             i = parse_long_option(&mut parsed, args, i)?;
         } else if arg.starts_with('-') && arg.len() > 1 {
@@ -29,98 +29,85 @@ pub fn parse(raw: RawArgs) -> Result<ParsedArgs, ParseError> {
             i += 1;
         }
     }
-    
+
     // 第二遍：解析 BSD 风格参数（不带 - 的参数）
     parse_bsd_style(&mut parsed, &extras)?;
-    
+
     Ok(parsed)
 }
 
 /// 解析长选项（--xxx）
-fn parse_long_option(parsed: &mut ParsedArgs, args: &[String], pos: usize) -> Result<usize, ParseError> {
+fn parse_long_option(
+    parsed: &mut ParsedArgs,
+    args: &[String],
+    pos: usize,
+) -> Result<usize, ParseError> {
     let arg = &args[pos];
-    
+
     match arg.as_str() {
         "--help" => {
             // --help 可以带可选参数
             if pos + 1 < args.len() && !args[pos + 1].starts_with('-') {
                 parsed.special = Some(SpecialCommand::Help(Some(args[pos + 1].clone())));
-                return Ok(pos + 2);
+                Ok(pos + 2)
             } else {
                 parsed.special = Some(SpecialCommand::Help(None));
-                return Ok(pos + 1);
+                Ok(pos + 1)
             }
         }
         "--version" => {
             parsed.special = Some(SpecialCommand::Version);
-            return Ok(pos + 1);
+            Ok(pos + 1)
         }
         "--deselect" => {
             parsed.selection.deselect = true;
-            return Ok(pos + 1);
+            Ok(pos + 1)
         }
-        "--pid" => {
-            return parse_int_list(&mut parsed.selection.pids, args, pos);
-        }
-        "--ppid" => {
-            return parse_int_list(&mut parsed.selection.ppids, args, pos);
-        }
-        "--quick-pid" => {
-            return parse_int_list(&mut parsed.selection.quick_pids, args, pos);
-        }
-        "--sid" => {
-            return parse_int_list(&mut parsed.selection.sids, args, pos);
-        }
-        "--tty" => {
-            return parse_string_list(&mut parsed.selection.ttys, args, pos);
-        }
-        "--user" => {
-            return parse_string_list(&mut parsed.selection.users, args, pos);
-        }
-        "--User" => {
-            return parse_string_list(&mut parsed.selection.real_users, args, pos);
-        }
-        "--Group" => {
-            return parse_string_list(&mut parsed.selection.real_groups, args, pos);
-        }
-        "--group" => {
-            return parse_string_list(&mut parsed.selection.groups, args, pos);
-        }
-        "--sort" => {
-            return parse_sort_keys(&mut parsed.sort.keys, args, pos);
-        }
+        "--pid" => parse_int_list(&mut parsed.selection.pids, args, pos),
+        "--ppid" => parse_int_list(&mut parsed.selection.ppids, args, pos),
+        "--quick-pid" => parse_int_list(&mut parsed.selection.quick_pids, args, pos),
+        "--sid" => parse_int_list(&mut parsed.selection.sids, args, pos),
+        "--tty" => parse_string_list(&mut parsed.selection.ttys, args, pos),
+        "--user" => parse_string_list(&mut parsed.selection.users, args, pos),
+        "--User" => parse_string_list(&mut parsed.selection.real_users, args, pos),
+        "--Group" => parse_string_list(&mut parsed.selection.real_groups, args, pos),
+        "--group" => parse_string_list(&mut parsed.selection.groups, args, pos),
+        "--sort" => parse_sort_keys(&mut parsed.sort.keys, args, pos),
         "--cumulative" => {
             parsed.output.cumulative = true;
-            return Ok(pos + 1);
+            Ok(pos + 1)
         }
         "--no-headers" => {
             parsed.output.no_header = true;
-            return Ok(pos + 1);
+            Ok(pos + 1)
         }
         "--width" | "--cols" | "--columns" => {
             if pos + 1 >= args.len() {
                 return Err(ParseError::MissingValue(arg.clone()));
             }
-            let width = args[pos + 1].parse::<usize>()
-                .map_err(|_| ParseError::InvalidArgument(format!("Invalid width: {}", args[pos + 1])))?;
+            let width = args[pos + 1].parse::<usize>().map_err(|_| {
+                ParseError::InvalidArgument(format!("Invalid width: {}", args[pos + 1]))
+            })?;
             parsed.output.width = Some(width);
-            return Ok(pos + 2);
+            Ok(pos + 2)
         }
-        _ => {
-            return Err(ParseError::UnknownOption(arg.clone()));
-        }
+        _ => Err(ParseError::UnknownOption(arg.clone())),
     }
 }
 
 /// 解析短选项（-x）
-fn parse_short_option(parsed: &mut ParsedArgs, args: &[String], pos: usize) -> Result<usize, ParseError> {
+fn parse_short_option(
+    parsed: &mut ParsedArgs,
+    args: &[String],
+    pos: usize,
+) -> Result<usize, ParseError> {
     let arg = &args[pos];
     let chars: Vec<char> = arg.chars().skip(1).collect();
-    
+
     if chars.is_empty() {
         return Ok(pos + 1);
     }
-    
+
     // 处理单字符选项
     let ch = chars[0];
     match ch {
@@ -144,36 +131,16 @@ fn parse_short_option(parsed: &mut ParsedArgs, args: &[String], pos: usize) -> R
             parsed.selection.deselect = true;
             Ok(pos + 1)
         }
-        'C' => {
-            parse_string_list(&mut parsed.selection.commands, args, pos)
-        }
-        'G' => {
-            parse_string_list(&mut parsed.selection.real_groups, args, pos)
-        }
-        'g' => {
-            parse_string_list(&mut parsed.selection.groups, args, pos)
-        }
-        'p' => {
-            parse_int_list(&mut parsed.selection.pids, args, pos)
-        }
-        'q' => {
-            parse_int_list(&mut parsed.selection.quick_pids, args, pos)
-        }
-        's' => {
-            parse_int_list(&mut parsed.selection.sids, args, pos)
-        }
-        't' => {
-            parse_string_list(&mut parsed.selection.ttys, args, pos)
-        }
-        'u' => {
-            parse_string_list(&mut parsed.selection.users, args, pos)
-        }
-        'U' => {
-            parse_string_list(&mut parsed.selection.real_users, args, pos)
-        }
-        'k' => {
-            parse_sort_keys(&mut parsed.sort.keys, args, pos)
-        }
+        'C' => parse_string_list(&mut parsed.selection.commands, args, pos),
+        'G' => parse_string_list(&mut parsed.selection.real_groups, args, pos),
+        'g' => parse_string_list(&mut parsed.selection.groups, args, pos),
+        'p' => parse_int_list(&mut parsed.selection.pids, args, pos),
+        'q' => parse_int_list(&mut parsed.selection.quick_pids, args, pos),
+        's' => parse_int_list(&mut parsed.selection.sids, args, pos),
+        't' => parse_string_list(&mut parsed.selection.ttys, args, pos),
+        'u' => parse_string_list(&mut parsed.selection.users, args, pos),
+        'U' => parse_string_list(&mut parsed.selection.real_users, args, pos),
+        'k' => parse_sort_keys(&mut parsed.sort.keys, args, pos),
         'l' => {
             parsed.format.long = true;
             Ok(pos + 1)
@@ -224,9 +191,7 @@ fn parse_short_option(parsed: &mut ParsedArgs, args: &[String], pos: usize) -> R
                 Ok(pos + 1)
             }
         }
-        _ => {
-            Err(ParseError::UnknownOption(format!("-{}", ch)))
-        }
+        _ => Err(ParseError::UnknownOption(format!("-{ch}"))),
     }
 }
 
@@ -235,7 +200,7 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
     let mut i = 0;
     while i < extras.len() {
         let arg = &extras[i];
-        
+
         // 检查是否是纯字母标志组合
         if arg.chars().all(|c| c.is_ascii_alphabetic()) {
             // 尝试解析为 BSD 标志
@@ -291,14 +256,14 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
                     }
                 }
             }
-            
+
             if all_handled || arg.len() > 1 {
                 // 如果所有字符都被处理，或者是多字符组合，继续下一个
                 i += 1;
                 continue;
             }
         }
-        
+
         // 处理特殊的 BSD 风格参数（如 p, q, t, U 后跟值）
         if arg == "p" {
             // p 后面跟 PID 列表
@@ -313,7 +278,7 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
             }
             continue;
         }
-        
+
         if arg == "q" {
             // q 后面跟 PID 列表（quick mode）
             i += 1;
@@ -327,7 +292,7 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
             }
             continue;
         }
-        
+
         if arg == "U" {
             // U 后面跟用户列表
             i += 1;
@@ -339,7 +304,7 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
             }
             continue;
         }
-        
+
         if arg == "k" {
             // k 后面跟排序键
             i += 1;
@@ -357,10 +322,10 @@ fn parse_bsd_style(parsed: &mut ParsedArgs, extras: &[String]) -> Result<(), Par
             }
             continue;
         }
-        
+
         i += 1;
     }
-    
+
     Ok(())
 }
 
@@ -369,7 +334,7 @@ fn parse_int_list(target: &mut Vec<i32>, args: &[String], pos: usize) -> Result<
     if pos + 1 >= args.len() {
         return Err(ParseError::MissingValue(args[pos].clone()));
     }
-    
+
     let mut i = pos + 1;
     while i < args.len() && !args[i].starts_with('-') {
         for part in args[i].split(',') {
@@ -379,16 +344,20 @@ fn parse_int_list(target: &mut Vec<i32>, args: &[String], pos: usize) -> Result<
         }
         i += 1;
     }
-    
+
     Ok(i)
 }
 
 /// 解析字符串列表
-fn parse_string_list(target: &mut Vec<String>, args: &[String], pos: usize) -> Result<usize, ParseError> {
+fn parse_string_list(
+    target: &mut Vec<String>,
+    args: &[String],
+    pos: usize,
+) -> Result<usize, ParseError> {
     if pos + 1 >= args.len() {
         return Err(ParseError::MissingValue(args[pos].clone()));
     }
-    
+
     let mut i = pos + 1;
     while i < args.len() && !args[i].starts_with('-') {
         for part in args[i].split(',') {
@@ -398,16 +367,20 @@ fn parse_string_list(target: &mut Vec<String>, args: &[String], pos: usize) -> R
         }
         i += 1;
     }
-    
+
     Ok(i)
 }
 
 /// 解析排序键
-fn parse_sort_keys(target: &mut Vec<SortKey>, args: &[String], pos: usize) -> Result<usize, ParseError> {
+fn parse_sort_keys(
+    target: &mut Vec<SortKey>,
+    args: &[String],
+    pos: usize,
+) -> Result<usize, ParseError> {
     if pos + 1 >= args.len() {
         return Err(ParseError::MissingValue(args[pos].clone()));
     }
-    
+
     let mut i = pos + 1;
     while i < args.len() && !args[i].starts_with('-') {
         for key in args[i].split(',') {
@@ -421,7 +394,7 @@ fn parse_sort_keys(target: &mut Vec<SortKey>, args: &[String], pos: usize) -> Re
         }
         i += 1;
     }
-    
+
     Ok(i)
 }
 
@@ -459,7 +432,11 @@ mod tests {
 
     #[test]
     fn test_parse_pid_list() {
-        let raw = RawArgs::from_vec(vec!["ps".to_string(), "-p".to_string(), "1,2,3".to_string()]);
+        let raw = RawArgs::from_vec(vec![
+            "ps".to_string(),
+            "-p".to_string(),
+            "1,2,3".to_string(),
+        ]);
         let result = parse(raw).unwrap();
         assert_eq!(result.selection.pids, vec![1, 2, 3]);
     }

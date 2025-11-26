@@ -12,7 +12,7 @@ pub enum ItemId {
     Comm,
     Cmdline,
     State,
-    
+
     // 用户和组
     Euid,
     Ruid,
@@ -22,28 +22,28 @@ pub enum ItemId {
     Rgid,
     Sgid,
     Fgid,
-    
+
     // 时间相关
     Utime,
     Stime,
     Cutime,
     Cstime,
     Starttime,
-    
+
     // 终端和会话
     Session,
     TtyNr,
     Tpgid,
-    
+
     // 优先级和调度
     Priority,
     Nice,
     NumThreads,
-    
+
     // 内存
     VsizeBytes,
     RssBytes,
-    
+
     // I/O 统计
     ReadBytes,
     WriteBytes,
@@ -52,23 +52,23 @@ pub enum ItemId {
     SyscR,
     SyscW,
     CancelledWriteBytes,
-    
+
     // 网络信息
     TcpConnections,
     Tcp6Connections,
     UdpSockets,
     Udp6Sockets,
     UnixSockets,
-    
+
     // 线程信息
     ThreadCount,
     ThreadIds,
     MainThreadId,
-    
+
     // 其他
     Flags,
     Wchan,
-    
+
     // 文件系统相关
     Exe,
     Root,
@@ -99,10 +99,10 @@ pub enum ItemId {
 pub trait Item: Sized {
     /// 项的唯一标识符
     const ID: ItemId;
-    
+
     /// 项的值类型
     type Value;
-    
+
     /// 从 ProcessData 中提取值
     ///
     /// 如果数据不可用或提取失败，返回 Error。
@@ -112,22 +112,22 @@ pub trait Item: Sized {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_item_id_equality() {
         assert_eq!(ItemId::Pid, ItemId::Pid);
         assert_ne!(ItemId::Pid, ItemId::Ppid);
     }
-    
+
     #[test]
     fn test_item_id_hash() {
         use std::collections::HashSet;
-        
+
         let mut set = HashSet::new();
         set.insert(ItemId::Pid);
         set.insert(ItemId::Ppid);
         set.insert(ItemId::Pid); // 重复
-        
+
         assert_eq!(set.len(), 2);
         assert!(set.contains(&ItemId::Pid));
         assert!(set.contains(&ItemId::Ppid));

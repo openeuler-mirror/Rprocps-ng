@@ -2,8 +2,8 @@
 //!
 //! 这些 Item 从 /proc/[pid]/io 文件中读取进程的 I/O 统计信息。
 
-use crate::{Item, ItemId, Result};
 use crate::process_data::ProcessData;
+use crate::{Item, ItemId, Result};
 
 /// 从磁盘读取的字节数
 ///
@@ -14,7 +14,7 @@ pub struct ReadBytes;
 impl Item for ReadBytes {
     const ID: ItemId = ItemId::ReadBytes;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.read_bytes)
     }
@@ -29,7 +29,7 @@ pub struct WriteBytes;
 impl Item for WriteBytes {
     const ID: ItemId = ItemId::WriteBytes;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.write_bytes)
     }
@@ -44,7 +44,7 @@ pub struct RChar;
 impl Item for RChar {
     const ID: ItemId = ItemId::RChar;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.rchar)
     }
@@ -59,7 +59,7 @@ pub struct WChar;
 impl Item for WChar {
     const ID: ItemId = ItemId::WChar;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.wchar)
     }
@@ -73,7 +73,7 @@ pub struct SyscR;
 impl Item for SyscR {
     const ID: ItemId = ItemId::SyscR;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.syscr)
     }
@@ -87,7 +87,7 @@ pub struct SyscW;
 impl Item for SyscW {
     const ID: ItemId = ItemId::SyscW;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.syscw)
     }
@@ -102,7 +102,7 @@ pub struct CancelledWriteBytes;
 impl Item for CancelledWriteBytes {
     const ID: ItemId = ItemId::CancelledWriteBytes;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.io()?.cancelled_write_bytes)
     }
@@ -111,7 +111,7 @@ impl Item for CancelledWriteBytes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_io_item_ids() {
         assert_eq!(ReadBytes::ID, ItemId::ReadBytes);
@@ -122,11 +122,11 @@ mod tests {
         assert_eq!(SyscW::ID, ItemId::SyscW);
         assert_eq!(CancelledWriteBytes::ID, ItemId::CancelledWriteBytes);
     }
-    
+
     #[test]
     fn test_io_items_are_zst() {
         use std::mem::size_of;
-        
+
         assert_eq!(size_of::<ReadBytes>(), 0);
         assert_eq!(size_of::<WriteBytes>(), 0);
         assert_eq!(size_of::<RChar>(), 0);

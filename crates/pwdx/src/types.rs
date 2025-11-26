@@ -9,22 +9,22 @@ use std::fmt;
 pub struct Config {
     /// 要查询的 PID 列表
     pub pids: Vec<i32>,
-    
+
     /// 输出格式
     pub output_format: OutputFormat,
-    
+
     /// 过滤选项
     pub filter_options: FilterOptions,
-    
+
     /// 监控模式配置
     pub watch_mode: Option<WatchConfig>,
-    
+
     /// 安静模式
     pub quiet: bool,
-    
+
     /// 显示帮助
     pub help: bool,
-    
+
     /// 显示版本
     pub version: bool,
 }
@@ -48,13 +48,13 @@ impl Default for Config {
 pub enum OutputFormat {
     /// 标准格式: "pid: /path"
     Standard,
-    
+
     /// JSON 格式
     Json,
-    
+
     /// 表格格式
     Table,
-    
+
     /// 简洁格式: 只输出路径
     PathOnly,
 }
@@ -70,13 +70,13 @@ impl Default for OutputFormat {
 pub struct FilterOptions {
     /// 只显示存在的进程
     pub only_existing: bool,
-    
+
     /// 只显示有权限访问的进程
     pub only_accessible: bool,
-    
+
     /// 路径前缀过滤
     pub path_prefix: Option<String>,
-    
+
     /// 排序方式
     pub sort_by: SortBy,
 }
@@ -87,10 +87,10 @@ pub enum SortBy {
     /// 按 PID 排序（默认）
     #[default]
     Pid,
-    
+
     /// 按路径排序
     Path,
-    
+
     /// 不排序（保持输入顺序）
     None,
 }
@@ -112,10 +112,10 @@ impl SortBy {
 pub struct WatchConfig {
     /// 刷新间隔（秒）
     pub interval: u64,
-    
+
     /// 最大迭代次数（None 表示无限）
     pub max_iterations: Option<usize>,
-    
+
     /// 清屏
     pub clear_screen: bool,
 }
@@ -139,22 +139,15 @@ pub enum CwdResult {
         cwd: String,
         metadata: CwdMetadata,
     },
-    
+
     /// 进程不存在
-    NotFound {
-        pid: i32,
-    },
-    
+    NotFound { pid: i32 },
+
     /// 权限不足
-    PermissionDenied {
-        pid: i32,
-    },
-    
+    PermissionDenied { pid: i32 },
+
     /// 符号链接无效
-    InvalidSymlink {
-        pid: i32,
-        error: String,
-    },
+    InvalidSymlink { pid: i32, error: String },
 }
 
 impl CwdResult {
@@ -167,12 +160,12 @@ impl CwdResult {
             Self::InvalidSymlink { pid, .. } => *pid,
         }
     }
-    
+
     /// 是否成功
     pub fn is_success(&self) -> bool {
         matches!(self, Self::Success { .. })
     }
-    
+
     /// 获取 CWD（如果成功）
     pub fn cwd(&self) -> Option<&str> {
         match self {
@@ -180,7 +173,7 @@ impl CwdResult {
             _ => None,
         }
     }
-    
+
     /// 获取元数据（如果成功）
     #[allow(dead_code)]
     pub fn metadata(&self) -> Option<&CwdMetadata> {
@@ -207,10 +200,10 @@ impl fmt::Display for CwdResult {
 pub struct CwdMetadata {
     /// 进程命令名
     pub comm: Option<String>,
-    
+
     /// 进程状态
     pub state: Option<char>,
-    
+
     /// 是否是僵尸进程
     #[allow(dead_code)]
     pub is_zombie: bool,
@@ -222,14 +215,14 @@ impl CwdMetadata {
     pub fn new() -> Self {
         Self::default()
     }
-    
+
     /// 设置命令名
     #[allow(dead_code)]
     pub fn with_comm(mut self, comm: String) -> Self {
         self.comm = Some(comm);
         self
     }
-    
+
     /// 设置状态
     #[allow(dead_code)]
     pub fn with_state(mut self, state: char) -> Self {
@@ -270,7 +263,7 @@ mod tests {
             metadata: CwdMetadata::new(),
         };
         assert_eq!(result.pid(), 1234);
-        
+
         let result = CwdResult::NotFound { pid: 5678 };
         assert_eq!(result.pid(), 5678);
     }
@@ -283,7 +276,7 @@ mod tests {
             metadata: CwdMetadata::new(),
         };
         assert!(result.is_success());
-        
+
         let result = CwdResult::NotFound { pid: 5678 };
         assert!(!result.is_success());
     }
@@ -296,7 +289,7 @@ mod tests {
             metadata: CwdMetadata::new(),
         };
         assert_eq!(result.cwd(), Some("/home/user"));
-        
+
         let result = CwdResult::NotFound { pid: 5678 };
         assert_eq!(result.cwd(), None);
     }
@@ -306,11 +299,11 @@ mod tests {
         let metadata = CwdMetadata::new()
             .with_comm("bash".to_string())
             .with_state('R');
-        
+
         assert_eq!(metadata.comm, Some("bash".to_string()));
         assert_eq!(metadata.state, Some('R'));
         assert!(!metadata.is_zombie);
-        
+
         let metadata = CwdMetadata::new().with_state('Z');
         assert!(metadata.is_zombie);
     }

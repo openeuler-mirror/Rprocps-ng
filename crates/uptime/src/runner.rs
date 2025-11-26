@@ -1,13 +1,13 @@
 //! 执行控制器模块
-//! 
+//!
 //! 负责根据配置选择执行模式，协调数据收集和格式化
 
-use crate::config::{Config, OutputMode};
 use crate::collector::SystemCollector;
+use crate::config::{Config, OutputMode};
 use crate::formatter;
 
 /// 执行 uptime 命令
-/// 
+///
 /// 根据配置的输出模式，收集系统数据并格式化输出
 pub fn run(config: &Config) {
     match config.output_mode {
@@ -19,7 +19,7 @@ pub fn run(config: &Config) {
 }
 
 /// 执行默认模式
-/// 
+///
 /// 输出格式: " HH:MM:SS up X days, HH:MM, N users, load average: X.XX, X.XX, X.XX"
 fn run_default(config: &Config) {
     let data = collect_data(config);
@@ -28,7 +28,7 @@ fn run_default(config: &Config) {
 }
 
 /// 执行友好格式模式
-/// 
+///
 /// 输出格式: "up X days, Y hours, Z minutes"
 fn run_pretty(config: &Config) {
     let data = collect_data(config);
@@ -37,7 +37,7 @@ fn run_pretty(config: &Config) {
 }
 
 /// 执行启动时间模式
-/// 
+///
 /// 输出格式: "YYYY-MM-DD HH:MM:SS"
 fn run_since(config: &Config) {
     let data = collect_data(config);
@@ -46,7 +46,7 @@ fn run_since(config: &Config) {
 }
 
 /// 执行原始数据模式
-/// 
+///
 /// 输出格式: "epoch uptime users load1 load5 load15"
 fn run_raw(config: &Config) {
     let data = collect_data(config);
@@ -55,12 +55,12 @@ fn run_raw(config: &Config) {
 }
 
 /// 收集系统数据
-/// 
+///
 /// 根据配置决定是否使用容器模式，并处理错误
 fn collect_data(config: &Config) -> crate::collector::SystemData {
     let use_container = config.container_mode || SystemCollector::detect_container();
     let collector = SystemCollector::new(use_container);
-    
+
     collector.collect().unwrap_or_else(|e| {
         eprintln!("uptime: error collecting system data: {}", e);
         std::process::exit(1);
@@ -73,7 +73,7 @@ mod tests {
     use crate::cli::Cli;
 
     // ========== 辅助函数 ==========
-    
+
     fn create_test_config(mode: OutputMode, container: bool) -> Config {
         Config {
             output_mode: mode,
@@ -124,7 +124,7 @@ mod tests {
             OutputMode::Since,
             OutputMode::Raw,
         ];
-        
+
         for mode in modes {
             let config = create_test_config(mode, false);
             run(&config);
@@ -146,7 +146,7 @@ mod tests {
     fn test_collect_data_without_container() {
         let config = create_test_config(OutputMode::Default, false);
         let data = collect_data(&config);
-        
+
         // 验证数据有效性
         assert!(data.uptime_secs >= 0.0);
         assert!(data.boot_time > 0);
@@ -157,7 +157,7 @@ mod tests {
     fn test_collect_data_with_container() {
         let config = create_test_config(OutputMode::Default, true);
         let data = collect_data(&config);
-        
+
         // 即使在容器模式下也应该能收集到数据（可能降级到系统模式）
         assert!(data.uptime_secs >= 0.0);
     }
@@ -166,15 +166,15 @@ mod tests {
     fn test_collect_data_consistency() {
         let config = create_test_config(OutputMode::Default, false);
         let data1 = collect_data(&config);
-        
+
         // 短暂延迟
         std::thread::sleep(std::time::Duration::from_millis(10));
-        
+
         let data2 = collect_data(&config);
-        
+
         // 运行时间应该增加或保持不变
         assert!(data2.uptime_secs >= data1.uptime_secs);
-        
+
         // 启动时间应该相同
         assert_eq!(data1.boot_time, data2.boot_time);
     }
@@ -217,9 +217,9 @@ mod tests {
             OutputMode::Since,
             OutputMode::Raw,
         ];
-        
+
         let container_modes = vec![false, true];
-        
+
         for mode in &modes {
             for &container in &container_modes {
                 let config = create_test_config(*mode, container);
@@ -239,10 +239,10 @@ mod tests {
             since: false,
             version: false,
         };
-        
+
         let config = Config::from_cli(&cli);
         assert_eq!(config.output_mode, OutputMode::Pretty);
-        
+
         // 运行应该成功
         run(&config);
     }
@@ -252,7 +252,7 @@ mod tests {
         // 测试容器检测与数据收集的集成
         let config = create_test_config(OutputMode::Default, false);
         let data = collect_data(&config);
-        
+
         // 数据应该有效，无论是否在容器中
         assert!(data.uptime_secs >= 0.0);
         assert!(data.boot_time > 0);

@@ -1,14 +1,10 @@
-use std::time::{SystemTime, UNIX_EPOCH};
 use chrono::{DateTime, Local, TimeZone, Timelike};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// 获取当前时间的时分秒
 pub fn now_hms() -> (u32, u32, u32) {
     let local: DateTime<Local> = Local::now();
-    (
-        local.hour(),
-        local.minute(),
-        local.second(),
-    )
+    (local.hour(), local.minute(), local.second())
 }
 
 /// 获取当前 Unix 时间戳（秒）
@@ -21,10 +17,11 @@ pub fn now_epoch() -> i64 {
 
 /// 将 Unix 时间戳格式化为 "YYYY-MM-DD HH:MM:SS" 格式
 pub fn format_timestamp(epoch_secs: u64) -> String {
-    let datetime = Local.timestamp_opt(epoch_secs as i64, 0)
+    let datetime = Local
+        .timestamp_opt(epoch_secs as i64, 0)
         .single()
         .unwrap_or_else(|| Local::now());
-    
+
     datetime.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
@@ -56,11 +53,11 @@ mod tests {
         let (h1, m1, s1) = now_hms();
         std::thread::sleep(std::time::Duration::from_millis(10));
         let (h2, m2, s2) = now_hms();
-        
+
         // 时间应该前进或保持不变
         let time1 = h1 * 3600 + m1 * 60 + s1;
         let time2 = h2 * 3600 + m2 * 60 + s2;
-        
+
         // 允许跨天的情况
         assert!(time2 >= time1 || (time1 > 86000 && time2 < 100));
     }
@@ -97,7 +94,7 @@ mod tests {
         let epoch1 = now_epoch();
         std::thread::sleep(std::time::Duration::from_millis(10));
         let epoch2 = now_epoch();
-        
+
         // 第二次调用应该大于等于第一次
         assert!(epoch2 >= epoch1);
     }
@@ -106,7 +103,7 @@ mod tests {
     fn test_now_epoch_consistency() {
         let epoch1 = now_epoch();
         let epoch2 = now_epoch();
-        
+
         // 两次快速调用的差异应该很小（小于2秒）
         let diff = (epoch2 - epoch1).abs();
         assert!(diff < 2);
@@ -153,7 +150,7 @@ mod tests {
     fn test_format_timestamp_format_structure() {
         let timestamp = 1609459200;
         let formatted = format_timestamp(timestamp);
-        
+
         // 应该包含日期分隔符
         assert!(formatted.contains("-"));
         // 应该包含时间分隔符
@@ -166,7 +163,7 @@ mod tests {
     fn test_format_timestamp_length() {
         let timestamp = 1609459200;
         let formatted = format_timestamp(timestamp);
-        
+
         // 格式应该是 "YYYY-MM-DD HH:MM:SS"，长度为 19
         assert_eq!(formatted.len(), 19);
     }
@@ -175,7 +172,7 @@ mod tests {
     fn test_format_timestamp_year_format() {
         let timestamp = 1609459200;
         let formatted = format_timestamp(timestamp);
-        
+
         // 年份应该是4位数
         let parts: Vec<&str> = formatted.split('-').collect();
         assert!(parts[0].len() == 4);
@@ -184,13 +181,13 @@ mod tests {
     #[test]
     fn test_format_timestamp_different_values() {
         let timestamps = vec![
-            0,           // 1970-01-01
-            1000000000,  // 2001-09-09
-            1500000000,  // 2017-07-14
-            1609459200,  // 2021-01-01
-            1700000000,  // 2023-11-14
+            0,          // 1970-01-01
+            1000000000, // 2001-09-09
+            1500000000, // 2017-07-14
+            1609459200, // 2021-01-01
+            1700000000, // 2023-11-14
         ];
-        
+
         for ts in timestamps {
             let formatted = format_timestamp(ts);
             assert!(!formatted.is_empty());
@@ -211,7 +208,7 @@ mod tests {
         let timestamp = 1609459200;
         let formatted1 = format_timestamp(timestamp);
         let formatted2 = format_timestamp(timestamp);
-        
+
         // 相同的时间戳应该产生相同的格式化结果
         assert_eq!(formatted1, formatted2);
     }
@@ -224,7 +221,7 @@ mod tests {
         let (h, m, s) = now_hms();
         let epoch = now_epoch();
         let formatted = format_timestamp(epoch as u64);
-        
+
         // 所有函数都应该返回有效值
         assert!(h < 24);
         assert!(m < 60);
@@ -237,11 +234,11 @@ mod tests {
     fn test_epoch_and_hms_correlation() {
         let epoch = now_epoch();
         let (h, m, s) = now_hms();
-        
+
         // 从 epoch 计算的时间应该与 now_hms 接近
         let formatted = format_timestamp(epoch as u64);
         let _time_str = format!("{:02}:{:02}:{:02}", h, m, s);
-        
+
         // 格式化的时间戳应该包含类似的时间
         // 注意：由于时区和调用时间差异，可能不完全匹配
         assert!(formatted.contains(":"));
@@ -250,7 +247,7 @@ mod tests {
     #[test]
     fn test_concurrent_time_calls() {
         use std::thread;
-        
+
         let handles: Vec<_> = (0..10)
             .map(|_| {
                 thread::spawn(|| {
@@ -261,7 +258,7 @@ mod tests {
                 })
             })
             .collect();
-        
+
         for handle in handles {
             handle.join().unwrap();
         }

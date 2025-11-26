@@ -1,10 +1,9 @@
 /// 输出格式化模块
 /// 负责将系统数据格式化为各种输出格式
-
 use crate::time;
 
 /// 格式化运行时间为可读格式
-/// 
+///
 /// # 示例
 /// - "up 2 days, 3:45"
 /// - "up 1:23"
@@ -15,12 +14,12 @@ pub fn format_uptime(uptime_secs: f64) -> String {
     } else {
         0
     };
-    
+
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let hours = rem / 3_600;
     let minutes = (rem % 3_600) / 60;
-    
+
     if days > 0 {
         let day_text = if days == 1 { "day" } else { "days" };
         format!("up {days} {day_text}, {hours:>2}:{minutes:02}")
@@ -32,9 +31,9 @@ pub fn format_uptime(uptime_secs: f64) -> String {
 }
 
 /// 格式化完整的 uptime 输出行（默认格式）
-/// 
+///
 /// 包含：当前时间、运行时间、用户数和负载平均值
-/// 
+///
 /// # 示例
 /// " 03:27:24 up 11:15,  1 user,  load average: 0.73, 0.59, 0.49"
 pub fn format_default(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f64) -> String {
@@ -45,14 +44,14 @@ pub fn format_default(uptime_secs: f64, users: u32, av1: f64, av5: f64, av15: f6
     } else {
         format!("{users} users")
     };
-    
+
     format!(
         " {h:02}:{m:02}:{s:02} {up},  {users_text},  load average: {av1:.2}, {av5:.2}, {av15:.2}"
     )
 }
 
 /// 格式化运行时间为友好的可读格式（--pretty）
-/// 
+///
 /// # 示例
 /// "up 2 days, 3 hours, 45 minutes"
 pub fn format_pretty(uptime_secs: f64) -> String {
@@ -61,29 +60,29 @@ pub fn format_pretty(uptime_secs: f64) -> String {
     } else {
         0
     };
-    
+
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let hours = rem / 3_600;
     let minutes = (rem % 3_600) / 60;
-    
+
     let mut parts = Vec::new();
-    
+
     if days > 0 {
         let day_text = if days == 1 { "day" } else { "days" };
         parts.push(format!("{days} {day_text}"));
     }
-    
+
     if hours > 0 {
         let hour_text = if hours == 1 { "hour" } else { "hours" };
         parts.push(format!("{hours} {hour_text}"));
     }
-    
+
     if minutes > 0 {
         let minute_text = if minutes == 1 { "minute" } else { "minutes" };
         parts.push(format!("{minutes} {minute_text}"));
     }
-    
+
     if parts.is_empty() {
         "up less than a minute".to_string()
     } else {
@@ -92,9 +91,9 @@ pub fn format_pretty(uptime_secs: f64) -> String {
 }
 
 /// 格式化原始数据输出（--raw）
-/// 
+///
 /// 格式: epoch uptime users load1 load5 load15
-/// 
+///
 /// # 示例
 /// "1763753271 40563.360000 1 0.56 0.56 0.49"
 pub fn format_raw(
@@ -110,7 +109,7 @@ pub fn format_raw(
     } else {
         0.0
     };
-    
+
     format!(
         "{} {:.6} {} {:.2} {:.2} {:.2}",
         epoch_secs, uptime, users, av1, av5, av15
@@ -118,9 +117,9 @@ pub fn format_raw(
 }
 
 /// 格式化系统启动时间（--since）
-/// 
+///
 /// 格式: YYYY-MM-DD HH:MM:SS
-/// 
+///
 /// # 示例
 /// "2025-11-21 16:11:48"
 pub fn format_since(epoch_secs: u64) -> String {
@@ -132,7 +131,7 @@ mod tests {
     use super::*;
 
     // ========== format_uptime 测试 ==========
-    
+
     #[test]
     fn test_format_uptime_zero() {
         let result = format_uptime(0.0);

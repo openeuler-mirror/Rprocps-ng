@@ -10,7 +10,7 @@ pub struct VsizeBytes;
 impl Item for VsizeBytes {
     const ID: ItemId = ItemId::VsizeBytes;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<u64> {
         let stat = data.stat()?;
         Ok(stat.vsize)
@@ -23,7 +23,7 @@ pub struct RssBytes;
 impl Item for RssBytes {
     const ID: ItemId = ItemId::RssBytes;
     type Value = u64;
-    
+
     fn extract(data: &ProcessData) -> Result<u64> {
         let stat = data.stat()?;
         // RSS 在 stat 中以页为单位，需要转换为字节
@@ -44,39 +44,39 @@ fn page_size() -> u64 {
 mod tests {
     use super::*;
     use crate::ProcInfo;
-    
+
     #[test]
     fn test_vsize_item() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let vsize = process.get::<VsizeBytes>().unwrap();
         // init/systemd 应该有一些虚拟内存
         assert!(vsize > 0);
     }
-    
+
     #[test]
     fn test_rss_item() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let rss = process.get::<RssBytes>().unwrap();
         // init/systemd 应该有一些常驻内存
         assert!(rss > 0);
     }
-    
+
     #[test]
     fn test_rss_less_than_vsize() {
         let info = ProcInfo::new();
         let process = info.process(1).unwrap();
-        
+
         let vsize = process.get::<VsizeBytes>().unwrap();
         let rss = process.get::<RssBytes>().unwrap();
-        
+
         // RSS 通常小于或等于 VSIZE
         assert!(rss <= vsize);
     }
-    
+
     #[test]
     fn test_page_size() {
         let size = page_size();

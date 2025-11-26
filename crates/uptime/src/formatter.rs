@@ -1,12 +1,12 @@
 //! 输出格式化模块
-//! 
+//!
 //! 负责将系统数据格式化为各种输出格式：
 //! - Default: 标准 uptime 输出格式
 //! - Pretty: 友好的可读格式
 //! - Since: 系统启动时间
 //! - Raw: 原始数据格式
 
-use crate::collector::{SystemData, LoadAverage};
+use crate::collector::{LoadAverage, SystemData};
 use chrono::{DateTime, Local, TimeZone, Timelike};
 
 /// 输出格式化器
@@ -14,9 +14,9 @@ pub struct OutputFormatter;
 
 impl OutputFormatter {
     /// 格式化默认输出
-    /// 
+    ///
     /// 格式: " HH:MM:SS up X days, HH:MM, N users, load average: X.XX, X.XX, X.XX"
-    /// 
+    ///
     /// # 示例
     /// ```text
     /// " 10:23:45 up 2 days,  3:45,  2 users,  load average: 0.50, 0.60, 0.70"
@@ -26,14 +26,14 @@ impl OutputFormatter {
         let uptime = Self::format_uptime_compact(data.uptime_secs);
         let users = Self::format_users(data.users);
         let load = Self::format_load_avg(&data.load_avg);
-        
+
         format!(" {h:02}:{m:02}:{s:02} {uptime},  {users},  {load}")
     }
-    
+
     /// 格式化友好输出
-    /// 
+    ///
     /// 格式: "up X days, Y hours, Z minutes"
-    /// 
+    ///
     /// # 示例
     /// ```text
     /// "up 2 days, 3 hours, 45 minutes"
@@ -41,11 +41,11 @@ impl OutputFormatter {
     pub fn format_pretty(data: &SystemData) -> String {
         Self::format_uptime_pretty(data.uptime_secs)
     }
-    
+
     /// 格式化启动时间
-    /// 
+    ///
     /// 格式: "YYYY-MM-DD HH:MM:SS"
-    /// 
+    ///
     /// # 示例
     /// ```text
     /// "2025-11-21 16:11:48"
@@ -53,11 +53,11 @@ impl OutputFormatter {
     pub fn format_since(data: &SystemData) -> String {
         Self::format_timestamp(data.boot_time)
     }
-    
+
     /// 格式化原始数据
-    /// 
+    ///
     /// 格式: "epoch uptime users load1 load5 load15"
-    /// 
+    ///
     /// # 示例
     /// ```text
     /// "1763753271 40563.360000 1 0.56 0.56 0.49"
@@ -68,7 +68,7 @@ impl OutputFormatter {
         } else {
             0.0
         };
-        
+
         format!(
             "{} {:.6} {} {:.2} {:.2} {:.2}",
             data.current_time,
@@ -79,26 +79,27 @@ impl OutputFormatter {
             data.load_avg.fifteen_min
         )
     }
-    
+
     // ========== 私有辅助方法 ==========
-    
+
     /// 获取当前时间的时分秒
     fn get_current_hms() -> (u32, u32, u32) {
         let local: DateTime<Local> = Local::now();
         (local.hour(), local.minute(), local.second())
     }
-    
+
     /// 将 Unix 时间戳格式化为 "YYYY-MM-DD HH:MM:SS" 格式
     fn format_timestamp(epoch_secs: u64) -> String {
-        let datetime = Local.timestamp_opt(epoch_secs as i64, 0)
+        let datetime = Local
+            .timestamp_opt(epoch_secs as i64, 0)
             .single()
             .unwrap_or_else(|| Local::now());
-        
+
         datetime.format("%Y-%m-%d %H:%M:%S").to_string()
     }
-    
+
     /// 格式化运行时间为紧凑格式
-    /// 
+    ///
     /// # 示例
     /// - "up 2 days, 3:45"
     /// - "up 1:23"
@@ -109,12 +110,12 @@ impl OutputFormatter {
         } else {
             0
         };
-        
+
         let days = secs / 86_400;
         let rem = secs % 86_400;
         let hours = rem / 3_600;
         let minutes = (rem % 3_600) / 60;
-        
+
         if days > 0 {
             let day_text = if days == 1 { "day" } else { "days" };
             format!("up {days} {day_text}, {hours:>2}:{minutes:02}")
@@ -124,9 +125,9 @@ impl OutputFormatter {
             format!("up {minutes} min")
         }
     }
-    
+
     /// 格式化运行时间为友好格式
-    /// 
+    ///
     /// # 示例
     /// - "up 2 days, 3 hours, 45 minutes"
     /// - "up 1 hour, 30 minutes"
@@ -137,38 +138,38 @@ impl OutputFormatter {
         } else {
             0
         };
-        
+
         let days = secs / 86_400;
         let rem = secs % 86_400;
         let hours = rem / 3_600;
         let minutes = (rem % 3_600) / 60;
-        
+
         let mut parts = Vec::new();
-        
+
         if days > 0 {
             let day_text = if days == 1 { "day" } else { "days" };
             parts.push(format!("{days} {day_text}"));
         }
-        
+
         if hours > 0 {
             let hour_text = if hours == 1 { "hour" } else { "hours" };
             parts.push(format!("{hours} {hour_text}"));
         }
-        
+
         if minutes > 0 {
             let minute_text = if minutes == 1 { "minute" } else { "minutes" };
             parts.push(format!("{minutes} {minute_text}"));
         }
-        
+
         if parts.is_empty() {
             "up less than a minute".to_string()
         } else {
             format!("up {}", parts.join(", "))
         }
     }
-    
+
     /// 格式化用户数
-    /// 
+    ///
     /// # 示例
     /// - "1 user"
     /// - "2 users"
@@ -179,9 +180,9 @@ impl OutputFormatter {
             format!("{count} users")
         }
     }
-    
+
     /// 格式化负载平均值
-    /// 
+    ///
     /// # 示例
     /// "load average: 0.50, 0.60, 0.70"
     fn format_load_avg(load: &LoadAverage) -> String {
@@ -219,8 +220,14 @@ mod tests {
     use super::*;
 
     // ========== 测试辅助函数 ==========
-    
-    fn create_test_data(uptime: f64, users: u32, load1: f64, load5: f64, load15: f64) -> SystemData {
+
+    fn create_test_data(
+        uptime: f64,
+        users: u32,
+        load1: f64,
+        load5: f64,
+        load15: f64,
+    ) -> SystemData {
         SystemData {
             uptime_secs: uptime,
             boot_time: 1700000000,
@@ -235,7 +242,7 @@ mod tests {
     }
 
     // ========== format_uptime_compact 测试 ==========
-    
+
     #[test]
     fn test_format_uptime_compact_zero() {
         let result = OutputFormatter::format_uptime_compact(0.0);
@@ -538,18 +545,18 @@ mod tests {
     #[test]
     fn test_all_formats_with_same_data() {
         let data = create_test_data(7380.0, 2, 0.5, 0.6, 0.7);
-        
+
         let default = format_default(&data);
         let pretty = format_pretty(&data);
         let since = format_since(&data);
         let raw = format_raw(&data);
-        
+
         // 所有格式都应该产生非空输出
         assert!(!default.is_empty());
         assert!(!pretty.is_empty());
         assert!(!since.is_empty());
         assert!(!raw.is_empty());
-        
+
         // 验证基本内容
         assert!(default.contains("up"));
         assert!(pretty.contains("up"));

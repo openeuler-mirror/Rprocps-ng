@@ -6,12 +6,12 @@ use std::fs;
 /// 应用所有过滤器
 pub fn apply_filters(pids: &[i32], config: &Config) -> Vec<i32> {
     let mut filtered = pids.to_vec();
-    
+
     // 1. 过滤要忽略的PID
     if !config.omit_pids.is_empty() {
         filtered.retain(|pid| !config.omit_pids.contains(pid));
     }
-    
+
     // 2. 过滤不同根目录的进程（-c 选项）
     if config.check_root {
         let self_root = read_self_root();
@@ -23,12 +23,12 @@ pub fn apply_filters(pids: &[i32], config: &Config) -> Vec<i32> {
             }
         });
     }
-    
+
     // 3. single-shot 模式：只保留第一个
     if config.single_shot && !filtered.is_empty() {
         filtered.truncate(1);
     }
-    
+
     filtered
 }
 
@@ -50,23 +50,23 @@ fn read_process_root(pid: i32) -> Option<String> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
-    
+
     #[test]
     fn test_apply_filters_no_filters() {
         let pids = vec![1, 2, 3, 4, 5];
         let config = Config::default();
-        
+
         let filtered = apply_filters(&pids, &config);
         assert_eq!(filtered, pids);
     }
-    
+
     #[test]
     fn test_apply_filters_omit_pids() {
         let pids = vec![1, 2, 3, 4, 5];
         let mut omit_pids = HashSet::new();
         omit_pids.insert(2);
         omit_pids.insert(4);
-        
+
         let config = Config {
             programs: vec![],
             single_shot: false,
@@ -79,11 +79,11 @@ mod tests {
             help: false,
             version: false,
         };
-        
+
         let filtered = apply_filters(&pids, &config);
         assert_eq!(filtered, vec![1, 3, 5]);
     }
-    
+
     #[test]
     fn test_apply_filters_single_shot() {
         let pids = vec![1, 2, 3, 4, 5];
@@ -99,17 +99,17 @@ mod tests {
             help: false,
             version: false,
         };
-        
+
         let filtered = apply_filters(&pids, &config);
         assert_eq!(filtered, vec![1]);
     }
-    
+
     #[test]
     fn test_apply_filters_combined() {
         let pids = vec![1, 2, 3, 4, 5];
         let mut omit_pids = HashSet::new();
         omit_pids.insert(1);
-        
+
         let config = Config {
             programs: vec![],
             single_shot: true,
@@ -122,12 +122,12 @@ mod tests {
             help: false,
             version: false,
         };
-        
+
         let filtered = apply_filters(&pids, &config);
         // 先过滤掉 1，然后 single-shot 只保留第一个（2）
         assert_eq!(filtered, vec![2]);
     }
-    
+
     #[test]
     fn test_read_self_root() {
         let root = read_self_root();

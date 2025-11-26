@@ -8,12 +8,12 @@
 //! - Renderer 层：输出渲染
 //! - App 层：应用流程编排
 
+pub mod app;
 pub mod cli;
+pub mod collector;
 pub mod config;
 pub mod domain;
-pub mod collector;
 pub mod renderer;
-pub mod app;
 
 // 重新导出常用类型
 pub use app::{PsApp, PsError};

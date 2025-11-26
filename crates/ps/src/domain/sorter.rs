@@ -18,19 +18,20 @@ pub fn create_sorter(config: &SortConfig) -> Box<dyn ProcessSorter> {
         // 默认按 PID 排序
         return Box::new(PidSorter { descending: false });
     }
-    
+
     if config.keys.len() == 1 {
         // 单键排序
         let spec = &config.keys[0];
         return create_single_sorter(&spec.field, spec.descending);
     }
-    
+
     // 多键排序
-    let sorters: Vec<Box<dyn ProcessSorter>> = config.keys
+    let sorters: Vec<Box<dyn ProcessSorter>> = config
+        .keys
         .iter()
         .map(|spec| create_single_sorter(&spec.field, spec.descending))
         .collect();
-    
+
     Box::new(CompositeSorter { sorters })
 }
 
@@ -59,7 +60,11 @@ pub struct PidSorter {
 impl ProcessSorter for PidSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.pid.cmp(&b.pid);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -71,7 +76,11 @@ pub struct PpidSorter {
 impl ProcessSorter for PpidSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.ppid.cmp(&b.ppid);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -82,9 +91,15 @@ pub struct CpuSorter {
 
 impl ProcessSorter for CpuSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
-        let ord = a.cpu_percent.partial_cmp(&b.cpu_percent)
+        let ord = a
+            .cpu_percent
+            .partial_cmp(&b.cpu_percent)
             .unwrap_or(Ordering::Equal);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -96,7 +111,11 @@ pub struct MemorySorter {
 impl ProcessSorter for MemorySorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.rss.cmp(&b.rss);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -108,7 +127,11 @@ pub struct TimeSorter {
 impl ProcessSorter for TimeSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.cpu_time.cmp(&b.cpu_time);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -120,7 +143,11 @@ pub struct CommandSorter {
 impl ProcessSorter for CommandSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.comm.cmp(&b.comm);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -132,7 +159,11 @@ pub struct UserSorter {
 impl ProcessSorter for UserSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         let ord = a.user.cmp(&b.user);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -146,7 +177,11 @@ impl ProcessSorter for CustomSorter {
     fn compare(&self, a: &Process, b: &Process) -> Ordering {
         // 对于自定义字段，默认按 PID 排序
         let ord = a.pid.cmp(&b.pid);
-        if self.descending { ord.reverse() } else { ord }
+        if self.descending {
+            ord.reverse()
+        } else {
+            ord
+        }
     }
 }
 
@@ -170,79 +205,87 @@ impl ProcessSorter for CompositeSorter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
-    fn create_test_process(pid: i32, ppid: i32, cpu: f64, rss: u64, time: u64, comm: &str) -> Process {
-        let mut p = Process::default();
-        p.pid = pid;
-        p.ppid = ppid;
-        p.cpu_percent = cpu;
-        p.rss = rss;
-        p.cpu_time = time;
-        p.comm = comm.to_string();
-        p
+
+    fn create_test_process(
+        pid: i32,
+        ppid: i32,
+        cpu: f64,
+        rss: u64,
+        time: u64,
+        comm: &str,
+    ) -> Process {
+        Process {
+            pid,
+            ppid,
+            cpu_percent: cpu,
+            rss,
+            cpu_time: time,
+            comm: comm.to_string(),
+            ..Process::default()
+        }
     }
-    
+
     #[test]
     fn test_pid_sorter_ascending() {
         let sorter = PidSorter { descending: false };
         let p1 = create_test_process(1, 0, 0.0, 0, 0, "init");
         let p2 = create_test_process(2, 1, 0.0, 0, 0, "bash");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
         assert_eq!(sorter.compare(&p1, &p1), Ordering::Equal);
     }
-    
+
     #[test]
     fn test_pid_sorter_descending() {
         let sorter = PidSorter { descending: true };
         let p1 = create_test_process(1, 0, 0.0, 0, 0, "init");
         let p2 = create_test_process(2, 1, 0.0, 0, 0, "bash");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Greater);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Less);
     }
-    
+
     #[test]
     fn test_cpu_sorter() {
         let sorter = CpuSorter { descending: true };
         let p1 = create_test_process(1, 0, 10.5, 0, 0, "high");
         let p2 = create_test_process(2, 0, 5.2, 0, 0, "low");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less); // 降序，高的在前
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
     }
-    
+
     #[test]
     fn test_memory_sorter() {
         let sorter = MemorySorter { descending: false };
         let p1 = create_test_process(1, 0, 0.0, 1024, 0, "small");
         let p2 = create_test_process(2, 0, 0.0, 2048, 0, "large");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
     }
-    
+
     #[test]
     fn test_time_sorter() {
         let sorter = TimeSorter { descending: false };
         let p1 = create_test_process(1, 0, 0.0, 0, 100, "short");
         let p2 = create_test_process(2, 0, 0.0, 0, 200, "long");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
     }
-    
+
     #[test]
     fn test_command_sorter() {
         let sorter = CommandSorter { descending: false };
         let p1 = create_test_process(1, 0, 0.0, 0, 0, "aaa");
         let p2 = create_test_process(2, 0, 0.0, 0, 0, "bbb");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
     }
-    
+
     #[test]
     fn test_composite_sorter() {
         let sorter = CompositeSorter {
@@ -251,25 +294,25 @@ mod tests {
                 Box::new(PidSorter { descending: false }),
             ],
         };
-        
+
         let p1 = create_test_process(1, 0, 10.0, 0, 0, "a");
         let p2 = create_test_process(2, 0, 10.0, 0, 0, "b");
         let p3 = create_test_process(3, 0, 5.0, 0, 0, "c");
-        
+
         // p1 和 p2 CPU 相同，按 PID 排序
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
-        
+
         // p1 CPU 高于 p3
         assert_eq!(sorter.compare(&p1, &p3), Ordering::Less);
         assert_eq!(sorter.compare(&p3, &p1), Ordering::Greater);
     }
-    
+
     #[test]
     fn test_ppid_sorter() {
         let sorter = PpidSorter { descending: false };
         let p1 = create_test_process(10, 1, 0.0, 0, 0, "child1");
         let p2 = create_test_process(20, 2, 0.0, 0, 0, "child2");
-        
+
         assert_eq!(sorter.compare(&p1, &p2), Ordering::Less);
         assert_eq!(sorter.compare(&p2, &p1), Ordering::Greater);
     }

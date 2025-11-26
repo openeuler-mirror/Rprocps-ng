@@ -16,10 +16,10 @@ pub struct FormattedRow {
 pub trait ProcessFormatter: Send + Sync {
     /// 格式化进程为一行输出
     fn format(&self, process: &Process) -> FormattedRow;
-    
+
     /// 获取表头
     fn headers(&self) -> Vec<String>;
-    
+
     /// 获取列宽（可选）
     fn column_widths(&self) -> Option<Vec<usize>> {
         None
@@ -55,7 +55,7 @@ impl ProcessFormatter for DefaultFormatter {
             full_command: process.display_command(false),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "PID".to_string(),
@@ -64,7 +64,7 @@ impl ProcessFormatter for DefaultFormatter {
             "CMD".to_string(),
         ]
     }
-    
+
     fn column_widths(&self) -> Option<Vec<usize>> {
         Some(vec![7, 8, 10, 0]) // 最后一列自动扩展
     }
@@ -87,7 +87,7 @@ impl ProcessFormatter for BsdShortFormatter {
             full_command: process.display_command(true),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "PID".to_string(),
@@ -97,7 +97,7 @@ impl ProcessFormatter for BsdShortFormatter {
             "COMMAND".to_string(),
         ]
     }
-    
+
     fn column_widths(&self) -> Option<Vec<usize>> {
         Some(vec![7, 7, 4, 10, 0])
     }
@@ -123,7 +123,7 @@ impl ProcessFormatter for BsdLongFormatter {
             full_command: process.display_command(true),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "UID".to_string(),
@@ -136,7 +136,7 @@ impl ProcessFormatter for BsdLongFormatter {
             "CMD".to_string(),
         ]
     }
-    
+
     fn column_widths(&self) -> Option<Vec<usize>> {
         Some(vec![7, 7, 7, 4, 5, 8, 10, 0])
     }
@@ -158,7 +158,7 @@ impl ProcessFormatter for SysVLongFormatter {
                 format!("{:.0}", process.cpu_percent),
                 process.priority.to_string(),
                 process.nice.to_string(),
-                "-".to_string(), // ADDR
+                "-".to_string(),                     // ADDR
                 format!("{}", process.vsize / 1024), // SZ in KB
                 process.wchan.clone().unwrap_or_else(|| "-".to_string()),
                 process.tty_name.clone().unwrap_or_else(|| "?".to_string()),
@@ -168,7 +168,7 @@ impl ProcessFormatter for SysVLongFormatter {
             full_command: process.display_command(false),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "F".to_string(),
@@ -212,7 +212,7 @@ impl ProcessFormatter for UserFormatter {
             full_command: process.display_command(true),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "USER".to_string(),
@@ -228,7 +228,7 @@ impl ProcessFormatter for UserFormatter {
             "COMMAND".to_string(),
         ]
     }
-    
+
     fn column_widths(&self) -> Option<Vec<usize>> {
         Some(vec![8, 7, 5, 5, 8, 8, 8, 4, 5, 10, 0])
     }
@@ -251,7 +251,7 @@ impl ProcessFormatter for JobsFormatter {
             full_command: process.display_command(false),
         }
     }
-    
+
     fn headers(&self) -> Vec<String> {
         vec![
             "PGID".to_string(),
@@ -261,7 +261,7 @@ impl ProcessFormatter for JobsFormatter {
             "CMD".to_string(),
         ]
     }
-    
+
     fn column_widths(&self) -> Option<Vec<usize>> {
         Some(vec![7, 7, 8, 10, 0])
     }
@@ -274,11 +274,11 @@ fn format_time(seconds: u64) -> String {
     let hours = seconds / 3600;
     let minutes = (seconds % 3600) / 60;
     let secs = seconds % 60;
-    
+
     if hours > 0 {
-        format!("{:02}:{:02}:{:02}", hours, minutes, secs)
+        format!("{hours:02}:{minutes:02}:{secs:02}")
     } else {
-        format!("{:02}:{:02}", minutes, secs)
+        format!("{minutes:02}:{secs:02}")
     }
 }
 
@@ -292,7 +292,7 @@ fn format_start_time(timestamp: u64) -> String {
         // 简化显示为小时:分钟
         let hours = (timestamp / 3600) % 24;
         let minutes = (timestamp % 3600) / 60;
-        format!("{:02}:{:02}", hours, minutes)
+        format!("{hours:02}:{minutes:02}")
     }
 }
 
@@ -302,7 +302,7 @@ fn format_tty_short(tty_name: &Option<String>) -> String {
         Some(name) => {
             // 移除 "pts/" 前缀
             if let Some(stripped) = name.strip_prefix("pts/") {
-                format!("p{}", stripped)
+                format!("p{stripped}")
             } else if let Some(stripped) = name.strip_prefix("tty") {
                 stripped.to_string()
             } else {
@@ -317,105 +317,106 @@ fn format_tty_short(tty_name: &Option<String>) -> String {
 mod tests {
     use super::*;
     use crate::domain::ProcessState;
-    
+
     fn create_test_process() -> Process {
-        let mut p = Process::default();
-        p.pid = 1234;
-        p.ppid = 1;
-        p.pgid = 1234;
-        p.sid = 1234;
-        p.uid = 1000;
-        p.euid = 1000;
-        p.user = "testuser".to_string();
-        p.state = ProcessState::Running;
-        p.cpu_time = 125; // 2:05
-        p.cpu_percent = 5.5;
-        p.vsize = 102400 * 1024; // 100 MB
-        p.rss = 10240 * 1024; // 10 MB
-        p.mem_percent = 2.5;
-        p.tty_name = Some("pts/0".to_string());
-        p.comm = "test_process".to_string();
-        p.cmdline = vec!["test_process".to_string(), "--arg".to_string()];
-        p
+        Process {
+            pid: 1234,
+            ppid: 1,
+            pgid: 1234,
+            sid: 1234,
+            uid: 1000,
+            euid: 1000,
+            user: "testuser".to_string(),
+            state: ProcessState::Running,
+            cpu_time: 125, // 2:05
+            cpu_percent: 5.5,
+            vsize: 102400 * 1024, // 100 MB
+            rss: 10240 * 1024,    // 10 MB
+            mem_percent: 2.5,
+            tty_name: Some("pts/0".to_string()),
+            comm: "test_process".to_string(),
+            cmdline: vec!["test_process".to_string(), "--arg".to_string()],
+            ..Process::default()
+        }
     }
-    
+
     #[test]
     fn test_default_formatter() {
         let formatter = DefaultFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 4);
         assert_eq!(row.fields[0], "1234"); // PID
         assert_eq!(row.fields[1], "pts/0"); // TTY
         assert_eq!(row.fields[2], "02:05"); // TIME
         assert_eq!(row.fields[3], "test_process"); // CMD
-        
+
         let headers = formatter.headers();
         assert_eq!(headers, vec!["PID", "TTY", "TIME", "CMD"]);
     }
-    
+
     #[test]
     fn test_bsd_short_formatter() {
         let formatter = BsdShortFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 5);
         assert_eq!(row.fields[0], "1234"); // PID
         assert_eq!(row.fields[1], "p0"); // TT (短格式)
         assert_eq!(row.fields[2], "R"); // STAT
         assert_eq!(row.fields[3], "02:05"); // TIME
-        
+
         let headers = formatter.headers();
         assert_eq!(headers.len(), 5);
     }
-    
+
     #[test]
     fn test_bsd_long_formatter() {
         let formatter = BsdLongFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 8);
         assert_eq!(row.fields[0], "1000"); // UID
         assert_eq!(row.fields[1], "1234"); // PID
         assert_eq!(row.fields[2], "1"); // PPID
-        
+
         let headers = formatter.headers();
         assert_eq!(headers.len(), 8);
     }
-    
+
     #[test]
     fn test_user_formatter() {
         let formatter = UserFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 11);
         assert_eq!(row.fields[0], "testuser"); // USER
         assert_eq!(row.fields[1], "1234"); // PID
         assert_eq!(row.fields[2], "5.5"); // %CPU
         assert_eq!(row.fields[3], "2.5"); // %MEM
-        
+
         let headers = formatter.headers();
         assert_eq!(headers.len(), 11);
     }
-    
+
     #[test]
     fn test_jobs_formatter() {
         let formatter = JobsFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 5);
         assert_eq!(row.fields[0], "1234"); // PGID
         assert_eq!(row.fields[1], "1234"); // SID
-        
+
         let headers = formatter.headers();
         assert_eq!(headers, vec!["PGID", "SID", "TTY", "TIME", "CMD"]);
     }
-    
+
     #[test]
     fn test_format_time() {
         assert_eq!(format_time(0), "00:00");
@@ -423,24 +424,24 @@ mod tests {
         assert_eq!(format_time(3665), "01:01:05");
         assert_eq!(format_time(125), "02:05");
     }
-    
+
     #[test]
     fn test_format_tty_short() {
         assert_eq!(format_tty_short(&Some("pts/0".to_string())), "p0");
         assert_eq!(format_tty_short(&Some("tty1".to_string())), "1");
         assert_eq!(format_tty_short(&None), "?");
     }
-    
+
     #[test]
     fn test_sysv_long_formatter() {
         let formatter = SysVLongFormatter;
         let process = create_test_process();
-        
+
         let row = formatter.format(&process);
         assert_eq!(row.fields.len(), 14);
         assert_eq!(row.fields[3], "1234"); // PID
         assert_eq!(row.fields[4], "1"); // PPID
-        
+
         let headers = formatter.headers();
         assert_eq!(headers.len(), 14);
     }

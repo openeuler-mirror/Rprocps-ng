@@ -93,9 +93,9 @@ pub enum ConfigError {
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConfigError::InvalidSelection(msg) => write!(f, "Invalid selection: {}", msg),
-            ConfigError::InvalidFormat(msg) => write!(f, "Invalid format: {}", msg),
-            ConfigError::InvalidSort(msg) => write!(f, "Invalid sort: {}", msg),
+            ConfigError::InvalidSelection(msg) => write!(f, "Invalid selection: {msg}"),
+            ConfigError::InvalidFormat(msg) => write!(f, "Invalid format: {msg}"),
+            ConfigError::InvalidSort(msg) => write!(f, "Invalid sort: {msg}"),
         }
     }
 }

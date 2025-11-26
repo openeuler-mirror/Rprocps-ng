@@ -2,11 +2,18 @@
 
 pub fn pad_right(s: &str, width: usize) -> String {
     let len = s.chars().count();
-    if len >= width { s.to_string() } else { format!("{}{}", s, " ".repeat(width - len)) }
+    if len >= width {
+        s.to_string()
+    } else {
+        format!("{}{}", s, " ".repeat(width - len))
+    }
 }
 
 pub fn pad_left(s: &str, width: usize) -> String {
     let len = s.chars().count();
-    if len >= width { s.to_string() } else { format!("{}{}", " ".repeat(width - len), s) }
+    if len >= width {
+        s.to_string()
+    } else {
+        format!("{}{}", " ".repeat(width - len), s)
+    }
 }
-

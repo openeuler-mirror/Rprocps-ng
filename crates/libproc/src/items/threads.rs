@@ -2,8 +2,8 @@
 //!
 //! 这些 Item 从 /proc/[pid]/task/ 目录中读取进程的线程信息。
 
-use crate::{Item, ItemId, Result};
 use crate::process_data::ProcessData;
+use crate::{Item, ItemId, Result};
 
 /// 线程数量
 ///
@@ -14,7 +14,7 @@ pub struct ThreadCount;
 impl Item for ThreadCount {
     const ID: ItemId = ItemId::ThreadCount;
     type Value = usize;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.threads()?.thread_count)
     }
@@ -28,7 +28,7 @@ pub struct ThreadIds;
 impl Item for ThreadIds {
     const ID: ItemId = ItemId::ThreadIds;
     type Value = Vec<i32>;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         Ok(data.threads()?.thread_ids.clone())
     }
@@ -42,7 +42,7 @@ pub struct MainThreadId;
 impl Item for MainThreadId {
     const ID: ItemId = ItemId::MainThreadId;
     type Value = i32;
-    
+
     fn extract(data: &ProcessData) -> Result<Self::Value> {
         // 主线程ID通常就是进程ID
         Ok(data.pid)
@@ -52,18 +52,18 @@ impl Item for MainThreadId {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_thread_item_ids() {
         assert_eq!(ThreadCount::ID, ItemId::ThreadCount);
         assert_eq!(ThreadIds::ID, ItemId::ThreadIds);
         assert_eq!(MainThreadId::ID, ItemId::MainThreadId);
     }
-    
+
     #[test]
     fn test_thread_items_are_zst() {
         use std::mem::size_of;
-        
+
         assert_eq!(size_of::<ThreadCount>(), 0);
         assert_eq!(size_of::<ThreadIds>(), 0);
         assert_eq!(size_of::<MainThreadId>(), 0);

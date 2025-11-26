@@ -50,18 +50,18 @@ impl SysInfo {
     /// ```
     pub fn meminfo(&self) -> Result<MemInfoData> {
         let mut cache = self.meminfo_cache.lock().unwrap();
-        
+
         if let Some(ref data) = *cache {
             return Ok(data.clone());
         }
-        
+
         // 读取并解析 /proc/meminfo
         let meminfo = crate::meminfo::read_meminfo()
-            .map_err(|e| Error::Other(format!("Failed to read meminfo: {}", e)))?;
-        
+            .map_err(|e| Error::Other(format!("Failed to read meminfo: {e}")))?;
+
         let data = MemInfoData::from_meminfo(&meminfo);
         *cache = Some(data.clone());
-        
+
         Ok(data)
     }
 
@@ -101,16 +101,16 @@ pub struct MemInfoData {
     pub cached: u64,
     pub sreclaimable: u64,
     pub shmem: u64,
-    
+
     // 交换空间
     pub swap_total: u64,
     pub swap_free: u64,
     pub swap_cached: u64,
-    
+
     // 提交内存
     pub commit_limit: u64,
     pub committed_as: u64,
-    
+
     // 活跃/非活跃内存
     pub active: u64,
     pub active_file: u64,
@@ -118,7 +118,7 @@ pub struct MemInfoData {
     pub inactive: u64,
     pub inactive_file: u64,
     pub inactive_anon: u64,
-    
+
     // 其他统计
     pub dirty: u64,
     pub writeback: u64,
@@ -126,20 +126,20 @@ pub struct MemInfoData {
     pub mapped: u64,
     pub slab: u64,
     pub page_tables: u64,
-    
+
     // 大页
     pub hugepages_total: u64,
     pub hugepages_free: u64,
     pub hugepages_rsvd: u64,
     pub hugepages_surp: u64,
     pub hugepagesize: u64,
-    
+
     // High/Low 内存（32位系统）
     pub high_total: u64,
     pub high_free: u64,
     pub low_total: u64,
     pub low_free: u64,
-    
+
     // 其他
     pub sunreclaim: u64,
     pub kernel_stack: u64,
@@ -216,7 +216,7 @@ mod tests {
     fn test_meminfo_read() {
         let sysinfo = SysInfo::new();
         let meminfo = sysinfo.meminfo().unwrap();
-        
+
         // 基本检查：总内存应该大于 0
         assert!(meminfo.mem_total > 0);
         assert!(meminfo.mem_free <= meminfo.mem_total);
@@ -225,12 +225,12 @@ mod tests {
     #[test]
     fn test_meminfo_cache() {
         let sysinfo = SysInfo::new();
-        
+
         // 第一次调用
         assert!(!sysinfo.has_cache());
         let meminfo1 = sysinfo.meminfo().unwrap();
         assert!(sysinfo.has_cache());
-        
+
         // 第二次调用应该使用缓存
         let meminfo2 = sysinfo.meminfo().unwrap();
         assert_eq!(meminfo1.mem_total, meminfo2.mem_total);
@@ -239,11 +239,11 @@ mod tests {
     #[test]
     fn test_clear_cache() {
         let sysinfo = SysInfo::new();
-        
+
         // 读取数据
         let _ = sysinfo.meminfo().unwrap();
         assert!(sysinfo.has_cache());
-        
+
         // 清除缓存
         sysinfo.clear_cache();
         assert!(!sysinfo.has_cache());
@@ -253,16 +253,16 @@ mod tests {
     fn test_meminfo_fields() {
         let sysinfo = SysInfo::new();
         let meminfo = sysinfo.meminfo().unwrap();
-        
+
         // 检查关键字段
         assert!(meminfo.mem_total > 0);
         assert!(meminfo.mem_free <= meminfo.mem_total);
-        
+
         // MemAvailable 可能为 0（旧内核）
         if meminfo.mem_available > 0 {
             assert!(meminfo.mem_available <= meminfo.mem_total);
         }
-        
+
         // Swap 可能为 0（无交换空间）
         if meminfo.swap_total > 0 {
             assert!(meminfo.swap_free <= meminfo.swap_total);
@@ -273,7 +273,7 @@ mod tests {
     fn test_sysinfo_clone() {
         let sysinfo1 = SysInfo::new();
         let _ = sysinfo1.meminfo().unwrap();
-        
+
         // 克隆应该共享缓存
         let sysinfo2 = sysinfo1.clone();
         assert!(sysinfo2.has_cache());
