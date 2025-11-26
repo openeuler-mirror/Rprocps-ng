@@ -1027,6 +1027,205 @@ impl Default for Config {
     }
 }
 
+/// 信号发送错误
+///
+/// 该枚举表示发送信号时可能发生的各种错误。
+///
+/// # 变体
+///
+/// - [`ProcessNotFound`](SendError::ProcessNotFound): 进程不存在
+/// - [`PermissionDenied`](SendError::PermissionDenied): 权限不足
+/// - [`InvalidSignal`](SendError::InvalidSignal): 无效的信号
+/// - [`InvalidPid`](SendError::InvalidPid): 无效的 PID
+/// - [`SystemError`](SendError::SystemError): 系统错误
+///
+/// # 设计优势
+///
+/// - **类型安全**: 明确区分不同类型的错误
+/// - **丰富信息**: 每个错误都包含详细的上下文信息
+/// - **易于处理**: 可以针对不同错误类型采取不同的处理策略
+/// - **可扩展**: 可以方便地添加新的错误类型
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::SendError;
+///
+/// let error = SendError::ProcessNotFound { pid: 1234 };
+/// assert_eq!(error.to_string(), "process 1234 not found");
+///
+/// let error = SendError::PermissionDenied { pid: 1 };
+/// assert_eq!(error.to_string(), "permission denied for process 1");
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SendError {
+    /// 进程不存在
+    ///
+    /// 当尝试向不存在的进程发送信号时返回此错误。
+    /// 对应 POSIX errno: ESRCH (No such process)
+    ProcessNotFound {
+        /// 不存在的进程 ID
+        pid: i32,
+    },
+
+    /// 权限不足
+    ///
+    /// 当没有权限向目标进程发送信号时返回此错误。
+    /// 对应 POSIX errno: EPERM (Operation not permitted)
+    PermissionDenied {
+        /// 目标进程 ID
+        pid: i32,
+    },
+
+    /// 无效的信号
+    ///
+    /// 当信号编号无效时返回此错误。
+    /// 对应 POSIX errno: EINVAL (Invalid argument)
+    InvalidSignal {
+        /// 无效的信号编号
+        signal: i32,
+    },
+
+    /// 无效的 PID
+    ///
+    /// 当 PID 参数无效时返回此错误。
+    /// 对应 POSIX errno: EINVAL (Invalid argument)
+    InvalidPid {
+        /// 无效的 PID
+        pid: i32,
+    },
+
+    /// 系统错误
+    ///
+    /// 当发生其他系统错误时返回此错误。
+    SystemError {
+        /// 错误代码（errno）
+        errno: i32,
+        /// 错误消息
+        message: String,
+    },
+}
+
+impl SendError {
+    /// 从 errno 创建错误
+    ///
+    /// 根据 POSIX errno 值创建相应的错误类型。
+    ///
+    /// # 参数
+    ///
+    /// - `errno`: POSIX errno 值
+    /// - `pid`: 目标进程 ID
+    /// - `signal`: 信号编号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::SendError;
+    ///
+    /// // ESRCH (3) - 进程不存在
+    /// let error = SendError::from_errno(3, 1234, 15);
+    /// assert!(matches!(error, SendError::ProcessNotFound { pid: 1234 }));
+    ///
+    /// // EPERM (1) - 权限不足
+    /// let error = SendError::from_errno(1, 1, 15);
+    /// assert!(matches!(error, SendError::PermissionDenied { pid: 1 }));
+    /// ```
+    pub fn from_errno(errno: i32, pid: i32, signal: i32) -> Self {
+        match errno {
+            3 => Self::ProcessNotFound { pid },  // ESRCH
+            1 => Self::PermissionDenied { pid }, // EPERM
+            22 => Self::InvalidSignal { signal }, // EINVAL (invalid signal)
+            _ => Self::SystemError {
+                errno,
+                message: format!("system error: errno {errno}"),
+            },
+        }
+    }
+
+    /// 返回错误代码
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::SendError;
+    ///
+    /// let error = SendError::ProcessNotFound { pid: 1234 };
+    /// assert_eq!(error.errno(), 3); // ESRCH
+    ///
+    /// let error = SendError::PermissionDenied { pid: 1 };
+    /// assert_eq!(error.errno(), 1); // EPERM
+    /// ```
+    pub const fn errno(&self) -> i32 {
+        match self {
+            Self::ProcessNotFound { .. } => 3,  // ESRCH
+            Self::PermissionDenied { .. } => 1, // EPERM
+            Self::InvalidSignal { .. } => 22,   // EINVAL
+            Self::InvalidPid { .. } => 22,      // EINVAL
+            Self::SystemError { errno, .. } => *errno,
+        }
+    }
+
+    /// 检查是否为进程不存在错误
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::SendError;
+    ///
+    /// let error = SendError::ProcessNotFound { pid: 1234 };
+    /// assert!(error.is_process_not_found());
+    ///
+    /// let error = SendError::PermissionDenied { pid: 1 };
+    /// assert!(!error.is_process_not_found());
+    /// ```
+    #[inline]
+    pub const fn is_process_not_found(&self) -> bool {
+        matches!(self, Self::ProcessNotFound { .. })
+    }
+
+    /// 检查是否为权限不足错误
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::SendError;
+    ///
+    /// let error = SendError::PermissionDenied { pid: 1 };
+    /// assert!(error.is_permission_denied());
+    ///
+    /// let error = SendError::ProcessNotFound { pid: 1234 };
+    /// assert!(!error.is_permission_denied());
+    /// ```
+    #[inline]
+    pub const fn is_permission_denied(&self) -> bool {
+        matches!(self, Self::PermissionDenied { .. })
+    }
+}
+
+impl fmt::Display for SendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ProcessNotFound { pid } => {
+                write!(f, "process {pid} not found")
+            }
+            Self::PermissionDenied { pid } => {
+                write!(f, "permission denied for process {pid}")
+            }
+            Self::InvalidSignal { signal } => {
+                write!(f, "invalid signal: {signal}")
+            }
+            Self::InvalidPid { pid } => {
+                write!(f, "invalid PID: {pid}")
+            }
+            Self::SystemError { errno, message } => {
+                write!(f, "{message} (errno: {errno})")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SendError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1348,6 +1547,111 @@ mod tests {
     }
 
     #[test]
+
+    // SendError 枚举测试
+    #[test]
+    fn test_send_error_process_not_found() {
+        let error = SendError::ProcessNotFound { pid: 1234 };
+        assert_eq!(error.to_string(), "process 1234 not found");
+        assert_eq!(error.errno(), 3);
+        assert!(error.is_process_not_found());
+        assert!(!error.is_permission_denied());
+    }
+
+    #[test]
+    fn test_send_error_permission_denied() {
+        let error = SendError::PermissionDenied { pid: 1 };
+        assert_eq!(error.to_string(), "permission denied for process 1");
+        assert_eq!(error.errno(), 1);
+        assert!(error.is_permission_denied());
+        assert!(!error.is_process_not_found());
+    }
+
+    #[test]
+    fn test_send_error_invalid_signal() {
+        let error = SendError::InvalidSignal { signal: 999 };
+        assert_eq!(error.to_string(), "invalid signal: 999");
+        assert_eq!(error.errno(), 22);
+        assert!(!error.is_process_not_found());
+        assert!(!error.is_permission_denied());
+    }
+
+    #[test]
+    fn test_send_error_invalid_pid() {
+        let error = SendError::InvalidPid { pid: 0 };
+        assert_eq!(error.to_string(), "invalid PID: 0");
+        assert_eq!(error.errno(), 22);
+    }
+
+    #[test]
+    fn test_send_error_system_error() {
+        let error = SendError::SystemError {
+            errno: 5,
+            message: "I/O error".to_string(),
+        };
+        assert_eq!(error.to_string(), "I/O error (errno: 5)");
+        assert_eq!(error.errno(), 5);
+    }
+
+    #[test]
+    fn test_send_error_from_errno_esrch() {
+        let error = SendError::from_errno(3, 1234, 15);
+        assert!(matches!(error, SendError::ProcessNotFound { pid: 1234 }));
+        assert_eq!(error.errno(), 3);
+    }
+
+    #[test]
+    fn test_send_error_from_errno_eperm() {
+        let error = SendError::from_errno(1, 1, 15);
+        assert!(matches!(error, SendError::PermissionDenied { pid: 1 }));
+        assert_eq!(error.errno(), 1);
+    }
+
+    #[test]
+    fn test_send_error_from_errno_einval() {
+        let error = SendError::from_errno(22, 1234, 999);
+        assert!(matches!(error, SendError::InvalidSignal { signal: 999 }));
+        assert_eq!(error.errno(), 22);
+    }
+
+    #[test]
+    fn test_send_error_from_errno_other() {
+        let error = SendError::from_errno(5, 1234, 15);
+        assert!(matches!(error, SendError::SystemError { errno: 5, .. }));
+        assert_eq!(error.errno(), 5);
+    }
+
+    #[test]
+    fn test_send_error_debug() {
+        let error = SendError::ProcessNotFound { pid: 1234 };
+        let debug_str = format!("{:?}", error);
+        assert!(debug_str.contains("ProcessNotFound"));
+        assert!(debug_str.contains("1234"));
+    }
+
+    #[test]
+    fn test_send_error_clone() {
+        let error1 = SendError::ProcessNotFound { pid: 1234 };
+        let error2 = error1.clone();
+        assert_eq!(error1, error2);
+    }
+
+    #[test]
+    fn test_send_error_equality() {
+        let error1 = SendError::ProcessNotFound { pid: 1234 };
+        let error2 = SendError::ProcessNotFound { pid: 1234 };
+        let error3 = SendError::ProcessNotFound { pid: 5678 };
+        
+        assert_eq!(error1, error2);
+        assert_ne!(error1, error3);
+    }
+
+    #[test]
+    fn test_send_error_is_std_error() {
+        let error = SendError::ProcessNotFound { pid: 1234 };
+        // 测试是否实现了 std::error::Error trait
+        let _: &dyn std::error::Error = &error;
+    }
     fn test_target_parse_edge_cases() {
         // 最大正数 PID
         assert_eq!(Target::parse(i32::MAX).unwrap(), Target::Process(i32::MAX));

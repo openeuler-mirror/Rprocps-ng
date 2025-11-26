@@ -78,11 +78,11 @@
 - [x] 添加文档注释
 
 #### 1.7 定义错误类型
-- [ ] 定义 `SendError` 枚举
-- [ ] 添加所有错误变体（ProcessNotFound, PermissionDenied 等）
-- [ ] 实现 `Debug`, `Clone` traits
-- [ ] 实现 `Display` trait
-- [ ] 添加文档注释
+- [x] 定义 `SendError` 枚举
+- [x] 添加所有错误变体（ProcessNotFound, PermissionDenied 等）
+- [x] 实现 `Debug`, `Clone` traits
+- [x] 实现 `Display` trait
+- [x] 添加文档注释
 
 #### 1.8 定义 SendResult 结构体
 - [ ] 定义 `SendResult` 结构体
