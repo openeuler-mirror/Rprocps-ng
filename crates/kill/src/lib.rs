@@ -5,17 +5,24 @@
 //! # 模块
 //!
 //! - [`types`][]: 核心类型定义（信号、目标、配置等）
+//! - [`signal`][]: 信号处理和解析功能
 //!
 //! # 示例
 //!
 //! ```no_run
 //! use kill::types::{Signal, StandardSignal, Target};
+//! use kill::signal::SignalParser;
 //!
 //! // 创建信号
 //! let signal = Signal::Standard(StandardSignal::SIGTERM);
 //!
 //! // 创建目标
 //! let target = Target::Process(1234);
+//!
+//! // 解析信号字符串
+//! let parser = SignalParser::new();
+//! // let sig = parser.parse("SIGTERM").unwrap();
 //! ```
 
+pub mod signal;
 pub mod types;
