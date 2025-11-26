@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 获取当前进程
     let current_pid = std::process::id() as i32;
-    println!("Current process PID: {}\n", current_pid);
+    println!("Current process PID: {current_pid}\n");
 
     match info.process(current_pid) {
         Ok(process) => {
@@ -55,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!();
         }
         Err(e) => {
-            eprintln!("Error reading current process: {}", e);
+            eprintln!("Error reading current process: {e}");
         }
     }
 
@@ -69,12 +69,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut processes: Vec<_> = info
         .processes()?
-        .filter_map(|p| {
+        .map(|p| {
             let pid = p.pid();
             let comm = p.try_get::<Comm>().unwrap_or_else(|| "?".to_string());
             let read = p.try_get::<ReadBytes>().unwrap_or(0);
             let write = p.try_get::<WriteBytes>().unwrap_or(0);
-            Some((pid, comm, read, write))
+            (pid, comm, read, write)
         })
         .collect();
 
@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     processes.sort_by(|a, b| (b.2 + b.3).cmp(&(a.2 + a.3)));
 
     for (pid, comm, read, write) in processes.iter().take(10) {
-        println!("{:<8} {:<20} {:>15} {:>15}", pid, comm, read, write);
+        println!("{pid:<8} {comm:<20} {read:>15} {write:>15}");
     }
 
     println!("\nCache statistics:");

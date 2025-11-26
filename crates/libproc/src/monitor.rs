@@ -346,7 +346,7 @@ mod tests {
 
         if let Ok(events) = result {
             // 第一次poll应该报告所有现有进程为新创建
-            assert!(events.len() > 0);
+            assert!(!events.is_empty());
             assert!(monitor.snapshot().is_some());
         }
     }

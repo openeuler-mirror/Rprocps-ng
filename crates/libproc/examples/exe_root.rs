@@ -14,19 +14,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pid = process.get::<Pid>()?;
     let comm = process.get::<Comm>()?;
 
-    println!("PID: {}", pid);
-    println!("Command: {}", comm);
+    println!("PID: {pid}");
+    println!("Command: {comm}");
 
     // 获取可执行文件路径
     if let Ok(exe) = process.get::<Exe>() {
-        println!("Executable: {}", exe);
+        println!("Executable: {exe}");
     } else {
         println!("Executable: <无法读取>");
     }
 
     // 获取根目录
     if let Ok(root) = process.get::<Root>() {
-        println!("Root: {}", root);
+        println!("Root: {root}");
     } else {
         println!("Root: <无法读取>");
     }
@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let exe = process
                     .try_get::<Exe>()
                     .unwrap_or_else(|| "<无法读取>".to_string());
-                println!("  PID {} - {}", pid, exe);
+                println!("  PID {pid} - {exe}");
             }
         }
     }
@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if bash_count == 0 {
         println!("  未找到 bash 进程");
     } else {
-        println!("\n总共找到 {} 个 bash 进程", bash_count);
+        println!("\n总共找到 {bash_count} 个 bash 进程");
     }
 
     Ok(())

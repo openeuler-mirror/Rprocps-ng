@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 查找当前进程的祖先
     let current_pid = std::process::id() as i32;
     println!("\n--- Current Process Ancestry ---");
-    println!("Current PID: {}", current_pid);
+    println!("Current PID: {current_pid}");
 
     let ancestors = tree.ancestors(current_pid);
     println!("Ancestors ({} levels):", ancestors.len());
@@ -92,7 +92,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for &pid in &systemd_pids {
         if let Ok(process) = info.process(pid) {
             let comm = process.try_get::<Comm>().unwrap_or_else(|| "?".to_string());
-            println!("\nProcess: {} (PID {})", comm, pid);
+            println!("\nProcess: {comm} (PID {pid})");
 
             // 子进程
             let children = tree.children(pid);
@@ -127,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     levels.sort_by_key(|(level, _)| *level);
 
     for (level, count) in levels.iter().take(10) {
-        println!("  Level {}: {} processes", level, count);
+        println!("  Level {level}: {count} processes");
     }
 
     // 缓存统计

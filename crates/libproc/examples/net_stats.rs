@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 获取当前进程
     let current_pid = std::process::id() as i32;
-    println!("Current process PID: {}\n", current_pid);
+    println!("Current process PID: {current_pid}\n");
 
     match info.process(current_pid) {
         Ok(process) => {
@@ -47,7 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!();
         }
         Err(e) => {
-            eprintln!("Error reading current process: {}", e);
+            eprintln!("Error reading current process: {e}");
         }
     }
 

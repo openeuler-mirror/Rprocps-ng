@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 获取当前进程
     let current_pid = std::process::id() as i32;
-    println!("Current process PID: {}\n", current_pid);
+    println!("Current process PID: {current_pid}\n");
 
     match info.process(current_pid) {
         Ok(process) => {
@@ -25,19 +25,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // 读取线程信息
             println!("Thread Information:");
             let thread_count = process.try_get::<ThreadCount>().unwrap_or(0);
-            println!("  Thread count:        {}", thread_count);
+            println!("  Thread count:        {thread_count}");
             println!(
                 "  Main thread ID:      {}",
                 process.try_get::<MainThreadId>().unwrap_or(current_pid)
             );
 
             if let Some(thread_ids) = process.try_get::<ThreadIds>() {
-                println!("  Thread IDs:          {:?}", thread_ids);
+                println!("  Thread IDs:          {thread_ids:?}");
             }
             println!();
         }
         Err(e) => {
-            eprintln!("Error reading current process: {}", e);
+            eprintln!("Error reading current process: {e}");
         }
     }
 
@@ -72,8 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (pid, comm, thread_count, main_tid) in processes.iter().take(15) {
         let display_comm = if comm.len() > 25 { &comm[..25] } else { comm };
         println!(
-            "{:<8} {:<25} {:>10} {:>10}",
-            pid, display_comm, thread_count, main_tid
+            "{pid:<8} {display_comm:<25} {thread_count:>10} {main_tid:>10}"
         );
     }
 
@@ -90,13 +89,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|p| p.try_get::<ThreadCount>().unwrap_or(1))
         .sum();
 
-    println!("  Total processes:     {}", total_processes);
+    println!("  Total processes:     {total_processes}");
     println!(
         "  Multi-threaded:      {} ({:.1}%)",
         multi_threaded,
         (multi_threaded as f64 / total_processes as f64) * 100.0
     );
-    println!("  Total threads:       {}", total_threads);
+    println!("  Total threads:       {total_threads}");
     println!(
         "  Avg threads/process: {:.2}",
         total_threads as f64 / total_processes as f64
