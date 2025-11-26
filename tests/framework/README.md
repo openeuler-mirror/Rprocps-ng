@@ -46,6 +46,53 @@ let result = executor.run_suite(&suite).unwrap();
 println!("Passed: {}/{}", result.passed_count(), result.total_count());
 ```
 
+### 4. 使用容差验证器（Phase 2 新功能）
+
+对于包含动态数据（如内存值）的命令，使用 `ToleranceValidator` 来允许合理的数值波动：
+
+```rust
+use framework::{OutputValidator, ToleranceValidator};
+
+// 创建容差验证器
+let validator = ToleranceValidator::new()
+    .absolute_tolerance(5000.0)  // 允许 5000 KB 的绝对差异
+    .relative_tolerance(0.02)    // 允许 2% 的相对差异
+    .ignore_whitespace(true);    // 忽略空白字符差异
+
+// 验证输出
+match validator.validate(native_output, rust_output) {
+    Ok(()) => println!("✓ 输出一致（在容差范围内）"),
+    Err(e) => println!("✗ 输出不一致: {}", e),
+}
+```
+
+**适用场景**:
+- `free` 命令：内存值会随时间变化
+- `uptime` 命令：负载平均值会波动
+- `ps` 命令：进程状态可能变化
+
+**示例：重新验证失败的测试**
+
+```rust
+let executor = TestExecutor::with_default_config();
+let result = executor.run_suite(&suite).unwrap();
+
+// 对失败的测试使用容差验证
+let validator = ToleranceValidator::new()
+    .absolute_tolerance(5000.0);
+
+for test_result in &result.results {
+    if test_result.failed() {
+        if validator.validate(
+            &test_result.native_output,
+            &test_result.rust_output
+        ).is_ok() {
+            println!("✓ {} 通过容差验证", test_result.test_name);
+        }
+    }
+}
+```
+
 ### 3. 生成报告
 
 ```rust

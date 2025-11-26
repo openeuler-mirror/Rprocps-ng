@@ -11,6 +11,7 @@ pub mod executor;
 pub mod helpers;
 pub mod numeric;
 pub mod reporter;
+pub mod tolerance;
 pub mod validator;
 
 pub use comparator::ComparisonResult;
@@ -18,6 +19,7 @@ pub use config::TestConfig;
 pub use executor::{TestCase, TestExecutor, TestSuite};
 pub use helpers::*;
 pub use reporter::{ReportFormat, TestReporter};
+pub use tolerance::ToleranceValidator;
 pub use validator::OutputValidator;
 
 /// 测试结果
