@@ -17,7 +17,7 @@ pub fn apply_filters(pids: &[i32], config: &Config) -> Vec<i32> {
         let self_root = read_self_root();
         filtered.retain(|&pid| {
             if let Some(proc_root) = read_process_root(pid) {
-                self_root.as_ref().map_or(false, |sr| sr == &proc_root)
+                self_root.as_ref() == Some(&proc_root)
             } else {
                 false
             }
@@ -41,7 +41,7 @@ fn read_self_root() -> Option<String> {
 
 /// 读取指定进程的根目录
 fn read_process_root(pid: i32) -> Option<String> {
-    fs::read_link(format!("/proc/{}/root", pid))
+    fs::read_link(format!("/proc/{pid}/root"))
         .ok()
         .and_then(|p| p.to_str().map(String::from))
 }

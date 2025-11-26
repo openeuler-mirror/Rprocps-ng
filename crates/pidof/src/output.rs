@@ -14,7 +14,7 @@ pub fn print_pids(pids: &[i32], config: &Config) {
         .collect::<Vec<_>>()
         .join(&config.separator);
 
-    println!("{}", output);
+    println!("{output}");
 }
 
 #[cfg(test)]
