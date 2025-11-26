@@ -182,14 +182,14 @@ mod tests {
     #[test]
     fn test_output_mode_clone() {
         let mode = OutputMode::Since;
-        let cloned = mode.clone();
+        let cloned = mode;
         assert_eq!(mode, cloned);
     }
 
     #[test]
     fn test_output_mode_debug() {
         let mode = OutputMode::Raw;
-        let debug_str = format!("{:?}", mode);
+        let debug_str = format!("{mode:?}");
         assert!(debug_str.contains("Raw"));
     }
 
@@ -306,7 +306,7 @@ mod tests {
             help: false,
             version: false,
         };
-        let debug_str = format!("{:?}", config);
+        let debug_str = format!("{config:?}");
         assert!(!debug_str.is_empty());
         assert!(debug_str.contains("Raw"));
     }

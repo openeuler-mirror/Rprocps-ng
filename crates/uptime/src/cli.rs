@@ -44,7 +44,7 @@ fn validate_args() -> Result<(), String> {
                 long_opt,
                 "help" | "version" | "container" | "pretty" | "raw" | "since"
             ) {
-                return Err(format!("unrecognized option '{}'", arg));
+                return Err(format!("unrecognized option '{arg}'"));
             }
         }
         // 检查短选项
@@ -55,13 +55,13 @@ fn validate_args() -> Result<(), String> {
 
             for ch in short_opts.chars() {
                 if !matches!(ch, 'h' | 'V' | 'c' | 'p' | 'r' | 's') {
-                    return Err(format!("invalid option -- '{}'", ch));
+                    return Err(format!("invalid option -- '{ch}'"));
                 }
             }
         }
         // 不允许位置参数
         else {
-            return Err(format!("unexpected argument: {}", arg));
+            return Err(format!("unexpected argument: {arg}"));
         }
     }
 
@@ -73,7 +73,7 @@ pub fn parse() -> Cli {
     // 先验证参数
     if let Err(err) = validate_args() {
         if err.starts_with("invalid option -- ") {
-            println!("uptime: {}", err);
+            println!("uptime: {err}");
         }
         print_help();
         std::process::exit(1);
@@ -180,7 +180,7 @@ mod tests {
             version: false,
         };
 
-        let debug_str = format!("{:?}", cli);
+        let debug_str = format!("{cli:?}");
         assert!(!debug_str.is_empty());
     }
 
@@ -296,7 +296,7 @@ mod tests {
             .iter()
             .filter(|&&x| x)
             .count();
-            assert_eq!(count, 1, "Flag {} should be the only one set", name);
+            assert_eq!(count, 1, "Flag {name} should be the only one set");
         }
     }
 

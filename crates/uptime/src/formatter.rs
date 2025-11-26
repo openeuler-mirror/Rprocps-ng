@@ -93,7 +93,7 @@ impl OutputFormatter {
         let datetime = Local
             .timestamp_opt(epoch_secs as i64, 0)
             .single()
-            .unwrap_or_else(|| Local::now());
+            .unwrap_or_else(Local::now);
 
         datetime.format("%Y-%m-%d %H:%M:%S").to_string()
     }

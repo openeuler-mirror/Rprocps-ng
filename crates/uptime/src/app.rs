@@ -118,7 +118,7 @@ mod tests {
     #[test]
     fn test_mode_clone() {
         let mode = Mode::Default;
-        let cloned = mode.clone();
+        let cloned = mode;
         assert_eq!(mode, cloned);
     }
 
@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn test_mode_debug() {
         let mode = Mode::Default;
-        let debug_str = format!("{:?}", mode);
+        let debug_str = format!("{mode:?}");
         assert!(debug_str.contains("Default"));
     }
 

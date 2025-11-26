@@ -5,7 +5,7 @@ use std::process::Command;
 /// 获取 uptime 二进制文件路径
 fn uptime_bin() -> String {
     let manifest_dir = env!("CARGO_MANIFEST_DIR");
-    format!("{}/../../target/debug/uptime", manifest_dir)
+    format!("{manifest_dir}/../../target/debug/uptime")
 }
 
 // ========== 基本功能测试 ==========
@@ -99,7 +99,7 @@ fn test_uptime_raw_flag() {
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     // Raw 输出应该包含数字
-    let parts: Vec<&str> = stdout.trim().split_whitespace().collect();
+    let parts: Vec<&str> = stdout.split_whitespace().collect();
     assert!(parts.len() >= 6); // epoch uptime users load1 load5 load15
 }
 
@@ -270,7 +270,7 @@ fn test_uptime_raw_output_format() {
         .expect("Failed to execute uptime -r");
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let parts: Vec<&str> = stdout.trim().split_whitespace().collect();
+    let parts: Vec<&str> = stdout.split_whitespace().collect();
 
     // 验证 raw 格式：epoch uptime users load1 load5 load15
     assert_eq!(parts.len(), 6);

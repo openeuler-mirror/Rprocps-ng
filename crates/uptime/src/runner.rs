@@ -24,7 +24,7 @@ pub fn run(config: &Config) {
 fn run_default(config: &Config) {
     let data = collect_data(config);
     let output = formatter::format_default(&data);
-    println!("{}", output);
+    println!("{output}");
 }
 
 /// 执行友好格式模式
@@ -33,7 +33,7 @@ fn run_default(config: &Config) {
 fn run_pretty(config: &Config) {
     let data = collect_data(config);
     let output = formatter::format_pretty(&data);
-    println!("{}", output);
+    println!("{output}");
 }
 
 /// 执行启动时间模式
@@ -42,7 +42,7 @@ fn run_pretty(config: &Config) {
 fn run_since(config: &Config) {
     let data = collect_data(config);
     let output = formatter::format_since(&data);
-    println!("{}", output);
+    println!("{output}");
 }
 
 /// 执行原始数据模式
@@ -51,7 +51,7 @@ fn run_since(config: &Config) {
 fn run_raw(config: &Config) {
     let data = collect_data(config);
     let output = formatter::format_raw(&data);
-    println!("{}", output);
+    println!("{output}");
 }
 
 /// 收集系统数据
@@ -62,7 +62,7 @@ fn collect_data(config: &Config) -> crate::collector::SystemData {
     let collector = SystemCollector::new(use_container);
 
     collector.collect().unwrap_or_else(|e| {
-        eprintln!("uptime: error collecting system data: {}", e);
+        eprintln!("uptime: error collecting system data: {e}");
         std::process::exit(1);
     })
 }

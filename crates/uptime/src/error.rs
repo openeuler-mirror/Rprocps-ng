@@ -23,7 +23,7 @@ pub enum Error {
     /// I/O 错误
     Io(io::Error),
     /// 解析错误
-    ParseError(&'static str),
+    Parse(&'static str),
     /// 数据未找到
     NotFound(&'static str),
     /// 浮点数解析错误
@@ -38,11 +38,11 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "I/O error: {}", e),
-            Error::ParseError(field) => write!(f, "failed to parse {}", field),
-            Error::NotFound(field) => write!(f, "{} not found", field),
-            Error::ParseFloat(e) => write!(f, "float parse error: {}", e),
-            Error::ParseInt(e) => write!(f, "int parse error: {}", e),
+            Error::Io(e) => write!(f, "I/O error: {e}"),
+            Error::Parse(field) => write!(f, "failed to parse {field}"),
+            Error::NotFound(field) => write!(f, "{field} not found"),
+            Error::ParseFloat(e) => write!(f, "float parse error: {e}"),
+            Error::ParseInt(e) => write!(f, "int parse error: {e}"),
         }
     }
 }
@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn test_error_display() {
-        let err = Error::ParseError("uptime");
+        let err = Error::Parse("uptime");
         assert_eq!(err.to_string(), "failed to parse uptime");
     }
 
@@ -121,7 +121,7 @@ mod tests {
         let err = Error::Io(io_err);
         assert!(err.source().is_some());
 
-        let err = Error::ParseError("test");
+        let err = Error::Parse("test");
         assert!(err.source().is_none());
     }
 

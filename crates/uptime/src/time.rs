@@ -20,7 +20,7 @@ pub fn format_timestamp(epoch_secs: u64) -> String {
     let datetime = Local
         .timestamp_opt(epoch_secs as i64, 0)
         .single()
-        .unwrap_or_else(|| Local::now());
+        .unwrap_or_else(Local::now);
 
     datetime.format("%Y-%m-%d %H:%M:%S").to_string()
 }
@@ -34,9 +34,9 @@ mod tests {
     #[test]
     fn test_now_hms_valid_ranges() {
         let (h, m, s) = now_hms();
-        assert!(h < 24, "Hour should be less than 24, got {}", h);
-        assert!(m < 60, "Minute should be less than 60, got {}", m);
-        assert!(s < 60, "Second should be less than 60, got {}", s);
+        assert!(h < 24, "Hour should be less than 24, got {h}");
+        assert!(m < 60, "Minute should be less than 60, got {m}");
+        assert!(s < 60, "Second should be less than 60, got {s}");
     }
 
     #[test]
@@ -237,7 +237,7 @@ mod tests {
 
         // 从 epoch 计算的时间应该与 now_hms 接近
         let formatted = format_timestamp(epoch as u64);
-        let _time_str = format!("{:02}:{:02}:{:02}", h, m, s);
+        let _time_str = format!("{h:02}:{m:02}:{s:02}");
 
         // 格式化的时间戳应该包含类似的时间
         // 注意：由于时区和调用时间差异，可能不完全匹配

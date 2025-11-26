@@ -98,7 +98,7 @@ impl SystemCollector {
         let uptime = content
             .split_whitespace()
             .next()
-            .ok_or(Error::ParseError("uptime"))?
+            .ok_or(Error::Parse("uptime"))?
             .parse::<f64>()?;
         Ok(uptime)
     }
@@ -111,7 +111,7 @@ impl SystemCollector {
         let parts: Vec<&str> = content.split_whitespace().collect();
 
         if parts.len() <= 21 {
-            return Err(Error::ParseError("container uptime"));
+            return Err(Error::Parse("container uptime"));
         }
 
         let start_time = parts[21].parse::<u64>()?;
@@ -133,7 +133,7 @@ impl SystemCollector {
                 if let Some(time_str) = line.split_whitespace().nth(1) {
                     return time_str
                         .parse::<u64>()
-                        .map_err(|_| Error::ParseError("boot time"));
+                        .map_err(|_| Error::Parse("boot time"));
                 }
             }
         }
@@ -168,7 +168,7 @@ impl SystemCollector {
         let parts: Vec<&str> = content.split_whitespace().collect();
 
         if parts.len() < 3 {
-            return Err(Error::ParseError("load average"));
+            return Err(Error::Parse("load average"));
         }
 
         Ok(LoadAverage {
@@ -310,9 +310,8 @@ mod tests {
     #[test]
     fn test_detect_container() {
         // 这个测试的结果取决于运行环境
-        let is_container = SystemCollector::detect_container();
-        // 只验证函数能够正常执行
-        assert!(is_container == true || is_container == false);
+        let _is_container = SystemCollector::detect_container();
+        // 只验证函数能够正常执行，不检查返回值
     }
 
     #[test]
