@@ -44,11 +44,11 @@
 - [x] 添加模块文档注释
 
 #### 1.2 定义 StandardSignal 枚举
-- [ ] 定义 `StandardSignal` 枚举
-- [ ] 添加 `#[repr(i32)]` 属性
-- [ ] 添加所有 31 个标准信号
-- [ ] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
-- [ ] 添加文档注释
+- [x] 定义 `StandardSignal` 枚举
+- [x] 添加 `#[repr(i32)]` 属性
+- [x] 添加所有 31 个标准信号
+- [x] 实现 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` traits
+- [x] 添加文档注释
 
 #### 1.3 定义 Signal 枚举
 - [ ] 定义 `Signal` 枚举（Standard 和 Realtime 变体）

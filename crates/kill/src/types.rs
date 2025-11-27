@@ -5,13 +5,443 @@
 //!
 //! # 核心类型
 //!
-//! - [`Signal`]: 信号类型（标准信号和实时信号）
+//! - [`Signal`][]: 信号类型（标准信号和实时信号）
 //! - [`StandardSignal`]: 标准 POSIX 信号枚举
-//! - [`Target`]: 目标进程（单个进程、进程组、所有进程）
-//! - [`Config`]: kill 命令配置
-//! - [`SendError`]: 信号发送错误
-//! - [`SendResult`]: 信号发送结果
+//! - [`Target`][]: 目标进程（单个进程、进程组、所有进程）
+//! - [`Config`][]: kill 命令配置
+//! - [`SendError`][]: 信号发送错误
+//! - [`SendResult`][]: 信号发送结果
 
 use std::fmt;
 
-// 模块将在后续任务中逐步完善
+/// 标准 POSIX 信号枚举
+///
+/// 该枚举定义了所有 31 个标准 POSIX 信号，使用 `#[repr(i32)]` 属性
+/// 确保与 C ABI 兼容，实现零成本抽象。
+///
+/// # 设计优势
+///
+/// - **类型安全**: 编译时检查信号有效性，避免使用魔法数字
+/// - **零成本抽象**: `#[repr(i32)]` 确保编译后直接使用整数，无运行时开销
+/// - **可读性**: 使用语义化的名称代替数字
+/// - **兼容性**: 与 C 语言的信号定义完全兼容
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::StandardSignal;
+///
+/// let sig = StandardSignal::SIGTERM;
+/// assert_eq!(sig as i32, 15);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(i32)]
+#[allow(clippy::upper_case_acronyms)] // 信号名称必须保持大写以符合 POSIX 标准
+pub enum StandardSignal {
+    /// 挂起信号 (Hangup)
+    ///
+    /// 当终端断开连接时发送，通常用于通知守护进程重新加载配置
+    SIGHUP = 1,
+
+    /// 中断信号 (Interrupt)
+    ///
+    /// 通常由 Ctrl+C 触发，用于中断前台进程
+    SIGINT = 2,
+
+    /// 退出信号 (Quit)
+    ///
+    /// 通常由 Ctrl+\ 触发，会生成 core dump
+    SIGQUIT = 3,
+
+    /// 非法指令 (Illegal Instruction)
+    ///
+    /// 执行非法指令时由硬件触发
+    SIGILL = 4,
+
+    /// 跟踪/断点陷阱 (Trace/Breakpoint Trap)
+    ///
+    /// 用于调试器实现断点功能
+    SIGTRAP = 5,
+
+    /// 中止信号 (Abort)
+    ///
+    /// 由 abort() 函数触发，会生成 core dump
+    SIGABRT = 6,
+
+    /// 总线错误 (Bus Error)
+    ///
+    /// 访问未对齐的内存地址时触发
+    SIGBUS = 7,
+
+    /// 浮点异常 (Floating Point Exception)
+    ///
+    /// 浮点运算错误（如除以零）时触发
+    SIGFPE = 8,
+
+    /// 强制终止 (Kill)
+    ///
+    /// 无法被捕获或忽略的终止信号
+    SIGKILL = 9,
+
+    /// 用户自定义信号 1 (User-defined Signal 1)
+    ///
+    /// 可由应用程序自定义使用
+    SIGUSR1 = 10,
+
+    /// 段错误 (Segmentation Fault)
+    ///
+    /// 访问非法内存地址时触发
+    SIGSEGV = 11,
+
+    /// 用户自定义信号 2 (User-defined Signal 2)
+    ///
+    /// 可由应用程序自定义使用
+    SIGUSR2 = 12,
+
+    /// 管道破裂 (Broken Pipe)
+    ///
+    /// 向已关闭的管道写入时触发
+    SIGPIPE = 13,
+
+    /// 定时器信号 (Alarm Clock)
+    ///
+    /// 由 alarm() 函数设置的定时器到期时触发
+    SIGALRM = 14,
+
+    /// 终止信号 (Termination)
+    ///
+    /// 请求进程正常终止的默认信号
+    SIGTERM = 15,
+
+    /// 栈错误 (Stack Fault)
+    ///
+    /// 协处理器栈错误（已废弃，现在等同于 SIGUNUSED）
+    SIGSTKFLT = 16,
+
+    /// 子进程状态改变 (Child Status Changed)
+    ///
+    /// 子进程终止或停止时发送给父进程
+    SIGCHLD = 17,
+
+    /// 继续执行 (Continue)
+    ///
+    /// 恢复被停止的进程
+    SIGCONT = 18,
+
+    /// 停止执行 (Stop)
+    ///
+    /// 无法被捕获或忽略的停止信号
+    SIGSTOP = 19,
+
+    /// 终端停止 (Terminal Stop)
+    ///
+    /// 通常由 Ctrl+Z 触发，可被捕获
+    SIGTSTP = 20,
+
+    /// 后台进程读终端 (Background Read from TTY)
+    ///
+    /// 后台进程尝试从终端读取时触发
+    SIGTTIN = 21,
+
+    /// 后台进程写终端 (Background Write to TTY)
+    ///
+    /// 后台进程尝试向终端写入时触发
+    SIGTTOU = 22,
+
+    /// 紧急数据 (Urgent Data on Socket)
+    ///
+    /// socket 上有紧急数据到达时触发
+    SIGURG = 23,
+
+    /// CPU 时间限制超时 (CPU Time Limit Exceeded)
+    ///
+    /// 进程超过 CPU 时间限制时触发
+    SIGXCPU = 24,
+
+    /// 文件大小限制超时 (File Size Limit Exceeded)
+    ///
+    /// 文件大小超过限制时触发
+    SIGXFSZ = 25,
+
+    /// 虚拟定时器到期 (Virtual Timer Expired)
+    ///
+    /// setitimer() 设置的虚拟定时器到期时触发
+    SIGVTALRM = 26,
+
+    /// 性能分析定时器到期 (Profiling Timer Expired)
+    ///
+    /// setitimer() 设置的性能分析定时器到期时触发
+    SIGPROF = 27,
+
+    /// 窗口大小改变 (Window Size Change)
+    ///
+    /// 终端窗口大小改变时触发
+    SIGWINCH = 28,
+
+    /// I/O 可用 (I/O Now Possible)
+    ///
+    /// 文件描述符可以进行 I/O 操作时触发（也称为 SIGPOLL）
+    SIGIO = 29,
+
+    /// 电源故障 (Power Failure)
+    ///
+    /// 电源故障时触发（某些系统上不可用）
+    SIGPWR = 30,
+
+    /// 系统调用错误 (Bad System Call)
+    ///
+    /// 执行无效的系统调用时触发
+    SIGSYS = 31,
+}
+
+impl StandardSignal {
+    /// 返回信号的数值
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::StandardSignal;
+    ///
+    /// assert_eq!(StandardSignal::SIGTERM.number(), 15);
+    /// assert_eq!(StandardSignal::SIGKILL.number(), 9);
+    /// ```
+    #[inline]
+    pub const fn number(self) -> i32 {
+        self as i32
+    }
+
+    /// 返回信号的名称（包含 SIG 前缀）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::StandardSignal;
+    ///
+    /// assert_eq!(StandardSignal::SIGTERM.name(), "SIGTERM");
+    /// assert_eq!(StandardSignal::SIGKILL.name(), "SIGKILL");
+    /// ```
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::SIGHUP => "SIGHUP",
+            Self::SIGINT => "SIGINT",
+            Self::SIGQUIT => "SIGQUIT",
+            Self::SIGILL => "SIGILL",
+            Self::SIGTRAP => "SIGTRAP",
+            Self::SIGABRT => "SIGABRT",
+            Self::SIGBUS => "SIGBUS",
+            Self::SIGFPE => "SIGFPE",
+            Self::SIGKILL => "SIGKILL",
+            Self::SIGUSR1 => "SIGUSR1",
+            Self::SIGSEGV => "SIGSEGV",
+            Self::SIGUSR2 => "SIGUSR2",
+            Self::SIGPIPE => "SIGPIPE",
+            Self::SIGALRM => "SIGALRM",
+            Self::SIGTERM => "SIGTERM",
+            Self::SIGSTKFLT => "SIGSTKFLT",
+            Self::SIGCHLD => "SIGCHLD",
+            Self::SIGCONT => "SIGCONT",
+            Self::SIGSTOP => "SIGSTOP",
+            Self::SIGTSTP => "SIGTSTP",
+            Self::SIGTTIN => "SIGTTIN",
+            Self::SIGTTOU => "SIGTTOU",
+            Self::SIGURG => "SIGURG",
+            Self::SIGXCPU => "SIGXCPU",
+            Self::SIGXFSZ => "SIGXFSZ",
+            Self::SIGVTALRM => "SIGVTALRM",
+            Self::SIGPROF => "SIGPROF",
+            Self::SIGWINCH => "SIGWINCH",
+            Self::SIGIO => "SIGIO",
+            Self::SIGPWR => "SIGPWR",
+            Self::SIGSYS => "SIGSYS",
+        }
+    }
+
+    /// 返回信号的简短名称（不含 SIG 前缀）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::StandardSignal;
+    ///
+    /// assert_eq!(StandardSignal::SIGTERM.short_name(), "TERM");
+    /// assert_eq!(StandardSignal::SIGKILL.short_name(), "KILL");
+    /// ```
+    pub const fn short_name(self) -> &'static str {
+        match self {
+            Self::SIGHUP => "HUP",
+            Self::SIGINT => "INT",
+            Self::SIGQUIT => "QUIT",
+            Self::SIGILL => "ILL",
+            Self::SIGTRAP => "TRAP",
+            Self::SIGABRT => "ABRT",
+            Self::SIGBUS => "BUS",
+            Self::SIGFPE => "FPE",
+            Self::SIGKILL => "KILL",
+            Self::SIGUSR1 => "USR1",
+            Self::SIGSEGV => "SEGV",
+            Self::SIGUSR2 => "USR2",
+            Self::SIGPIPE => "PIPE",
+            Self::SIGALRM => "ALRM",
+            Self::SIGTERM => "TERM",
+            Self::SIGSTKFLT => "STKFLT",
+            Self::SIGCHLD => "CHLD",
+            Self::SIGCONT => "CONT",
+            Self::SIGSTOP => "STOP",
+            Self::SIGTSTP => "TSTP",
+            Self::SIGTTIN => "TTIN",
+            Self::SIGTTOU => "TTOU",
+            Self::SIGURG => "URG",
+            Self::SIGXCPU => "XCPU",
+            Self::SIGXFSZ => "XFSZ",
+            Self::SIGVTALRM => "VTALRM",
+            Self::SIGPROF => "PROF",
+            Self::SIGWINCH => "WINCH",
+            Self::SIGIO => "IO",
+            Self::SIGPWR => "PWR",
+            Self::SIGSYS => "SYS",
+        }
+    }
+
+    /// 返回信号的描述
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::StandardSignal;
+    ///
+    /// assert_eq!(StandardSignal::SIGTERM.description(), "Termination");
+    /// ```
+    pub const fn description(self) -> &'static str {
+        match self {
+            Self::SIGHUP => "Hangup",
+            Self::SIGINT => "Interrupt",
+            Self::SIGQUIT => "Quit",
+            Self::SIGILL => "Illegal Instruction",
+            Self::SIGTRAP => "Trace/Breakpoint Trap",
+            Self::SIGABRT => "Abort",
+            Self::SIGBUS => "Bus Error",
+            Self::SIGFPE => "Floating Point Exception",
+            Self::SIGKILL => "Kill",
+            Self::SIGUSR1 => "User-defined Signal 1",
+            Self::SIGSEGV => "Segmentation Fault",
+            Self::SIGUSR2 => "User-defined Signal 2",
+            Self::SIGPIPE => "Broken Pipe",
+            Self::SIGALRM => "Alarm Clock",
+            Self::SIGTERM => "Termination",
+            Self::SIGSTKFLT => "Stack Fault",
+            Self::SIGCHLD => "Child Status Changed",
+            Self::SIGCONT => "Continue",
+            Self::SIGSTOP => "Stop",
+            Self::SIGTSTP => "Terminal Stop",
+            Self::SIGTTIN => "Background Read from TTY",
+            Self::SIGTTOU => "Background Write to TTY",
+            Self::SIGURG => "Urgent Data on Socket",
+            Self::SIGXCPU => "CPU Time Limit Exceeded",
+            Self::SIGXFSZ => "File Size Limit Exceeded",
+            Self::SIGVTALRM => "Virtual Timer Expired",
+            Self::SIGPROF => "Profiling Timer Expired",
+            Self::SIGWINCH => "Window Size Change",
+            Self::SIGIO => "I/O Now Possible",
+            Self::SIGPWR => "Power Failure",
+            Self::SIGSYS => "Bad System Call",
+        }
+    }
+}
+
+impl fmt::Display for StandardSignal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.name())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_signal_numbers() {
+        assert_eq!(StandardSignal::SIGHUP as i32, 1);
+        assert_eq!(StandardSignal::SIGINT as i32, 2);
+        assert_eq!(StandardSignal::SIGQUIT as i32, 3);
+        assert_eq!(StandardSignal::SIGILL as i32, 4);
+        assert_eq!(StandardSignal::SIGTRAP as i32, 5);
+        assert_eq!(StandardSignal::SIGABRT as i32, 6);
+        assert_eq!(StandardSignal::SIGBUS as i32, 7);
+        assert_eq!(StandardSignal::SIGFPE as i32, 8);
+        assert_eq!(StandardSignal::SIGKILL as i32, 9);
+        assert_eq!(StandardSignal::SIGUSR1 as i32, 10);
+        assert_eq!(StandardSignal::SIGSEGV as i32, 11);
+        assert_eq!(StandardSignal::SIGUSR2 as i32, 12);
+        assert_eq!(StandardSignal::SIGPIPE as i32, 13);
+        assert_eq!(StandardSignal::SIGALRM as i32, 14);
+        assert_eq!(StandardSignal::SIGTERM as i32, 15);
+        assert_eq!(StandardSignal::SIGSTKFLT as i32, 16);
+        assert_eq!(StandardSignal::SIGCHLD as i32, 17);
+        assert_eq!(StandardSignal::SIGCONT as i32, 18);
+        assert_eq!(StandardSignal::SIGSTOP as i32, 19);
+        assert_eq!(StandardSignal::SIGTSTP as i32, 20);
+        assert_eq!(StandardSignal::SIGTTIN as i32, 21);
+        assert_eq!(StandardSignal::SIGTTOU as i32, 22);
+        assert_eq!(StandardSignal::SIGURG as i32, 23);
+        assert_eq!(StandardSignal::SIGXCPU as i32, 24);
+        assert_eq!(StandardSignal::SIGXFSZ as i32, 25);
+        assert_eq!(StandardSignal::SIGVTALRM as i32, 26);
+        assert_eq!(StandardSignal::SIGPROF as i32, 27);
+        assert_eq!(StandardSignal::SIGWINCH as i32, 28);
+        assert_eq!(StandardSignal::SIGIO as i32, 29);
+        assert_eq!(StandardSignal::SIGPWR as i32, 30);
+        assert_eq!(StandardSignal::SIGSYS as i32, 31);
+    }
+
+    #[test]
+    fn test_signal_number_method() {
+        assert_eq!(StandardSignal::SIGTERM.number(), 15);
+        assert_eq!(StandardSignal::SIGKILL.number(), 9);
+        assert_eq!(StandardSignal::SIGHUP.number(), 1);
+    }
+
+    #[test]
+    fn test_signal_names() {
+        assert_eq!(StandardSignal::SIGTERM.name(), "SIGTERM");
+        assert_eq!(StandardSignal::SIGKILL.name(), "SIGKILL");
+        assert_eq!(StandardSignal::SIGHUP.name(), "SIGHUP");
+    }
+
+    #[test]
+    fn test_signal_short_names() {
+        assert_eq!(StandardSignal::SIGTERM.short_name(), "TERM");
+        assert_eq!(StandardSignal::SIGKILL.short_name(), "KILL");
+        assert_eq!(StandardSignal::SIGHUP.short_name(), "HUP");
+    }
+
+    #[test]
+    fn test_signal_descriptions() {
+        assert_eq!(StandardSignal::SIGTERM.description(), "Termination");
+        assert_eq!(StandardSignal::SIGKILL.description(), "Kill");
+        assert_eq!(StandardSignal::SIGHUP.description(), "Hangup");
+    }
+
+    #[test]
+    fn test_signal_display() {
+        assert_eq!(format!("{}", StandardSignal::SIGTERM), "SIGTERM");
+        assert_eq!(format!("{}", StandardSignal::SIGKILL), "SIGKILL");
+    }
+
+    #[test]
+    fn test_signal_debug() {
+        assert_eq!(format!("{:?}", StandardSignal::SIGTERM), "SIGTERM");
+    }
+
+    #[test]
+    fn test_signal_equality() {
+        assert_eq!(StandardSignal::SIGTERM, StandardSignal::SIGTERM);
+        assert_ne!(StandardSignal::SIGTERM, StandardSignal::SIGKILL);
+    }
+
+    #[test]
+    fn test_signal_copy() {
+        let sig1 = StandardSignal::SIGTERM;
+        let sig2 = sig1;
+        assert_eq!(sig1, sig2);
+    }
+}
