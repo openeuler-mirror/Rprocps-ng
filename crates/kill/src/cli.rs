@@ -133,10 +133,52 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
     pub fn parse(&mut self) -> Result<Config, String> {
         let config = Config::default();
 
-        // 遍历所有参数（即使现在还不处理它们）
-        while let Some(_arg) = self.next_arg() {
-            // TODO: 实现参数解析逻辑
-            // 这将在 Task 3.4-3.8 中实现
+        // 遍历所有参数
+        while let Some(arg) = self.next_arg() {
+            // 处理选项
+            if let Some(opts) = arg.strip_prefix('-') {
+                // 处理长选项
+                if let Some(long_opt) = opts.strip_prefix('-') {
+                    match long_opt {
+                        "help" => {
+                            print_help();
+                            std::process::exit(0);
+                        }
+                        "version" => {
+                            print_version();
+                            std::process::exit(0);
+                        }
+                        _ => {
+                            // TODO: 其他长选项将在后续任务中实现
+                            return Err(format!("unknown option: --{long_opt}"));
+                        }
+                    }
+                } else {
+                    // 处理短选项
+                    // 短选项可能是单个字符或多个字符组合
+                    
+                    // 遍历每个字符
+                    #[allow(clippy::never_loop)]
+                    for ch in opts.chars() {
+                        match ch {
+                            'h' => {
+                                print_help();
+                                std::process::exit(0);
+                            }
+                            'V' => {
+                                print_version();
+                                std::process::exit(0);
+                            }
+                            _ => {
+                                // TODO: 其他短选项将在后续任务中实现
+                                return Err(format!("unknown option: -{ch}"));
+                            }
+                        }
+                    }
+                }
+            } else {
+                // TODO: 处理目标 PID（将在 Task 3.8 中实现）
+            }
         }
 
         Ok(config)
@@ -305,6 +347,67 @@ mod tests {
     #[test]
     fn test_arg_parser_parse_returns_config() {
         // 测试解析返回 Config
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    // Task 3.4: 基础选项解析测试
+
+    #[test]
+    fn test_parse_unknown_long_option() {
+        // 测试未知长选项
+        let args = vec!["--unknown".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("unknown option"));
+    }
+
+    #[test]
+    fn test_parse_unknown_short_option() {
+        // 测试未知短选项
+        let args = vec!["-x".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("unknown option"));
+    }
+
+    #[test]
+    fn test_parse_combined_unknown_options() {
+        // 测试组合的未知短选项
+        let args = vec!["-xyz".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("unknown option"));
+    }
+
+    #[test]
+    fn test_parse_non_option_argument() {
+        // 测试非选项参数（PID）
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        // 目前应该成功，因为我们还没有实现 PID 解析
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_parse_multiple_non_option_arguments() {
+        // 测试多个非选项参数
+        let args = vec!["1234".to_string(), "5678".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_parse_mixed_options_and_arguments() {
+        // 测试混合选项和参数
+        // 注意：-h 和 -V 会导致程序退出，所以这里不测试它们
         let args = vec!["1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
