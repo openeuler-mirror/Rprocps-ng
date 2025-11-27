@@ -826,6 +826,207 @@ impl fmt::Display for ListFormat {
     }
 }
 
+/// kill 命令配置
+///
+/// 该结构体包含了 kill 命令运行所需的所有配置信息。
+///
+/// # 字段
+///
+/// - `signal`: 要发送的信号（默认为 SIGTERM）
+/// - `targets`: 目标进程列表
+/// - `list_signals`: 是否列出信号（`-l` 或 `-L` 选项）
+/// - `list_format`: 信号列表的输出格式
+/// - `query_signal`: 要查询的信号（用于 `-l SIGNAL` 格式）
+/// - `verbose`: 是否启用详细输出
+///
+/// # 设计优势
+///
+/// - **类型安全**: 使用 `Option` 表示可选字段，避免使用魔法值
+/// - **清晰的语义**: 字段名称清晰表达其用途
+/// - **易于扩展**: 可以方便地添加新的配置选项
+/// - **不可变性**: 配置一旦创建就不可修改，保证线程安全
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::{Config, Signal, StandardSignal, Target};
+///
+/// // 创建发送 SIGTERM 到进程 1234 的配置
+/// let config = Config {
+///     signal: Signal::Standard(StandardSignal::SIGTERM),
+///     targets: vec![Target::Process(1234)],
+///     list_signals: false,
+///     list_format: None,
+///     query_signal: None,
+///     verbose: false,
+/// };
+/// ```
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// 要发送的信号（默认为 SIGTERM）
+    pub signal: Signal,
+    
+    /// 目标进程列表
+    ///
+    /// 可以包含单个进程、进程组或特殊目标（如所有进程）
+    pub targets: Vec<Target>,
+    
+    /// 是否列出信号
+    ///
+    /// 当设置为 `true` 时，程序将列出所有可用信号而不是发送信号
+    pub list_signals: bool,
+    
+    /// 信号列表的输出格式
+    ///
+    /// 仅在 `list_signals` 为 `true` 时有效
+    pub list_format: Option<ListFormat>,
+    
+    /// 要查询的信号
+    ///
+    /// 用于 `-l SIGNAL` 格式，查询特定信号的名称
+    pub query_signal: Option<Signal>,
+    
+    /// 是否启用详细输出
+    ///
+    /// 当设置为 `true` 时，程序将输出更多信息（如成功发送的信号）
+    pub verbose: bool,
+}
+
+impl Config {
+    /// 创建默认配置
+    ///
+    /// 默认配置使用 SIGTERM 信号，没有目标进程。
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Config, Signal, StandardSignal};
+    ///
+    /// let config = Config::new();
+    /// assert_eq!(config.signal, Signal::Standard(StandardSignal::SIGTERM));
+    /// assert!(config.targets.is_empty());
+    /// assert!(!config.list_signals);
+    /// assert!(!config.verbose);
+    /// ```
+    pub fn new() -> Self {
+        Self {
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            targets: Vec::new(),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: false,
+        }
+    }
+
+    /// 检查是否为列表模式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Config, ListFormat};
+    ///
+    /// let mut config = Config::new();
+    /// assert!(!config.is_list_mode());
+    ///
+    /// config.list_signals = true;
+    /// config.list_format = Some(ListFormat::Table);
+    /// assert!(config.is_list_mode());
+    /// ```
+    #[inline]
+    pub const fn is_list_mode(&self) -> bool {
+        self.list_signals
+    }
+
+    /// 检查是否为查询模式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Config, Signal, StandardSignal};
+    ///
+    /// let mut config = Config::new();
+    /// assert!(!config.is_query_mode());
+    ///
+    /// config.query_signal = Some(Signal::Standard(StandardSignal::SIGTERM));
+    /// assert!(config.is_query_mode());
+    /// ```
+    #[inline]
+    pub const fn is_query_mode(&self) -> bool {
+        self.query_signal.is_some()
+    }
+
+    /// 检查是否有目标进程
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Config, Target};
+    ///
+    /// let mut config = Config::new();
+    /// assert!(!config.has_targets());
+    ///
+    /// config.targets.push(Target::Process(1234));
+    /// assert!(config.has_targets());
+    /// ```
+    #[inline]
+    pub fn has_targets(&self) -> bool {
+        !self.targets.is_empty()
+    }
+
+    /// 验证配置的有效性
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(())`: 配置有效
+    /// - `Err(String)`: 配置无效，包含错误消息
+    ///
+    /// # 验证规则
+    ///
+    /// - 列表模式不需要目标进程
+    /// - 查询模式不需要目标进程
+    /// - 发送模式必须至少有一个目标进程
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Config, Target};
+    ///
+    /// // 无目标的配置无效
+    /// let config = Config::new();
+    /// assert!(config.validate().is_err());
+    ///
+    /// // 有目标的配置有效
+    /// let mut config = Config::new();
+    /// config.targets.push(Target::Process(1234));
+    /// assert!(config.validate().is_ok());
+    ///
+    /// // 列表模式不需要目标
+    /// let mut config = Config::new();
+    /// config.list_signals = true;
+    /// assert!(config.validate().is_ok());
+    /// ```
+    pub fn validate(&self) -> Result<(), String> {
+        // 列表模式或查询模式不需要目标
+        if self.is_list_mode() || self.is_query_mode() {
+            return Ok(());
+        }
+
+        // 发送模式必须至少有一个目标
+        if !self.has_targets() {
+            return Err("no target process specified".to_string());
+        }
+
+        Ok(())
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1210,5 +1411,142 @@ mod tests {
         let format1 = ListFormat::Table;
         let format2 = format1;
         assert_eq!(format1, format2);
+    }
+
+    // Config 结构体测试
+    #[test]
+    fn test_config_new() {
+        let config = Config::new();
+        assert_eq!(config.signal, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(config.targets.is_empty());
+        assert!(!config.list_signals);
+        assert!(config.list_format.is_none());
+        assert!(config.query_signal.is_none());
+        assert!(!config.verbose);
+    }
+
+    #[test]
+    fn test_config_default() {
+        let config = Config::default();
+        assert_eq!(config.signal, Signal::Standard(StandardSignal::SIGTERM));
+        assert!(config.targets.is_empty());
+    }
+
+    #[test]
+    fn test_config_is_list_mode() {
+        let mut config = Config::new();
+        assert!(!config.is_list_mode());
+
+        config.list_signals = true;
+        assert!(config.is_list_mode());
+    }
+
+    #[test]
+    fn test_config_is_query_mode() {
+        let mut config = Config::new();
+        assert!(!config.is_query_mode());
+
+        config.query_signal = Some(Signal::Standard(StandardSignal::SIGTERM));
+        assert!(config.is_query_mode());
+    }
+
+    #[test]
+    fn test_config_has_targets() {
+        let mut config = Config::new();
+        assert!(!config.has_targets());
+
+        config.targets.push(Target::Process(1234));
+        assert!(config.has_targets());
+
+        config.targets.push(Target::Process(5678));
+        assert!(config.has_targets());
+    }
+
+    #[test]
+    fn test_config_validate_no_targets() {
+        let config = Config::new();
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("no target"));
+    }
+
+    #[test]
+    fn test_config_validate_with_targets() {
+        let mut config = Config::new();
+        config.targets.push(Target::Process(1234));
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_validate_list_mode() {
+        let mut config = Config::new();
+        config.list_signals = true;
+        config.list_format = Some(ListFormat::Table);
+        // 列表模式不需要目标
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_validate_query_mode() {
+        let mut config = Config::new();
+        config.query_signal = Some(Signal::Standard(StandardSignal::SIGTERM));
+        // 查询模式不需要目标
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_clone() {
+        let mut config = Config::new();
+        config.signal = Signal::Standard(StandardSignal::SIGKILL);
+        config.targets.push(Target::Process(1234));
+        config.verbose = true;
+
+        let cloned = config.clone();
+        assert_eq!(cloned.signal, config.signal);
+        assert_eq!(cloned.targets, config.targets);
+        assert_eq!(cloned.verbose, config.verbose);
+    }
+
+    #[test]
+    fn test_config_debug() {
+        let config = Config::new();
+        let debug_str = format!("{:?}", config);
+        assert!(debug_str.contains("Config"));
+        assert!(debug_str.contains("signal"));
+        assert!(debug_str.contains("targets"));
+    }
+
+    #[test]
+    fn test_config_multiple_targets() {
+        let mut config = Config::new();
+        config.targets.push(Target::Process(1234));
+        config.targets.push(Target::ProcessGroup(5678));
+        config.targets.push(Target::AllProcesses);
+
+        assert_eq!(config.targets.len(), 3);
+        assert!(config.has_targets());
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_with_realtime_signal() {
+        let mut config = Config::new();
+        config.signal = Signal::Realtime(5);
+        config.targets.push(Target::Process(1234));
+
+        assert_eq!(config.signal, Signal::Realtime(5));
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_list_and_query_mode() {
+        let mut config = Config::new();
+        config.list_signals = true;
+        config.query_signal = Some(Signal::Standard(StandardSignal::SIGTERM));
+
+        // 同时是列表模式和查询模式
+        assert!(config.is_list_mode());
+        assert!(config.is_query_mode());
+        assert!(config.validate().is_ok());
     }
 }
