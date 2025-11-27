@@ -187,6 +187,24 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             config.list_signals = true;
                             config.list_format = Some(ListFormat::Table);
                         }
+                        "signal" => {
+                            // -s/--signal 选项：指定要发送的信号
+                            // 需要下一个参数作为信号规范
+                            if let Some(signal_spec) = self.next_arg() {
+                                // 解析信号规范
+                                let parser = SignalParser::new();
+                                match parser.parse(&signal_spec) {
+                                    Ok(signal) => {
+                                        config.signal = signal;
+                                    }
+                                    Err(_) => {
+                                        return Err(format!("invalid signal: {signal_spec}"));
+                                    }
+                                }
+                            } else {
+                                return Err("option '--signal' requires an argument".to_string());
+                            }
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -250,9 +268,42 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 // -L 选项处理完毕，退出循环
                                 break;
                             }
+                            's' => {
+                                // -s 选项：指定要发送的信号
+                                // 需要下一个参数作为信号规范
+                                if let Some(signal_spec) = self.next_arg() {
+                                    // 解析信号规范
+                                    let parser = SignalParser::new();
+                                    match parser.parse(&signal_spec) {
+                                        Ok(signal) => {
+                                            config.signal = signal;
+                                        }
+                                        Err(_) => {
+                                            return Err(format!("invalid signal: {signal_spec}"));
+                                        }
+                                    }
+                                } else {
+                                    return Err("option '-s' requires an argument".to_string());
+                                }
+
+                                // -s 选项处理完毕，退出循环
+                                break;
+                            }
                             _ => {
-                                // TODO: 其他短选项将在后续任务中实现
-                                return Err(format!("unknown option: -{ch}"));
+                                // 可能是短格式信号（如 -9, -TERM, -SIGKILL）
+                                // 尝试将整个 opts 字符串解析为信号
+                                let parser = SignalParser::new();
+                                match parser.parse(opts) {
+                                    Ok(signal) => {
+                                        config.signal = signal;
+                                        // 信号解析成功，退出循环
+                                        break;
+                                    }
+                                    Err(_) => {
+                                        // 不是有效的信号格式，返回未知选项错误
+                                        return Err(format!("unknown option: -{ch}"));
+                                    }
+                                }
                             }
                         }
                     }
@@ -633,5 +684,179 @@ mod tests {
         assert!(config.list_signals);
         assert_eq!(config.list_format, Some(ListFormat::Query));
         assert!(config.query_signal.is_some());
+    }
+
+    // Task 3.6: 信号指定选项测试
+
+    #[test]
+    fn test_parse_signal_short_option_with_number() {
+        let args = vec!["-s".to_string(), "9".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_option_with_name() {
+        let args = vec!["-s".to_string(), "SIGTERM".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_option_with_short_name() {
+        let args = vec!["-s".to_string(), "TERM".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_long_option_with_number() {
+        let args = vec!["--signal".to_string(), "15".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_long_option_with_name() {
+        let args = vec!["--signal".to_string(), "SIGKILL".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_number() {
+        let args = vec!["-9".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_name() {
+        let args = vec!["-TERM".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_full_name() {
+        let args = vec!["-SIGKILL".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.signal,
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_realtime() {
+        let args = vec!["-SIGRTMIN".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(0));
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_realtime_offset() {
+        let args = vec!["-SIGRTMIN+5".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal, crate::types::Signal::Realtime(5));
+    }
+
+    #[test]
+    fn test_parse_signal_short_option_missing_argument() {
+        let args = vec!["-s".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option '-s' requires an argument");
+    }
+
+    #[test]
+    fn test_parse_signal_long_option_missing_argument() {
+        let args = vec!["--signal".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(
+            result.unwrap_err(),
+            "option '--signal' requires an argument"
+        );
+    }
+
+    #[test]
+    fn test_parse_signal_short_option_invalid_signal() {
+        let args = vec!["-s".to_string(), "INVALID".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid signal: INVALID");
+    }
+
+    #[test]
+    fn test_parse_signal_long_option_invalid_signal() {
+        let args = vec!["--signal".to_string(), "999".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "invalid signal: 999");
+    }
+
+    #[test]
+    fn test_parse_signal_short_format_invalid() {
+        let args = vec!["-INVALID".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("unknown option"));
     }
 }
