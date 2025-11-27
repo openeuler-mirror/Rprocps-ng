@@ -227,10 +227,12 @@ impl SignalParser {
     /// 解析实时信号规范
     ///
     /// 支持的格式：
-    /// - "SIGRTMIN" 或 "RTMIN" - 第一个实时信号
-    /// - "SIGRTMAX" 或 "RTMAX" - 最后一个实时信号
-    /// - "SIGRTMIN+N" 或 "RTMIN+N" - 从最小值偏移
-    /// - "SIGRTMAX-N" 或 "RTMAX-N" - 从最大值偏移
+    /// - "SIGRTMIN" 或 "RTMIN" - 第一个实时信号（偏移量 0）
+    /// - "SIGRTMAX" 或 "RTMAX" - 最后一个实时信号（偏移量 31）
+    /// - "SIGRTMIN+N" 或 "RTMIN+N" - 从最小值偏移 N（0 ≤ N ≤ 31）
+    /// - "SIGRTMAX-N" 或 "RTMAX-N" - 从最大值减去 N（0 ≤ N ≤ 31）
+    ///
+    /// 不区分大小写。
     ///
     /// # 参数
     ///
@@ -240,9 +242,92 @@ impl SignalParser {
     ///
     /// * `Ok(Signal)` - 有效的实时信号
     /// * `Err(SendError)` - 无效的规范或超出范围
-    fn parse_realtime(&self, _spec: &str) -> Result<Signal, SendError> {
-        // 实现在 Task 2.6
-        todo!("实时信号解析将在 Task 2.6 中实现")
+    fn parse_realtime(&self, spec: &str) -> Result<Signal, SendError> {
+        // 去除前后空格并转换为大写
+        let spec = spec.trim().to_uppercase();
+        
+        // 处理空字符串
+        if spec.is_empty() {
+            return Err(SendError::InvalidSignal { signal: 0 });
+        }
+        
+        // 实时信号的最大偏移量（0-31，共32个实时信号）
+        const MAX_OFFSET: u8 = 31;
+        
+        // 检查是否包含 RTMIN
+        if spec.starts_with("SIGRTMIN") || spec.starts_with("RTMIN") {
+            // 移除前缀
+            let rest = if spec.starts_with("SIGRTMIN") {
+                &spec[8..]  // "SIGRTMIN".len() = 8
+            } else {
+                &spec[5..]  // "RTMIN".len() = 5
+            };
+            
+            // 如果没有后缀，返回 SIGRTMIN (偏移量 0)
+            if rest.is_empty() {
+                return Ok(Signal::Realtime(0));
+            }
+            
+            // 处理 SIGRTMIN+N 格式
+            if rest.starts_with('+') {
+                let offset_str = &rest[1..];
+                let offset: u8 = offset_str.parse().map_err(|_| SendError::InvalidSignal {
+                    signal: 0,
+                })?;
+                
+                // 验证偏移量范围
+                if offset > MAX_OFFSET {
+                    return Err(SendError::InvalidSignal {
+                        signal: (34 + offset as i32),
+                    });
+                }
+                
+                return Ok(Signal::Realtime(offset));
+            }
+            
+            // 无效的格式
+            return Err(SendError::InvalidSignal { signal: 0 });
+        }
+        
+        // 检查是否包含 RTMAX
+        if spec.starts_with("SIGRTMAX") || spec.starts_with("RTMAX") {
+            // 移除前缀
+            let rest = if spec.starts_with("SIGRTMAX") {
+                &spec[8..]  // "SIGRTMAX".len() = 8
+            } else {
+                &spec[5..]  // "RTMAX".len() = 5
+            };
+            
+            // 如果没有后缀，返回 SIGRTMAX (偏移量 31)
+            if rest.is_empty() {
+                return Ok(Signal::Realtime(MAX_OFFSET));
+            }
+            
+            // 处理 SIGRTMAX-N 格式
+            if rest.starts_with('-') {
+                let offset_str = &rest[1..];
+                let offset: u8 = offset_str.parse().map_err(|_| SendError::InvalidSignal {
+                    signal: 0,
+                })?;
+                
+                // 验证偏移量范围
+                if offset > MAX_OFFSET {
+                    return Err(SendError::InvalidSignal {
+                        signal: 0,
+                    });
+                }
+                
+                // SIGRTMAX - N = 31 - N
+                let result_offset = MAX_OFFSET - offset;
+                return Ok(Signal::Realtime(result_offset));
+            }
+            
+            // 无效的格式
+            return Err(SendError::InvalidSignal { signal: 0 });
+        }
+        
+        // 不是实时信号格式
+        Err(SendError::InvalidSignal { signal: 0 })
     }
 
     /// 以指定格式列出所有可用信号
@@ -768,6 +853,239 @@ mod tests {
             let result = parser.parse_name(sig.short_name()).unwrap();
             assert_eq!(result, Signal::Standard(sig));
         }
+    }
+
+    // Task 2.6: parse_realtime() 方法测试
+    
+    #[test]
+    fn test_parse_realtime_sigrtmin() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMIN (偏移量 0)
+        let result = parser.parse_realtime("SIGRTMIN").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // RTMIN (短格式)
+        let result = parser.parse_realtime("RTMIN").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // 不区分大小写
+        let result = parser.parse_realtime("sigrtmin").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        let result = parser.parse_realtime("rtmin").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+    }
+    
+    #[test]
+    fn test_parse_realtime_sigrtmax() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMAX (偏移量 31)
+        let result = parser.parse_realtime("SIGRTMAX").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        // RTMAX (短格式)
+        let result = parser.parse_realtime("RTMAX").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        // 不区分大小写
+        let result = parser.parse_realtime("sigrtmax").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        let result = parser.parse_realtime("rtmax").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+    }
+    
+    #[test]
+    fn test_parse_realtime_sigrtmin_plus() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMIN+0
+        let result = parser.parse_realtime("SIGRTMIN+0").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // SIGRTMIN+1
+        let result = parser.parse_realtime("SIGRTMIN+1").unwrap();
+        assert_eq!(result, Signal::Realtime(1));
+        
+        // SIGRTMIN+15 (中间值)
+        let result = parser.parse_realtime("SIGRTMIN+15").unwrap();
+        assert_eq!(result, Signal::Realtime(15));
+        
+        // SIGRTMIN+31 (最大偏移量)
+        let result = parser.parse_realtime("SIGRTMIN+31").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        // RTMIN+5 (短格式)
+        let result = parser.parse_realtime("RTMIN+5").unwrap();
+        assert_eq!(result, Signal::Realtime(5));
+        
+        // 不区分大小写
+        let result = parser.parse_realtime("sigrtmin+10").unwrap();
+        assert_eq!(result, Signal::Realtime(10));
+        
+        let result = parser.parse_realtime("rtmin+20").unwrap();
+        assert_eq!(result, Signal::Realtime(20));
+    }
+    
+    #[test]
+    fn test_parse_realtime_sigrtmax_minus() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMAX-0 (等于 SIGRTMAX)
+        let result = parser.parse_realtime("SIGRTMAX-0").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        // SIGRTMAX-1
+        let result = parser.parse_realtime("SIGRTMAX-1").unwrap();
+        assert_eq!(result, Signal::Realtime(30));
+        
+        // SIGRTMAX-15 (中间值)
+        let result = parser.parse_realtime("SIGRTMAX-15").unwrap();
+        assert_eq!(result, Signal::Realtime(16));
+        
+        // SIGRTMAX-31 (等于 SIGRTMIN)
+        let result = parser.parse_realtime("SIGRTMAX-31").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // RTMAX-5 (短格式)
+        let result = parser.parse_realtime("RTMAX-5").unwrap();
+        assert_eq!(result, Signal::Realtime(26));
+        
+        // 不区分大小写
+        let result = parser.parse_realtime("sigrtmax-10").unwrap();
+        assert_eq!(result, Signal::Realtime(21));
+        
+        let result = parser.parse_realtime("rtmax-20").unwrap();
+        assert_eq!(result, Signal::Realtime(11));
+    }
+    
+    #[test]
+    fn test_parse_realtime_with_whitespace() {
+        let parser = SignalParser::new();
+        
+        // 前导空格
+        let result = parser.parse_realtime("  SIGRTMIN").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // 尾随空格
+        let result = parser.parse_realtime("SIGRTMIN  ").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // 前后空格
+        let result = parser.parse_realtime("  SIGRTMIN+5  ").unwrap();
+        assert_eq!(result, Signal::Realtime(5));
+        
+        let result = parser.parse_realtime("  SIGRTMAX-3  ").unwrap();
+        assert_eq!(result, Signal::Realtime(28));
+    }
+    
+    #[test]
+    fn test_parse_realtime_boundary_values() {
+        let parser = SignalParser::new();
+        
+        // 最小偏移量
+        let result = parser.parse_realtime("SIGRTMIN+0").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+        
+        // 最大偏移量
+        let result = parser.parse_realtime("SIGRTMIN+31").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        // SIGRTMAX 边界
+        let result = parser.parse_realtime("SIGRTMAX-0").unwrap();
+        assert_eq!(result, Signal::Realtime(31));
+        
+        let result = parser.parse_realtime("SIGRTMAX-31").unwrap();
+        assert_eq!(result, Signal::Realtime(0));
+    }
+    
+    #[test]
+    fn test_parse_realtime_invalid_empty() {
+        let parser = SignalParser::new();
+        
+        let result = parser.parse_realtime("");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        
+        let result = parser.parse_realtime("   ");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+    }
+    
+    #[test]
+    fn test_parse_realtime_invalid_offset_out_of_range() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMIN+32 (超出范围)
+        let result = parser.parse_realtime("SIGRTMIN+32");
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidSignal { .. }));
+        
+        // SIGRTMIN+100 (远超范围)
+        let result = parser.parse_realtime("SIGRTMIN+100");
+        assert!(result.is_err());
+        
+        // SIGRTMAX-32 (超出范围)
+        let result = parser.parse_realtime("SIGRTMAX-32");
+        assert!(result.is_err());
+        
+        // SIGRTMAX-100 (远超范围)
+        let result = parser.parse_realtime("SIGRTMAX-100");
+        assert!(result.is_err());
+    }
+    
+    #[test]
+    fn test_parse_realtime_invalid_format() {
+        let parser = SignalParser::new();
+        
+        // 无效的操作符
+        let result = parser.parse_realtime("SIGRTMIN-5");
+        assert!(result.is_err());
+        
+        let result = parser.parse_realtime("SIGRTMAX+5");
+        assert!(result.is_err());
+        
+        // 无效的偏移量格式
+        let result = parser.parse_realtime("SIGRTMIN+");
+        assert!(result.is_err());
+        
+        let result = parser.parse_realtime("SIGRTMAX-");
+        assert!(result.is_err());
+        
+        let result = parser.parse_realtime("SIGRTMIN+abc");
+        assert!(result.is_err());
+        
+        let result = parser.parse_realtime("SIGRTMAX-xyz");
+        assert!(result.is_err());
+        
+        // 不是实时信号格式
+        let result = parser.parse_realtime("SIGTERM");
+        assert!(result.is_err());
+        
+        let result = parser.parse_realtime("INVALID");
+        assert!(result.is_err());
+    }
+    
+    #[test]
+    fn test_parse_realtime_equivalence() {
+        let parser = SignalParser::new();
+        
+        // SIGRTMIN 和 SIGRTMAX-31 应该相等
+        let min = parser.parse_realtime("SIGRTMIN").unwrap();
+        let max_minus_31 = parser.parse_realtime("SIGRTMAX-31").unwrap();
+        assert_eq!(min, max_minus_31);
+        
+        // SIGRTMAX 和 SIGRTMIN+31 应该相等
+        let max = parser.parse_realtime("SIGRTMAX").unwrap();
+        let min_plus_31 = parser.parse_realtime("SIGRTMIN+31").unwrap();
+        assert_eq!(max, min_plus_31);
+        
+        // SIGRTMIN+15 和 SIGRTMAX-16 应该相等
+        let min_plus_15 = parser.parse_realtime("SIGRTMIN+15").unwrap();
+        let max_minus_16 = parser.parse_realtime("SIGRTMAX-16").unwrap();
+        assert_eq!(min_plus_15, max_minus_16);
     }
 
     // 更多测试将在后续任务中添加
