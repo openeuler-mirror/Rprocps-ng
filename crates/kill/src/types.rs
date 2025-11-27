@@ -717,6 +717,115 @@ impl fmt::Display for Target {
     }
 }
 
+/// 信号列表输出格式
+///
+/// 该枚举表示 `-l` 和 `-L` 选项的不同输出格式。
+///
+/// # 变体
+///
+/// - [`Table`](ListFormat::Table): 表格格式（`-L` 选项）
+/// - [`OneLine`](ListFormat::OneLine): 单行格式（`-l` 选项，无参数）
+/// - [`Query`](ListFormat::Query): 查询格式（`-l` 选项，带信号参数）
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::ListFormat;
+///
+/// // 表格格式 (-L)
+/// let format = ListFormat::Table;
+///
+/// // 单行格式 (-l)
+/// let format = ListFormat::OneLine;
+///
+/// // 查询格式 (-l SIGNAL)
+/// let format = ListFormat::Query;
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ListFormat {
+    /// 表格格式（4列布局）
+    ///
+    /// 输出示例：
+    /// ```text
+    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL
+    ///  5) SIGTRAP      6) SIGABRT      7) SIGBUS       8) SIGFPE
+    /// ```
+    Table,
+    
+    /// 单行格式（空格分隔的信号名称）
+    ///
+    /// 输出示例：
+    /// ```text
+    /// HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 ...
+    /// ```
+    OneLine,
+    
+    /// 查询格式（查询特定信号的名称）
+    ///
+    /// 输出示例：
+    /// ```text
+    /// TERM
+    /// ```
+    Query,
+}
+
+impl ListFormat {
+    /// 检查是否为表格格式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::ListFormat;
+    ///
+    /// assert!(ListFormat::Table.is_table());
+    /// assert!(!ListFormat::OneLine.is_table());
+    /// ```
+    #[inline]
+    pub const fn is_table(self) -> bool {
+        matches!(self, Self::Table)
+    }
+
+    /// 检查是否为单行格式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::ListFormat;
+    ///
+    /// assert!(ListFormat::OneLine.is_one_line());
+    /// assert!(!ListFormat::Table.is_one_line());
+    /// ```
+    #[inline]
+    pub const fn is_one_line(self) -> bool {
+        matches!(self, Self::OneLine)
+    }
+
+    /// 检查是否为查询格式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::ListFormat;
+    ///
+    /// assert!(ListFormat::Query.is_query());
+    /// assert!(!ListFormat::Table.is_query());
+    /// ```
+    #[inline]
+    pub const fn is_query(self) -> bool {
+        matches!(self, Self::Query)
+    }
+}
+
+impl fmt::Display for ListFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Table => write!(f, "table"),
+            Self::OneLine => write!(f, "one-line"),
+            Self::Query => write!(f, "query"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1047,5 +1156,59 @@ mod tests {
         
         // 大的负数
         assert_eq!(Target::parse(-999999).unwrap(), Target::ProcessGroup(999999));
+    }
+
+    // ListFormat 枚举测试
+    #[test]
+    fn test_list_format_is_table() {
+        assert!(ListFormat::Table.is_table());
+        assert!(!ListFormat::OneLine.is_table());
+        assert!(!ListFormat::Query.is_table());
+    }
+
+    #[test]
+    fn test_list_format_is_one_line() {
+        assert!(!ListFormat::Table.is_one_line());
+        assert!(ListFormat::OneLine.is_one_line());
+        assert!(!ListFormat::Query.is_one_line());
+    }
+
+    #[test]
+    fn test_list_format_is_query() {
+        assert!(!ListFormat::Table.is_query());
+        assert!(!ListFormat::OneLine.is_query());
+        assert!(ListFormat::Query.is_query());
+    }
+
+    #[test]
+    fn test_list_format_display() {
+        assert_eq!(format!("{}", ListFormat::Table), "table");
+        assert_eq!(format!("{}", ListFormat::OneLine), "one-line");
+        assert_eq!(format!("{}", ListFormat::Query), "query");
+    }
+
+    #[test]
+    fn test_list_format_debug() {
+        assert!(format!("{:?}", ListFormat::Table).contains("Table"));
+        assert!(format!("{:?}", ListFormat::OneLine).contains("OneLine"));
+        assert!(format!("{:?}", ListFormat::Query).contains("Query"));
+    }
+
+    #[test]
+    fn test_list_format_equality() {
+        assert_eq!(ListFormat::Table, ListFormat::Table);
+        assert_eq!(ListFormat::OneLine, ListFormat::OneLine);
+        assert_eq!(ListFormat::Query, ListFormat::Query);
+        
+        assert_ne!(ListFormat::Table, ListFormat::OneLine);
+        assert_ne!(ListFormat::OneLine, ListFormat::Query);
+        assert_ne!(ListFormat::Table, ListFormat::Query);
+    }
+
+    #[test]
+    fn test_list_format_copy() {
+        let format1 = ListFormat::Table;
+        let format2 = format1;
+        assert_eq!(format1, format2);
     }
 }
