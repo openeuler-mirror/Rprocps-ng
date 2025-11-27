@@ -795,7 +795,7 @@ mod formatter_tests {
 
             let mut output = Vec::new();
             let result = formatter.format_table(&mut output, &info, &cli);
-            assert!(result.is_ok(), "单位 {unit} 格式化应该成功");
+            assert!(result.is_ok(), "单位格式化应该成功");
         }
     }
 }
@@ -822,7 +822,7 @@ mod unit_conversion_tests {
             let mut output = Vec::new();
             let result = formatter.format_table(&mut output, &info, &cli);
             
-            assert!(result.is_ok(), "单位 {} 格式化应该成功", unit);
+            assert!(result.is_ok(), "单位格式化应该成功");
             
             let output_str = String::from_utf8(output).unwrap();
             assert!(output_str.contains("Mem:"), "输出应包含 Mem: 行");

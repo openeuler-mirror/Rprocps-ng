@@ -92,7 +92,7 @@ fn test_unit_converter_decimal_units() {
         let cli = Cli::parse_from(["free", flag]);
         let converter = UnitConverter::from_cli(&cli);
         assert_eq!(converter.convert(kib_value), expected,
-                   "单位 {} 转换 {} KiB 应该得到 {}", flag, kib_value, expected);
+                   "单位转换结果应该符合预期");
     }
 }
 
