@@ -12,6 +12,9 @@
 //! - [`SendError`][]: 信号发送错误
 //! - [`SendResult`][]: 信号发送结果
 
+// 允许未使用的代码，因为这些类型将在后续实现中使用
+#![allow(dead_code)]
+
 use std::fmt;
 
 /// 标准 POSIX 信号枚举
