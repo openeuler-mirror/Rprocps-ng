@@ -1226,6 +1226,232 @@ impl fmt::Display for SendError {
 
 impl std::error::Error for SendError {}
 
+/// 信号发送结果
+///
+/// 该结构体表示向单个目标发送信号的结果。
+///
+/// # 字段
+///
+/// - `target`: 目标进程
+/// - `signal`: 发送的信号
+/// - `result`: 发送结果（成功或失败）
+///
+/// # 设计优势
+///
+/// - **完整信息**: 包含目标、信号和结果的完整信息
+/// - **类型安全**: 使用 `Result` 类型表示成功或失败
+/// - **易于处理**: 可以方便地检查和处理结果
+/// - **可扩展**: 可以添加更多字段（如时间戳等）
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::{SendResult, Target, Signal, StandardSignal};
+///
+/// // 成功的结果
+/// let result = SendResult {
+///     target: Target::Process(1234),
+///     signal: Signal::Standard(StandardSignal::SIGTERM),
+///     result: Ok(()),
+/// };
+/// assert!(result.is_success());
+/// assert!(!result.is_failure());
+///
+/// // 失败的结果
+/// use kill::types::SendError;
+/// let result = SendResult {
+///     target: Target::Process(1234),
+///     signal: Signal::Standard(StandardSignal::SIGTERM),
+///     result: Err(SendError::ProcessNotFound { pid: 1234 }),
+/// };
+/// assert!(!result.is_success());
+/// assert!(result.is_failure());
+/// ```
+#[derive(Debug, Clone)]
+pub struct SendResult {
+    /// 目标进程
+    pub target: Target,
+    
+    /// 发送的信号
+    pub signal: Signal,
+    
+    /// 发送结果
+    ///
+    /// - `Ok(())`: 成功发送信号
+    /// - `Err(SendError)`: 发送失败，包含错误信息
+    pub result: Result<(), SendError>,
+}
+
+impl SendResult {
+    /// 创建成功的结果
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程
+    /// - `signal`: 发送的信号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal};
+    ///
+    /// let result = SendResult::success(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    /// assert!(result.is_success());
+    /// ```
+    pub fn success(target: Target, signal: Signal) -> Self {
+        Self {
+            target,
+            signal,
+            result: Ok(()),
+        }
+    }
+
+    /// 创建失败的结果
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程
+    /// - `signal`: 发送的信号
+    /// - `error`: 错误信息
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal, SendError};
+    ///
+    /// let result = SendResult::failure(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    ///     SendError::ProcessNotFound { pid: 1234 },
+    /// );
+    /// assert!(result.is_failure());
+    /// ```
+    pub fn failure(target: Target, signal: Signal, error: SendError) -> Self {
+        Self {
+            target,
+            signal,
+            result: Err(error),
+        }
+    }
+
+    /// 检查是否成功
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal};
+    ///
+    /// let result = SendResult::success(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    /// assert!(result.is_success());
+    /// ```
+    #[inline]
+    pub const fn is_success(&self) -> bool {
+        self.result.is_ok()
+    }
+
+    /// 检查是否失败
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal, SendError};
+    ///
+    /// let result = SendResult::failure(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    ///     SendError::ProcessNotFound { pid: 1234 },
+    /// );
+    /// assert!(result.is_failure());
+    /// ```
+    #[inline]
+    pub const fn is_failure(&self) -> bool {
+        self.result.is_err()
+    }
+
+    /// 获取错误（如果失败）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal, SendError};
+    ///
+    /// let result = SendResult::failure(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    ///     SendError::ProcessNotFound { pid: 1234 },
+    /// );
+    ///
+    /// let error = result.error().unwrap();
+    /// assert!(error.is_process_not_found());
+    /// ```
+    #[inline]
+    pub fn error(&self) -> Option<&SendError> {
+        self.result.as_ref().err()
+    }
+
+    /// 获取目标 PID
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal};
+    ///
+    /// let result = SendResult::success(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    /// assert_eq!(result.target_pid(), 1234);
+    /// ```
+    #[inline]
+    pub const fn target_pid(&self) -> i32 {
+        self.target.as_pid()
+    }
+
+    /// 获取信号编号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{SendResult, Target, Signal, StandardSignal};
+    ///
+    /// let result = SendResult::success(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    /// assert_eq!(result.signal_number(), 15);
+    /// ```
+    #[inline]
+    pub const fn signal_number(&self) -> i32 {
+        self.signal.number()
+    }
+}
+
+impl fmt::Display for SendResult {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.result {
+            Ok(()) => write!(
+                f,
+                "successfully sent {} to {}",
+                self.signal.name(),
+                self.target
+            ),
+            Err(error) => write!(
+                f,
+                "failed to send {} to {}: {}",
+                self.signal.name(),
+                self.target,
+                error
+            ),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1521,6 +1747,166 @@ mod tests {
     }
 
     #[test]
+
+    // SendResult 结构体测试
+    #[test]
+    fn test_send_result_success() {
+        let result = SendResult::success(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+        );
+        
+        assert!(result.is_success());
+        assert!(!result.is_failure());
+        assert!(result.error().is_none());
+        assert_eq!(result.target_pid(), 1234);
+        assert_eq!(result.signal_number(), 15);
+    }
+
+    #[test]
+    fn test_send_result_failure() {
+        let result = SendResult::failure(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+            SendError::ProcessNotFound { pid: 1234 },
+        );
+        
+        assert!(!result.is_success());
+        assert!(result.is_failure());
+        assert!(result.error().is_some());
+        assert_eq!(result.target_pid(), 1234);
+        assert_eq!(result.signal_number(), 15);
+    }
+
+    #[test]
+    fn test_send_result_error() {
+        let result = SendResult::failure(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+            SendError::ProcessNotFound { pid: 1234 },
+        );
+        
+        let error = result.error().unwrap();
+        assert!(error.is_process_not_found());
+    }
+
+    #[test]
+    fn test_send_result_display_success() {
+        let result = SendResult::success(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+        );
+        
+        let display = format!("{}", result);
+        assert!(display.contains("successfully"));
+        assert!(display.contains("SIGTERM"));
+        assert!(display.contains("1234"));
+    }
+
+    #[test]
+    fn test_send_result_display_failure() {
+        let result = SendResult::failure(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+            SendError::ProcessNotFound { pid: 1234 },
+        );
+        
+        let display = format!("{}", result);
+        assert!(display.contains("failed"));
+        assert!(display.contains("SIGTERM"));
+        assert!(display.contains("1234"));
+        assert!(display.contains("not found"));
+    }
+
+    #[test]
+    fn test_send_result_debug() {
+        let result = SendResult::success(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+        );
+        
+        let debug_str = format!("{:?}", result);
+        assert!(debug_str.contains("SendResult"));
+        assert!(debug_str.contains("target"));
+        assert!(debug_str.contains("signal"));
+    }
+
+    #[test]
+    fn test_send_result_clone() {
+        let result1 = SendResult::success(
+            Target::Process(1234),
+            Signal::Standard(StandardSignal::SIGTERM),
+        );
+        
+        let result2 = result1.clone();
+        assert_eq!(result1.target_pid(), result2.target_pid());
+        assert_eq!(result1.signal_number(), result2.signal_number());
+        assert_eq!(result1.is_success(), result2.is_success());
+    }
+
+    #[test]
+    fn test_send_result_with_process_group() {
+        let result = SendResult::success(
+            Target::ProcessGroup(5678),
+            Signal::Standard(StandardSignal::SIGKILL),
+        );
+        
+        assert_eq!(result.target_pid(), -5678);
+        assert_eq!(result.signal_number(), 9);
+    }
+
+    #[test]
+    fn test_send_result_with_all_processes() {
+        let result = SendResult::success(
+            Target::AllProcesses,
+            Signal::Standard(StandardSignal::SIGHUP),
+        );
+        
+        assert_eq!(result.target_pid(), -1);
+        assert_eq!(result.signal_number(), 1);
+    }
+
+    #[test]
+    fn test_send_result_with_realtime_signal() {
+        let result = SendResult::success(
+            Target::Process(1234),
+            Signal::Realtime(5),
+        );
+        
+        assert_eq!(result.signal_number(), 39); // SIGRTMIN(34) + 5
+    }
+
+    #[test]
+    fn test_send_result_permission_denied() {
+        let result = SendResult::failure(
+            Target::Process(1),
+            Signal::Standard(StandardSignal::SIGTERM),
+            SendError::PermissionDenied { pid: 1 },
+        );
+        
+        assert!(result.is_failure());
+        let error = result.error().unwrap();
+        assert!(error.is_permission_denied());
+    }
+
+    #[test]
+    fn test_send_result_multiple_errors() {
+        let errors = vec![
+            SendError::ProcessNotFound { pid: 1234 },
+            SendError::PermissionDenied { pid: 1 },
+            SendError::InvalidSignal { signal: 999 },
+        ];
+        
+        for error in errors {
+            let result = SendResult::failure(
+                Target::Process(1234),
+                Signal::Standard(StandardSignal::SIGTERM),
+                error.clone(),
+            );
+            assert!(result.is_failure());
+            assert!(result.error().is_some());
+        }
+    }
     fn test_target_debug() {
         assert!(format!("{:?}", Target::Process(1234)).contains("Process"));
         assert!(format!("{:?}", Target::ProcessGroup(5678)).contains("ProcessGroup"));
