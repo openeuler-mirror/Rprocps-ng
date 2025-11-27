@@ -76,6 +76,18 @@ libproc 是项目的核心库，提供了访问 `/proc` 文件系统的统一接
 
 **详细文档：** [架构设计](architecture/uptime.md)
 
+#### kill - 信号发送工具
+
+向进程发送信号，用于终止或控制进程。
+
+**架构特点：**
+- 类型安全的信号处理（使用 Rust 枚举）
+- 支持标准信号和实时信号
+- 灵活的信号格式（名称、编号、别名）
+- 批量进程信号发送
+
+**详细文档：** [架构设计](architecture/kill.md)
+
 ## 设计原则
 
 ### 1. 模块化设计
@@ -115,7 +127,8 @@ Rprocps-ng/
 │   ├── ps/           # ps 命令
 │   ├── pidof/        # pidof 命令
 │   ├── pwdx/         # pwdx 命令
-│   └── uptime/       # uptime 命令
+│   ├── uptime/       # uptime 命令
+│   └── kill/         # kill 命令
 ├── tests/            # 集成测试
 │   ├── framework/    # 测试框架
 │   └── commands/     # 命令测试
