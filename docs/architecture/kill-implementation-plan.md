@@ -27,8 +27,8 @@
 - [x] 配置 dev-dependencies
 
 #### 0.3 更新 workspace
-- [ ] 在根 `Cargo.toml` 中添加 kill 成员
-- [ ] 验证 workspace 配置正确
+- [x] 在根 `Cargo.toml` 中添加 kill 成员
+- [x] 验证 workspace 配置正确
 
 #### 0.4 创建基础文件
 - [ ] 创建 `src/main.rs` 骨架
