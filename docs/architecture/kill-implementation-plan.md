@@ -15,16 +15,16 @@
 ### Phase 0: 项目初始化（0.5天）
 
 #### 0.1 创建项目结构
-- [ ] 创建 `crates/kill/` 目录
-- [ ] 创建 `crates/kill/src/` 目录
-- [ ] 创建 `crates/kill/tests/` 目录
+- [x] 创建 `crates/kill/` 目录
+- [x] 创建 `crates/kill/src/` 目录
+- [x] 创建 `crates/kill/tests/` 目录
 
 #### 0.2 配置 Cargo.toml
-- [ ] 创建 `crates/kill/Cargo.toml`
-- [ ] 配置包信息（name, version, edition）
-- [ ] 添加 libproc 依赖
-- [ ] 添加 libc 依赖
-- [ ] 配置 dev-dependencies
+- [x] 创建 `crates/kill/Cargo.toml`
+- [x] 配置包信息（name, version, edition）
+- [x] 添加 libproc 依赖
+- [x] 添加 libc 依赖
+- [x] 配置 dev-dependencies
 
 #### 0.3 更新 workspace
 - [ ] 在根 `Cargo.toml` 中添加 kill 成员
