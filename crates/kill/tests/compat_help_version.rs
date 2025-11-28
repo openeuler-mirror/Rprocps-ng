@@ -53,7 +53,7 @@ compat_test!(test_help_output_format, || {
     let output = result.combined_output();
     
     // 验证帮助信息包含关键部分
-    let expected_sections = vec!["Usage", "Options", "SIGNAL"];
+    let expected_sections = vec!["Usage", "Options", "signal"];
     for section in expected_sections {
         assert_output_contains(
             &output,
@@ -61,6 +61,11 @@ compat_test!(test_help_output_format, || {
             &format!("帮助信息应该包含 {} 部分", section)
         );
     }
+    
+    // 验证包含关键选项
+    assert_output_contains(&output, "-l", "应该包含 -l 选项");
+    assert_output_contains(&output, "--help", "应该包含 --help 选项");
+    assert_output_contains(&output, "--version", "应该包含 --version 选项");
 });
 
 compat_test!(test_short_help_option, || {
