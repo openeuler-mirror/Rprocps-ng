@@ -7,6 +7,9 @@
 //! - [`types`][]: 核心类型定义（信号、目标、配置等）
 //! - [`signal`][]: 信号处理和解析功能
 //! - [`cli`][]: 命令行参数解析
+//! - [`sender`][]: 信号发送功能
+//! - [`formatter`][]: 输出格式化功能
+//! - [`runner`][]: 程序运行器
 //!
 //! # 示例
 //!
@@ -27,6 +30,7 @@
 
 pub mod cli;
 pub mod formatter;
+pub mod runner;
 pub mod sender;
 pub mod signal;
 pub mod types;
