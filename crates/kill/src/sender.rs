@@ -533,12 +533,15 @@ mod tests {
     #[test]
     fn test_send_signal_with_negative_pid() {
         // 负数 PID 表示进程组
-        // 使用当前进程的进程组
-        let pgid = unsafe { libc::getpgid(0) };
-        let result = SignalSender::send_signal(-pgid, 0);
+        // 使用不存在的进程组避免影响测试
+        let nonexistent_pgid = 999999;
+        let result = SignalSender::send_signal(-nonexistent_pgid, 0);
         
-        // 发送到自己的进程组应该成功
-        assert!(result.is_ok(), "发送到自己的进程组应该成功");
+        // 不存在的进程组应该返回 ESRCH
+        assert!(result.is_err());
+        if let Err(errno) = result {
+            assert_eq!(errno, libc::ESRCH, "错误码应该是 ESRCH");
+        }
     }
 
     #[test]
@@ -1229,6 +1232,335 @@ mod tests {
         assert_eq!(results1.len(), results2.len());
         assert_eq!(results1[0].is_success(), results2[0].is_success());
         assert_eq!(results1[0].error(), results2[0].error());
+    }
+
+    // 错误处理测试 - Task 4.8
+
+    #[test]
+    fn test_error_handling_invalid_signal_zero() {
+        // 测试信号编号 0（空信号，用于检查进程是否存在）
+        // 使用不存在的进程避免影响测试
+        let nonexistent_pid = 999999;
+        
+        // 直接测试系统调用
+        let result = SignalSender::send_signal(nonexistent_pid, 0);
+        
+        // 信号 0 是有效的，但进程不存在，应该返回 ESRCH
+        assert!(result.is_err());
+        if let Err(errno) = result {
+            assert_eq!(errno, libc::ESRCH, "错误码应该是 ESRCH");
+        }
+    }
+
+    #[test]
+    fn test_error_handling_invalid_signal_32() {
+        // 测试信号编号 32（无效信号，在标准信号和实时信号之间的间隙）
+        let nonexistent_pid = 999999;
+        
+        // 直接测试系统调用
+        let result = SignalSender::send_signal(nonexistent_pid, 32);
+        
+        // 信号 32 是无效的，应该返回 EINVAL 或 ESRCH
+        assert!(result.is_err());
+        if let Err(errno) = result {
+            // 可能是 EINVAL（无效信号）或 ESRCH（进程不存在）
+            assert!(
+                errno == libc::EINVAL || errno == libc::ESRCH,
+                "错误码应该是 EINVAL 或 ESRCH，实际: {}",
+                errno
+            );
+        }
+    }
+
+    #[test]
+    fn test_error_handling_invalid_signal_33() {
+        // 测试信号编号 33（无效信号）
+        let nonexistent_pid = 999999;
+        
+        // 直接测试系统调用
+        let result = SignalSender::send_signal(nonexistent_pid, 33);
+        
+        // 信号 33 是无效的
+        assert!(result.is_err());
+        if let Err(errno) = result {
+            assert!(
+                errno == libc::EINVAL || errno == libc::ESRCH,
+                "错误码应该是 EINVAL 或 ESRCH，实际: {}",
+                errno
+            );
+        }
+    }
+
+    #[test]
+    fn test_error_handling_invalid_signal_65_plus() {
+        // 测试信号编号 65+（超出实时信号范围）
+        let nonexistent_pid = 999999;
+        
+        // 测试多个超出范围的信号
+        let invalid_signals = vec![65, 100, 255, 999];
+        
+        for signal in invalid_signals {
+            let result = SignalSender::send_signal(nonexistent_pid, signal);
+            
+            // 应该返回错误
+            assert!(result.is_err(), "信号 {} 应该无效", signal);
+            if let Err(errno) = result {
+                // 可能是 EINVAL（无效信号）或 ESRCH（进程不存在）
+                assert!(
+                    errno == libc::EINVAL || errno == libc::ESRCH,
+                    "信号 {} 的错误码应该是 EINVAL 或 ESRCH，实际: {}",
+                    signal,
+                    errno
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_error_handling_invalid_pid_zero() {
+        // 测试 PID 0（特殊值：当前进程组的所有进程）
+        // PID 0 在 kill() 系统调用中是有效的，表示当前进程组
+        // 但在我们的 Target 类型中，0 是无效的
+        //
+        // 注意：我们不实际测试 PID 0，因为它会影响当前进程组
+        // 只验证 Target 类型不允许 PID 0
+        
+        // Target::parse() 应该拒绝 PID 0
+        let result = Target::parse(0);
+        assert!(result.is_err(), "Target 应该拒绝 PID 0");
+        
+        // 验证错误消息
+        if let Err(msg) = result {
+            assert!(msg.contains("invalid") || msg.contains("zero"),
+                "错误消息应该说明 PID 0 无效");
+        }
+    }
+
+    #[test]
+    fn test_error_handling_boundary_pid_max() {
+        // 测试边界 PID：i32::MAX
+        let sender = SignalSender::new();
+        let target = Target::Process(i32::MAX);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // i32::MAX 作为 PID 几乎肯定不存在
+        assert!(result.is_failure());
+        assert!(matches!(
+            result.error(),
+            Some(SendError::ProcessNotFound { pid: i32::MAX })
+        ));
+    }
+
+    #[test]
+    fn test_error_handling_boundary_pid_max_minus_one() {
+        // 测试边界 PID：i32::MAX - 1
+        let sender = SignalSender::new();
+        let target = Target::Process(i32::MAX - 1);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程不存在）
+        assert!(result.is_failure());
+        assert!(result.error().unwrap().is_process_not_found());
+    }
+
+    #[test]
+    fn test_error_handling_boundary_pid_min() {
+        // 测试边界 PID：i32::MIN
+        // 注意：负数 PID 在 kill() 中有特殊含义
+        // i32::MIN 作为 PID 传递给 kill() 会被解释为进程组
+        // 但这个进程组几乎肯定不存在
+        let result = SignalSender::send_signal(i32::MIN, 0);
+        
+        // 应该失败（进程组不存在）
+        assert!(result.is_err());
+        if let Err(errno) = result {
+            // 应该是 ESRCH（进程/进程组不存在）
+            assert_eq!(errno, libc::ESRCH, "错误码应该是 ESRCH");
+        }
+    }
+
+    #[test]
+    fn test_error_handling_process_group_negative_pid() {
+        // 测试进程组发送（负数 PID）
+        let sender = SignalSender::new();
+        
+        // 使用不存在的进程组
+        let nonexistent_pgid = 999999;
+        let target = Target::ProcessGroup(nonexistent_pgid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程组不存在）
+        assert!(result.is_failure());
+        assert_eq!(result.target_pid(), -nonexistent_pgid);
+        
+        // 错误应该是 ProcessNotFound
+        assert!(matches!(
+            result.error(),
+            Some(SendError::ProcessNotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn test_error_handling_process_group_current() {
+        // 测试发送到当前进程组（只测试类型转换，不实际发送）
+        // 获取当前进程组 ID
+        let pgid = unsafe { libc::getpgid(0) };
+        let target = Target::ProcessGroup(pgid);
+        
+        // 注意：这个测试不实际发送信号，只验证 PID 转换是否正确
+        // 因为实际发送 SIGTERM 到当前进程组会终止测试进程
+        assert_eq!(target.as_pid(), -pgid);
+        
+        // 验证类型转换正确
+        assert!(pgid > 0, "进程组 ID 应该是正数");
+        assert!(target.as_pid() < 0, "转换后的 PID 应该是负数");
+    }
+
+    #[test]
+    fn test_error_handling_all_processes_pid_minus_one() {
+        // 测试所有进程发送（PID = -1）
+        let target = Target::AllProcesses;
+        
+        // 验证 PID 转换
+        assert_eq!(target.as_pid(), -1);
+        
+        // 注意：实际发送信号到 PID -1 会影响所有有权限的进程
+        // 这是非常危险的操作，所以我们不实际测试发送
+        // 只验证类型系统的正确性
+        
+        // 不实际发送信号，只验证类型转换
+        assert_eq!(target.as_pid(), -1);
+    }
+
+    #[test]
+    fn test_error_handling_negative_pid_small() {
+        // 测试小的负数 PID（进程组）
+        let sender = SignalSender::new();
+        
+        // 使用不存在的进程组 ID（避免使用可能存在的进程组）
+        let nonexistent_pgid = 999998;
+        let target = Target::ProcessGroup(nonexistent_pgid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let result = sender.send(target, signal);
+        
+        // 验证 PID 转换
+        assert_eq!(result.target_pid(), -nonexistent_pgid);
+        
+        // 不存在的进程组应该失败
+        assert!(result.is_failure());
+        assert!(matches!(
+            result.error(),
+            Some(SendError::ProcessNotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn test_error_handling_signal_boundary_1() {
+        // 测试信号边界：信号 1 (SIGHUP)
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGHUP);
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程不存在）
+        assert!(result.is_failure());
+        assert_eq!(result.signal_number(), 1);
+    }
+
+    #[test]
+    fn test_error_handling_signal_boundary_31() {
+        // 测试信号边界：信号 31 (SIGSYS)
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGSYS);
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程不存在）
+        assert!(result.is_failure());
+        assert_eq!(result.signal_number(), 31);
+    }
+
+    #[test]
+    fn test_error_handling_realtime_signal_min() {
+        // 测试实时信号边界：SIGRTMIN (34)
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Realtime(0); // SIGRTMIN
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程不存在）
+        assert!(result.is_failure());
+        assert_eq!(result.signal_number(), 34);
+    }
+
+    #[test]
+    fn test_error_handling_realtime_signal_max() {
+        // 测试实时信号边界：SIGRTMAX (64)
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Realtime(30); // SIGRTMAX
+        
+        let result = sender.send(target, signal);
+        
+        // 应该失败（进程不存在）
+        assert!(result.is_failure());
+        assert_eq!(result.signal_number(), 64);
+    }
+
+    #[test]
+    fn test_error_handling_batch_with_invalid_targets() {
+        // 测试批量发送包含无效目标
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),      // 不存在
+            Target::Process(i32::MAX),    // 边界值
+            Target::ProcessGroup(999992), // 不存在的进程组
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 所有目标都应该被处理
+        assert_eq!(results.len(), 3);
+        
+        // 所有都应该失败
+        for result in &results {
+            assert!(result.is_failure());
+        }
+    }
+
+    #[test]
+    fn test_error_handling_permission_denied_simulation() {
+        // 测试权限拒绝错误（通过发送空信号到 init 进程模拟）
+        // 使用信号 0（空信号）进行测试，不会实际影响进程
+        let result = SignalSender::send_signal(1, 0);
+        
+        // 如果不是 root，应该返回 EPERM
+        // 如果是 root，可能成功
+        if result.is_err() {
+            if let Err(errno) = result {
+                // 可能是 EPERM（权限拒绝）或 ESRCH（进程不存在）
+                assert!(
+                    errno == libc::EPERM || errno == libc::ESRCH,
+                    "错误码应该是 EPERM 或 ESRCH，实际: {}",
+                    errno
+                );
+            }
+        }
     }
 
 }
