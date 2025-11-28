@@ -5,10 +5,10 @@
 //! 注意：free 命令的测试已移至 tests/commands/free.rs
 //! 本文件保留用于其他命令的兼容性测试和跨命令测试
 
-mod framework;
 mod commands;
+mod framework;
 
-use framework::{TestConfig, TestExecutor, TestReporter, TestSuite, TestCase};
+use framework::{TestCase, TestConfig, TestExecutor, TestReporter, TestSuite};
 use std::path::PathBuf;
 
 /// 创建测试配置
@@ -165,14 +165,14 @@ fn test_ps_compatibility() {
 #[ignore]
 fn test_all_commands_compatibility() {
     let executor = TestExecutor::new(test_config());
-    
+
     // 使用新结构的 free 测试
     let free_suite = commands::free::suite_basic();
-    
+
     // 其他命令的测试
-    let uptime_suite = TestSuite::new("uptime tests")
-        .add_test(TestCase::new("uptime").command("uptime"));
-    
+    let uptime_suite =
+        TestSuite::new("uptime tests").add_test(TestCase::new("uptime").command("uptime"));
+
     let all_suites = vec![free_suite, uptime_suite];
 
     println!("\n========================================");
