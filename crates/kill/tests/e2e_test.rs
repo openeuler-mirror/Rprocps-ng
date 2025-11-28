@@ -179,3 +179,100 @@ fn test_version_short_option() {
         "-V and --version should produce identical output"
     );
 }
+
+// ============================================================================
+// Task 6.3: 信号列表的端到端测试 - 基础格式
+// ============================================================================
+
+#[test]
+fn test_list_signals_oneline_short() {
+    // 测试 -l 选项（单行格式）
+    let result = run_kill_command(&["-l"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "-l should succeed");
+
+    // 验证输出包含常见信号短名称
+    assert_output_contains(&result.stdout, "HUP", "-l should list HUP signal");
+    assert_output_contains(&result.stdout, "INT", "-l should list INT signal");
+    assert_output_contains(&result.stdout, "TERM", "-l should list TERM signal");
+    assert_output_contains(&result.stdout, "KILL", "-l should list KILL signal");
+
+    // 验证输出格式为空格分隔（不包含换行符在信号名之间）
+    let lines: Vec<&str> = result.stdout.lines().collect();
+    assert!(
+        !lines.is_empty(),
+        "-l output should contain at least one line"
+    );
+
+    // 验证第一行包含多个信号（空格分隔）
+    let first_line = lines[0];
+    assert!(
+        first_line.contains(' '),
+        "-l output should be space-separated"
+    );
+}
+
+#[test]
+fn test_list_signals_table_short() {
+    // 测试 -L 选项（表格格式）
+    let result = run_kill_command(&["-L"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "-L should succeed");
+
+    // 验证输出包含信号编号和完整名称
+    assert_output_contains(&result.stdout, "1) SIGHUP", "-L should show signal 1");
+    assert_output_contains(&result.stdout, "2) SIGINT", "-L should show signal 2");
+    assert_output_contains(&result.stdout, "15) SIGTERM", "-L should show signal 15");
+    assert_output_contains(&result.stdout, "9) SIGKILL", "-L should show signal 9");
+
+    // 验证输出为多行（表格格式）
+    let lines: Vec<&str> = result.stdout.lines().collect();
+    assert!(
+        lines.len() > 1,
+        "-L output should contain multiple lines (table format)"
+    );
+
+    // 验证每行包含多个信号（4列布局）
+    for line in lines.iter().take(3) {
+        // 检查前几行
+        let signal_count = line.matches(')').count();
+        assert!(
+            signal_count > 0,
+            "Each line should contain at least one signal"
+        );
+    }
+}
+
+#[test]
+fn test_list_signals_oneline_long() {
+    // 测试 --list 选项（单行格式）
+    let result = run_kill_command(&["--list"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "--list should succeed");
+
+    // 验证输出与 -l 相同
+    let short_result = run_kill_command(&["-l"]);
+    assert_eq!(
+        result.stdout, short_result.stdout,
+        "--list and -l should produce identical output"
+    );
+}
+
+#[test]
+fn test_list_signals_table_long() {
+    // 测试 --table 选项（表格格式）
+    let result = run_kill_command(&["--table"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "--table should succeed");
+
+    // 验证输出与 -L 相同
+    let short_result = run_kill_command(&["-L"]);
+    assert_eq!(
+        result.stdout, short_result.stdout,
+        "--table and -L should produce identical output"
+    );
+}
