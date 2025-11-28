@@ -2,8 +2,205 @@
 //!
 //! 提供测试所需的共享工具和辅助函数
 
+use std::fs::{File, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
 use std::process::{Child, Command, Output};
+use std::sync::Mutex;
 use std::time::Duration;
+
+/// 全局日志文件锁
+static LOG_FILE: Mutex<Option<File>> = Mutex::new(None);
+
+/// 获取或创建日志文件
+fn get_log_file() -> std::io::Result<File> {
+    let mut log_file = LOG_FILE.lock().unwrap();
+    
+    if log_file.is_none() {
+        // 获取项目根目录（从 CARGO_MANIFEST_DIR 或当前目录）
+        let project_root = std::env::var("CARGO_MANIFEST_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|_| {
+                // 如果没有 CARGO_MANIFEST_DIR，尝试从当前目录向上查找
+                let mut current = std::env::current_dir().unwrap();
+                while !current.join("Cargo.toml").exists() && current.parent().is_some() {
+                    current = current.parent().unwrap().to_path_buf();
+                }
+                current
+            });
+        
+        // 创建日志目录
+        let log_dir = project_root.join("target").join("test-logs");
+        std::fs::create_dir_all(&log_dir)?;
+        
+        // 生成带时间戳的日志文件名
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let log_path = log_dir.join(format!("kill_compat_test_{}.log", timestamp));
+        
+        let file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&log_path)?;
+        
+        *log_file = Some(file);
+        
+        // 写入日志头
+        if let Some(ref mut f) = *log_file {
+            writeln!(f, "{}", "=".repeat(80))?;
+            writeln!(f, "Kill 兼容性测试日志")?;
+            writeln!(f, "时间戳: {}", timestamp)?;
+            writeln!(f, "日志文件: {}", log_path.display())?;
+            writeln!(f, "工作目录: {}", std::env::current_dir().unwrap().display())?;
+            writeln!(f, "{}", "=".repeat(80))?;
+            writeln!(f)?;
+            f.flush()?;
+        }
+        
+        // 打印日志文件位置到标准错误输出
+        eprintln!("兼容性测试日志文件: {}", log_path.display());
+    }
+    
+    // 克隆文件句柄
+    let file = log_file.as_ref().unwrap();
+    file.try_clone()
+}
+
+/// 比较两个字符串的差异
+fn compare_strings(s1: &str, s2: &str) -> Vec<String> {
+    let mut differences = Vec::new();
+    
+    // 比较长度
+    if s1.len() != s2.len() {
+        differences.push(format!("长度不同: {} vs {}", s1.len(), s2.len()));
+    }
+    
+    // 逐行比较
+    let lines1: Vec<&str> = s1.lines().collect();
+    let lines2: Vec<&str> = s2.lines().collect();
+    
+    if lines1.len() != lines2.len() {
+        differences.push(format!("行数不同: {} vs {}", lines1.len(), lines2.len()));
+    }
+    
+    let max_lines = lines1.len().max(lines2.len());
+    for i in 0..max_lines {
+        let line1 = lines1.get(i).unwrap_or(&"");
+        let line2 = lines2.get(i).unwrap_or(&"");
+        
+        if line1 != line2 {
+            differences.push(format!("第 {} 行不同:", i + 1));
+            differences.push(format!("  重构版本: {:?}", line1));
+            differences.push(format!("  原生版本: {:?}", line2));
+            
+            // 字符级别的差异
+            if line1.len() != line2.len() {
+                differences.push(format!("  长度: {} vs {}", line1.len(), line2.len()));
+            }
+        }
+    }
+    
+    differences
+}
+
+/// 记录测试命令和结果
+pub fn log_test_comparison(
+    test_name: &str,
+    args: &[&str],
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+) {
+    if let Ok(mut file) = get_log_file() {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        
+        let _ = writeln!(file, "--- 测试: {} ---", test_name);
+        let _ = writeln!(file, "时间戳: {}", timestamp);
+        let _ = writeln!(file);
+        
+        // 记录命令
+        let _ = writeln!(file, "命令参数: kill {}", args.join(" "));
+        let _ = writeln!(file);
+        
+        // 记录重构版本结果
+        let _ = writeln!(file, "【重构版本】");
+        let _ = writeln!(file, "退出码: {}", our_result.exit_code);
+        if !our_result.stdout.is_empty() {
+            let _ = writeln!(file, "标准输出 ({} 字节, {} 行):",
+                our_result.stdout.len(),
+                our_result.stdout.lines().count());
+            let _ = writeln!(file, "{}", our_result.stdout);
+        } else {
+            let _ = writeln!(file, "标准输出: (空)");
+        }
+        if !our_result.stderr.is_empty() {
+            let _ = writeln!(file, "标准错误 ({} 字节, {} 行):",
+                our_result.stderr.len(),
+                our_result.stderr.lines().count());
+            let _ = writeln!(file, "{}", our_result.stderr);
+        } else {
+            let _ = writeln!(file, "标准错误: (空)");
+        }
+        let _ = writeln!(file);
+        
+        // 记录原生版本结果
+        let _ = writeln!(file, "【原生版本】");
+        let _ = writeln!(file, "退出码: {}", system_result.exit_code);
+        if !system_result.stdout.is_empty() {
+            let _ = writeln!(file, "标准输出 ({} 字节, {} 行):",
+                system_result.stdout.len(),
+                system_result.stdout.lines().count());
+            let _ = writeln!(file, "{}", system_result.stdout);
+        } else {
+            let _ = writeln!(file, "标准输出: (空)");
+        }
+        if !system_result.stderr.is_empty() {
+            let _ = writeln!(file, "标准错误 ({} 字节, {} 行):",
+                system_result.stderr.len(),
+                system_result.stderr.lines().count());
+            let _ = writeln!(file, "{}", system_result.stderr);
+        } else {
+            let _ = writeln!(file, "标准错误: (空)");
+        }
+        let _ = writeln!(file);
+        
+        // 记录比较结果
+        let _ = writeln!(file, "【比较结果】");
+        let exit_code_match = our_result.exit_code == system_result.exit_code;
+        let _ = writeln!(file, "退出码匹配: {}", if exit_code_match { "✓" } else { "✗" });
+        
+        // 比较标准输出
+        let stdout_match = our_result.stdout == system_result.stdout;
+        let _ = writeln!(file, "标准输出匹配: {}", if stdout_match { "✓" } else { "✗" });
+        if !stdout_match {
+            let _ = writeln!(file, "标准输出差异:");
+            let diffs = compare_strings(&our_result.stdout, &system_result.stdout);
+            for diff in diffs {
+                let _ = writeln!(file, "  {}", diff);
+            }
+        }
+        
+        // 比较标准错误
+        let stderr_match = our_result.stderr == system_result.stderr;
+        let _ = writeln!(file, "标准错误匹配: {}", if stderr_match { "✓" } else { "✗" });
+        if !stderr_match {
+            let _ = writeln!(file, "标准错误差异:");
+            let diffs = compare_strings(&our_result.stderr, &system_result.stderr);
+            for diff in diffs {
+                let _ = writeln!(file, "  {}", diff);
+            }
+        }
+        
+        let _ = writeln!(file, "{}", "=".repeat(80));
+        let _ = writeln!(file);
+        
+        let _ = file.flush();
+    }
+}
 
 /// 命令执行结果
 #[derive(Debug, Clone)]
@@ -82,13 +279,25 @@ pub fn run_kill_command(args: &[&str]) -> CommandResult {
 ///
 /// 返回命令执行结果，如果系统没有 kill 命令则返回 None
 pub fn run_system_kill_command(args: &[&str]) -> Option<CommandResult> {
-    // 尝试使用系统的 kill 命令
-    let output = Command::new("/bin/kill")
-        .args(args)
-        .output()
-        .ok()?;
-
-    Some(CommandResult::from_output(output))
+    // 尝试多个路径查找真正的 kill 命令（避免 shell 内置）
+    let kill_paths = [
+        "/usr/bin/kill",  // 大多数 Linux 发行版
+        "/bin/kill",      // 备选路径
+        "kill",           // PATH 中查找
+    ];
+    
+    for kill_path in &kill_paths {
+        if let Ok(output) = Command::new(kill_path)
+            .args(args)
+            .env("LANG", "C")  // 强制使用英文输出
+            .env("LC_ALL", "C")
+            .output()
+        {
+            return Some(CommandResult::from_output(output));
+        }
+    }
+    
+    None
 }
 
 /// 断言输出包含指定字符串
@@ -121,6 +330,7 @@ pub fn assert_exit_code(actual: i32, expected: i32, message: &str) {
 }
 
 /// 断言两个命令结果兼容（退出码相同）
+/// 同时记录测试结果到日志文件
 #[track_caller]
 pub fn assert_results_compatible(
     our_result: &CommandResult,
@@ -132,6 +342,22 @@ pub fn assert_results_compatible(
         "{}\nExit codes differ:\nOurs: {}\nSystem: {}",
         message, our_result.exit_code, system_result.exit_code
     );
+}
+
+/// 断言两个命令结果兼容并记录日志
+#[track_caller]
+pub fn assert_results_compatible_with_log(
+    test_name: &str,
+    args: &[&str],
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+    message: &str,
+) {
+    // 记录到日志文件
+    log_test_comparison(test_name, args, our_result, system_result);
+    
+    // 执行断言
+    assert_results_compatible(our_result, system_result, message);
 }
 
 /// 断言命令成功
@@ -286,10 +512,21 @@ pub fn cleanup_test_process(mut child: Child) {
 ///
 /// 如果系统有 kill 命令返回 true，否则返回 false
 pub fn has_system_kill() -> bool {
-    Command::new("/bin/kill")
-        .arg("--version")
-        .output()
-        .is_ok()
+    let kill_paths = ["/usr/bin/kill", "/bin/kill"];
+    
+    for kill_path in &kill_paths {
+        if Command::new(kill_path)
+            .arg("--version")
+            .env("LANG", "C")
+            .env("LC_ALL", "C")
+            .output()
+            .is_ok()
+        {
+            return true;
+        }
+    }
+    
+    false
 }
 
 /// 兼容性测试宏

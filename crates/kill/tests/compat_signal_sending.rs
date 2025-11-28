@@ -9,12 +9,15 @@ use common::*;
 
 compat_test!(test_send_to_nonexistent_process, || {
     let nonexistent_pid = "999999";
+    let args = &[nonexistent_pid];
     
-    let our_result = run_kill_command(&[nonexistent_pid]);
-    let system_result = run_system_kill_command(&[nonexistent_pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_send_to_nonexistent_process",
+        args,
         &our_result,
         &system_result,
         "发送到不存在的进程的退出码应该一致"
@@ -27,12 +30,15 @@ compat_test!(test_send_to_nonexistent_process, || {
 compat_test!(test_send_signal_zero, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-0", &pid];
 
-    let our_result = run_kill_command(&["-0", &pid]);
-    let system_result = run_system_kill_command(&["-0", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_send_signal_zero",
+        args,
         &our_result,
         &system_result,
         "发送信号 0 的退出码应该一致"
@@ -45,12 +51,15 @@ compat_test!(test_send_signal_zero, || {
 compat_test!(test_send_with_signal_option, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-s", "0", &pid];
 
-    let our_result = run_kill_command(&["-s", "0", &pid]);
-    let system_result = run_system_kill_command(&["-s", "0", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_send_with_signal_option",
+        args,
         &our_result,
         &system_result,
         "-s 选项的退出码应该一致"
@@ -63,12 +72,15 @@ compat_test!(test_send_with_signal_option, || {
 compat_test!(test_send_with_signal_name, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-SIGTERM", &pid];
 
-    let our_result = run_kill_command(&["-SIGTERM", &pid]);
-    let system_result = run_system_kill_command(&["-SIGTERM", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_send_with_signal_name",
+        args,
         &our_result,
         &system_result,
         "使用信号名称的退出码应该一致"
@@ -78,12 +90,15 @@ compat_test!(test_send_with_signal_name, || {
 compat_test!(test_send_with_signal_number, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-15", &pid];
 
-    let our_result = run_kill_command(&["-15", &pid]);
-    let system_result = run_system_kill_command(&["-15", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_send_with_signal_number",
+        args,
         &our_result,
         &system_result,
         "使用信号编号的退出码应该一致"

@@ -10,10 +10,19 @@ use common::*;
 compat_test!(test_success_no_output, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-0", &pid];
 
-    let our_result = run_kill_command(&["-0", &pid]);
-    let system_result = run_system_kill_command(&["-0", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
+
+    assert_results_compatible_with_log(
+        "test_success_no_output",
+        args,
+        &our_result,
+        &system_result,
+        "成功时的退出码应该一致"
+    );
 
     // 成功时都不应该有输出
     assert!(our_result.stdout.is_empty(), "成功时我们的命令不应该有输出");
@@ -24,9 +33,18 @@ compat_test!(test_success_no_output, || {
 });
 
 compat_test!(test_error_output_to_stderr, || {
-    let our_result = run_kill_command(&["999999"]);
-    let system_result = run_system_kill_command(&["999999"])
+    let args = &["999999"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
+
+    assert_results_compatible_with_log(
+        "test_error_output_to_stderr",
+        args,
+        &our_result,
+        &system_result,
+        "错误时的退出码应该一致"
+    );
 
     // 错误信息都应该输出到 stderr
     assert!(!our_result.stderr.is_empty(), "我们的错误应该输出到 stderr");
@@ -41,9 +59,18 @@ compat_test!(test_error_output_to_stderr, || {
 });
 
 compat_test!(test_help_output_format, || {
-    let our_result = run_kill_command(&["--help"]);
-    let system_result = run_system_kill_command(&["--help"])
+    let args = &["--help"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
+
+    assert_results_compatible_with_log(
+        "test_help_output_format",
+        args,
+        &our_result,
+        &system_result,
+        "帮助信息的退出码应该一致"
+    );
 
     // 帮助信息应该输出到 stdout 或 stderr
     assert!(
@@ -57,9 +84,18 @@ compat_test!(test_help_output_format, || {
 });
 
 compat_test!(test_signal_list_output, || {
-    let our_result = run_kill_command(&["-l"]);
-    let system_result = run_system_kill_command(&["-l"])
+    let args = &["-l"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
+
+    assert_results_compatible_with_log(
+        "test_signal_list_output",
+        args,
+        &our_result,
+        &system_result,
+        "信号列表的退出码应该一致"
+    );
 
     // 信号列表应该输出到 stdout
     assert!(!our_result.stdout.is_empty(), "信号列表应该输出到 stdout");
