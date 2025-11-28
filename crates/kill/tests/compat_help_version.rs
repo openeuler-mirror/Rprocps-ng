@@ -1,6 +1,6 @@
-//! 帮助和版本信息兼容性测试
+//! 帮助信息兼容性测试
 //!
-//! 测试我们的 kill 命令与系统原生 kill 命令在帮助和版本信息方面的兼容性
+//! 测试我们的 kill 命令与系统原生 kill 命令在帮助信息方面的兼容性
 
 #[macro_use]
 mod common;
@@ -26,28 +26,6 @@ compat_test!(test_help_exit_code, || {
         &our_result.combined_output(),
         "Usage",
         "帮助信息应该包含 Usage"
-    );
-});
-
-compat_test!(test_version_exit_code, || {
-    let args = &["--version"];
-    let our_result = run_kill_command(args);
-    let system_result = run_system_kill_command(args)
-        .expect("System kill command should be available");
-
-    assert_results_compatible_with_log(
-        "test_version_exit_code",
-        args,
-        &our_result,
-        &system_result,
-        "版本命令的退出码应该与系统命令一致"
-    );
-    
-    // 验证输出包含版本信息
-    assert!(
-        our_result.combined_output().contains("kill")
-            || our_result.combined_output().contains("version"),
-        "版本信息应该包含 kill 或 version"
     );
 });
 

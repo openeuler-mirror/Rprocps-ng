@@ -1,191 +1,210 @@
 # Kill 兼容性测试
 
-本目录包含 kill 命令的兼容性测试，用于验证我们的实现与系统原生 kill 命令的兼容性。
+本目录包含 kill 命令的兼容性测试，用于确保我们的 Rust 实现与系统原生 kill 命令（util-linux）的行为一致。
 
 ## 测试结构
 
-- `common/mod.rs` - 测试公共模块，提供测试工具和日志功能
-- `compat_*.rs` - 各类兼容性测试文件
-- `integration_test.rs` - 集成测试
+### 测试文件
 
-## 兼容性测试日志
+- [`compat_signal_sending.rs`](compat_signal_sending.rs) - 信号发送功能测试
+- [`compat_error_handling.rs`](compat_error_handling.rs) - 错误处理测试
+- [`compat_batch_operations.rs`](compat_batch_operations.rs) - 批量操作测试
+- [`compat_output_format.rs`](compat_output_format.rs) - 输出格式测试
+- [`compat_special_cases.rs`](compat_special_cases.rs) - 特殊情况测试
+- [`compat_signal_list.rs`](compat_signal_list.rs) - 信号列表测试
+- [`compat_help_version.rs`](compat_help_version.rs) - 帮助信息测试
+- [`integration_test.rs`](integration_test.rs) - 集成测试
 
-### 功能说明
+### 公共模块
 
-所有兼容性测试在运行时会自动记录以下信息到日志文件：
+[`common/mod.rs`](common/mod.rs) 提供了测试框架的核心功能：
 
-1. **测试命令** - 执行的完整命令及参数
-2. **重构版本输出** - 我们实现的 kill 命令的输出和退出码（包含字节数和行数）
-3. **原生版本输出** - 系统原生 kill 命令的输出和退出码（包含字节数和行数）
-4. **详细比较结果**：
-   - 退出码是否匹配
-   - 标准输出是否完全匹配
-   - 标准错误是否完全匹配
-   - 如有差异，显示逐行对比和字符级差异分析
+- **命令执行**: [`run_kill_command()`](common/mod.rs) 和 [`run_system_kill_command()`](common/mod.rs)
+- **结果比较**: [`assert_results_compatible_with_log()`](common/mod.rs)
+- **日志记录**: 自动记录测试命令和输出到文件
 
-### 重要特性
-
-- **强制英文输出**：通过设置 `LANG=C` 和 `LC_ALL=C` 环境变量，确保原生 kill 命令输出英文，避免本地化差异
-- **多路径查找**：优先使用 `/usr/bin/kill`，避免调用 shell 内置的 kill 命令
-- **严格对比**：不仅比较退出码，还逐字节、逐行比较输出内容
-- **差异分析**：当输出不匹配时，详细显示哪一行、哪些字符不同
+## 日志记录功能
 
 ### 日志文件位置
 
-日志文件保存在项目根目录下：
+测试执行时会自动生成日志文件，保存在：
 ```
-target/test-logs/kill_compat_test_<timestamp>.log
-```
-
-每次运行测试时会创建一个新的日志文件，文件名包含时间戳以避免覆盖。
-
-### 运行测试
-
-运行所有兼容性测试：
-```bash
-cargo test --package kill --test compat_*
+crates/kill/target/test-logs/kill_compat_test_<timestamp>.log
 ```
 
-运行特定的兼容性测试：
-```bash
-# 信号发送测试
-cargo test --package kill --test compat_signal_sending
+### 日志内容
 
-# 错误处理测试
-cargo test --package kill --test compat_error_handling
+每个测试的日志包含：
 
-# 批量操作测试
-cargo test --package kill --test compat_batch_operations
+1. **测试信息**
+   - 测试名称
+   - 时间戳
+   - 命令参数
 
-# 输出格式测试
-cargo test --package kill --test compat_output_format
+2. **重构版本输出**
+   - 退出码
+   - 标准输出（包含字节数和行数）
+   - 标准错误（包含字节数和行数）
 
-# 特殊情况测试
-cargo test --package kill --test compat_special_cases
+3. **原生版本输出**
+   - 退出码
+   - 标准输出（包含字节数和行数）
+   - 标准错误（包含字节数和行数）
 
-# 信号列表测试
-cargo test --package kill --test compat_signal_list
+4. **比较结果**
+   - 退出码是否匹配 (✓/✗)
+   - 标准输出是否匹配 (✓/✗)
+   - 标准错误是否匹配 (✓/✗)
+   - 详细差异信息（如果不匹配）
 
-# 帮助和版本测试
-cargo test --package kill --test compat_help_version
-```
+### 日志示例
 
-### 查看日志
-
-测试运行时会在标准错误输出中显示日志文件路径：
-```
-兼容性测试日志文件: /path/to/project/target/test-logs/kill_compat_test_1234567890.log
-```
-
-日志文件格式示例：
 ```
 ================================================================================
-Kill 兼容性测试日志
-时间戳: 1234567890
-日志文件: /path/to/project/target/test-logs/kill_compat_test_1234567890.log
-工作目录: /path/to/project/crates/kill
-================================================================================
-
 --- 测试: test_help_exit_code ---
-时间戳: 1234567890
+时间戳: 1764322122
 
 命令参数: kill --help
 
 【重构版本】
 退出码: 0
-标准输出:
-Usage: kill [options] <pid> [...]
-
-Options:
-  -s, --signal <signal>  Signal to send
-  -l, --list [signal]    List signal names
-  -L, --table            List signal names in a table
-  -h, --help             Print help
-  -V, --version          Print version
+标准输出 (926 字节, 23 行):
+Usage:
+ kill [options] <pid>|<name>...
+...
 
 【原生版本】
 退出码: 0
-标准输出:
+标准输出 (926 字节, 23 行):
 Usage:
- kill [options] <pid> [...]
-
-Options:
- <pid> [...]            send signal to every <pid> listed
- -<signal>, -s, --signal <signal>
-                        specify the <signal> to be sent
- -l, --list=[<signal>]  list all signal names, or convert one to a name
- -L, --table            list all signal names in a nice table
-
- -h, --help     display this help and exit
- -V, --version  output version information and exit
+ kill [options] <pid>|<name>...
+...
 
 【比较结果】
 退出码匹配: ✓
-标准输出匹配: ✗
-标准输出差异:
-  长度不同: 245 vs 312
-  行数不同: 12 vs 15
-  第 1 行不同:
-    重构版本: "Usage: kill [options] <pid> [...]"
-    原生版本: "Usage:"
-    长度: 37 vs 6
-  第 2 行不同:
-    重构版本: ""
-    原生版本: " kill [options] <pid> [...]"
-    长度: 0 vs 28
-  ...
+标准输出匹配: ✓
 标准错误匹配: ✓
 ================================================================================
 ```
 
-## 测试覆盖范围
+## 运行测试
 
-### 信号发送 (compat_signal_sending.rs)
-- 发送到不存在的进程
-- 发送信号 0（检查进程存在）
-- 使用 -s 选项发送信号
-- 使用信号名称发送
-- 使用信号编号发送
+### 运行所有兼容性测试
 
-### 错误处理 (compat_error_handling.rs)
-- 无效的信号名称
-- 无效的 PID
-- 无参数调用
-- 无效的信号编号
-- 权限不足
+```bash
+cargo test -p kill --test 'compat_*'
+```
 
-### 批量操作 (compat_batch_operations.rs)
-- 多个 PID
-- 混合有效和无效的 PID
-- 大量 PID
+### 运行特定测试文件
 
-### 输出格式 (compat_output_format.rs)
-- 成功时无输出
-- 错误输出到 stderr
-- 帮助信息格式
-- 信号列表输出
+```bash
+cargo test -p kill --test compat_help_version
+cargo test -p kill --test compat_signal_sending
+```
 
-### 特殊情况 (compat_special_cases.rs)
-- 信号 0 的特殊含义
-- -- 分隔符
-- 负数 PID（进程组）
-- 带/不带 SIG 前缀的信号名
+### 运行单个测试
 
-### 信号列表 (compat_signal_list.rs)
-- 列出所有信号
-- 表格格式列出信号
-- 按编号查询信号
-- 按名称查询信号
-- 查询无效信号
+```bash
+cargo test -p kill --test compat_help_version test_help_exit_code
+```
 
-### 帮助和版本 (compat_help_version.rs)
-- --help 选项
-- --version 选项
-- -h 短选项
+### 查看详细输出
+
+```bash
+cargo test -p kill --test compat_help_version -- --nocapture
+```
+
+## 测试原理
+
+### 严格比较模式
+
+测试使用严格比较模式，要求：
+- 退出码完全一致
+- 标准输出完全一致
+- 标准错误完全一致
+
+任何差异都会导致测试失败，并在日志中记录详细的差异信息。
+
+### 原生命令执行
+
+测试框架会尝试以下路径查找原生 kill 命令：
+1. `/usr/bin/kill`
+2. `/bin/kill`
+
+并设置环境变量强制使用英文输出：
+- `LANG=C`
+- `LC_ALL=C`
+
+**注意**：版本信息不在兼容性测试范围内，因为：
+- 重构版本使用 Cargo 默认格式：`kill 0.1.0`
+- 原生版本使用 util-linux 格式：`kill from util-linux 2.39.1`
+
+### 测试宏
+
+使用 [`compat_test!`](common/mod.rs) 宏定义测试：
+
+```rust
+compat_test!(test_name, || {
+    let args = &["--help"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
+        .expect("System kill command should be available");
+
+    assert_results_compatible_with_log(
+        "test_name",
+        args,
+        &our_result,
+        &system_result,
+        "测试描述"
+    );
+});
+```
 
 ## 注意事项
 
-1. 兼容性测试需要系统安装有 `/bin/kill` 命令
-2. 如果系统没有 kill 命令，测试会自动跳过
-3. 某些测试（如权限测试）的行为可能因运行环境而异
-4. 日志文件会持续累积，建议定期清理 `target/test-logs` 目录
+1. **版本测试**: 版本信息不在兼容性测试范围内，因为版本号必然不同
+2. **环境依赖**: 测试需要系统安装 util-linux 的 kill 命令
+3. **权限要求**: 某些测试可能需要特定权限才能执行
+4. **进程依赖**: 某些测试需要创建测试进程
+
+## 查看测试日志
+
+测试完成后，可以查看日志文件了解详细的测试结果：
+
+```bash
+# 查看最新的日志文件
+ls -lt crates/kill/target/test-logs/ | head -5
+
+# 查看特定日志文件
+cat crates/kill/target/test-logs/kill_compat_test_<timestamp>.log
+
+# 搜索失败的测试
+grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
+```
+
+## 贡献指南
+
+添加新的兼容性测试时：
+
+1. 在适当的测试文件中添加测试用例
+2. 使用 [`compat_test!`](common/mod.rs) 宏定义测试
+3. 使用 [`assert_results_compatible_with_log()`](common/mod.rs) 进行断言
+4. 提供清晰的测试描述
+5. 确保测试可以独立运行
+
+## 故障排查
+
+### 测试失败
+
+如果测试失败：
+1. 查看测试输出中的错误信息
+2. 检查日志文件中的详细差异
+3. 确认原生 kill 命令是否可用
+4. 验证测试环境是否正确
+
+### 日志文件未生成
+
+如果日志文件未生成：
+1. 确认 `target/test-logs/` 目录存在
+2. 检查文件系统权限
+3. 查看测试是否实际执行了比较操作

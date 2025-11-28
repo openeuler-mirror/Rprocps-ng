@@ -430,18 +430,25 @@ pub fn parse() -> Result<Config, String> {
 pub fn print_help() {
     println!();
     println!("Usage:");
-    println!(" kill [options] <pid> [...]");
+    println!(" kill [options] <pid>|<name>...");
+    println!();
+    println!("Forcibly terminate a process.");
     println!();
     println!("Options:");
-    println!(" <pid> [...]            send signal to every <pid> listed");
-    println!(" -<signal>, -s, --signal <signal>");
-    println!("                        specify the <signal> to be sent");
-    println!(" -q, --queue <value>    integer value to be sent with signal");
-    println!(" -l, --list [<signal>]  list all signal names, or convert one to a name");
-    println!(" -L, --table            list all signal names in a nice table");
+    println!(" -a, --all              do not restrict the name-to-pid conversion to processes");
+    println!("                          with the same uid as the present process");
+    println!(" -s, --signal <signal>  send this <signal> instead of SIGTERM");
+    println!(" -q, --queue <value>    use sigqueue(2), not kill(2), and pass <value> as data");
+    println!("     --timeout <milliseconds> <follow-up signal>");
+    println!("                        wait up to timeout and send follow-up signal");
+    println!(" -p, --pid              print pids without signaling them");
+    println!(" -l, --list[=<signal>]  list signal names, or convert a signal number to a name");
+    println!(" -L, --table            list signal names and numbers");
+    println!(" -r, --require-handler  do not send signal if signal handler is not present");
+    println!("     --verbose          print pids that will be signaled");
     println!();
-    println!(" -h, --help             display this help and exit");
-    println!(" -V, --version          output version information and exit");
+    println!(" -h, --help             display this help");
+    println!(" -V, --version          display version");
     println!();
     println!("For more details see kill(1).");
 }
@@ -458,7 +465,7 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("kill {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]
