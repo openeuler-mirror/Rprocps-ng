@@ -181,10 +181,7 @@ pub fn format_send_result(result: &SendResult, verbose: bool) -> Option<String> 
 /// assert_eq!(success_msgs.len(), 1);
 /// assert_eq!(error_msgs.len(), 1);
 /// ```
-pub fn format_batch_results(
-    results: &[SendResult],
-    verbose: bool,
-) -> (Vec<String>, Vec<String>) {
+pub fn format_batch_results(results: &[SendResult], verbose: bool) -> (Vec<String>, Vec<String>) {
     let mut success_messages = Vec::new();
     let mut error_messages = Vec::new();
 
@@ -222,7 +219,7 @@ pub fn format_batch_results(
 /// ```
 pub fn print_to_stdout(messages: &[String]) {
     for message in messages {
-        print!("{}", message);
+        print!("{message}");
     }
 }
 
@@ -251,10 +248,9 @@ pub fn print_to_stderr(messages: &[String]) {
     let stderr = std::io::stderr();
     let mut handle = stderr.lock();
     for message in messages {
-        let _ = write!(handle, "{}", message);
+        let _ = write!(handle, "{message}");
     }
 }
-
 
 #[cfg(test)]
 mod tests {
