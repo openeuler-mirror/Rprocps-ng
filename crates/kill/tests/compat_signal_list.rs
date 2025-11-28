@@ -2,36 +2,19 @@
 //!
 //! 测试我们的 kill 命令与系统原生 kill 命令在信号列表功能方面的兼容性
 
+#[macro_use]
 mod common;
 
 use common::*;
 
-/// 检查是否应该运行兼容性测试
-fn should_run_compatibility_tests() -> bool {
-    has_system_kill()
-}
-
-/// 跳过测试的宏（如果没有系统 kill 命令）
-macro_rules! skip_if_no_system_kill {
-    () => {
-        if !should_run_compatibility_tests() {
-            eprintln!("跳过兼容性测试：系统没有 /bin/kill 命令");
-            return;
-        }
-    };
-}
-
-#[test]
-fn test_list_signals_format() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_list_signals_format, || {
     let our_result = run_kill_command(&["-l"]);
-    let system_result = run_system_kill_command(&["-l"]).unwrap();
+    let system_result = run_system_kill_command(&["-l"])
+        .expect("System kill command should be available");
 
-    // 验证退出码一致
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "列表命令的退出码应该一致"
     );
 
@@ -49,19 +32,19 @@ fn test_list_signals_format() {
             &format!("系统输出应该包含 {}", signal)
         );
     }
-}
+    
+    assert_success(&our_result, "列出信号应该成功");
+    assert_success(&system_result, "系统列出信号应该成功");
+});
 
-#[test]
-fn test_list_signals_table_format() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_list_signals_table_format, || {
     let our_result = run_kill_command(&["-L"]);
-    let system_result = run_system_kill_command(&["-L"]).unwrap();
+    let system_result = run_system_kill_command(&["-L"])
+        .expect("System kill command should be available");
 
-    // 验证退出码一致
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "表格列表命令的退出码应该一致"
     );
 
@@ -79,27 +62,27 @@ fn test_list_signals_table_format() {
             &format!("系统输出应该包含 {}", signal)
         );
     }
-}
+    
+    assert_success(&our_result, "表格格式列出信号应该成功");
+    assert_success(&system_result, "系统表格格式列出信号应该成功");
+});
 
-#[test]
-fn test_query_signal_by_number() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_query_signal_by_number, || {
     let test_signals = vec!["1", "2", "9", "15"];
 
     for signal_num in test_signals {
         let our_result = run_kill_command(&["-l", signal_num]);
-        let system_result = run_system_kill_command(&["-l", signal_num]).unwrap();
+        let system_result = run_system_kill_command(&["-l", signal_num])
+            .expect("System kill command should be available");
 
-        assert_exit_code(
-            our_result.exit_code,
-            system_result.exit_code,
+        assert_results_compatible(
+            &our_result,
+            &system_result,
             &format!("查询信号 {} 的退出码应该一致", signal_num)
         );
 
-        // 输出应该相同或至少包含相同的信号名
-        if our_result.stdout.trim() != system_result.stdout.trim() {
-            // 如果不完全相同，至少应该包含相同的核心信号名
+        // 验证信号名称一致性
+        if our_result.is_success() && system_result.is_success() {
             let our_name = our_result.stdout.trim();
             let system_name = system_result.stdout.trim();
             
@@ -113,22 +96,78 @@ fn test_query_signal_by_number() {
             );
         }
     }
-}
+});
 
-#[test]
-fn test_query_signal_by_name() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_query_signal_by_name, || {
     let test_signals = vec!["TERM", "KILL", "HUP", "INT"];
 
     for signal_name in test_signals {
         let our_result = run_kill_command(&["-l", signal_name]);
-        let system_result = run_system_kill_command(&["-l", signal_name]).unwrap();
+        let system_result = run_system_kill_command(&["-l", signal_name])
+            .expect("System kill command should be available");
 
-        assert_exit_code(
-            our_result.exit_code,
-            system_result.exit_code,
+        assert_results_compatible(
+            &our_result,
+            &system_result,
             &format!("查询信号 {} 的退出码应该一致", signal_name)
         );
+        
+        // 验证输出包含数字
+        if our_result.is_success() {
+            assert!(
+                our_result.stdout.trim().chars().all(|c| c.is_numeric()),
+                "信号名称查询应该返回数字"
+            );
+        }
     }
-}
+});
+
+compat_test!(test_list_all_signals_complete, || {
+    let result = run_kill_command(&["-l"]);
+    
+    assert_success(&result, "列出所有信号应该成功");
+    
+    // 验证输出包含标准 POSIX 信号
+    let posix_signals = vec![
+        "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT",
+        "FPE", "KILL", "SEGV", "PIPE", "ALRM", "TERM"
+    ];
+    
+    for signal in posix_signals {
+        assert_output_contains(
+            &result.stdout,
+            signal,
+            &format!("信号列表应该包含 POSIX 信号 {}", signal)
+        );
+    }
+});
+
+compat_test!(test_query_invalid_signal_number, || {
+    let our_result = run_kill_command(&["-l", "999"]);
+    let system_result = run_system_kill_command(&["-l", "999"])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "查询无效信号编号的退出码应该一致"
+    );
+    
+    assert_failure(&our_result, "查询无效信号编号应该失败");
+    assert_failure(&system_result, "系统命令查询无效信号编号应该失败");
+});
+
+compat_test!(test_query_invalid_signal_name, || {
+    let our_result = run_kill_command(&["-l", "INVALID"]);
+    let system_result = run_system_kill_command(&["-l", "INVALID"])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "查询无效信号名称的退出码应该一致"
+    );
+    
+    assert_failure(&our_result, "查询无效信号名称应该失败");
+    assert_failure(&system_result, "系统命令查询无效信号名称应该失败");
+});
