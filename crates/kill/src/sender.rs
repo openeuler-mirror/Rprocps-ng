@@ -311,6 +311,85 @@ impl SignalSender {
             }
         }
     }
+
+    /// 向多个目标批量发送信号
+    ///
+    /// 这是批量发送信号的方法，向多个目标（进程、进程组等）发送相同的信号。
+    /// 每个目标的发送结果都会被记录并返回。
+    ///
+    /// # 参数
+    ///
+    /// - `targets`: 目标进程列表的切片
+    ///   - 可以包含不同类型的目标（进程、进程组、所有进程）
+    ///   - 空切片是有效的，将返回空的结果列表
+    /// - `signal`: 要发送的信号
+    ///   - 所有目标都会收到相同的信号
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `Vec<SendResult>`，包含每个目标的发送结果：
+    /// - 结果的顺序与输入目标的顺序一致
+    /// - 每个结果包含目标、信号和发送结果（成功或失败）
+    /// - 即使某些目标发送失败，也会继续处理剩余目标
+    ///
+    /// # 行为特性
+    ///
+    /// - **独立处理**: 每个目标的发送是独立的，一个失败不影响其他
+    /// - **顺序执行**: 按照输入顺序依次发送，不并行处理
+    /// - **完整结果**: 返回所有目标的结果，包括成功和失败
+    /// - **零拷贝**: 使用切片引用，避免不必要的内存分配
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::sender::SignalSender;
+    /// use kill::types::{Signal, StandardSignal, Target};
+    ///
+    /// let sender = SignalSender::new();
+    ///
+    /// // 准备多个目标
+    /// let targets = vec![
+    ///     Target::Process(1234),
+    ///     Target::Process(5678),
+    ///     Target::ProcessGroup(9012),
+    /// ];
+    ///
+    /// // 批量发送 SIGTERM
+    /// let results = sender.send_batch(&targets, Signal::Standard(StandardSignal::SIGTERM));
+    ///
+    /// // 检查结果
+    /// for result in &results {
+    ///     if result.is_success() {
+    ///         println!("成功发送到 {}", result.target);
+    ///     } else {
+    ///         eprintln!("发送失败: {}", result);
+    ///     }
+    /// }
+    ///
+    /// // 统计成功和失败数量
+    /// let success_count = results.iter().filter(|r| r.is_success()).count();
+    /// let failure_count = results.iter().filter(|r| r.is_failure()).count();
+    /// println!("成功: {}, 失败: {}", success_count, failure_count);
+    /// ```
+    ///
+    /// # 性能考虑
+    ///
+    /// - 时间复杂度：O(n)，其中 n 是目标数量
+    /// - 空间复杂度：O(n)，需要存储所有结果
+    /// - 每次发送都是独立的系统调用，没有批量优化
+    ///
+    /// # 实现细节
+    ///
+    /// 1. 遍历所有目标
+    /// 2. 对每个目标调用 `send()` 方法
+    /// 3. 收集所有结果到 `Vec<SendResult>`
+    /// 4. 返回完整的结果列表
+    pub fn send_batch(&self, targets: &[Target], signal: Signal) -> Vec<SendResult> {
+        targets
+            .iter()
+            .map(|&target| self.send(target, signal))
+            .collect()
+    }
 }
 
 impl Default for SignalSender {
@@ -889,4 +968,267 @@ mod tests {
         assert_eq!(result1.is_success(), result2.is_success());
         assert_eq!(result1.error(), result2.error());
     }
+
+    // send_batch 方法测试
+
+    #[test]
+    fn test_send_batch_empty_targets() {
+        // 测试空目标列表
+        let sender = SignalSender::new();
+        let targets: Vec<Target> = vec![];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 空列表应该返回空结果
+        assert_eq!(results.len(), 0);
+    }
+
+    #[test]
+    fn test_send_batch_single_target() {
+        // 测试单个目标
+        let sender = SignalSender::new();
+        let nonexistent_pid = 999999;
+        let targets = vec![Target::Process(nonexistent_pid)];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 应该返回一个结果
+        assert_eq!(results.len(), 1);
+        assert!(results[0].is_failure()); // 进程不存在
+        assert_eq!(results[0].target_pid(), nonexistent_pid);
+    }
+
+    #[test]
+    fn test_send_batch_multiple_targets() {
+        // 测试多个目标
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),
+            Target::Process(999992),
+            Target::Process(999993),
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 应该返回三个结果
+        assert_eq!(results.len(), 3);
+        
+        // 所有进程都不存在，应该都失败
+        assert!(results[0].is_failure());
+        assert!(results[1].is_failure());
+        assert!(results[2].is_failure());
+        
+        // 验证每个结果对应正确的目标
+        assert_eq!(results[0].target_pid(), 999991);
+        assert_eq!(results[1].target_pid(), 999992);
+        assert_eq!(results[2].target_pid(), 999993);
+    }
+
+    #[test]
+    fn test_send_batch_preserves_order() {
+        // 测试结果顺序与输入顺序一致
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(111111),
+            Target::Process(222222),
+            Target::Process(333333),
+            Target::Process(444444),
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证顺序
+        assert_eq!(results.len(), 4);
+        assert_eq!(results[0].target_pid(), 111111);
+        assert_eq!(results[1].target_pid(), 222222);
+        assert_eq!(results[2].target_pid(), 333333);
+        assert_eq!(results[3].target_pid(), 444444);
+    }
+
+    #[test]
+    fn test_send_batch_mixed_target_types() {
+        // 测试混合目标类型
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),
+            Target::ProcessGroup(999992),
+            Target::Process(999993),
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证结果数量
+        assert_eq!(results.len(), 3);
+        
+        // 验证目标类型被保留
+        assert!(matches!(results[0].target, Target::Process(_)));
+        assert!(matches!(results[1].target, Target::ProcessGroup(_)));
+        assert!(matches!(results[2].target, Target::Process(_)));
+    }
+
+    #[test]
+    fn test_send_batch_independent_failures() {
+        // 测试独立失败：一个失败不影响其他
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991), // 不存在
+            Target::Process(999992), // 不存在
+            Target::Process(999993), // 不存在
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 所有目标都应该被处理
+        assert_eq!(results.len(), 3);
+        
+        // 每个都应该独立失败
+        for result in &results {
+            assert!(result.is_failure());
+            assert!(matches!(
+                result.error(),
+                Some(SendError::ProcessNotFound { .. })
+            ));
+        }
+    }
+
+    #[test]
+    fn test_send_batch_same_signal_to_all() {
+        // 测试所有目标收到相同的信号
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),
+            Target::Process(999992),
+            Target::Process(999993),
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGKILL);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证所有结果都使用相同的信号
+        for result in &results {
+            assert_eq!(result.signal_number(), 9); // SIGKILL
+            assert!(matches!(result.signal, Signal::Standard(StandardSignal::SIGKILL)));
+        }
+    }
+
+    #[test]
+    fn test_send_batch_with_realtime_signal() {
+        // 测试使用实时信号批量发送
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),
+            Target::Process(999992),
+        ];
+        let signal = Signal::Realtime(5);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证结果
+        assert_eq!(results.len(), 2);
+        for result in &results {
+            assert!(matches!(result.signal, Signal::Realtime(5)));
+            assert_eq!(result.signal_number(), 39); // SIGRTMIN + 5
+        }
+    }
+
+    #[test]
+    fn test_send_batch_large_number_of_targets() {
+        // 测试大量目标
+        let sender = SignalSender::new();
+        let mut targets = Vec::new();
+        for i in 900000..900100 {
+            targets.push(Target::Process(i));
+        }
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证结果数量
+        assert_eq!(results.len(), 100);
+        
+        // 验证所有结果都被处理
+        for (i, result) in results.iter().enumerate() {
+            assert_eq!(result.target_pid(), 900000 + i as i32);
+        }
+    }
+
+    #[test]
+    fn test_send_batch_returns_vec() {
+        // 测试返回类型是 Vec<SendResult>
+        let sender = SignalSender::new();
+        let targets = vec![Target::Process(999999)];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 验证返回类型
+        assert_eq!(results.len(), 1);
+        assert!(results[0].is_failure());
+    }
+
+    #[test]
+    fn test_send_batch_duplicate_targets() {
+        // 测试重复的目标
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999999),
+            Target::Process(999999), // 重复
+            Target::Process(999999), // 重复
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results = sender.send_batch(&targets, signal);
+        
+        // 应该处理所有目标，即使重复
+        assert_eq!(results.len(), 3);
+        
+        // 所有结果应该相同
+        for result in &results {
+            assert_eq!(result.target_pid(), 999999);
+            assert!(result.is_failure());
+        }
+    }
+
+    #[test]
+    fn test_send_batch_zero_copy_design() {
+        // 测试零拷贝设计：使用切片引用
+        let sender = SignalSender::new();
+        let targets = vec![
+            Target::Process(999991),
+            Target::Process(999992),
+        ];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        // 使用切片引用调用
+        let results = sender.send_batch(&targets[..], signal);
+        
+        // 验证结果
+        assert_eq!(results.len(), 2);
+        
+        // 原始 targets 应该仍然可用（没有被移动）
+        assert_eq!(targets.len(), 2);
+    }
+
+    #[test]
+    fn test_send_batch_idempotent() {
+        // 测试幂等性：多次调用产生相同结果
+        let sender = SignalSender::new();
+        let targets = vec![Target::Process(999999)];
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        
+        let results1 = sender.send_batch(&targets, signal);
+        let results2 = sender.send_batch(&targets, signal);
+        
+        // 两次调用应该产生相同的结果
+        assert_eq!(results1.len(), results2.len());
+        assert_eq!(results1[0].is_success(), results2[0].is_success());
+        assert_eq!(results1[0].error(), results2[0].error());
+    }
+
 }
