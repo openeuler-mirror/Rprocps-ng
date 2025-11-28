@@ -497,12 +497,12 @@ mod tests {
         // 测试所有标准信号 (1-31)
         for i in 1..=31 {
             let result = parser.parse_number(&i.to_string());
-            assert!(result.is_ok(), "信号 {} 应该有效", i);
+            assert!(result.is_ok(), "信号 {i} 应该有效");
 
             if let Ok(Signal::Standard(sig)) = result {
                 assert_eq!(sig.number(), i, "信号编号应该匹配");
             } else {
-                panic!("信号 {} 应该是标准信号", i);
+                panic!("信号 {i} 应该是标准信号");
             }
         }
     }
@@ -514,12 +514,12 @@ mod tests {
         // 测试实时信号范围 (34-64)
         for i in 34..=64 {
             let result = parser.parse_number(&i.to_string());
-            assert!(result.is_ok(), "实时信号 {} 应该有效", i);
+            assert!(result.is_ok(), "实时信号 {i} 应该有效");
 
             if let Ok(Signal::Realtime(offset)) = result {
                 assert_eq!(offset as i32, i - 34, "实时信号偏移量应该正确");
             } else {
-                panic!("信号 {} 应该是实时信号", i);
+                panic!("信号 {i} 应该是实时信号");
             }
         }
     }
@@ -845,7 +845,7 @@ mod tests {
 
         for (name, expected) in signals {
             let result = parser.parse_name(name).unwrap();
-            assert_eq!(result, Signal::Standard(expected), "解析 {} 失败", name);
+            assert_eq!(result, Signal::Standard(expected), "解析 {name} 失败");
         }
     }
 
@@ -1421,12 +1421,12 @@ mod tests {
         // 测试所有标准信号编号（1-31）
         for i in 1..=31 {
             let result = parser.parse(&i.to_string());
-            assert!(result.is_ok(), "信号 {} 应该有效", i);
+            assert!(result.is_ok(), "信号 {i} 应该有效");
 
             if let Ok(Signal::Standard(sig)) = result {
                 assert_eq!(sig.number(), i, "信号编号应该匹配");
             } else {
-                panic!("信号 {} 应该是标准信号", i);
+                panic!("信号 {i} 应该是标准信号");
             }
         }
     }
@@ -1448,7 +1448,7 @@ mod tests {
 
         for (name, expected) in signals {
             let result = parser.parse(name).unwrap();
-            assert_eq!(result, Signal::Standard(expected), "解析 {} 失败", name);
+            assert_eq!(result, Signal::Standard(expected), "解析 {name} 失败");
         }
     }
 
@@ -1529,7 +1529,7 @@ mod tests {
                 assert_eq!(cols, 4, "第 {} 行应该有 4 列，实际有 {}", i + 1, cols);
             } else {
                 // 最后一行有3列（31 % 4 = 3）
-                assert_eq!(cols, 3, "最后一行应该有 3 列，实际有 {}", cols);
+                assert_eq!(cols, 3, "最后一行应该有 3 列，实际有 {cols}");
             }
         }
 
@@ -1553,7 +1553,7 @@ mod tests {
         ];
 
         for name in &expected_names {
-            assert!(output.contains(name), "输出应该包含 {}", name);
+            assert!(output.contains(name), "输出应该包含 {name}");
         }
     }
 

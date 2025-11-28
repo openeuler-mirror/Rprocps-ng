@@ -1281,11 +1281,7 @@ mod tests {
     #[test]
     fn test_error_duplicate_signal_options() {
         // 测试重复的信号选项（后面的会覆盖前面的）
-        let args = vec![
-            "-9".to_string(),
-            "-15".to_string(),
-            "1234".to_string(),
-        ];
+        let args = vec!["-9".to_string(), "-15".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -1588,19 +1584,23 @@ mod tests {
     fn test_comprehensive_list_query_all_formats() {
         // 测试列表查询的所有格式
         let test_cases = vec![
-            ("15", true),           // 数字
-            ("SIGTERM", true),      // 完整名称
-            ("TERM", true),         // 短名称
-            ("SIGRTMIN", true),     // 实时信号
-            ("SIGRTMIN+5", true),   // 实时信号带偏移
-            ("INVALID", false),     // 无效信号
+            ("15", true),         // 数字
+            ("SIGTERM", true),    // 完整名称
+            ("TERM", true),       // 短名称
+            ("SIGRTMIN", true),   // 实时信号
+            ("SIGRTMIN+5", true), // 实时信号带偏移
+            ("INVALID", false),   // 无效信号
         ];
 
         for (signal, should_succeed) in test_cases {
             let args = vec!["-l".to_string(), signal.to_string()];
             let mut parser = ArgParser::new(args.into_iter());
             let result = parser.parse();
-            assert_eq!(result.is_ok(), should_succeed, "Failed for signal: {}", signal);
+            assert_eq!(
+                result.is_ok(),
+                should_succeed,
+                "Failed for signal: {signal}"
+            );
         }
     }
 }
