@@ -8,11 +8,14 @@ mod common;
 use common::*;
 
 compat_test!(test_list_signals_format, || {
-    let our_result = run_kill_command(&["-l"]);
-    let system_result = run_system_kill_command(&["-l"])
+    let args = &["-l"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_list_signals_format",
+        args,
         &our_result,
         &system_result,
         "列表命令的退出码应该一致"
@@ -38,11 +41,14 @@ compat_test!(test_list_signals_format, || {
 });
 
 compat_test!(test_list_signals_table_format, || {
-    let our_result = run_kill_command(&["-L"]);
-    let system_result = run_system_kill_command(&["-L"])
+    let args = &["-L"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_list_signals_table_format",
+        args,
         &our_result,
         &system_result,
         "表格列表命令的退出码应该一致"
@@ -71,11 +77,14 @@ compat_test!(test_query_signal_by_number, || {
     let test_signals = vec!["1", "2", "9", "15"];
 
     for signal_num in test_signals {
-        let our_result = run_kill_command(&["-l", signal_num]);
-        let system_result = run_system_kill_command(&["-l", signal_num])
+        let args = &["-l", signal_num];
+        let our_result = run_kill_command(args);
+        let system_result = run_system_kill_command(args)
             .expect("System kill command should be available");
 
-        assert_results_compatible(
+        assert_results_compatible_with_log(
+            &format!("test_query_signal_by_number_{}", signal_num),
+            args,
             &our_result,
             &system_result,
             &format!("查询信号 {} 的退出码应该一致", signal_num)
@@ -102,11 +111,14 @@ compat_test!(test_query_signal_by_name, || {
     let test_signals = vec!["TERM", "KILL", "HUP", "INT"];
 
     for signal_name in test_signals {
-        let our_result = run_kill_command(&["-l", signal_name]);
-        let system_result = run_system_kill_command(&["-l", signal_name])
+        let args = &["-l", signal_name];
+        let our_result = run_kill_command(args);
+        let system_result = run_system_kill_command(args)
             .expect("System kill command should be available");
 
-        assert_results_compatible(
+        assert_results_compatible_with_log(
+            &format!("test_query_signal_by_name_{}", signal_name),
+            args,
             &our_result,
             &system_result,
             &format!("查询信号 {} 的退出码应该一致", signal_name)
@@ -143,11 +155,14 @@ compat_test!(test_list_all_signals_complete, || {
 });
 
 compat_test!(test_query_invalid_signal_number, || {
-    let our_result = run_kill_command(&["-l", "999"]);
-    let system_result = run_system_kill_command(&["-l", "999"])
+    let args = &["-l", "999"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_query_invalid_signal_number",
+        args,
         &our_result,
         &system_result,
         "查询无效信号编号的退出码应该一致"
@@ -158,11 +173,14 @@ compat_test!(test_query_invalid_signal_number, || {
 });
 
 compat_test!(test_query_invalid_signal_name, || {
-    let our_result = run_kill_command(&["-l", "INVALID"]);
-    let system_result = run_system_kill_command(&["-l", "INVALID"])
+    let args = &["-l", "INVALID"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_query_invalid_signal_name",
+        args,
         &our_result,
         &system_result,
         "查询无效信号名称的退出码应该一致"

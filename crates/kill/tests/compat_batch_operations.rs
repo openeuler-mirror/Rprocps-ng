@@ -19,7 +19,9 @@ compat_test!(test_multiple_pids, || {
     let system_result = run_system_kill_command(&args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_multiple_pids",
+        &args,
         &our_result,
         &system_result,
         "多个 PID 的退出码应该一致"
@@ -32,12 +34,15 @@ compat_test!(test_multiple_pids, || {
 compat_test!(test_mixed_valid_invalid_pids, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-0", &pid, "999999"];
 
-    let our_result = run_kill_command(&["-0", &pid, "999999"]);
-    let system_result = run_system_kill_command(&["-0", &pid, "999999"])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_mixed_valid_invalid_pids",
+        args,
         &our_result,
         &system_result,
         "混合有效/无效 PID 的退出码应该一致"
@@ -59,7 +64,9 @@ compat_test!(test_many_pids, || {
     let system_result = run_system_kill_command(&args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_many_pids",
+        &args,
         &our_result,
         &system_result,
         "大量 PID 的退出码应该一致"

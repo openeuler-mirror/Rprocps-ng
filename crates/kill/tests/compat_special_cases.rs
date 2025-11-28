@@ -10,13 +10,16 @@ use common::*;
 compat_test!(test_signal_zero_special_meaning, || {
     let mut process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-0", &pid];
 
     // 信号 0 不会实际发送信号，只检查进程是否存在
-    let our_result = run_kill_command(&["-0", &pid]);
-    let system_result = run_system_kill_command(&["-0", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_signal_zero_special_meaning",
+        args,
         &our_result,
         &system_result,
         "信号 0 的退出码应该一致"
@@ -32,12 +35,15 @@ compat_test!(test_signal_zero_special_meaning, || {
 compat_test!(test_double_dash_separator, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["--", &pid];
 
-    let our_result = run_kill_command(&["--", &pid]);
-    let system_result = run_system_kill_command(&["--", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_double_dash_separator",
+        args,
         &our_result,
         &system_result,
         "-- 分隔符的退出码应该一致"
@@ -46,11 +52,14 @@ compat_test!(test_double_dash_separator, || {
 
 compat_test!(test_negative_pid, || {
     // 负数 PID 有特殊含义（进程组）
-    let our_result = run_kill_command(&["-0", "-1"]);
-    let system_result = run_system_kill_command(&["-0", "-1"])
+    let args = &["-0", "-1"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_negative_pid",
+        args,
         &our_result,
         &system_result,
         "负数 PID 的退出码应该一致"
@@ -60,13 +69,16 @@ compat_test!(test_negative_pid, || {
 compat_test!(test_signal_name_with_sig_prefix, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-SIGTERM", &pid];
 
     // 测试带 SIG 前缀的信号名
-    let our_result = run_kill_command(&["-SIGTERM", &pid]);
-    let system_result = run_system_kill_command(&["-SIGTERM", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_signal_name_with_sig_prefix",
+        args,
         &our_result,
         &system_result,
         "带 SIG 前缀的信号名退出码应该一致"
@@ -76,13 +88,16 @@ compat_test!(test_signal_name_with_sig_prefix, || {
 compat_test!(test_signal_name_without_sig_prefix, || {
     let process = TestProcess::spawn();
     let pid = process.pid().to_string();
+    let args = &["-TERM", &pid];
 
     // 测试不带 SIG 前缀的信号名
-    let our_result = run_kill_command(&["-TERM", &pid]);
-    let system_result = run_system_kill_command(&["-TERM", &pid])
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_signal_name_without_sig_prefix",
+        args,
         &our_result,
         &system_result,
         "不带 SIG 前缀的信号名退出码应该一致"

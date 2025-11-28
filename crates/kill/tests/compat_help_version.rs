@@ -8,11 +8,14 @@ mod common;
 use common::*;
 
 compat_test!(test_help_exit_code, || {
-    let our_result = run_kill_command(&["--help"]);
-    let system_result = run_system_kill_command(&["--help"])
+    let args = &["--help"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_help_exit_code",
+        args,
         &our_result,
         &system_result,
         "帮助命令的退出码应该与系统命令一致"
@@ -27,11 +30,14 @@ compat_test!(test_help_exit_code, || {
 });
 
 compat_test!(test_version_exit_code, || {
-    let our_result = run_kill_command(&["--version"]);
-    let system_result = run_system_kill_command(&["--version"])
+    let args = &["--version"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_version_exit_code",
+        args,
         &our_result,
         &system_result,
         "版本命令的退出码应该与系统命令一致"
@@ -69,11 +75,14 @@ compat_test!(test_help_output_format, || {
 });
 
 compat_test!(test_short_help_option, || {
-    let our_result = run_kill_command(&["-h"]);
-    let system_result = run_system_kill_command(&["-h"])
+    let args = &["-h"];
+    let our_result = run_kill_command(args);
+    let system_result = run_system_kill_command(args)
         .expect("System kill command should be available");
 
-    assert_results_compatible(
+    assert_results_compatible_with_log(
+        "test_short_help_option",
+        args,
         &our_result,
         &system_result,
         "短帮助选项的退出码应该一致"
