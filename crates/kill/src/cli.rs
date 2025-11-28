@@ -369,6 +369,9 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
             }
         }
 
+        // Task 3.9: 验证配置的有效性
+        config.validate()?;
+
         Ok(config)
     }
 }
@@ -525,11 +528,12 @@ mod tests {
 
     #[test]
     fn test_arg_parser_parse_empty() {
-        // 测试解析空参数列表
+        // 测试解析空参数列表 - 应该返回错误（没有目标）
         let args: Vec<String> = vec![];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
-        assert!(result.is_ok());
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("no target"));
     }
 
     #[test]
@@ -746,7 +750,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_option_with_number() {
-        let args = vec!["-s".to_string(), "9".to_string()];
+        let args = vec!["-s".to_string(), "9".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -759,7 +763,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_option_with_name() {
-        let args = vec!["-s".to_string(), "SIGTERM".to_string()];
+        let args = vec!["-s".to_string(), "SIGTERM".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -772,7 +776,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_option_with_short_name() {
-        let args = vec!["-s".to_string(), "TERM".to_string()];
+        let args = vec!["-s".to_string(), "TERM".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -785,7 +789,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_long_option_with_number() {
-        let args = vec!["--signal".to_string(), "15".to_string()];
+        let args = vec!["--signal".to_string(), "15".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -798,7 +802,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_long_option_with_name() {
-        let args = vec!["--signal".to_string(), "SIGKILL".to_string()];
+        let args = vec!["--signal".to_string(), "SIGKILL".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -811,7 +815,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_format_number() {
-        let args = vec!["-9".to_string()];
+        let args = vec!["-9".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -824,7 +828,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_format_name() {
-        let args = vec!["-TERM".to_string()];
+        let args = vec!["-TERM".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -837,7 +841,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_format_full_name() {
-        let args = vec!["-SIGKILL".to_string()];
+        let args = vec!["-SIGKILL".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -850,7 +854,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_format_realtime() {
-        let args = vec!["-SIGRTMIN".to_string()];
+        let args = vec!["-SIGRTMIN".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -860,7 +864,7 @@ mod tests {
 
     #[test]
     fn test_parse_signal_short_format_realtime_offset() {
-        let args = vec!["-SIGRTMIN+5".to_string()];
+        let args = vec!["-SIGRTMIN+5".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -920,7 +924,7 @@ mod tests {
 
     #[test]
     fn test_parse_verbose_short_option() {
-        let args = vec!["-v".to_string()];
+        let args = vec!["-v".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -930,7 +934,7 @@ mod tests {
 
     #[test]
     fn test_parse_verbose_long_option() {
-        let args = vec!["--verbose".to_string()];
+        let args = vec!["--verbose".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -940,7 +944,7 @@ mod tests {
 
     #[test]
     fn test_parse_verbose_default_false() {
-        let args = vec![];
+        let args = vec!["1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
@@ -1104,5 +1108,82 @@ mod tests {
         assert_eq!(config.targets[0], Target::Process(1234));
         assert_eq!(config.targets[1], Target::ProcessGroup(5678));
         assert_eq!(config.targets[2], Target::ProcessGroup(100));
+    }
+
+    // Task 3.9: 配置验证测试
+
+    #[test]
+    fn test_validate_no_targets_error() {
+        // 测试没有目标的配置会返回错误
+        let args: Vec<String> = vec![];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("no target"));
+    }
+
+    #[test]
+    fn test_validate_list_mode_no_targets_ok() {
+        // 测试列表模式不需要目标
+        let args = vec!["-l".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_table_mode_no_targets_ok() {
+        // 测试表格模式不需要目标
+        let args = vec!["-L".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_query_mode_no_targets_ok() {
+        // 测试查询模式不需要目标
+        let args = vec!["-l".to_string(), "15".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_with_targets_ok() {
+        // 测试有目标的配置验证通过
+        let args = vec!["1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_signal_without_targets_error() {
+        // 测试只有信号没有目标会返回错误
+        let args = vec!["-9".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("no target"));
+    }
+
+    #[test]
+    fn test_validate_verbose_without_targets_error() {
+        // 测试只有 verbose 选项没有目标会返回错误
+        let args = vec!["-v".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("no target"));
+    }
+
+    #[test]
+    fn test_validate_signal_with_targets_ok() {
+        // 测试信号 + 目标的配置验证通过
+        let args = vec!["-9".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args.into_iter());
+        let result = parser.parse();
+        assert!(result.is_ok());
     }
 }
