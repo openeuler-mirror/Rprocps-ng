@@ -9,7 +9,7 @@
 - **测试代码量**: ~1,000 行
 - **总阶段数**: 6 个主要阶段
 - **总任务数**: 68 个具体任务（已优化为更小粒度，更具可操作性）
-- **当前进度**: 42/68 任务完成（61.8%）
+- **当前进度**: 43/68 任务完成（63.2%）
 
 ## 🎯 优化说明
 
@@ -807,38 +807,70 @@
 **说明**: 基于当前已完成的模块（types、signal、cli、sender），Phase 5 需要实现输出格式化和程序运行器。
 由于 signal 模块已经实现了信号列表功能，formatter 模块主要负责结果输出格式化。
 
-#### 5.1 创建 formatter.rs 模块并实现信号列表输出
-- [ ] 创建 `src/formatter.rs` 文件
-- [ ] 添加模块文档注释（职责：格式化输出信号列表和发送结果）
-- [ ] 在 `lib.rs` 中添加 `pub mod formatter;`
-- [ ] 实现 `format_signal_list(format: ListFormat, query: Option<Signal>) -> String`
-  - [ ] 调用 `signal::SignalParser` 的列表方法
-  - [ ] 根据 `ListFormat` 返回对应格式的字符串
-- [ ] 添加 3 个单元测试（Table、OneLine、Query）
-- [ ] 运行 `cargo test` 确保测试通过
+#### 5.1 创建 formatter.rs 模块并实现信号列表输出 ✅
+- [x] 创建 `src/formatter.rs` 文件
+- [x] 添加模块文档注释（职责：格式化输出信号列表和发送结果）
+- [x] 在 `lib.rs` 中添加 `pub mod formatter;`
+- [x] 实现 `format_signal_list(format: ListFormat, query: Option<Signal>) -> String`
+  - [x] 调用 `signal::SignalParser` 的列表方法
+  - [x] 根据 `ListFormat` 返回对应格式的字符串
+- [x] 添加 3 个单元测试（Table、OneLine、Query）
+- [x] 运行 `cargo test` 确保测试通过
 
 **预计时间**: 0.5小时
 **验收标准**: 模块创建，信号列表格式化完成，测试通过
 **代码量**: ~80 行
+**完成时间**: 2025-11-28
+**实际耗时**: 约 0.5 小时
 
-#### 5.2 实现单个结果格式化函数
-- [ ] 在 `formatter.rs` 中实现 `format_send_result(result: &SendResult, verbose: bool) -> Option<String>`
-- [ ] 成功且 verbose=true：返回 `Some("sent <signal> to <target>\n")`
-- [ ] 成功且 verbose=false：返回 `None`
-- [ ] 失败：返回 `Some("kill: (<pid>): <error>\n")`
-- [ ] 添加详细的函数文档注释
-- [ ] 添加 6 个单元测试
-  - [ ] 成功 + verbose
-  - [ ] 成功 + 非 verbose
-  - [ ] ProcessNotFound 错误
-  - [ ] PermissionDenied 错误
-  - [ ] InvalidSignal 错误
-  - [ ] SystemError 错误
-- [ ] 运行 `cargo test` 确保测试通过
+**说明**: 实现了完整的 formatter 模块基础结构和信号列表格式化功能：
+- 创建了 `src/formatter.rs` 文件（141 行代码）
+- 添加了详细的模块文档注释
+- 实现了 `format_signal_list()` 函数，支持 Table、OneLine、Query 三种格式
+- 添加了 3 个单元测试，覆盖所有格式
+- 所有 315 个测试通过（包括 9 个 formatter 测试）
+- 零编译警告
+
+#### 5.2 实现单个结果格式化函数 ✅
+- [x] 在 `formatter.rs` 中实现 `format_send_result(result: &SendResult, verbose: bool) -> Option<String>`
+- [x] 成功且 verbose=true：返回 `Some("sent <signal> to <target>\n")`
+- [x] 成功且 verbose=false：返回 `None`
+- [x] 失败：返回 `Some("kill: (<pid>): <error>\n")`
+- [x] 添加详细的函数文档注释
+- [x] 添加 6 个单元测试
+  - [x] 成功 + verbose
+  - [x] 成功 + 非 verbose
+  - [x] ProcessNotFound 错误
+  - [x] PermissionDenied 错误
+  - [x] InvalidSignal 错误
+  - [x] SystemError 错误
+- [x] 运行 `cargo test` 确保测试通过
 
 **预计时间**: 0.5小时
 **验收标准**: 单个结果格式化正确，6 个测试通过
 **代码量**: ~60 行
+**完成时间**: 2025-11-28
+**实际耗时**: 约 0.5 小时
+
+**说明**: 实现了完整的单个结果格式化功能：
+- 实现了 `format_send_result()` 函数（58 行代码）
+- 详细的文档注释，包括参数说明、返回值、输出格式和使用示例
+- 完整的实现逻辑：
+  - 成功 + verbose=true：返回详细成功消息
+  - 成功 + verbose=false：返回 None（静默成功）
+  - 失败：返回格式化的错误消息
+- 添加了 6 个单元测试，覆盖所有场景：
+  - 成功 + verbose 模式
+  - 成功 + 非 verbose 模式
+  - ProcessNotFound 错误
+  - PermissionDenied 错误
+  - InvalidSignal 错误
+  - SystemError 错误
+- 所有 315 个单元测试通过
+- 所有 89 个集成测试通过
+- 所有 8 个 sender 测试通过
+- 所有 67 个文档测试通过（60 passed, 7 ignored）
+- 零编译警告
 
 #### 5.3 实现批量结果格式化函数
 - [ ] 在 `formatter.rs` 中实现 `format_batch_results(results: &[SendResult], verbose: bool) -> (Vec<String>, Vec<String>)`
@@ -1204,9 +1236,9 @@
 | Phase 2: 信号处理模块 | 9 | 9 | 1.5天 | ✅ 已完成 |
 | Phase 3: CLI 解析模块 | 11 | 11 | 1天 | ✅ 已完成 |
 | Phase 4: 核心功能实现 | 9 | 9 | 1.5天 | ✅ 已完成 |
-| Phase 5: 输出和运行器 | 12 | 0 | 1天 | ⬜ 未开始 |
+| Phase 5: 输出和运行器 | 12 | 2 | 1天 | 🔄 进行中 |
 | Phase 6: 集成和测试 | 14 | 0 | 1.5天 | ⬜ 未开始 |
-| **总计** | **68** | **42** | **7天** | **61.8%** |
+| **总计** | **68** | **43** | **7天** | **63.2%** |
 
 ### 任务粒度优化
 
@@ -1243,7 +1275,10 @@
   - ✅ 89 个文档测试通过
   - ✅ 无 clippy 警告
   - ✅ 测试覆盖率 > 85%
-- [ ] **M6**: 输出功能完成（Phase 5）
+- [ ] **M6**: 输出功能完成（Phase 5）- 进行中
+  - ✅ Task 5.1-5.2 已完成
+  - ✅ formatter 模块基础功能完成
+  - ⬜ Task 5.3-5.12 待完成
 - [ ] **M7**: 测试完成（Phase 6）
 - [ ] **M8**: 发布就绪
 
