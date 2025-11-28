@@ -802,7 +802,11 @@ mod tests {
 
     #[test]
     fn test_parse_signal_long_option_with_name() {
-        let args = vec!["--signal".to_string(), "SIGKILL".to_string(), "1234".to_string()];
+        let args = vec![
+            "--signal".to_string(),
+            "SIGKILL".to_string(),
+            "1234".to_string(),
+        ];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
