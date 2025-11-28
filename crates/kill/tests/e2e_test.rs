@@ -276,3 +276,127 @@ fn test_list_signals_table_long() {
         "--table and -L should produce identical output"
     );
 }
+
+// ============================================================================
+// Task 1.1: 查询单个信号编号的端到端测试
+// ============================================================================
+
+#[test]
+fn test_query_signal_by_number_sigterm() {
+    // 测试 kill -l 15 (SIGTERM)
+    let result = run_kill_command(&["-l", "15"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 TERM
+    assert_output_contains(&result.stdout, "TERM", "应该输出 TERM");
+}
+
+#[test]
+fn test_query_signal_by_number_sigkill() {
+    // 测试 kill -l 9 (SIGKILL)
+    let result = run_kill_command(&["-l", "9"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 KILL
+    assert_output_contains(&result.stdout, "KILL", "应该输出 KILL");
+}
+
+#[test]
+fn test_query_signal_by_number_sighup() {
+    // 测试 kill -l 1 (SIGHUP)
+    let result = run_kill_command(&["-l", "1"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 HUP
+    assert_output_contains(&result.stdout, "HUP", "应该输出 HUP");
+}
+
+#[test]
+fn test_query_signal_by_number_sigint() {
+    // 测试 kill -l 2 (SIGINT)
+    let result = run_kill_command(&["-l", "2"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 INT
+    assert_output_contains(&result.stdout, "INT", "应该输出 INT");
+}
+
+#[test]
+fn test_query_signal_by_number_sigquit() {
+    // 测试 kill -l 3 (SIGQUIT)
+    let result = run_kill_command(&["-l", "3"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 QUIT
+    assert_output_contains(&result.stdout, "QUIT", "应该输出 QUIT");
+}
+
+#[test]
+fn test_query_signal_by_number_sigusr1() {
+    // 测试 kill -l 10 (SIGUSR1)
+    let result = run_kill_command(&["-l", "10"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 USR1
+    assert_output_contains(&result.stdout, "USR1", "应该输出 USR1");
+}
+
+#[test]
+fn test_query_signal_by_number_sigusr2() {
+    // 测试 kill -l 12 (SIGUSR2)
+    let result = run_kill_command(&["-l", "12"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 USR2
+    assert_output_contains(&result.stdout, "USR2", "应该输出 USR2");
+}
+
+#[test]
+fn test_query_signal_by_number_sigchld() {
+    // 测试 kill -l 17 (SIGCHLD)
+    let result = run_kill_command(&["-l", "17"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 CHLD
+    assert_output_contains(&result.stdout, "CHLD", "应该输出 CHLD");
+}
+
+#[test]
+fn test_query_signal_by_number_sigcont() {
+    // 测试 kill -l 18 (SIGCONT)
+    let result = run_kill_command(&["-l", "18"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 CONT
+    assert_output_contains(&result.stdout, "CONT", "应该输出 CONT");
+}
+
+#[test]
+fn test_query_signal_by_number_sigstop() {
+    // 测试 kill -l 19 (SIGSTOP)
+    let result = run_kill_command(&["-l", "19"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "查询信号应该成功");
+
+    // 验证输出包含 STOP
+    assert_output_contains(&result.stdout, "STOP", "应该输出 STOP");
+}
