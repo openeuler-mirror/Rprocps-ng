@@ -26,6 +26,7 @@
 //! ```
 
 pub mod cli;
+pub mod formatter;
 pub mod sender;
 pub mod signal;
 pub mod types;
