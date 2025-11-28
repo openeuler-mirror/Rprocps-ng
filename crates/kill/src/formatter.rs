@@ -200,6 +200,61 @@ pub fn format_batch_results(
 
     (success_messages, error_messages)
 }
+/// 输出消息到标准输出
+///
+/// 将消息列表输出到标准输出（stdout），不添加额外的换行符。
+/// 每个消息应该已经包含必要的换行符。
+///
+/// # 参数
+///
+/// * `messages` - 要输出的消息列表
+///
+/// # 示例
+///
+/// ```no_run
+/// use kill::formatter::print_to_stdout;
+///
+/// let messages = vec![
+///     "sent SIGTERM to process 1234\n".to_string(),
+///     "sent SIGKILL to process 5678\n".to_string(),
+/// ];
+/// print_to_stdout(&messages);
+/// ```
+pub fn print_to_stdout(messages: &[String]) {
+    for message in messages {
+        print!("{}", message);
+    }
+}
+
+/// 输出消息到标准错误
+///
+/// 将消息列表输出到标准错误（stderr），不添加额外的换行符。
+/// 每个消息应该已经包含必要的换行符。
+///
+/// # 参数
+///
+/// * `messages` - 要输出的消息列表
+///
+/// # 示例
+///
+/// ```no_run
+/// use kill::formatter::print_to_stderr;
+///
+/// let messages = vec![
+///     "kill: (1234): process 1234 not found\n".to_string(),
+///     "kill: (5678): permission denied for process 5678\n".to_string(),
+/// ];
+/// print_to_stderr(&messages);
+/// ```
+pub fn print_to_stderr(messages: &[String]) {
+    use std::io::Write;
+    let stderr = std::io::stderr();
+    let mut handle = stderr.lock();
+    for message in messages {
+        let _ = write!(handle, "{}", message);
+    }
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -493,5 +548,43 @@ mod tests {
         let (success_msgs, error_msgs) = format_batch_results(&results, false);
         assert_eq!(success_msgs.len(), 0);
         assert_eq!(error_msgs.len(), 2);
+    }
+
+    #[test]
+    fn test_print_to_stdout() {
+        // 测试空消息列表
+        let messages: Vec<String> = vec![];
+        print_to_stdout(&messages); // 应该不会 panic
+
+        // 测试单个消息
+        let messages = vec!["test message\n".to_string()];
+        print_to_stdout(&messages); // 应该不会 panic
+
+        // 测试多个消息
+        let messages = vec![
+            "message 1\n".to_string(),
+            "message 2\n".to_string(),
+            "message 3\n".to_string(),
+        ];
+        print_to_stdout(&messages); // 应该不会 panic
+    }
+
+    #[test]
+    fn test_print_to_stderr() {
+        // 测试空消息列表
+        let messages: Vec<String> = vec![];
+        print_to_stderr(&messages); // 应该不会 panic
+
+        // 测试单个消息
+        let messages = vec!["error message\n".to_string()];
+        print_to_stderr(&messages); // 应该不会 panic
+
+        // 测试多个消息
+        let messages = vec![
+            "error 1\n".to_string(),
+            "error 2\n".to_string(),
+            "error 3\n".to_string(),
+        ];
+        print_to_stderr(&messages); // 应该不会 panic
     }
 }
