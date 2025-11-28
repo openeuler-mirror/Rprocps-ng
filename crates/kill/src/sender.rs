@@ -173,6 +173,66 @@ impl SignalSender {
             Err(errno)
         }
     }
+
+    /// 将 errno 错误码映射为 SendError（私有方法）
+    ///
+    /// 此方法将系统调用返回的 errno 错误码转换为语义化的 `SendError` 类型，
+    /// 使错误处理更加清晰和类型安全。
+    ///
+    /// # 参数
+    ///
+    /// - `errno`: 系统调用返回的错误码
+    /// - `pid`: 目标进程 ID（用于构造错误信息）
+    /// - `signal`: 信号编号（用于构造错误信息）
+    ///
+    /// # 错误映射
+    ///
+    /// | errno | 常量 | SendError 变体 | 含义 |
+    /// |-------|------|---------------|------|
+    /// | 3 | ESRCH | ProcessNotFound | 进程不存在 |
+    /// | 1 | EPERM | PermissionDenied | 没有权限 |
+    /// | 22 | EINVAL | InvalidSignal | 无效的信号 |
+    /// | 其他 | - | SystemError | 其他系统错误 |
+    ///
+    /// # 返回值
+    ///
+    /// 返回对应的 `SendError` 实例，包含详细的错误信息。
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// let error = SignalSender::map_errno(libc::ESRCH, 1234, 15);
+    /// assert!(error.is_process_not_found());
+    /// ```
+    ///
+    /// # 设计说明
+    ///
+    /// 此方法将底层的数字错误码转换为高层的语义化错误类型，提供了：
+    /// - 更好的类型安全性
+    /// - 更清晰的错误处理逻辑
+    /// - 更友好的错误消息
+    /// - 便于错误分类和处理
+    fn map_errno(errno: i32, pid: i32, signal: i32) -> SendError {
+        match errno {
+            libc::ESRCH => {
+                // 进程不存在
+                SendError::ProcessNotFound { pid }
+            }
+            libc::EPERM => {
+                // 没有权限发送信号
+                SendError::PermissionDenied { pid }
+            }
+            libc::EINVAL => {
+                // 无效的信号编号
+                SendError::InvalidSignal { signal }
+            }
+            _ => {
+                // 其他系统错误
+                let message = std::io::Error::from_raw_os_error(errno).to_string();
+                SendError::SystemError { errno, message }
+            }
+        }
+    }
 }
 
 impl Default for SignalSender {
@@ -338,6 +398,150 @@ mod tests {
         let result2 = SignalSender::send_signal(pid, 999);
         if let Err(errno) = result2 {
             assert_eq!(errno, libc::EINVAL);
+        }
+    }
+
+    // map_errno 错误映射测试
+
+    #[test]
+    fn test_map_errno_esrch() {
+        // 测试 ESRCH (进程不存在) 映射
+        let error = SignalSender::map_errno(libc::ESRCH, 1234, 15);
+        
+        assert!(error.is_process_not_found(), "应该是 ProcessNotFound 错误");
+        assert_eq!(error.to_string(), "process 1234 not found");
+    }
+
+    #[test]
+    fn test_map_errno_eperm() {
+        // 测试 EPERM (权限不足) 映射
+        let error = SignalSender::map_errno(libc::EPERM, 1, 15);
+        
+        assert!(error.is_permission_denied(), "应该是 PermissionDenied 错误");
+        assert_eq!(error.to_string(), "permission denied for process 1");
+    }
+
+    #[test]
+    fn test_map_errno_einval() {
+        // 测试 EINVAL (无效信号) 映射
+        let error = SignalSender::map_errno(libc::EINVAL, 1234, 999);
+        
+        // SendError 没有 is_invalid_signal 方法，使用模式匹配
+        match error {
+            SendError::InvalidSignal { signal } => {
+                assert_eq!(signal, 999);
+            }
+            _ => panic!("应该是 InvalidSignal 错误"),
+        }
+    }
+
+    #[test]
+    fn test_map_errno_other() {
+        // 测试其他错误码映射到 SystemError
+        let error = SignalSender::map_errno(libc::EIO, 1234, 15);
+        
+        match error {
+            SendError::SystemError { errno, message } => {
+                assert_eq!(errno, libc::EIO);
+                assert!(!message.is_empty(), "错误消息不应为空");
+            }
+            _ => panic!("应该是 SystemError"),
+        }
+    }
+
+    #[test]
+    fn test_map_errno_all_standard_cases() {
+        // 测试所有标准错误码
+        let pid = 1234;
+        let signal = 15;
+        
+        // ESRCH
+        let err1 = SignalSender::map_errno(libc::ESRCH, pid, signal);
+        assert!(matches!(err1, SendError::ProcessNotFound { .. }));
+        
+        // EPERM
+        let err2 = SignalSender::map_errno(libc::EPERM, pid, signal);
+        assert!(matches!(err2, SendError::PermissionDenied { .. }));
+        
+        // EINVAL
+        let err3 = SignalSender::map_errno(libc::EINVAL, pid, signal);
+        assert!(matches!(err3, SendError::InvalidSignal { .. }));
+    }
+
+    #[test]
+    fn test_map_errno_preserves_pid() {
+        // 测试 PID 是否正确保存
+        let error = SignalSender::map_errno(libc::ESRCH, 5678, 15);
+        
+        match error {
+            SendError::ProcessNotFound { pid } => {
+                assert_eq!(pid, 5678);
+            }
+            _ => panic!("应该是 ProcessNotFound 错误"),
+        }
+    }
+
+    #[test]
+    fn test_map_errno_preserves_signal() {
+        // 测试信号编号是否正确保存
+        let error = SignalSender::map_errno(libc::EINVAL, 1234, 42);
+        
+        match error {
+            SendError::InvalidSignal { signal } => {
+                assert_eq!(signal, 42);
+            }
+            _ => panic!("应该是 InvalidSignal 错误"),
+        }
+    }
+
+    #[test]
+    fn test_map_errno_system_error_message() {
+        // 测试 SystemError 的错误消息
+        let error = SignalSender::map_errno(libc::EACCES, 1234, 15);
+        
+        match error {
+            SendError::SystemError { errno, message } => {
+                assert_eq!(errno, libc::EACCES);
+                // 错误消息应该包含有意义的内容
+                assert!(message.len() > 0);
+                // 在 Linux 上，EACCES 通常是 "Permission denied"
+                assert!(message.to_lowercase().contains("permission") ||
+                       message.to_lowercase().contains("denied") ||
+                       message.to_lowercase().contains("access"));
+            }
+            _ => panic!("应该是 SystemError"),
+        }
+    }
+
+    #[test]
+    fn test_map_errno_different_pids() {
+        // 测试不同的 PID 值
+        let pids = vec![1, 100, 1000, 10000, i32::MAX];
+        
+        for pid in pids {
+            let error = SignalSender::map_errno(libc::ESRCH, pid, 15);
+            match error {
+                SendError::ProcessNotFound { pid: error_pid } => {
+                    assert_eq!(error_pid, pid);
+                }
+                _ => panic!("应该是 ProcessNotFound 错误"),
+            }
+        }
+    }
+
+    #[test]
+    fn test_map_errno_different_signals() {
+        // 测试不同的信号值
+        let signals = vec![1, 9, 15, 31, 999];
+        
+        for signal in signals {
+            let error = SignalSender::map_errno(libc::EINVAL, 1234, signal);
+            match error {
+                SendError::InvalidSignal { signal: error_signal } => {
+                    assert_eq!(error_signal, signal);
+                }
+                _ => panic!("应该是 InvalidSignal 错误"),
+            }
         }
     }
 }

@@ -9,7 +9,7 @@
 - **测试代码量**: ~800 行
 - **总阶段数**: 6 个主要阶段
 - **总任务数**: 64 个具体任务（已优化为更小粒度）
-- **当前进度**: 36/64 任务完成（56.3%）
+- **当前进度**: 37/64 任务完成（57.8%）
 
 ## 🎯 阶段划分
 
@@ -548,18 +548,36 @@
 - 所有 252 个单元测试通过
 - 使用信号 0（空信号）进行安全测试，不会实际影响进程
 
-#### 4.4 实现 errno 到 SendError 的映射
-- [ ] 实现 `map_errno(errno: i32, pid: i32, signal: i32) -> SendError` 私有方法
-- [ ] 映射 `libc::ESRCH` (3) 到 `SendError::ProcessNotFound`
-- [ ] 映射 `libc::EPERM` (1) 到 `SendError::PermissionDenied`
-- [ ] 映射 `libc::EINVAL` (22) 到 `SendError::InvalidSignal`
-- [ ] 其他错误映射到 `SendError::SystemError`
-- [ ] 添加详细的方法文档注释
-- [ ] 添加 8-10 个单元测试（每个 errno 值）
-- [ ] 运行 `cargo test` 确保测试通过
+#### 4.4 实现 errno 到 SendError 的映射 ✅
+- [x] 实现 `map_errno(errno: i32, pid: i32, signal: i32) -> SendError` 私有方法
+- [x] 映射 `libc::ESRCH` (3) 到 `SendError::ProcessNotFound`
+- [x] 映射 `libc::EPERM` (1) 到 `SendError::PermissionDenied`
+- [x] 映射 `libc::EINVAL` (22) 到 `SendError::InvalidSignal`
+- [x] 其他错误映射到 `SendError::SystemError`
+- [x] 添加详细的方法文档注释
+- [x] 添加 8-10 个单元测试（每个 errno 值）
+- [x] 运行 `cargo test` 确保测试通过
 
 **预计时间**: 0.5小时
 **验收标准**: 错误映射完整，测试覆盖所有 errno 值
+**完成时间**: 2025-11-26
+**实际耗时**: 约 0.5 小时
+
+**说明**: 实现了完整的 errno 到 SendError 的映射：
+- 私有方法 `map_errno`，将数字错误码转换为语义化错误类型（第 215-234 行）
+- 详细的文档注释，包括错误映射表和设计说明（第 176-213 行）
+- 正确映射所有标准错误码：
+  - ESRCH (3) → ProcessNotFound
+  - EPERM (1) → PermissionDenied
+  - EINVAL (22) → InvalidSignal
+  - 其他 → SystemError（包含 errno 和错误消息）
+- 添加了 10 个单元测试，覆盖所有映射场景：
+  - 测试每个标准错误码的映射
+  - 测试 PID 和信号编号的保存
+  - 测试 SystemError 的错误消息生成
+  - 测试不同的 PID 和信号值
+- 所有 262 个单元测试通过
+- 使用 `std::io::Error::from_raw_os_error()` 生成友好的错误消息
 
 #### 4.5 实现 send 方法（单个目标）
 - [ ] 实现 `pub fn send(&self, target: Target, signal: Signal) -> SendResult` 方法
@@ -924,10 +942,10 @@
 | Phase 1: 核心类型定义 | 9 | 9 | 1天 | ✅ 已完成 |
 | Phase 2: 信号处理模块 | 9 | 9 | 1.5天 | ✅ 已完成 |
 | Phase 3: CLI 解析模块 | 11 | 11 | 1天 | ✅ 已完成 |
-| Phase 4: 核心功能实现 | 9 | 3 | 1.5天 | 🔄 进行中 |
+| Phase 4: 核心功能实现 | 9 | 4 | 1.5天 | 🔄 进行中 |
 | Phase 5: 输出和运行器 | 10 | 0 | 1天 | ⬜ 未开始 |
 | Phase 6: 集成和测试 | 12 | 0 | 1.5天 | ⬜ 未开始 |
-| **总计** | **64** | **36** | **7天** | **56.3%** |
+| **总计** | **64** | **37** | **7天** | **57.8%** |
 
 ### 里程碑
 
