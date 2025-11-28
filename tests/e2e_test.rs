@@ -100,3 +100,82 @@ fn test_framework_basic() {
         "Version output should contain 'kill'",
     );
 }
+
+// ============================================================================
+// Task 6.2: 帮助和版本的端到端测试
+// ============================================================================
+
+#[test]
+fn test_help_long_option() {
+    // 测试 --help 选项
+    let result = run_kill_command(&["--help"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "--help should succeed");
+
+    // 验证输出包含 "Usage"
+    assert_output_contains(&result.stdout, "Usage:", "--help should show usage");
+
+    // 验证输出包含程序名
+    assert_output_contains(&result.stdout, "kill", "--help should show program name");
+
+    // 验证输出包含选项说明
+    assert_output_contains(&result.stdout, "Options:", "--help should show options");
+}
+
+#[test]
+fn test_help_short_option() {
+    // 测试 -h 选项
+    let result = run_kill_command(&["-h"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "-h should succeed");
+
+    // 验证输出包含 "Usage"
+    assert_output_contains(&result.stdout, "Usage:", "-h should show usage");
+
+    // 验证输出与 --help 相同（至少包含相同的关键内容）
+    let long_result = run_kill_command(&["--help"]);
+    assert_eq!(
+        result.stdout, long_result.stdout,
+        "-h and --help should produce identical output"
+    );
+}
+
+#[test]
+fn test_version_long_option() {
+    // 测试 --version 选项
+    let result = run_kill_command(&["--version"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "--version should succeed");
+
+    // 验证输出包含版本信息
+    assert_output_contains(&result.stdout, "kill", "--version should show program name");
+
+    // 验证输出包含 "procps-ng" 或版本号
+    let has_version_info = result.stdout.contains("procps-ng") || result.stdout.contains("0.1");
+    assert!(
+        has_version_info,
+        "--version should show version information"
+    );
+}
+
+#[test]
+fn test_version_short_option() {
+    // 测试 -V 选项
+    let result = run_kill_command(&["-V"]);
+
+    // 验证退出码为 0
+    assert_exit_code(result.exit_code, 0, "-V should succeed");
+
+    // 验证输出包含版本信息
+    assert_output_contains(&result.stdout, "kill", "-V should show program name");
+
+    // 验证输出与 --version 相同
+    let long_result = run_kill_command(&["--version"]);
+    assert_eq!(
+        result.stdout, long_result.stdout,
+        "-V and --version should produce identical output"
+    );
+}
