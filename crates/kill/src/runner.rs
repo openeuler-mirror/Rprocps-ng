@@ -18,14 +18,14 @@
 //!
 //! ```no_run
 //! use kill::runner::run;
-//! use kill::types::{Config, Signal, Target, StandardSignal, ListFormat};
+//! use kill::types::{Config, Signal, StandardSignal, ListFormat};
 //!
 //! // 列表模式
 //! let config = Config {
 //!     signal: Signal::Standard(StandardSignal::SIGTERM),
 //!     targets: vec![],
 //!     list_signals: true,
-//!     list_format: ListFormat::Table,
+//!     list_format: Some(ListFormat::Table),
 //!     query_signal: None,
 //!     verbose: false,
 //! };
@@ -74,16 +74,76 @@ use crate::types::Config;
 ///     signal: Signal::Standard(StandardSignal::SIGTERM),
 ///     targets: vec![Target::Process(1234)],
 ///     list_signals: false,
-///     list_format: ListFormat::Table,
+///     list_format: Some(ListFormat::Table),
 ///     query_signal: None,
 ///     verbose: false,
 /// };
 /// let exit_code = run(&config);
 /// // exit_code 取决于信号发送是否成功
 /// ```
-#[allow(unused_variables)]
 pub fn run(config: &Config) -> i32 {
-    // TODO: 实现列表模式和发送模式
-    // 这将在后续任务中实现
-    0
+    if config.list_signals {
+        // 列表模式：格式化并输出信号列表
+        let list_format = config.list_format.unwrap_or(crate::types::ListFormat::Table);
+        let output = formatter::format_signal_list(list_format, config.query_signal);
+        formatter::print_to_stdout(&[output]);
+        
+        // 列表模式总是返回 0
+        0
+    } else {
+        // TODO: 实现发送模式
+        // 这将在 Task 5.8 中实现
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{ListFormat, Signal, StandardSignal};
+
+    #[test]
+    fn test_run_list_mode_table() {
+        let config = Config {
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            targets: vec![],
+            list_signals: true,
+            list_format: Some(ListFormat::Table),
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_list_mode_oneline() {
+        let config = Config {
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            targets: vec![],
+            list_signals: true,
+            list_format: Some(ListFormat::OneLine),
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_list_mode_query() {
+        let config = Config {
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            targets: vec![],
+            list_signals: true,
+            list_format: Some(ListFormat::Query),
+            query_signal: Some(Signal::Standard(StandardSignal::SIGTERM)),
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+        assert_eq!(exit_code, 0);
+    }
 }
