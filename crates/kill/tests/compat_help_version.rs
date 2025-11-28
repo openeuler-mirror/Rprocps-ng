@@ -2,51 +2,75 @@
 //!
 //! 测试我们的 kill 命令与系统原生 kill 命令在帮助和版本信息方面的兼容性
 
+#[macro_use]
 mod common;
 
 use common::*;
 
-/// 检查是否应该运行兼容性测试
-///
-/// 只有在系统有原生 kill 命令时才运行兼容性测试
-fn should_run_compatibility_tests() -> bool {
-    has_system_kill()
-}
-
-/// 跳过测试的宏（如果没有系统 kill 命令）
-macro_rules! skip_if_no_system_kill {
-    () => {
-        if !should_run_compatibility_tests() {
-            eprintln!("跳过兼容性测试：系统没有 /bin/kill 命令");
-            return;
-        }
-    };
-}
-
-#[test]
-fn test_help_exit_code() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_help_exit_code, || {
     let our_result = run_kill_command(&["--help"]);
-    let system_result = run_system_kill_command(&["--help"]).unwrap();
+    let system_result = run_system_kill_command(&["--help"])
+        .expect("System kill command should be available");
 
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "帮助命令的退出码应该与系统命令一致"
     );
-}
+    
+    // 验证输出包含帮助信息
+    assert_output_contains(
+        &our_result.combined_output(),
+        "Usage",
+        "帮助信息应该包含 Usage"
+    );
+});
 
-#[test]
-fn test_version_exit_code() {
-    skip_if_no_system_kill!();
-
+compat_test!(test_version_exit_code, || {
     let our_result = run_kill_command(&["--version"]);
-    let system_result = run_system_kill_command(&["--version"]).unwrap();
+    let system_result = run_system_kill_command(&["--version"])
+        .expect("System kill command should be available");
 
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "版本命令的退出码应该与系统命令一致"
     );
-}
+    
+    // 验证输出包含版本信息
+    assert!(
+        our_result.combined_output().contains("kill")
+            || our_result.combined_output().contains("version"),
+        "版本信息应该包含 kill 或 version"
+    );
+});
+
+compat_test!(test_help_output_format, || {
+    let result = run_kill_command(&["--help"]);
+    
+    assert_success(&result, "帮助命令应该成功");
+    
+    let output = result.combined_output();
+    
+    // 验证帮助信息包含关键部分
+    let expected_sections = vec!["Usage", "Options", "SIGNAL"];
+    for section in expected_sections {
+        assert_output_contains(
+            &output,
+            section,
+            &format!("帮助信息应该包含 {} 部分", section)
+        );
+    }
+});
+
+compat_test!(test_short_help_option, || {
+    let our_result = run_kill_command(&["-h"]);
+    let system_result = run_system_kill_command(&["-h"])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "短帮助选项的退出码应该一致"
+    );
+});

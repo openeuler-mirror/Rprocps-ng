@@ -2,67 +2,89 @@
 //!
 //! 测试我们的 kill 命令与系统原生 kill 命令在特殊情况下的兼容性
 
+#[macro_use]
 mod common;
 
 use common::*;
 
-/// 检查是否应该运行兼容性测试
-fn should_run_compatibility_tests() -> bool {
-    has_system_kill()
-}
-
-/// 跳过测试的宏（如果没有系统 kill 命令）
-macro_rules! skip_if_no_system_kill {
-    () => {
-        if !should_run_compatibility_tests() {
-            eprintln!("跳过兼容性测试：系统没有 /bin/kill 命令");
-            return;
-        }
-    };
-}
-
-#[test]
-fn test_signal_zero_special_meaning() {
-    skip_if_no_system_kill!();
-
-    let mut child = spawn_test_process();
-    let pid = child.id();
-    wait_for_process_start(pid);
+compat_test!(test_signal_zero_special_meaning, || {
+    let mut process = TestProcess::spawn();
+    let pid = process.pid().to_string();
 
     // 信号 0 不会实际发送信号，只检查进程是否存在
-    let our_result = run_kill_command(&["-0", &pid.to_string()]);
-    let system_result = run_system_kill_command(&["-0", &pid.to_string()]).unwrap();
+    let our_result = run_kill_command(&["-0", &pid]);
+    let system_result = run_system_kill_command(&["-0", &pid])
+        .expect("System kill command should be available");
 
-    // 退出码应该一致
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "信号 0 的退出码应该一致"
     );
 
     // 进程应该仍在运行
-    assert!(child.try_wait().unwrap().is_none(), "进程应该仍在运行");
+    assert!(process.is_running(), "进程应该仍在运行");
+    
+    assert_success(&our_result, "信号 0 应该成功");
+    assert_success(&system_result, "系统命令信号 0 应该成功");
+});
 
-    cleanup_test_process(child);
-}
+compat_test!(test_double_dash_separator, || {
+    let process = TestProcess::spawn();
+    let pid = process.pid().to_string();
 
-#[test]
-fn test_double_dash_separator() {
-    skip_if_no_system_kill!();
+    let our_result = run_kill_command(&["--", &pid]);
+    let system_result = run_system_kill_command(&["--", &pid])
+        .expect("System kill command should be available");
 
-    let mut child = spawn_test_process();
-    let pid = child.id();
-    wait_for_process_start(pid);
-
-    let our_result = run_kill_command(&["--", &pid.to_string()]);
-    let system_result = run_system_kill_command(&["--", &pid.to_string()]).unwrap();
-
-    // 退出码应该一致
-    assert_exit_code(
-        our_result.exit_code,
-        system_result.exit_code,
+    assert_results_compatible(
+        &our_result,
+        &system_result,
         "-- 分隔符的退出码应该一致"
     );
+});
 
-    cleanup_test_process(child);
-}
+compat_test!(test_negative_pid, || {
+    // 负数 PID 有特殊含义（进程组）
+    let our_result = run_kill_command(&["-0", "-1"]);
+    let system_result = run_system_kill_command(&["-0", "-1"])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "负数 PID 的退出码应该一致"
+    );
+});
+
+compat_test!(test_signal_name_with_sig_prefix, || {
+    let process = TestProcess::spawn();
+    let pid = process.pid().to_string();
+
+    // 测试带 SIG 前缀的信号名
+    let our_result = run_kill_command(&["-SIGTERM", &pid]);
+    let system_result = run_system_kill_command(&["-SIGTERM", &pid])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "带 SIG 前缀的信号名退出码应该一致"
+    );
+});
+
+compat_test!(test_signal_name_without_sig_prefix, || {
+    let process = TestProcess::spawn();
+    let pid = process.pid().to_string();
+
+    // 测试不带 SIG 前缀的信号名
+    let our_result = run_kill_command(&["-TERM", &pid]);
+    let system_result = run_system_kill_command(&["-TERM", &pid])
+        .expect("System kill command should be available");
+
+    assert_results_compatible(
+        &our_result,
+        &system_result,
+        "不带 SIG 前缀的信号名退出码应该一致"
+    );
+});

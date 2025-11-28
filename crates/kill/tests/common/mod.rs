@@ -35,6 +35,11 @@ impl CommandResult {
     pub fn is_failure(&self) -> bool {
         self.exit_code != 0
     }
+
+    /// 获取合并的输出（stdout + stderr）
+    pub fn combined_output(&self) -> String {
+        format!("{}{}", self.stdout, self.stderr)
+    }
 }
 
 /// 运行 kill 命令
@@ -142,12 +147,117 @@ pub fn assert_results_compatible(
 ) {
     assert_eq!(
         our_result.exit_code, system_result.exit_code,
-        "{message}\nExit codes differ:\nOurs: {}\nSystem: {}",
-        our_result.exit_code, system_result.exit_code
+        "{}\nExit codes differ:\nOurs: {}\nSystem: {}",
+        message, our_result.exit_code, system_result.exit_code
     );
+}
 
-    // 输出可能有细微差异，但关键内容应该相同
-    // 这里只检查退出码，输出格式可以有所不同
+/// 断言命令成功
+#[track_caller]
+pub fn assert_success(result: &CommandResult, message: &str) {
+    assert!(
+        result.is_success(),
+        "{}\nCommand failed with exit code: {}\nStderr: {}",
+        message, result.exit_code, result.stderr
+    );
+}
+
+/// 断言命令失败
+#[track_caller]
+pub fn assert_failure(result: &CommandResult, message: &str) {
+    assert!(
+        result.is_failure(),
+        "{}\nCommand succeeded unexpectedly\nStdout: {}",
+        message, result.stdout
+    );
+}
+
+/// 测试进程管理器
+pub struct TestProcess {
+    child: Child,
+    pid: u32,
+}
+
+impl TestProcess {
+    /// 启动一个新的测试进程
+    pub fn spawn() -> Self {
+        let child = Command::new("sleep")
+            .arg("300")
+            .spawn()
+            .expect("Failed to spawn test process");
+        
+        let pid = child.id();
+        
+        // 等待进程启动
+        std::thread::sleep(Duration::from_millis(100));
+        
+        // 验证进程存在
+        #[cfg(target_os = "linux")]
+        {
+            let proc_path = format!("/proc/{}", pid);
+            if !std::path::Path::new(&proc_path).exists() {
+                panic!("Test process {} failed to start", pid);
+            }
+        }
+        
+        Self { child, pid }
+    }
+
+    /// 获取进程 ID
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
+    /// 检查进程是否仍在运行
+    pub fn is_running(&mut self) -> bool {
+        self.child.try_wait().ok().flatten().is_none()
+    }
+
+    /// 清理进程
+    pub fn cleanup(mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Drop for TestProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// 批量启动测试进程
+pub struct TestProcessBatch {
+    processes: Vec<TestProcess>,
+}
+
+impl TestProcessBatch {
+    /// 创建指定数量的测试进程
+    pub fn spawn(count: usize) -> Self {
+        let processes = (0..count)
+            .map(|_| TestProcess::spawn())
+            .collect();
+        
+        Self { processes }
+    }
+
+    /// 获取所有进程的 PID
+    pub fn pids(&self) -> Vec<u32> {
+        self.processes.iter().map(|p| p.pid()).collect()
+    }
+
+    /// 获取 PID 字符串列表
+    pub fn pid_strings(&self) -> Vec<String> {
+        self.pids().iter().map(|p| p.to_string()).collect()
+    }
+
+    /// 清理所有进程
+    pub fn cleanup(self) {
+        for process in self.processes {
+            process.cleanup();
+        }
+    }
 }
 
 /// 启动一个测试进程
@@ -201,6 +311,32 @@ pub fn has_system_kill() -> bool {
         .arg("--version")
         .output()
         .is_ok()
+}
+
+/// 兼容性测试宏
+#[macro_export]
+macro_rules! compat_test {
+    ($test_name:ident, $test_fn:expr) => {
+        #[test]
+        fn $test_name() {
+            if !$crate::common::has_system_kill() {
+                eprintln!("跳过兼容性测试：系统没有 /bin/kill 命令");
+                return;
+            }
+            $test_fn();
+        }
+    };
+}
+
+/// 基础测试宏
+#[macro_export]
+macro_rules! basic_test {
+    ($test_name:ident, $test_fn:expr) => {
+        #[test]
+        fn $test_name() {
+            $test_fn();
+        }
+    };
 }
 
 #[cfg(test)]
