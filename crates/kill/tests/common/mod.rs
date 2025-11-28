@@ -329,22 +329,8 @@ pub fn assert_exit_code(actual: i32, expected: i32, message: &str) {
     );
 }
 
-/// 断言两个命令结果兼容（退出码相同）
-/// 同时记录测试结果到日志文件
-#[track_caller]
-pub fn assert_results_compatible(
-    our_result: &CommandResult,
-    system_result: &CommandResult,
-    message: &str,
-) {
-    assert_eq!(
-        our_result.exit_code, system_result.exit_code,
-        "{}\nExit codes differ:\nOurs: {}\nSystem: {}",
-        message, our_result.exit_code, system_result.exit_code
-    );
-}
-
 /// 断言两个命令结果兼容并记录日志
+/// 要求退出码、标准输出、标准错误都完全一致
 #[track_caller]
 pub fn assert_results_compatible_with_log(
     test_name: &str,
@@ -356,8 +342,34 @@ pub fn assert_results_compatible_with_log(
     // 记录到日志文件
     log_test_comparison(test_name, args, our_result, system_result);
     
-    // 执行断言
-    assert_results_compatible(our_result, system_result, message);
+    // 检查退出码
+    assert_eq!(
+        our_result.exit_code, system_result.exit_code,
+        "{}\n退出码不匹配:\n  重构版本: {}\n  原生版本: {}",
+        message, our_result.exit_code, system_result.exit_code
+    );
+    
+    // 检查标准输出
+    assert_eq!(
+        our_result.stdout, system_result.stdout,
+        "{}\n标准输出不匹配:\n  重构版本 ({} 字节):\n{}\n  原生版本 ({} 字节):\n{}",
+        message,
+        our_result.stdout.len(),
+        our_result.stdout,
+        system_result.stdout.len(),
+        system_result.stdout
+    );
+    
+    // 检查标准错误
+    assert_eq!(
+        our_result.stderr, system_result.stderr,
+        "{}\n标准错误不匹配:\n  重构版本 ({} 字节):\n{}\n  原生版本 ({} 字节):\n{}",
+        message,
+        our_result.stderr.len(),
+        our_result.stderr,
+        system_result.stderr.len(),
+        system_result.stderr
+    );
 }
 
 /// 断言命令成功
