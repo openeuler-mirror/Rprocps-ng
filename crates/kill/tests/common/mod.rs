@@ -92,12 +92,7 @@ pub fn run_system_kill_command(args: &[&str]) -> Option<CommandResult> {
 }
 
 /// 断言输出包含指定字符串
-///
-/// # 参数
-///
-/// * `output` - 输出字符串
-/// * `expected` - 期望包含的字符串
-/// * `message` - 断言失败时的消息
+#[track_caller]
 pub fn assert_output_contains(output: &str, expected: &str, message: &str) {
     assert!(
         output.contains(expected),
@@ -106,12 +101,8 @@ pub fn assert_output_contains(output: &str, expected: &str, message: &str) {
 }
 
 /// 断言输出不包含指定字符串
-///
-/// # 参数
-///
-/// * `output` - 输出字符串
-/// * `unexpected` - 不应包含的字符串
-/// * `message` - 断言失败时的消息
+#[track_caller]
+#[allow(dead_code)]
 pub fn assert_output_not_contains(output: &str, unexpected: &str, message: &str) {
     assert!(
         !output.contains(unexpected),
@@ -120,12 +111,8 @@ pub fn assert_output_not_contains(output: &str, unexpected: &str, message: &str)
 }
 
 /// 断言退出码
-///
-/// # 参数
-///
-/// * `actual` - 实际退出码
-/// * `expected` - 期望退出码
-/// * `message` - 断言失败时的消息
+#[track_caller]
+#[allow(dead_code)]
 pub fn assert_exit_code(actual: i32, expected: i32, message: &str) {
     assert_eq!(
         actual, expected,
@@ -133,13 +120,8 @@ pub fn assert_exit_code(actual: i32, expected: i32, message: &str) {
     );
 }
 
-/// 断言两个命令结果相同（用于兼容性测试）
-///
-/// # 参数
-///
-/// * `our_result` - 我们的 kill 命令结果
-/// * `system_result` - 系统 kill 命令结果
-/// * `message` - 断言失败时的消息
+/// 断言两个命令结果兼容（退出码相同）
+#[track_caller]
 pub fn assert_results_compatible(
     our_result: &CommandResult,
     system_result: &CommandResult,
@@ -164,6 +146,7 @@ pub fn assert_success(result: &CommandResult, message: &str) {
 
 /// 断言命令失败
 #[track_caller]
+#[allow(dead_code)]
 pub fn assert_failure(result: &CommandResult, message: &str) {
     assert!(
         result.is_failure(),
@@ -173,11 +156,13 @@ pub fn assert_failure(result: &CommandResult, message: &str) {
 }
 
 /// 测试进程管理器
+#[allow(dead_code)]
 pub struct TestProcess {
     child: Child,
     pid: u32,
 }
 
+#[allow(dead_code)]
 impl TestProcess {
     /// 启动一个新的测试进程
     pub fn spawn() -> Self {
@@ -228,10 +213,12 @@ impl Drop for TestProcess {
 }
 
 /// 批量启动测试进程
+#[allow(dead_code)]
 pub struct TestProcessBatch {
     processes: Vec<TestProcess>,
 }
 
+#[allow(dead_code)]
 impl TestProcessBatch {
     /// 创建指定数量的测试进程
     pub fn spawn(count: usize) -> Self {
@@ -260,28 +247,22 @@ impl TestProcessBatch {
     }
 }
 
-/// 启动一个测试进程
-///
-/// # 返回值
-///
-/// 返回子进程句柄
+/// 启动一个测试进程（已废弃，请使用 TestProcess::spawn()）
+#[allow(dead_code)]
+#[deprecated(note = "Use TestProcess::spawn() instead")]
 pub fn spawn_test_process() -> Child {
     Command::new("sleep")
-        .arg("300") // 睡眠 5 分钟
+        .arg("300")
         .spawn()
         .expect("Failed to spawn test process")
 }
 
-/// 等待进程启动
-///
-/// # 参数
-///
-/// * `pid` - 进程 ID
+/// 等待进程启动（已废弃，TestProcess 会自动等待）
+#[allow(dead_code)]
+#[deprecated(note = "TestProcess handles this automatically")]
 pub fn wait_for_process_start(pid: u32) {
-    // 简单等待进程启动，不进行验证以避免潜在的死循环
     std::thread::sleep(Duration::from_millis(100));
     
-    // 可选：通过检查 /proc 文件系统来验证进程存在（更安全）
     #[cfg(target_os = "linux")]
     {
         let proc_path = format!("/proc/{}", pid);
@@ -291,11 +272,9 @@ pub fn wait_for_process_start(pid: u32) {
     }
 }
 
-/// 清理测试进程
-///
-/// # 参数
-///
-/// * `child` - 子进程句柄
+/// 清理测试进程（已废弃，TestProcess 会自动清理）
+#[allow(dead_code)]
+#[deprecated(note = "TestProcess handles cleanup automatically")]
 pub fn cleanup_test_process(mut child: Child) {
     let _ = child.kill();
     let _ = child.wait();
