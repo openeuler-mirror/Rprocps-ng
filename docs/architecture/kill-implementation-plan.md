@@ -8,7 +8,8 @@
 - **核心代码量**: ~1,350 行
 - **测试代码量**: ~800 行
 - **总阶段数**: 6 个主要阶段
-- **总任务数**: 58 个具体任务
+- **总任务数**: 64 个具体任务（已优化为更小粒度）
+- **当前进度**: 33/64 任务完成（51.6%）
 
 ## 🎯 阶段划分
 
@@ -473,220 +474,405 @@
 
 ### Phase 4: 核心功能实现（1.5天）
 
-#### 4.1 创建 validator.rs 模块
-- [ ] 创建 `src/validator.rs` 文件
-- [ ] 添加模块文档注释
-- [ ] 导入必要的类型
-
-#### 4.2 实现 ProcessValidator
-- [ ] 定义 `ProcessValidator` 结构体
-- [ ] 添加 `info: ProcInfo` 字段
-- [ ] 实现 `new()` 方法
-- [ ] 实现 `Default` trait
-- [ ] 添加文档注释
-
-#### 4.3 实现进程验证逻辑
-- [ ] 实现 `validate()` 方法
-- [ ] 处理特殊 PID（≤0）
-- [ ] 使用 libproc 检查进程存在性
-- [ ] 映射 libproc 错误到 SendError
-- [ ] 处理权限错误（允许继续）
-- [ ] 添加单元测试
-
-#### 4.4 创建 sender.rs 模块
+#### 4.1 创建 sender.rs 模块基础结构
 - [ ] 创建 `src/sender.rs` 文件
-- [ ] 添加模块文档注释
-- [ ] 导入必要的类型
+- [ ] 添加模块文档注释（说明模块职责：信号发送的核心实现）
+- [ ] 导入必要的类型（`Signal`, `Target`, `SendResult`, `SendError`, `libc`）
+- [ ] 在 `lib.rs` 中添加 `pub mod sender;`
+- [ ] 添加基础的模块级文档测试（1-2个示例）
+- [ ] 运行 `cargo build` 确保编译通过
 
-#### 4.5 实现 SignalSender
-- [ ] 定义 `SignalSender` 结构体
-- [ ] 添加 `validator: ProcessValidator` 字段
-- [ ] 实现 `new()` 方法
+**预计时间**: 0.5小时
+**验收标准**: 模块文件创建，文档完整，编译通过
+
+#### 4.2 实现 SignalSender 结构体定义
+- [ ] 定义 `SignalSender` 结构体（空结构体，使用 `PhantomData` 或无字段）
+- [ ] 添加详细的结构体文档注释（包括设计理念、使用示例）
+- [ ] 实现 `Debug` trait
 - [ ] 实现 `Default` trait
-- [ ] 添加文档注释
+- [ ] 实现 `new()` 构造方法
+- [ ] 添加 3-5 个单元测试（测试构造、Debug 输出等）
+- [ ] 运行 `cargo test` 确保测试通过
 
-#### 4.6 实现信号发送逻辑
-- [ ] 实现 `send()` 方法
-- [ ] 调用验证器（如果需要）
-- [ ] 调用 `send_signal()` 内部方法
-- [ ] 构建 `SendResult`
-- [ ] 添加文档注释
+**预计时间**: 0.5小时
+**验收标准**: 结构体定义完整，基础 trait 实现，测试通过
 
-#### 4.7 实现系统调用封装
-- [ ] 实现 `send_signal()` 私有方法
-- [ ] 获取信号编号和 PID
-- [ ] 调用 `libc::kill()`
-- [ ] 检查返回值
-- [ ] 处理成功情况
-- [ ] 处理失败情况
+#### 4.3 实现 send_signal 系统调用封装（私有方法）
+- [ ] 实现 `send_signal(pid: i32, signal: i32) -> Result<(), i32>` 私有方法
+- [ ] 使用 `unsafe { libc::kill(pid, signal) }` 调用系统调用
+- [ ] 检查返回值：0 表示成功，-1 表示失败
+- [ ] 失败时获取 errno：`std::io::Error::last_os_error().raw_os_error()`
+- [ ] 返回 `Ok(())` 或 `Err(errno)`
+- [ ] 添加详细的方法文档注释（包括安全性说明）
+- [ ] 添加 5-8 个单元测试（成功、失败、不同 errno）
+- [ ] 使用 mock 或测试辅助函数避免实际发送信号
 
-#### 4.8 实现错误映射
-- [ ] 实现 `map_errno()` 方法
-- [ ] 映射 `ESRCH` 到 `ProcessNotFound`
-- [ ] 映射 `EPERM` 到 `PermissionDenied`
-- [ ] 映射 `EINVAL` 到 `InvalidPid`
-- [ ] 映射其他错误到 `SystemError`
-- [ ] 添加单元测试
+**预计时间**: 1小时
+**验收标准**: 系统调用封装完成，错误处理正确，测试覆盖 > 80%
 
-#### 4.9 核心功能测试
-- [ ] 测试发送信号到自身进程
-- [ ] 测试发送到不存在的进程
-- [ ] 测试权限错误
-- [ ] 测试无效 PID
-- [ ] 达到 > 80% 测试覆盖率
+#### 4.4 实现 errno 到 SendError 的映射
+- [ ] 实现 `map_errno(errno: i32, pid: i32, signal: i32) -> SendError` 私有方法
+- [ ] 映射 `libc::ESRCH` (3) 到 `SendError::ProcessNotFound`
+- [ ] 映射 `libc::EPERM` (1) 到 `SendError::PermissionDenied`
+- [ ] 映射 `libc::EINVAL` (22) 到 `SendError::InvalidSignal`
+- [ ] 其他错误映射到 `SendError::SystemError`
+- [ ] 添加详细的方法文档注释
+- [ ] 添加 8-10 个单元测试（每个 errno 值）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 错误映射完整，测试覆盖所有 errno 值
+
+#### 4.5 实现 send 方法（单个目标）
+- [ ] 实现 `pub fn send(&self, target: Target, signal: Signal) -> SendResult` 方法
+- [ ] 获取目标 PID：`target.as_pid()`
+- [ ] 获取信号编号：`signal.number()`
+- [ ] 调用 `send_signal(pid, sig_num)`
+- [ ] 根据结果构建 `SendResult::success()` 或 `SendResult::failure()`
+- [ ] 使用 `map_errno()` 转换错误
+- [ ] 添加详细的方法文档注释（包括示例）
+- [ ] 添加 10-15 个单元测试（各种目标类型、信号类型、成功/失败情况）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 1小时
+**验收标准**: send 方法实现完整，测试覆盖 > 85%
+
+#### 4.6 实现 send_batch 方法（批量发送）
+- [ ] 实现 `pub fn send_batch(&self, targets: &[Target], signal: Signal) -> Vec<SendResult>` 方法
+- [ ] 遍历所有目标，调用 `send()` 方法
+- [ ] 收集所有结果到 `Vec<SendResult>`
+- [ ] 添加详细的方法文档注释（包括示例）
+- [ ] 添加 8-10 个单元测试（空列表、单个目标、多个目标、混合成功/失败）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 批量发送实现完整，测试覆盖 > 80%
+
+#### 4.7 添加 sender 模块的集成测试
+- [ ] 创建 `tests/sender_test.rs` 文件
+- [ ] 测试发送信号到自身进程（使用 `std::process::id()`）
+- [ ] 测试发送 SIGTERM 到自身（应该成功）
+- [ ] 测试发送到不存在的进程（应该返回 ProcessNotFound）
+- [ ] 测试发送到 PID 1（init，应该返回 PermissionDenied，除非 root）
+- [ ] 测试批量发送（混合有效和无效 PID）
+- [ ] 添加 5-8 个集成测试
+- [ ] 运行 `cargo test --test sender_test` 确保测试通过
+
+**预计时间**: 1小时
+**验收标准**: 集成测试完整，覆盖主要使用场景
+
+#### 4.8 实现 sender 模块的错误处理测试
+- [ ] 测试无效信号编号（0, 32, 33, 65+）
+- [ ] 测试无效 PID（0）
+- [ ] 测试边界 PID（i32::MAX, i32::MIN）
+- [ ] 测试进程组发送（负数 PID）
+- [ ] 测试所有进程发送（PID = -1）
+- [ ] 添加 8-10 个错误处理测试
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 错误处理测试完整，边界条件覆盖
+
+#### 4.9 代码质量检查和文档完善
+- [ ] 运行 `cargo fmt` 格式化代码
+- [ ] 运行 `cargo clippy` 检查代码质量
+- [ ] 修复所有 clippy 警告
+- [ ] 检查所有公共 API 的文档注释完整性
+- [ ] 添加模块级示例代码
+- [ ] 运行 `cargo doc --open` 检查文档渲染
+- [ ] 确保测试覆盖率 > 85%（运行 `cargo tarpaulin` 或类似工具）
+
+**预计时间**: 0.5小时
+**验收标准**: 无 clippy 警告，文档完整，测试覆盖率 > 85%
 
 ---
 
 ### Phase 5: 输出和运行器（1天）
 
-#### 5.1 创建 formatter.rs 模块
+#### 5.1 创建 formatter.rs 模块基础结构
 - [ ] 创建 `src/formatter.rs` 文件
-- [ ] 添加模块文档注释
-- [ ] 导入必要的类型
+- [ ] 添加模块文档注释（说明模块职责：格式化输出信号列表和结果）
+- [ ] 导入必要的类型（`Signal`, `StandardSignal`, `ListFormat`, `SendResult`）
+- [ ] 在 `lib.rs` 中添加 `pub mod formatter;`
+- [ ] 运行 `cargo build` 确保编译通过
+
+**预计时间**: 0.25小时
+**验收标准**: 模块文件创建，编译通过
 
 #### 5.2 实现信号列表输出 - 表格格式
-- [ ] 实现 `print_table()` 函数
-- [ ] 获取所有标准信号
-- [ ] 计算 4 列布局
-- [ ] 格式化输出（编号和名称）
-- [ ] 添加实时信号说明
-- [ ] 测试输出格式
+- [ ] 实现 `pub fn format_table() -> String` 函数
+- [ ] 遍历所有 31 个标准信号（`StandardSignal::from_number(1..=31)`）
+- [ ] 使用 4 列布局，每列宽度 16 字符
+- [ ] 格式：`" 1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL\n"`
+- [ ] 添加实时信号说明：`"\nReal-time signals: SIGRTMIN (34) to SIGRTMAX (64)\n"`
+- [ ] 添加详细的函数文档注释（包括输出示例）
+- [ ] 添加 3-5 个单元测试（验证格式、列数、信号数量）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.75小时
+**验收标准**: 表格格式输出正确，测试通过
 
 #### 5.3 实现信号列表输出 - 单行格式
-- [ ] 实现 `print_one_line()` 函数
-- [ ] 获取所有标准信号
-- [ ] 用空格连接信号名称
-- [ ] 输出到 stdout
-- [ ] 测试输出格式
+- [ ] 实现 `pub fn format_oneline() -> String` 函数
+- [ ] 遍历所有 31 个标准信号
+- [ ] 获取短名称（不含 SIG 前缀）：`signal.short_name()`
+- [ ] 用空格连接：`names.join(" ")`
+- [ ] 添加换行符
+- [ ] 添加详细的函数文档注释（包括输出示例）
+- [ ] 添加 3-5 个单元测试（验证格式、信号数量、名称）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 单行格式输出正确，测试通过
 
 #### 5.4 实现信号查询输出
-- [ ] 实现 `print_query()` 函数
-- [ ] 从 Config 获取信号
-- [ ] 输出信号名称（移除 SIG 前缀）
-- [ ] 测试输出格式
+- [ ] 实现 `pub fn format_query(signal: Signal) -> String` 函数
+- [ ] 对于标准信号：返回短名称（不含 SIG 前缀）
+- [ ] 对于实时信号：返回信号编号
+- [ ] 添加换行符
+- [ ] 添加详细的函数文档注释（包括示例）
+- [ ] 添加 5-8 个单元测试（标准信号、实时信号、边界情况）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 查询格式输出正确，测试通过
 
 #### 5.5 实现主列表输出函数
-- [ ] 实现 `print_signal_list()` 函数
-- [ ] 根据 `ListFormat` 分发
-- [ ] 调用相应的输出函数
-- [ ] 添加单元测试
+- [ ] 实现 `pub fn print_signal_list(format: ListFormat, query: Option<Signal>)` 函数
+- [ ] 根据 `ListFormat` 分发到不同函数
+- [ ] `ListFormat::Table` -> 调用 `format_table()` 并打印
+- [ ] `ListFormat::OneLine` -> 调用 `format_oneline()` 并打印
+- [ ] `ListFormat::Query` -> 调用 `format_query(query.unwrap())` 并打印
+- [ ] 使用 `print!()` 输出到 stdout（不添加额外换行）
+- [ ] 添加详细的函数文档注释
+- [ ] 添加 5-8 个单元测试（使用 `std::io::Cursor` 捕获输出）
+- [ ] 运行 `cargo test` 确保测试通过
 
-#### 5.6 实现结果输出
-- [ ] 实现 `print_result()` 函数
-- [ ] 处理成功情况（verbose 模式）
-- [ ] 处理失败情况（输出错误）
-- [ ] 调用 `format_error()`
-- [ ] 添加单元测试
+**预计时间**: 0.5小时
+**验收标准**: 列表输出函数实现完整，测试通过
 
-#### 5.7 实现错误格式化
-- [ ] 实现 `format_error()` 函数
-- [ ] 格式化 `ProcessNotFound` 错误
-- [ ] 格式化 `PermissionDenied` 错误
-- [ ] 格式化 `InvalidPid` 错误
-- [ ] 格式化 `SystemError` 错误
-- [ ] 添加单元测试
+#### 5.6 实现结果格式化
+- [ ] 实现 `pub fn format_result(result: &SendResult, verbose: bool) -> Option<String>` 函数
+- [ ] 成功且 verbose=true：返回 `Some("sent SIGTERM to process 1234\n")`
+- [ ] 成功且 verbose=false：返回 `None`
+- [ ] 失败：返回 `Some("kill: (1234): <error message>\n")`
+- [ ] 使用 `SendError` 的 `Display` trait 格式化错误
+- [ ] 添加详细的函数文档注释
+- [ ] 添加 8-10 个单元测试（成功/失败、verbose/非verbose、各种错误类型）
+- [ ] 运行 `cargo test` 确保测试通过
 
-#### 5.8 创建 runner.rs 模块
+**预计时间**: 0.75小时
+**验收标准**: 结果格式化正确，测试通过
+
+#### 5.7 实现批量结果输出
+- [ ] 实现 `pub fn print_results(results: &[SendResult], verbose: bool)` 函数
+- [ ] 遍历所有结果，调用 `format_result()`
+- [ ] 如果返回 `Some(msg)`，打印到 stderr（错误）或 stdout（成功）
+- [ ] 添加详细的函数文档注释
+- [ ] 添加 5-8 个单元测试（空列表、单个结果、多个结果、混合成功/失败）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 批量输出实现完整，测试通过
+
+#### 5.8 创建 runner.rs 模块基础结构
 - [ ] 创建 `src/runner.rs` 文件
-- [ ] 添加模块文档注释
-- [ ] 导入必要的类型
+- [ ] 添加模块文档注释（说明模块职责：协调整个程序流程）
+- [ ] 导入必要的类型（`Config`, `SignalSender`, `formatter`）
+- [ ] 在 `lib.rs` 中添加 `pub mod runner;`
+- [ ] 运行 `cargo build` 确保编译通过
 
-#### 5.9 实现运行器
-- [ ] 实现 `run()` 函数
+**预计时间**: 0.25小时
+**验收标准**: 模块文件创建，编译通过
+
+#### 5.9 实现 run 函数 - 列表模式
+- [ ] 实现 `pub fn run(config: &Config) -> i32` 函数框架
+- [ ] 处理列表模式：`if config.is_list_mode()`
+- [ ] 调用 `formatter::print_signal_list()`
+- [ ] 返回退出码 0
+- [ ] 添加详细的函数文档注释
+- [ ] 添加 3-5 个单元测试（Table、OneLine、Query 格式）
+- [ ] 运行 `cargo test` 确保测试通过
+
+**预计时间**: 0.5小时
+**验收标准**: 列表模式实现完整，测试通过
+
+#### 5.10 实现 run 函数 - 发送模式
+- [ ] 在 `run()` 函数中添加发送模式逻辑
 - [ ] 创建 `SignalSender` 实例
-- [ ] 遍历所有目标
-- [ ] 发送信号并收集结果
-- [ ] 输出结果
-- [ ] 返回退出码（0 或 1）
-- [ ] 添加单元测试
+- [ ] 调用 `sender.send_batch(&config.targets, config.signal)`
+- [ ] 调用 `formatter::print_results(&results, config.verbose)`
+- [ ] 检查是否有失败：`results.iter().any(|r| r.is_failure())`
+- [ ] 返回退出码：有失败返回 1，全部成功返回 0
+- [ ] 添加 8-10 个单元测试（单个目标、多个目标、成功/失败、verbose）
+- [ ] 运行 `cargo test` 确保测试通过
 
-#### 5.10 输出模块测试
-- [ ] 测试所有输出格式
-- [ ] 测试错误消息格式
-- [ ] 测试 verbose 模式
-- [ ] 达到 > 85% 测试覆盖率
+**预计时间**: 0.75小时
+**验收标准**: 发送模式实现完整，测试通过
+
+#### 5.11 代码质量检查和文档完善
+- [ ] 运行 `cargo fmt` 格式化代码
+- [ ] 运行 `cargo clippy` 检查代码质量
+- [ ] 修复所有 clippy 警告
+- [ ] 检查所有公共 API 的文档注释完整性
+- [ ] 运行 `cargo doc --open` 检查文档渲染
+- [ ] 确保测试覆盖率 > 85%
+
+**预计时间**: 0.5小时
+**验收标准**: 无 clippy 警告，文档完整，测试覆盖率 > 85%
 
 ---
 
 ### Phase 6: 集成和测试（1.5天）
 
-#### 6.1 完善 main.rs
-- [ ] 实现完整的 `main()` 函数
-- [ ] 调用 `cli::parse()`
-- [ ] 处理帮助和版本选项
-- [ ] 处理列表模式
-- [ ] 调用 `runner::run()`
-- [ ] 正确退出程序
+#### 6.1 完善 main.rs - 基础结构
+- [ ] 更新 `src/main.rs` 导入所有必要模块（`cli`, `runner`）
+- [ ] 实现 `main()` 函数框架
+- [ ] 添加错误处理：使用 `eprintln!()` 输出错误到 stderr
+- [ ] 添加退出码处理：`std::process::exit(code)`
+- [ ] 运行 `cargo build` 确保编译通过
 
-#### 6.2 创建集成测试文件
-- [ ] 创建 `tests/integration_test.rs`
-- [ ] 添加测试辅助函数
-- [ ] 设置测试环境
+**预计时间**: 0.25小时
+**验收标准**: main.rs 框架完整，编译通过
 
-#### 6.3 实现基础功能测试
-- [ ] 测试帮助选项
-- [ ] 测试版本选项
-- [ ] 测试信号列表（-l）
-- [ ] 测试信号列表（-L）
-- [ ] 测试信号查询
+#### 6.2 完善 main.rs - CLI 解析和特殊选项
+- [ ] 调用 `cli::parse()` 解析命令行参数
+- [ ] 处理解析错误：打印错误消息并退出（退出码 1）
+- [ ] 检查帮助选项：如果是帮助请求，调用 `cli::print_help()` 并退出（退出码 0）
+- [ ] 检查版本选项：如果是版本请求，调用 `cli::print_version()` 并退出（退出码 0）
+- [ ] 添加注释说明每个步骤
+- [ ] 运行 `cargo build --bin kill` 确保编译通过
 
-#### 6.4 实现信号发送测试
-- [ ] 测试发送 SIGTERM
-- [ ] 测试发送 SIGKILL
-- [ ] 测试发送到自身进程
-- [ ] 测试批量发送
-- [ ] 测试进程组
+**预计时间**: 0.5小时
+**验收标准**: CLI 解析和特殊选项处理完整
 
-#### 6.5 实现错误处理测试
-- [ ] 测试不存在的进程
-- [ ] 测试无效的信号
-- [ ] 测试无效的 PID
-- [ ] 测试缺少参数
-- [ ] 测试无效选项
+#### 6.3 完善 main.rs - 运行器调用
+- [ ] 调用 `runner::run(&config)` 执行主逻辑
+- [ ] 获取退出码
+- [ ] 调用 `std::process::exit(exit_code)` 退出程序
+- [ ] 添加完整的函数文档注释
+- [ ] 运行 `cargo run --bin kill -- --help` 测试帮助输出
+- [ ] 运行 `cargo run --bin kill -- --version` 测试版本输出
+- [ ] 运行 `cargo run --bin kill -- -l` 测试信号列表
 
-#### 6.6 实现信号格式测试
-- [ ] 测试数字格式（-9）
-- [ ] 测试名称格式（-KILL）
-- [ ] 测试长格式（--signal KILL）
-- [ ] 测试实时信号
-- [ ] 测试信号别名
+**预计时间**: 0.25小时
+**验收标准**: main.rs 完整实现，基础功能可用
 
-#### 6.7 创建兼容性测试
-- [ ] 创建 `tests/compatibility_test.rs`
-- [ ] 对比 `-l` 输出
-- [ ] 对比 `-L` 输出
-- [ ] 对比错误消息
+#### 6.4 创建端到端集成测试文件
+- [ ] 创建 `tests/e2e_test.rs` 文件
+- [ ] 添加测试辅助函数：`run_kill(args: &[&str]) -> (String, String, i32)`
+- [ ] 使用 `std::process::Command` 运行 kill 二进制
+- [ ] 捕获 stdout、stderr 和退出码
+- [ ] 添加 3-5 个基础测试（帮助、版本、列表）
+- [ ] 运行 `cargo test --test e2e_test` 确保测试通过
+
+**预计时间**: 0.75小时
+**验收标准**: 端到端测试框架完整，基础测试通过
+
+#### 6.5 实现信号列表功能的端到端测试
+- [ ] 测试 `-l` 选项（单行格式）
+- [ ] 测试 `-L` 选项（表格格式）
+- [ ] 测试 `-l SIGTERM` 查询（应输出 "TERM"）
+- [ ] 测试 `-l 15` 查询（应输出 "TERM"）
+- [ ] 测试 `-l SIGRTMIN+5` 查询（应输出 "39"）
+- [ ] 验证输出格式与 procps-ng 一致
+- [ ] 添加 5-8 个测试
+- [ ] 运行 `cargo test --test e2e_test` 确保测试通过
+
+**预计时间**: 0.75小时
+**验收标准**: 信号列表功能测试完整，输出格式正确
+
+#### 6.6 实现信号发送功能的端到端测试
+- [ ] 创建测试辅助进程（使用 `std::process::Command::new("sleep")`）
+- [ ] 测试发送 SIGTERM 到测试进程
+- [ ] 测试发送 SIGKILL 到测试进程
+- [ ] 测试发送到不存在的进程（应返回错误）
+- [ ] 测试批量发送（多个 PID）
+- [ ] 测试 verbose 模式输出
+- [ ] 验证退出码（成功 0，失败 1）
+- [ ] 添加 8-10 个测试
+- [ ] 运行 `cargo test --test e2e_test` 确保测试通过
+
+**预计时间**: 1小时
+**验收标准**: 信号发送功能测试完整，行为正确
+
+#### 6.7 实现错误处理的端到端测试
+- [ ] 测试无效选项（应输出错误并退出码 1）
+- [ ] 测试缺少参数（应输出错误）
+- [ ] 测试无效信号（应输出错误）
+- [ ] 测试无效 PID（应输出错误）
+- [ ] 测试没有目标进程（应输出错误）
+- [ ] 验证错误消息格式
+- [ ] 添加 6-8 个测试
+- [ ] 运行 `cargo test --test e2e_test` 确保测试通过
+
+**预计时间**: 0.75小时
+**验收标准**: 错误处理测试完整，错误消息清晰
+
+#### 6.8 创建兼容性测试
+- [ ] 创建 `tests/compatibility_test.rs` 文件
+- [ ] 实现辅助函数：同时运行系统 kill 和 Rust kill
+- [ ] 对比 `-l` 输出（信号列表）
+- [ ] 对比 `-L` 输出（表格格式）
+- [ ] 对比 `-l SIGTERM` 输出（查询）
+- [ ] 对比错误消息格式
 - [ ] 对比退出码
+- [ ] 添加 5-8 个兼容性测试
+- [ ] 运行 `cargo test --test compatibility_test` 确保测试通过
 
-#### 6.8 创建信号测试文件
-- [ ] 创建 `tests/signal_test.rs`
-- [ ] 测试所有标准信号解析
-- [ ] 测试所有实时信号解析
-- [ ] 测试边界条件
+**预计时间**: 1小时
+**验收标准**: 兼容性测试完整，与 procps-ng 行为一致
 
-#### 6.9 代码质量检查
-- [ ] 运行 `cargo fmt`
-- [ ] 运行 `cargo clippy`
-- [ ] 修复所有警告
-- [ ] 检查文档注释完整性
+#### 6.9 代码质量全面检查
+- [ ] 运行 `cargo fmt --all` 格式化所有代码
+- [ ] 运行 `cargo clippy --all-targets --all-features` 检查所有目标
+- [ ] 修复所有 clippy 警告（目标：0 警告）
+- [ ] 运行 `cargo doc --no-deps --open` 检查文档
+- [ ] 检查所有公共 API 的文档注释完整性
+- [ ] 检查所有模块的文档注释完整性
+- [ ] 运行 `cargo test --all` 确保所有测试通过
 
-#### 6.10 性能测试
-- [ ] 测试单次发送性能
-- [ ] 测试批量发送性能
-- [ ] 对比 C 版本性能
-- [ ] 记录性能数据
+**预计时间**: 0.75小时
+**验收标准**: 无 clippy 警告，文档完整，所有测试通过
+
+#### 6.10 性能基准测试
+- [ ] 创建 `benches/kill_bench.rs` 文件
+- [ ] 使用 `criterion` crate 进行基准测试
+- [ ] 测试单次信号发送性能
+- [ ] 测试批量信号发送性能（10, 100, 1000 个目标）
+- [ ] 测试信号解析性能
+- [ ] 测试 CLI 解析性能
+- [ ] 运行 `cargo bench` 生成性能报告
+- [ ] 记录性能数据到文档
+
+**预计时间**: 1小时
+**验收标准**: 性能基准测试完整，性能数据记录
 
 #### 6.11 文档完善
-- [ ] 完善 README.md
-- [ ] 添加使用示例
-- [ ] 添加常见问题
-- [ ] 更新架构文档
+- [ ] 更新 `crates/kill/README.md`
+- [ ] 添加使用示例（基础用法、高级用法）
+- [ ] 添加常见问题（FAQ）
+- [ ] 添加与 procps-ng 的兼容性说明
+- [ ] 更新 `docs/architecture/kill.md` 架构文档
+- [ ] 添加实现细节和设计决策
+- [ ] 更新主 `README.md` 添加 kill 命令说明
+- [ ] 运行 `cargo doc --open` 验证文档渲染
 
-#### 6.12 最终验收
-- [ ] 运行所有测试（`cargo test`）
-- [ ] 确保测试覆盖率 > 80%
-- [ ] 验证与 procps-ng 兼容性
+**预计时间**: 1小时
+**验收标准**: 文档完整，示例清晰，FAQ 有用
+
+#### 6.12 最终验收和发布准备
+- [ ] 运行 `cargo test --all --all-features` 确保所有测试通过
+- [ ] 运行 `cargo build --release` 构建发布版本
+- [ ] 测试发布版本的基本功能
+- [ ] 检查测试覆盖率（目标 > 85%）
+- [ ] 验证与 procps-ng 的兼容性（对比输出和行为）
 - [ ] 检查所有功能正常工作
+- [ ] 更新版本号和 CHANGELOG
+- [ ] 创建 git tag 标记版本
+
+**预计时间**: 0.75小时
+**验收标准**: 所有测试通过，文档完整，可以发布
 
 ---
 
