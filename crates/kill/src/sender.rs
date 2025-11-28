@@ -105,6 +105,74 @@ impl SignalSender {
     pub const fn new() -> Self {
         Self
     }
+
+    /// 发送信号到指定进程（私有方法）
+    ///
+    /// 这是一个底层的系统调用封装，直接调用 `libc::kill()`。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 目标进程 ID
+    ///   - 正数：发送到指定进程
+    ///   - 负数：发送到进程组（绝对值为进程组 ID）
+    ///   - -1：发送到所有有权限的进程
+    ///   - 0：发送到当前进程组的所有进程
+    /// - `signal`: 信号编号（1-64）
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 信号发送成功
+    /// - `Err(errno)`: 信号发送失败，返回错误码
+    ///
+    /// # 错误码
+    ///
+    /// - `ESRCH` (3): 进程不存在
+    /// - `EPERM` (1): 没有权限发送信号
+    /// - `EINVAL` (22): 无效的信号编号
+    ///
+    /// # 安全性
+    ///
+    /// 此方法使用 `unsafe` 块调用 C 库函数 `libc::kill()`。
+    /// 虽然调用本身是安全的（不会导致内存不安全），但需要注意：
+    /// - 发送信号可能会终止目标进程
+    /// - 需要适当的权限才能发送信号到其他进程
+    /// - 信号编号必须有效（1-64）
+    ///
+    /// # 实现细节
+    ///
+    /// 1. 调用 `libc::kill(pid, signal)`
+    /// 2. 检查返回值：
+    ///    - 0 表示成功
+    ///    - -1 表示失败，需要获取 errno
+    /// 3. 失败时通过 `std::io::Error::last_os_error()` 获取 errno
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// let result = SignalSender::send_signal(1234, 15);
+    /// match result {
+    ///     Ok(()) => println!("信号发送成功"),
+    ///     Err(errno) => eprintln!("信号发送失败，错误码: {}", errno),
+    /// }
+    /// ```
+    fn send_signal(pid: i32, signal: i32) -> Result<(), i32> {
+        // 调用 libc::kill() 系统调用
+        // SAFETY: libc::kill() 是一个标准的 POSIX 系统调用
+        // 它不会导致内存不安全，只是可能失败并返回错误码
+        let result = unsafe { libc::kill(pid, signal) };
+
+        if result == 0 {
+            // 成功：返回值为 0
+            Ok(())
+        } else {
+            // 失败：返回值为 -1，需要获取 errno
+            // 使用 std::io::Error::last_os_error() 获取最后的系统错误
+            let errno = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EINVAL); // 如果无法获取 errno，默认为 EINVAL
+            Err(errno)
+        }
+    }
 }
 
 impl Default for SignalSender {
@@ -150,5 +218,126 @@ mod tests {
         // 验证 sender1 仍然可用（Copy trait）
         assert_eq!(sender1, sender2);
         assert_eq!(sender1, SignalSender::new());
+    }
+
+    // send_signal 系统调用封装测试
+
+    #[test]
+    fn test_send_signal_to_self_with_null_signal() {
+        // 使用信号 0（空信号）测试，不会实际发送信号
+        // 只是检查进程是否存在
+        let pid = std::process::id() as i32;
+        let result = SignalSender::send_signal(pid, 0);
+        
+        // 发送到自己应该成功
+        assert!(result.is_ok(), "发送空信号到自己应该成功");
+    }
+
+    #[test]
+    fn test_send_signal_to_nonexistent_process() {
+        // 使用一个不太可能存在的 PID
+        let nonexistent_pid = i32::MAX - 1;
+        let result = SignalSender::send_signal(nonexistent_pid, 0);
+        
+        // 应该返回错误
+        assert!(result.is_err(), "发送到不存在的进程应该失败");
+        
+        // 错误码应该是 ESRCH (3)
+        if let Err(errno) = result {
+            assert_eq!(errno, libc::ESRCH, "错误码应该是 ESRCH");
+        }
+    }
+
+    #[test]
+    fn test_send_signal_with_invalid_signal() {
+        // 使用无效的信号编号（超出范围）
+        let pid = std::process::id() as i32;
+        let invalid_signal = 999;
+        let result = SignalSender::send_signal(pid, invalid_signal);
+        
+        // 应该返回错误
+        assert!(result.is_err(), "使用无效信号编号应该失败");
+        
+        // 错误码应该是 EINVAL (22)
+        if let Err(errno) = result {
+            assert_eq!(errno, libc::EINVAL, "错误码应该是 EINVAL");
+        }
+    }
+
+    #[test]
+    fn test_send_signal_to_init_process() {
+        // 尝试发送信号到 init 进程（PID 1）
+        // 除非以 root 运行，否则应该失败
+        let result = SignalSender::send_signal(1, 0);
+        
+        // 如果不是 root，应该返回 EPERM
+        // 如果是 root，可能成功
+        if result.is_err() {
+            if let Err(errno) = result {
+                // 应该是 EPERM (1) 或 ESRCH (3)
+                assert!(
+                    errno == libc::EPERM || errno == libc::ESRCH,
+                    "错误码应该是 EPERM 或 ESRCH，实际: {}",
+                    errno
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_send_signal_with_zero_signal() {
+        // 信号 0 是特殊的"空信号"，用于检查进程是否存在
+        let pid = std::process::id() as i32;
+        let result = SignalSender::send_signal(pid, 0);
+        
+        assert!(result.is_ok(), "信号 0 应该成功");
+    }
+
+    #[test]
+    fn test_send_signal_return_type() {
+        // 测试返回类型是否正确
+        let pid = std::process::id() as i32;
+        let result = SignalSender::send_signal(pid, 0);
+        
+        // 验证返回类型
+        match result {
+            Ok(()) => {
+                // 成功情况
+                assert!(true);
+            }
+            Err(errno) => {
+                // 失败情况，errno 应该是正整数
+                assert!(errno > 0, "errno 应该是正整数");
+            }
+        }
+    }
+
+    #[test]
+    fn test_send_signal_with_negative_pid() {
+        // 负数 PID 表示进程组
+        // 使用当前进程的进程组
+        let pgid = unsafe { libc::getpgid(0) };
+        let result = SignalSender::send_signal(-pgid, 0);
+        
+        // 发送到自己的进程组应该成功
+        assert!(result.is_ok(), "发送到自己的进程组应该成功");
+    }
+
+    #[test]
+    fn test_send_signal_errno_values() {
+        // 测试不同的错误情况返回正确的 errno
+        
+        // 1. 不存在的进程 -> ESRCH
+        let result1 = SignalSender::send_signal(i32::MAX - 1, 0);
+        if let Err(errno) = result1 {
+            assert_eq!(errno, libc::ESRCH);
+        }
+        
+        // 2. 无效的信号 -> EINVAL
+        let pid = std::process::id() as i32;
+        let result2 = SignalSender::send_signal(pid, 999);
+        if let Err(errno) = result2 {
+            assert_eq!(errno, libc::EINVAL);
+        }
     }
 }
