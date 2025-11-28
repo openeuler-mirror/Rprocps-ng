@@ -33,9 +33,7 @@
 //! assert_eq!(exit_code, 0);
 //! ```
 
-#[allow(unused_imports)]
 use crate::formatter;
-#[allow(unused_imports)]
 use crate::sender::SignalSender;
 use crate::types::Config;
 
@@ -84,16 +82,41 @@ use crate::types::Config;
 pub fn run(config: &Config) -> i32 {
     if config.list_signals {
         // 列表模式：格式化并输出信号列表
-        let list_format = config.list_format.unwrap_or(crate::types::ListFormat::Table);
+        let list_format = config
+            .list_format
+            .unwrap_or(crate::types::ListFormat::Table);
         let output = formatter::format_signal_list(list_format, config.query_signal);
         formatter::print_to_stdout(&[output]);
-        
+
         // 列表模式总是返回 0
         0
     } else {
-        // TODO: 实现发送模式
-        // 这将在 Task 5.8 中实现
-        0
+        // 发送模式：向目标进程发送信号
+        let sender = SignalSender::new();
+        let results = sender.send_batch(&config.targets, config.signal);
+
+        // 格式化结果
+        let (success_msgs, error_msgs) = formatter::format_batch_results(&results, config.verbose);
+
+        // 输出成功消息到 stdout
+        if !success_msgs.is_empty() {
+            formatter::print_to_stdout(&success_msgs);
+        }
+
+        // 输出错误消息到 stderr
+        if !error_msgs.is_empty() {
+            formatter::print_to_stderr(&error_msgs);
+        }
+
+        // 检查是否有失败
+        let has_failure = results.iter().any(|r| r.is_failure());
+
+        // 返回退出码：有失败返回 1，全部成功返回 0
+        if has_failure {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -144,6 +167,106 @@ mod tests {
         };
 
         let exit_code = run(&config);
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_send_mode_single_success() {
+        // 测试发送模式 - 单个进程成功
+        use crate::types::Target;
+
+        let config = Config {
+            targets: vec![Target::Process(1)],
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+
+        // 应该返回 0（成功）
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_send_mode_multiple_success() {
+        // 测试发送模式 - 多个进程全部成功
+        use crate::types::Target;
+
+        let config = Config {
+            targets: vec![Target::Process(1), Target::Process(2)],
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+
+        // 应该返回 0（全部成功）
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_send_mode_single_failure() {
+        // 测试发送模式 - 单个进程失败（无效 PID）
+        use crate::types::Target;
+
+        let config = Config {
+            targets: vec![Target::Process(999999)],
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+
+        // 应该返回 1（失败）
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_send_mode_mixed_results() {
+        // 测试发送模式 - 混合结果（部分成功，部分失败）
+        use crate::types::Target;
+
+        let config = Config {
+            targets: vec![Target::Process(1), Target::Process(999999)],
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: false,
+        };
+
+        let exit_code = run(&config);
+
+        // 应该返回 1（有失败）
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_send_mode_verbose() {
+        // 测试发送模式 - verbose 模式
+        use crate::types::Target;
+
+        let config = Config {
+            targets: vec![Target::Process(1)],
+            signal: Signal::Standard(StandardSignal::SIGKILL),
+            list_signals: false,
+            list_format: None,
+            query_signal: None,
+            verbose: true,
+        };
+
+        let exit_code = run(&config);
+
+        // 应该返回 0（成功）
         assert_eq!(exit_code, 0);
     }
 }
