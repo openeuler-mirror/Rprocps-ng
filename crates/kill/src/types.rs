@@ -1918,7 +1918,6 @@ mod tests {
         assert_eq!(format!("{}", Target::AllProcesses), "all processes");
     }
 
-    #[test]
     // SendResult 结构体测试
     #[test]
     fn test_send_result_success() {
@@ -1968,7 +1967,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
         );
 
-        let display = format!("{}", result);
+        let display = format!("{result}");
         assert!(display.contains("successfully"));
         assert!(display.contains("SIGTERM"));
         assert!(display.contains("1234"));
@@ -1982,7 +1981,7 @@ mod tests {
             SendError::ProcessNotFound { pid: 1234 },
         );
 
-        let display = format!("{}", result);
+        let display = format!("{result}");
         assert!(display.contains("failed"));
         assert!(display.contains("SIGTERM"));
         assert!(display.contains("1234"));
@@ -1996,7 +1995,7 @@ mod tests {
             Signal::Standard(StandardSignal::SIGTERM),
         );
 
-        let debug_str = format!("{:?}", result);
+        let debug_str = format!("{result:?}");
         assert!(debug_str.contains("SendResult"));
         assert!(debug_str.contains("target"));
         assert!(debug_str.contains("signal"));
@@ -2100,7 +2099,6 @@ mod tests {
         assert_eq!(target1, target2);
     }
 
-    #[test]
     // SendError 枚举测试
     #[test]
     fn test_send_error_process_not_found() {
@@ -2177,7 +2175,7 @@ mod tests {
     #[test]
     fn test_send_error_debug() {
         let error = SendError::ProcessNotFound { pid: 1234 };
-        let debug_str = format!("{:?}", error);
+        let debug_str = format!("{error:?}");
         assert!(debug_str.contains("ProcessNotFound"));
         assert!(debug_str.contains("1234"));
     }
@@ -2370,7 +2368,7 @@ mod tests {
     #[test]
     fn test_config_debug() {
         let config = Config::new();
-        let debug_str = format!("{:?}", config);
+        let debug_str = format!("{config:?}");
         assert!(debug_str.contains("Config"));
         assert!(debug_str.contains("signal"));
         assert!(debug_str.contains("targets"));
