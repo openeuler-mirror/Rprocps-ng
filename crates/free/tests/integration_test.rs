@@ -19,12 +19,12 @@ use free::models::*;
 /// 创建测试用的内存统计数据
 fn create_test_memory_stats() -> MemoryStats {
     MemoryStats {
-        total: 16_000_000,    // 16 GB
-        used: 8_000_000,      // 8 GB
-        free: 4_000_000,      // 4 GB
-        shared: 100_000,      // 100 MB
+        total: 16_000_000,     // 16 GB
+        used: 8_000_000,       // 8 GB
+        free: 4_000_000,       // 4 GB
+        shared: 100_000,       // 100 MB
         buff_cache: 4_000_000, // 4 GB
-        available: 8_000_000, // 8 GB
+        available: 8_000_000,  // 8 GB
         swap_total: 8_000_000, // 8 GB
         swap_used: 2_000_000,  // 2 GB
         swap_free: 6_000_000,  // 6 GB
@@ -300,8 +300,10 @@ mod boundary_tests {
         formatter.format_table(&mut output, &info, &cli).unwrap();
 
         let output_str = String::from_utf8(output).unwrap();
-        assert!(output_str.contains("0B") || output_str.contains("Mem:"), 
-                "零值应该正确显示");
+        assert!(
+            output_str.contains("0B") || output_str.contains("Mem:"),
+            "零值应该正确显示"
+        );
     }
 
     #[test]
@@ -600,17 +602,7 @@ mod interaction_tests {
     #[test]
     fn test_complex_combination() {
         let cli = Cli::parse_from([
-            "free",
-            "-h",
-            "--si",
-            "-w",
-            "-t",
-            "-l",
-            "-v",
-            "-s",
-            "2",
-            "-c",
-            "1",
+            "free", "-h", "--si", "-w", "-t", "-l", "-v", "-s", "2", "-c", "1",
         ]);
 
         assert!(cli.human_readable);
@@ -821,9 +813,9 @@ mod unit_conversion_tests {
 
             let mut output = Vec::new();
             let result = formatter.format_table(&mut output, &info, &cli);
-            
+
             assert!(result.is_ok(), "单位格式化应该成功");
-            
+
             let output_str = String::from_utf8(output).unwrap();
             assert!(output_str.contains("Mem:"), "输出应包含 Mem: 行");
             assert!(output_str.contains("Swap:"), "输出应包含 Swap: 行");
@@ -839,12 +831,16 @@ mod unit_conversion_tests {
         let cli_binary = Cli::parse_from(["free", "-h"]);
         let formatter_binary = Formatter::new(&cli_binary);
         let mut output_binary = Vec::new();
-        formatter_binary.format_table(&mut output_binary, &info, &cli_binary).unwrap();
+        formatter_binary
+            .format_table(&mut output_binary, &info, &cli_binary)
+            .unwrap();
 
         let cli_si = Cli::parse_from(["free", "-h", "--si"]);
         let formatter_si = Formatter::new(&cli_si);
         let mut output_si = Vec::new();
-        formatter_si.format_table(&mut output_si, &info, &cli_si).unwrap();
+        formatter_si
+            .format_table(&mut output_si, &info, &cli_si)
+            .unwrap();
 
         // 两种输出都应该有效
         let str_binary = String::from_utf8(output_binary).unwrap();

@@ -5,8 +5,8 @@
 //! 注意：free 命令的容差测试已移至 tests/commands/free.rs
 //! 本文件保留用于其他命令的容差测试
 
-mod framework;
 mod commands;
+mod framework;
 
 // Free 命令的容差测试现在在 commands::free 模块中
 // 这里只保留一个重新导出的测试作为向后兼容
