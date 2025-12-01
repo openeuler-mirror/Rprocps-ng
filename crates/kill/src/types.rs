@@ -1042,6 +1042,7 @@ impl fmt::Display for ListFormat {
 ///     verbose: false,
 ///     print_pids: false,
 ///     require_handler: false,
+///     queue_value: None,
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -1083,6 +1084,12 @@ pub struct Config {
     ///
     /// 当设置为 `true` 时，只有当目标进程有信号处理器时才发送信号
     pub require_handler: bool,
+
+    /// 使用 sigqueue 发送信号时传递的值
+    ///
+    /// 当设置为 `Some(value)` 时，使用 sigqueue(2) 而不是 kill(2) 发送信号，
+    /// 并将 value 作为数据传递给目标进程
+    pub queue_value: Option<i32>,
 }
 
 impl Config {
@@ -1111,6 +1118,7 @@ impl Config {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         }
     }
 

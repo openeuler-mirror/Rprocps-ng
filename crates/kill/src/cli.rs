@@ -228,6 +228,22 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             // -r/--require-handler 选项：要求信号处理器存在
                             config.require_handler = true;
                         }
+                        "queue" => {
+                            // -q/--queue 选项：使用 sigqueue(2) 发送信号并传递值
+                            // 需要下一个参数作为要传递的值
+                            if let Some(value_str) = self.next_arg() {
+                                match value_str.parse::<i32>() {
+                                    Ok(value) => {
+                                        config.queue_value = Some(value);
+                                    }
+                                    Err(_) => {
+                                        return Err(format!("invalid queue value: {}", value_str));
+                                    }
+                                }
+                            } else {
+                                return Err("option '--queue' requires an argument".to_string());
+                            }
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -329,6 +345,25 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 // -r 选项：要求信号处理器存在
                                 config.require_handler = true;
                                 // 继续处理可能的其他短选项组合
+                            }
+                            'q' => {
+                                // -q 选项：使用 sigqueue(2) 发送信号并传递值
+                                // 需要下一个参数作为要传递的值
+                                if let Some(value_str) = self.next_arg() {
+                                    match value_str.parse::<i32>() {
+                                        Ok(value) => {
+                                            config.queue_value = Some(value);
+                                        }
+                                        Err(_) => {
+                                            return Err(format!("invalid queue value: {}", value_str));
+                                        }
+                                    }
+                                } else {
+                                    return Err("option '-q' requires an argument".to_string());
+                                }
+                                
+                                // -q 选项处理完毕，退出循环
+                                break;
                             }
                             _ => {
                                 // 可能是短格式信号（如 -9, -TERM, -SIGKILL）
