@@ -422,10 +422,25 @@ impl SignalParser {
                 // 格式：" 1 HUP     " (右对齐数字，左对齐名称)
                 output.push_str(&format!("{:2} {:<width$}", num, name, width = COL_WIDTH - 3));
             }
+            // 填充剩余列为空格（如果这一行不满6列）
+            let remaining_cols = COLS - chunk.len();
+            for _ in 0..remaining_cols {
+                output.push_str(&" ".repeat(COL_WIDTH));
+            }
             output.push('\n');
         }
         
         output
+    }
+
+    /// 获取所有有效信号名称的列表（用于错误消息）
+    ///
+    /// 返回格式：表格格式，与 -L 选项输出一致
+    pub fn get_valid_signals_list(&self) -> String {
+        // 不要 trim_end()，保留每行末尾的空格
+        let table = self.format_table();
+        // 只移除最后的换行符
+        table.trim_end_matches('\n').to_string()
     }
 
     /// 以单行格式格式化信号
