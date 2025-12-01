@@ -165,8 +165,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.list_format = Some(ListFormat::Query);
                                         }
                                         Err(_) => {
-                                            let valid_signals = parser.get_valid_signals_list();
-                                            return Err(format!("unknown signal {next_arg}; valid signals:\n{valid_signals}"));
+                                            // 查询模式下，只输出简单错误消息（不包含信号列表）
+                                            return Err(format!("unknown signal: {next_arg}"));
                                         }
                                     }
                                 } else {
@@ -248,8 +248,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                                 config.list_format = Some(ListFormat::Query);
                                             }
                                             Err(_) => {
-                                                let valid_signals = parser.get_valid_signals_list();
-                                                return Err(format!("unknown signal {next_arg}; valid signals:\n{valid_signals}"));
+                                                // 查询模式下，只输出简单错误消息（不包含信号列表）
+                                                return Err(format!("unknown signal: {next_arg}"));
                                             }
                                         }
                                     } else {
