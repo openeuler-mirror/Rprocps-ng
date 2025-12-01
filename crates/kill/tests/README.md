@@ -6,14 +6,28 @@
 
 ### 测试文件
 
-- [`compat_signal_sending.rs`](compat_signal_sending.rs) - 信号发送功能测试
+#### 核心功能测试
+- [`compat_basic_usage.rs`](compat_basic_usage.rs) - 基本用法测试（信号发送、进程检测等）
+- [`compat_signal_formats.rs`](compat_signal_formats.rs) - 信号格式测试（信号名、编号、前缀等）
+- [`compat_output_validation.rs`](compat_output_validation.rs) - 输出验证测试（成功/错误输出）
+
+#### 选项功能测试
+- [`compat_signal_option.rs`](compat_signal_option.rs) - 信号选项测试（-s, --signal）
+- [`compat_signal_list.rs`](compat_signal_list.rs) - 信号列表测试（-L, --table）
+- [`compat_list.rs`](compat_list.rs) - 列表功能测试（-l, --list）
+- [`compat_table.rs`](compat_table.rs) - 表格输出测试
+- [`compat_verbose_option.rs`](compat_verbose_option.rs) - 详细输出测试（-v, --verbose）
+
+#### 错误处理测试
 - [`compat_error_handling.rs`](compat_error_handling.rs) - 错误处理测试
 - [`compat_batch_operations.rs`](compat_batch_operations.rs) - 批量操作测试
-- [`compat_output_format.rs`](compat_output_format.rs) - 输出格式测试
-- [`compat_special_cases.rs`](compat_special_cases.rs) - 特殊情况测试
-- [`compat_signal_list.rs`](compat_signal_list.rs) - 信号列表测试
-- [`compat_help_version.rs`](compat_help_version.rs) - 帮助信息测试
-- [`integration_test.rs`](integration_test.rs) - 集成测试
+
+#### 帮助信息测试
+- [`compat_help.rs`](compat_help.rs) - 帮助信息测试
+
+#### 未实现功能占位
+- [`compat_queue_option.rs`](compat_queue_option.rs) - 队列选项测试（待实现）
+- [`compat_timeout_option.rs`](compat_timeout_option.rs) - 超时选项测试（待实现）
 
 ### 公共模块
 
@@ -22,6 +36,17 @@
 - **命令执行**: [`run_kill_command()`](common/mod.rs) 和 [`run_system_kill_command()`](common/mod.rs)
 - **结果比较**: [`assert_results_compatible_with_log()`](common/mod.rs)
 - **日志记录**: 自动记录测试命令和输出到文件
+
+## 测试文件组织
+
+测试文件按功能分类组织，便于维护和扩展：
+
+1. **基本功能**: 核心的信号发送和进程操作
+2. **信号处理**: 各种信号格式和表示方式
+3. **输出验证**: 确保输出行为正确
+4. **选项测试**: 各种命令行选项的功能
+5. **错误处理**: 异常情况和错误处理
+6. **帮助信息**: 帮助和版本信息
 
 ## 日志记录功能
 
@@ -98,20 +123,28 @@ cargo test -p kill --test 'compat_*'
 ### 运行特定测试文件
 
 ```bash
-cargo test -p kill --test compat_help_version
-cargo test -p kill --test compat_signal_sending
+cargo test -p kill --test compat_basic_usage
+cargo test -p kill --test compat_signal_formats
+cargo test -p kill --test compat_output_validation
 ```
 
 ### 运行单个测试
 
 ```bash
-cargo test -p kill --test compat_help_version test_help_exit_code
+cargo test -p kill --test compat_basic_usage test_send_signal_zero
 ```
 
 ### 查看详细输出
 
 ```bash
-cargo test -p kill --test compat_help_version -- --nocapture
+cargo test -p kill --test compat_basic_usage -- --nocapture
+```
+
+### 运行忽略的测试（未实现功能）
+
+```bash
+cargo test -p kill --test compat_queue_option -- --ignored
+cargo test -p kill --test compat_timeout_option -- --ignored
 ```
 
 ## 测试原理
@@ -166,6 +199,7 @@ compat_test!(test_name, || {
 2. **环境依赖**: 测试需要系统安装 util-linux 的 kill 命令
 3. **权限要求**: 某些测试可能需要特定权限才能执行
 4. **进程依赖**: 某些测试需要创建测试进程
+5. **已知问题**: 部分测试可能因退出码不一致而失败，这些是已知的兼容性问题，需要后续修复
 
 ## 查看测试日志
 
@@ -182,15 +216,23 @@ cat crates/kill/target/test-logs/kill_compat_test_<timestamp>.log
 grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
 ```
 
+## 测试迁移记录
+
+详细的测试迁移记录请参考 [`TEST_MIGRATION_MAP.md`](TEST_MIGRATION_MAP.md)，其中包含：
+- 测试迁移映射表
+- 重复测试识别
+- 迁移状态跟踪
+
 ## 贡献指南
 
 添加新的兼容性测试时：
 
-1. 在适当的测试文件中添加测试用例
+1. 选择合适的测试文件（或创建新文件）
 2. 使用 [`compat_test!`](common/mod.rs) 宏定义测试
 3. 使用 [`assert_results_compatible_with_log()`](common/mod.rs) 进行断言
 4. 提供清晰的测试描述
 5. 确保测试可以独立运行
+6. 更新 README.md 和 TEST_MIGRATION_MAP.md
 
 ## 故障排查
 
@@ -201,6 +243,7 @@ grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
 2. 检查日志文件中的详细差异
 3. 确认原生 kill 命令是否可用
 4. 验证测试环境是否正确
+5. 检查是否是已知的兼容性问题
 
 ### 日志文件未生成
 
