@@ -64,6 +64,34 @@ impl CommandExecutor {
         }
     }
 
+    /// 将字节转换为 UTF-8 字符串，处理无效字符
+    ///
+    /// 使用 `String::from_utf8_lossy` 进行转换，无效的 UTF-8 序列会被替换为 �。
+    /// 如果检测到无效字符，会记录警告信息。
+    ///
+    /// # 参数
+    /// - `bytes`: 要转换的字节数组
+    /// - `stream_name`: 流名称（用于日志，如 "stdout" 或 "stderr"）
+    ///
+    /// # 返回值
+    /// 转换后的 UTF-8 字符串
+    fn decode_output(bytes: &[u8], stream_name: &str) -> String {
+        // 尝试直接转换为 UTF-8
+        match std::str::from_utf8(bytes) {
+            Ok(s) => s.to_string(),
+            Err(e) => {
+                // 如果包含无效 UTF-8，使用 lossy 转换并记录警告
+                eprintln!(
+                    "Warning: {} contains invalid UTF-8 at byte {}: {}",
+                    stream_name,
+                    e.valid_up_to(),
+                    e
+                );
+                String::from_utf8_lossy(bytes).to_string()
+            }
+        }
+    }
+
     /// 通过 shell 执行命令
     ///
     /// 使用 `sh -c` 执行命令字符串。这允许使用 shell 特性如管道、重定向等。
@@ -97,9 +125,9 @@ impl CommandExecutor {
         // 记录执行完成的时间戳
         let timestamp = Instant::now();
 
-        // 将输出转换为 UTF-8 字符串
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        // 将输出转换为 UTF-8 字符串，处理无效字符
+        let stdout = Self::decode_output(&output.stdout, "stdout");
+        let stderr = Self::decode_output(&output.stderr, "stderr");
 
         // 获取退出码
         let exit_code = output.status.code().unwrap_or(-1);
@@ -152,9 +180,9 @@ impl CommandExecutor {
         // 记录执行完成的时间戳
         let timestamp = Instant::now();
 
-        // 将输出转换为 UTF-8 字符串
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        // 将输出转换为 UTF-8 字符串，处理无效字符
+        let stdout = Self::decode_output(&output.stdout, "stdout");
+        let stderr = Self::decode_output(&output.stderr, "stderr");
 
         // 获取退出码
         let exit_code = output.status.code().unwrap_or(-1);
@@ -360,6 +388,72 @@ mod tests {
             }
             _ => panic!("Expected ExecuteError"),
         }
+    }
+
+    #[tokio::test]
+    async fn test_decode_output_valid_utf8() {
+        let valid_utf8 = b"Hello, World!";
+        let result = CommandExecutor::decode_output(valid_utf8, "test");
+        assert_eq!(result, "Hello, World!");
+    }
+
+    #[tokio::test]
+    async fn test_decode_output_invalid_utf8() {
+        // 创建包含无效 UTF-8 的字节序列
+        let invalid_utf8 = vec![0x48, 0x65, 0x6C, 0x6C, 0x6F, 0xFF, 0xFE, 0x21]; // "Hello" + 无效字节 + "!"
+        let result = CommandExecutor::decode_output(&invalid_utf8, "test");
+        
+        // 应该包含替换字符
+        assert!(result.contains("Hello"));
+        assert!(result.contains("!"));
+        // 无效字节应该被替换为 �
+        assert!(result.contains('�'));
+    }
+
+    #[tokio::test]
+    async fn test_decode_output_empty() {
+        let empty = b"";
+        let result = CommandExecutor::decode_output(empty, "test");
+        assert_eq!(result, "");
+    }
+
+    #[tokio::test]
+    async fn test_decode_output_multibyte_utf8() {
+        // 测试多字节 UTF-8 字符（中文）
+        let chinese = "你好世界".as_bytes();
+        let result = CommandExecutor::decode_output(chinese, "test");
+        assert_eq!(result, "你好世界");
+    }
+
+    #[tokio::test]
+    async fn test_execute_with_shell_invalid_utf8_output() {
+        let executor = CommandExecutor::new(false);
+        // 使用 printf 生成包含无效 UTF-8 的输出
+        // \xFF 是无效的 UTF-8 字节
+        let command = vec!["printf".to_string(), "Hello\\xFFWorld".to_string()];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        // 输出应该包含替换字符
+        assert!(output.stdout.contains("Hello"));
+        assert!(output.stdout.contains("World"));
+    }
+
+    #[tokio::test]
+    async fn test_execute_direct_invalid_utf8_output() {
+        let executor = CommandExecutor::new(true);
+        // 使用 printf 生成包含无效 UTF-8 的输出
+        let command = vec!["printf".to_string(), "Test\\xFFData".to_string()];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        // 输出应该包含替换字符
+        assert!(output.stdout.contains("Test"));
+        assert!(output.stdout.contains("Data"));
     }
 
     #[tokio::test]
