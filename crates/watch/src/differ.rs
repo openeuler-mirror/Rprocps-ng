@@ -255,6 +255,94 @@ impl OutputDiffer {
 
         changes
     }
+
+    /// 执行字符级差异检测
+    ///
+    /// 对单行文本进行字符级比较，精确定位变化的字符位置。
+    /// 连续的变化区域会被合并成一个 Change 对象。
+    ///
+    /// # 参数
+    ///
+    /// - `line_num`: 行号（从 0 开始）
+    /// - `old`: 旧的行内容
+    /// - `new`: 新的行内容
+    ///
+    /// # 返回值
+    ///
+    /// 返回 [`Change`] 向量，每个元素表示一个连续的变化区域。
+    ///
+    /// # 算法
+    ///
+    /// 1. 逐字符比较两个字符串
+    /// 2. 记录所有不同的字符位置
+    /// 3. 合并连续的变化位置为一个区域
+    ///
+    /// # 性能
+    ///
+    /// 时间复杂度：O(min(n, m))，其中 n 和 m 是两个字符串的长度。
+    /// 空间复杂度：O(k)，其中 k 是变化区域的数量。
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::differ::OutputDiffer;
+    /// use watch::types::{DiffMode, ChangeType};
+    ///
+    /// let differ = OutputDiffer::new(DiffMode::Temporary);
+    ///
+    /// let old = "hello world";
+    /// let new = "hello rust!";
+    ///
+    /// let changes = differ.diff_line(0, old, new);
+    /// // 检测到 "world" -> "rust!" 的变化
+    /// assert!(!changes.is_empty());
+    /// ```
+    pub fn diff_line(&self, line_num: usize, old: &str, new: &str) -> Vec<Change> {
+        let old_chars: Vec<char> = old.chars().collect();
+        let new_chars: Vec<char> = new.chars().collect();
+
+        let mut changes = Vec::new();
+        let mut change_start: Option<usize> = None;
+
+        let max_len = old_chars.len().max(new_chars.len());
+
+        for i in 0..max_len {
+            let old_char = old_chars.get(i);
+            let new_char = new_chars.get(i);
+
+            let is_different = old_char != new_char;
+
+            if is_different {
+                // 发现变化
+                if change_start.is_none() {
+                    // 开始一个新的变化区域
+                    change_start = Some(i);
+                }
+            } else {
+                // 字符相同
+                if let Some(start) = change_start {
+                    // 结束当前的变化区域
+                    changes.push(Change {
+                        line: line_num,
+                        columns: (start, i),
+                        change_type: ChangeType::Modified,
+                    });
+                    change_start = None;
+                }
+            }
+        }
+
+        // 处理行尾的变化区域
+        if let Some(start) = change_start {
+            changes.push(Change {
+                line: line_num,
+                columns: (start, max_len),
+                change_type: ChangeType::Modified,
+            });
+        }
+
+        changes
+    }
 }
 
 #[cfg(test)]
@@ -446,5 +534,114 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].line, 1);
         assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    // diff_line() 字符级差异检测测试
+    #[test]
+    fn test_diff_line_no_changes() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello world", "hello world");
+        assert_eq!(changes.len(), 0);
+    }
+
+    #[test]
+    fn test_diff_line_single_char_change() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello", "hallo");
+        
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].line, 0);
+        assert_eq!(changes[0].columns, (1, 2)); // 'e' -> 'a'
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_line_multiple_separate_changes() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello world", "hallo warld");
+        
+        // 应该有两个独立的变化区域
+        assert_eq!(changes.len(), 2);
+        
+        // 第一个变化: 'e' -> 'a'
+        assert_eq!(changes[0].columns, (1, 2));
+        
+        // 第二个变化: 'o' -> 'a'
+        assert_eq!(changes[1].columns, (7, 8));
+    }
+
+    #[test]
+    fn test_diff_line_continuous_changes() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello", "hXYZo");
+        
+        // 连续的变化应该合并为一个区域
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (1, 4)); // "ell" -> "XYZ"
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_line_different_lengths() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        
+        // 新字符串更长
+        let changes = differ.diff_line(0, "hello", "hello world");
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (5, 11)); // 新增 " world"
+        
+        // 新字符串更短
+        let changes = differ.diff_line(0, "hello world", "hello");
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (5, 11)); // 删除 " world"
+    }
+
+    #[test]
+    fn test_diff_line_end_change() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello", "hellX");
+        
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (4, 5)); // 'o' -> 'X'
+    }
+
+    #[test]
+    fn test_diff_line_start_change() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello", "Xello");
+        
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (0, 1)); // 'h' -> 'X'
+    }
+
+    #[test]
+    fn test_diff_line_unicode_chars() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "你好世界", "你好地球");
+        
+        // "世界" -> "地球"
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].line, 0);
+        assert_eq!(changes[0].columns, (2, 4)); // 字符索引，不是字节索引
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_line_empty_strings() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        
+        // 两个都为空
+        let changes = differ.diff_line(0, "", "");
+        assert_eq!(changes.len(), 0);
+        
+        // 旧的为空
+        let changes = differ.diff_line(0, "", "new");
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (0, 3));
+        
+        // 新的为空
+        let changes = differ.diff_line(0, "old", "");
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (0, 3));
     }
 }
