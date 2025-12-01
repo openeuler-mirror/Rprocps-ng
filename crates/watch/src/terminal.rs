@@ -8,10 +8,11 @@
 
 use crate::types::WatchError;
 use crossterm::{
+    cursor,
     execute,
-    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use std::io;
+use std::io::{self, Write};
 
 /// 终端控制器
 ///
@@ -187,6 +188,120 @@ impl Terminal {
     pub fn is_in_raw_mode(&self) -> bool {
         self.in_raw_mode
     }
+
+    /// 清除屏幕
+    ///
+    /// 清除整个屏幕内容。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功清除屏幕
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.clear().unwrap();
+    /// ```
+    pub fn clear(&mut self) -> Result<(), WatchError> {
+        execute!(self.stdout, Clear(ClearType::All))
+            .map_err(|e| WatchError::TerminalError(format!("Failed to clear screen: {}", e)))?;
+        Ok(())
+    }
+
+    /// 移动光标到指定位置
+    ///
+    /// # 参数
+    ///
+    /// - `x`: 列位置（从 0 开始）
+    /// - `y`: 行位置（从 0 开始）
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功移动光标
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.move_cursor(0, 0).unwrap(); // 移动到左上角
+    /// ```
+    pub fn move_cursor(&mut self, x: u16, y: u16) -> Result<(), WatchError> {
+        execute!(self.stdout, cursor::MoveTo(x, y))
+            .map_err(|e| WatchError::TerminalError(format!("Failed to move cursor to ({}, {}): {}", x, y, e)))?;
+        Ok(())
+    }
+
+    /// 隐藏光标
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功隐藏光标
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.hide_cursor().unwrap();
+    /// ```
+    pub fn hide_cursor(&mut self) -> Result<(), WatchError> {
+        execute!(self.stdout, cursor::Hide)
+            .map_err(|e| WatchError::TerminalError(format!("Failed to hide cursor: {}", e)))?;
+        Ok(())
+    }
+
+    /// 显示光标
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功显示光标
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.show_cursor().unwrap();
+    /// ```
+    pub fn show_cursor(&mut self) -> Result<(), WatchError> {
+        execute!(self.stdout, cursor::Show)
+            .map_err(|e| WatchError::TerminalError(format!("Failed to show cursor: {}", e)))?;
+        Ok(())
+    }
+
+    /// 刷新输出缓冲区
+    ///
+    /// 确保所有待输出的内容都被写入终端。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功刷新
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.flush().unwrap();
+    /// ```
+    pub fn flush(&mut self) -> Result<(), WatchError> {
+        self.stdout.flush()
+            .map_err(|e| WatchError::TerminalError(format!("Failed to flush output: {}", e)))?;
+        Ok(())
+    }
 }
 
 impl Drop for Terminal {
@@ -312,5 +427,71 @@ mod tests {
         
         assert!(term.leave_alternate_screen().is_ok());
         assert!(!term.is_in_alternate_screen());
+    }
+
+    // 屏幕操作测试
+    #[test]
+    fn test_terminal_clear() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 清屏操作应该成功
+        let result = term.clear();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_terminal_move_cursor() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 移动光标到不同位置
+        assert!(term.move_cursor(0, 0).is_ok());
+        assert!(term.move_cursor(10, 5).is_ok());
+        assert!(term.move_cursor(100, 50).is_ok());
+    }
+
+    #[test]
+    fn test_terminal_cursor_visibility() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 隐藏光标
+        let result = term.hide_cursor();
+        assert!(result.is_ok());
+        
+        // 显示光标
+        let result = term.show_cursor();
+        assert!(result.is_ok());
+        
+        // 重复操作应该也能成功
+        assert!(term.hide_cursor().is_ok());
+        assert!(term.hide_cursor().is_ok());
+        assert!(term.show_cursor().is_ok());
+        assert!(term.show_cursor().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_flush() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 刷新操作应该成功
+        let result = term.flush();
+        assert!(result.is_ok());
+        
+        // 多次刷新也应该成功
+        assert!(term.flush().is_ok());
+        assert!(term.flush().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_screen_operations_combined() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 测试组合操作
+        assert!(term.enter_alternate_screen().is_ok());
+        assert!(term.clear().is_ok());
+        assert!(term.hide_cursor().is_ok());
+        assert!(term.move_cursor(5, 5).is_ok());
+        assert!(term.flush().is_ok());
+        assert!(term.show_cursor().is_ok());
+        assert!(term.leave_alternate_screen().is_ok());
     }
 }
