@@ -31,6 +31,7 @@
 //!     print_pids: false,
 //!     require_handler: false,
 //!     queue_value: None,
+//!     all: false,
 //! };
 //! let exit_code = run(&config);
 //! assert_eq!(exit_code, 0);
@@ -123,6 +124,7 @@ fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
 ///     print_pids: false,
 ///     require_handler: false,
 ///     queue_value: None,
+///     all: false,
 /// };
 /// let exit_code = run(&config);
 /// // exit_code 取决于信号发送是否成功
