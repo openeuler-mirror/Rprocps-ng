@@ -1043,6 +1043,7 @@ impl fmt::Display for ListFormat {
 ///     print_pids: false,
 ///     require_handler: false,
 ///     queue_value: None,
+///     all: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]
