@@ -165,7 +165,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.list_format = Some(ListFormat::Query);
                                         }
                                         Err(_) => {
-                                            return Err(format!("invalid signal: {next_arg}"));
+                                            return Err(format!("unknown signal: {next_arg}"));
                                         }
                                     }
                                 } else {
@@ -198,7 +198,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                         config.signal = signal;
                                     }
                                     Err(_) => {
-                                        return Err(format!("invalid signal: {signal_spec}"));
+                                        return Err(format!("unknown signal: {signal_spec}"));
                                     }
                                 }
                             } else {
@@ -246,7 +246,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                                 config.list_format = Some(ListFormat::Query);
                                             }
                                             Err(_) => {
-                                                return Err(format!("invalid signal: {next_arg}"));
+                                                return Err(format!("unknown signal: {next_arg}"));
                                             }
                                         }
                                     } else {
@@ -283,7 +283,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.signal = signal;
                                         }
                                         Err(_) => {
-                                            return Err(format!("invalid signal: {signal_spec}"));
+                                            return Err(format!("unknown signal: {signal_spec}"));
                                         }
                                     }
                                 } else {
@@ -717,7 +717,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid signal: INVALID");
+        assert_eq!(result.unwrap_err(), "unknown signal: INVALID");
     }
 
     #[test]
@@ -726,7 +726,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid signal: 999");
+        assert_eq!(result.unwrap_err(), "unknown signal: 999");
     }
 
     #[test]
@@ -910,7 +910,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid signal: INVALID");
+        assert_eq!(result.unwrap_err(), "unknown signal: INVALID");
     }
 
     #[test]
@@ -919,7 +919,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid signal: 999");
+        assert_eq!(result.unwrap_err(), "unknown signal: 999");
     }
 
     #[test]
@@ -1396,7 +1396,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("invalid signal"));
+        assert!(result.unwrap_err().contains("unknown signal"));
     }
 
     #[test]

@@ -401,7 +401,7 @@ mod tests {
         let output = format_send_result(&result, false);
         assert_eq!(
             output,
-            Some("kill: (1234): invalid signal: 999\n".to_string())
+            Some("kill: (1234): unknown signal: 999\n".to_string())
         );
     }
 

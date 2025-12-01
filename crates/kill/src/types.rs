@@ -1381,7 +1381,7 @@ impl fmt::Display for SendError {
                 write!(f, "permission denied for process {pid}")
             }
             Self::InvalidSignal { signal } => {
-                write!(f, "invalid signal: {signal}")
+                write!(f, "unknown signal: {signal}")
             }
             Self::InvalidPid { pid } => {
                 write!(f, "invalid PID: {pid}")
@@ -2121,7 +2121,7 @@ mod tests {
     #[test]
     fn test_send_error_invalid_signal() {
         let error = SendError::InvalidSignal { signal: 999 };
-        assert_eq!(error.to_string(), "invalid signal: 999");
+        assert_eq!(error.to_string(), "unknown signal: 999");
         assert_eq!(error.errno(), 22);
         assert!(!error.is_process_not_found());
         assert!(!error.is_permission_denied());
