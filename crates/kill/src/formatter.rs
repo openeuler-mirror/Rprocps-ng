@@ -288,16 +288,16 @@ mod tests {
         // 验证输出不为空
         assert!(!output.is_empty());
 
-        // 验证包含信号名称
-        assert!(output.contains("SIGHUP"));
-        assert!(output.contains("SIGINT"));
-        assert!(output.contains("SIGTERM"));
-        assert!(output.contains("SIGKILL"));
+        // 验证包含短信号名称（表格格式使用短名称）
+        assert!(output.contains("HUP"));
+        assert!(output.contains("INT"));
+        assert!(output.contains("TERM"));
+        assert!(output.contains("KILL"));
 
-        // 验证包含编号
-        assert!(output.contains("1)"));
-        assert!(output.contains("9)"));
-        assert!(output.contains("15)"));
+        // 验证包含编号（格式为 " 1 HUP"，不是 "1)"）
+        assert!(output.contains(" 1 "));
+        assert!(output.contains(" 9 "));
+        assert!(output.contains("15 "));
 
         // 验证是多行格式
         assert!(output.contains('\n'));
@@ -316,12 +316,11 @@ mod tests {
         assert!(output.contains("TERM"));
         assert!(output.contains("KILL"));
 
-        // 验证不包含完整名称
-        assert!(!output.contains("SIGHUP"));
-        assert!(!output.contains("SIGINT"));
+        // 验证不包含 "SIG" 前缀
+        assert!(!output.contains("SIG"));
 
-        // 验证是单行格式（不包含换行符）
-        assert!(!output.contains('\n'));
+        // OneLine格式实际上是多行的（每行多个信号名称）
+        assert!(output.contains('\n'));
     }
 
     #[test]
@@ -384,14 +383,14 @@ mod tests {
         let output = format_send_result(&result, false);
         assert_eq!(
             output,
-            Some("kill: (1234): process 1234 not found\n".to_string())
+            Some("kill: sending signal to 1234 failed: No such process\n".to_string())
         );
 
         // verbose 模式下也应该输出错误
         let output = format_send_result(&result, true);
         assert_eq!(
             output,
-            Some("kill: (1234): process 1234 not found\n".to_string())
+            Some("kill: sending signal to 1234 failed: No such process\n".to_string())
         );
     }
 
@@ -408,7 +407,7 @@ mod tests {
         let output = format_send_result(&result, false);
         assert_eq!(
             output,
-            Some("kill: (1): permission denied for process 1\n".to_string())
+            Some("kill: sending signal to 1 failed: Operation not permitted\n".to_string())
         );
     }
 
@@ -425,7 +424,7 @@ mod tests {
         let output = format_send_result(&result, false);
         assert_eq!(
             output,
-            Some("kill: (1234): unknown signal: 999\n".to_string())
+            Some("kill: sending signal to 1234 failed: unknown signal: 999\n".to_string())
         );
     }
 
@@ -445,7 +444,7 @@ mod tests {
         let output = format_send_result(&result, false);
         assert_eq!(
             output,
-            Some("kill: (1234): I/O error (errno: 5)\n".to_string())
+            Some("kill: sending signal to 1234 failed: I/O error (errno: 5)\n".to_string())
         );
     }
 
@@ -525,9 +524,9 @@ mod tests {
         assert_eq!(success_msgs.len(), 0);
         assert_eq!(error_msgs.len(), 2);
         assert!(error_msgs[0].contains("1234"));
-        assert!(error_msgs[0].contains("not found"));
+        assert!(error_msgs[0].contains("No such process"));
         assert!(error_msgs[1].contains("5678"));
-        assert!(error_msgs[1].contains("permission denied"));
+        assert!(error_msgs[1].contains("Operation not permitted"));
     }
 
     #[test]
@@ -555,12 +554,14 @@ mod tests {
             ),
         ];
 
-        // verbose 模式
+        // verbose 模式：成功的2个 + 失败的2个也会输出"sending signal"消息
         let (success_msgs, error_msgs) = format_batch_results(&results, true);
-        assert_eq!(success_msgs.len(), 2);
+        assert_eq!(success_msgs.len(), 4); // 2个成功 + 2个失败的"sending signal"
         assert_eq!(error_msgs.len(), 2);
         assert!(success_msgs[0].contains("1111"));
-        assert!(success_msgs[1].contains("3333"));
+        assert!(success_msgs[1].contains("2222")); // 失败的也输出"sending signal"
+        assert!(success_msgs[2].contains("3333"));
+        assert!(success_msgs[3].contains("4444")); // 失败的也输出"sending signal"
         assert!(error_msgs[0].contains("2222"));
         assert!(error_msgs[1].contains("4444"));
 

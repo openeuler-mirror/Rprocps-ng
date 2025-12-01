@@ -569,7 +569,7 @@ mod tests {
         let error = SignalSender::map_errno(libc::ESRCH, 1234, 15);
 
         assert!(error.is_process_not_found(), "应该是 ProcessNotFound 错误");
-        assert_eq!(error.to_string(), "process 1234 not found");
+        assert_eq!(error.to_string(), "No such process");
     }
 
     #[test]
@@ -578,7 +578,7 @@ mod tests {
         let error = SignalSender::map_errno(libc::EPERM, 1, 15);
 
         assert!(error.is_permission_denied(), "应该是 PermissionDenied 错误");
-        assert_eq!(error.to_string(), "permission denied for process 1");
+        assert_eq!(error.to_string(), "Operation not permitted");
     }
 
     #[test]

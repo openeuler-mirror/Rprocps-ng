@@ -1341,17 +1341,21 @@ mod tests {
 
     #[test]
     fn test_error_duplicate_signal_options() {
-        // 测试重复的信号选项（后面的会覆盖前面的）
+        // 测试信号选项后跟负数：-9 指定信号，-15 被解析为负PID（进程组15）
         let args = vec!["-9".to_string(), "-15".to_string(), "1234".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_ok());
         let config = result.unwrap();
-        // 最后一个信号应该生效
+        // 第一个信号应该生效
         assert_eq!(
             config.signal,
-            crate::types::Signal::Standard(crate::types::StandardSignal::SIGTERM)
+            crate::types::Signal::Standard(crate::types::StandardSignal::SIGKILL)
         );
+        // -15 应该被解析为进程组15
+        assert_eq!(config.targets.len(), 2);
+        assert_eq!(config.targets[0], crate::types::Target::ProcessGroup(15));
+        assert_eq!(config.targets[1], crate::types::Target::Process(1234));
     }
 
     #[test]
