@@ -296,6 +296,199 @@ impl ArgParser {
             }
         }
     }
+
+    /// 解析长选项
+    ///
+    /// # 参数
+    ///
+    /// - `config`: 要更新的配置对象
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 解析成功
+    /// - `Err(String)`: 解析失败，包含错误信息
+    ///
+    /// # 支持的长选项
+    ///
+    /// - `--interval=<seconds>` 或 `--interval <seconds>`: 设置更新间隔
+    /// - `--precise`: 启用精确计时
+    /// - `--no-title`: 禁用标题栏
+    /// - `--no-wrap`: 禁用换行
+    /// - `--exec`: 使用 exec 模式
+    /// - `--color[=<when>]`: 启用颜色（可选参数：auto/always/never）
+    /// - `--no-color`: 禁用颜色
+    /// - `--differences[=<mode>]`: 启用差异高亮（可选参数：permanent/cumulative）
+    /// - `--errexit`: 命令错误时退出
+    /// - `--chgexit`: 输出变化时退出
+    /// - `--equexit=<cycles>`: 输出不变时退出
+    /// - `--beep`: 输出变化时蜂鸣
+    /// - `--no-rerun`: 禁用终端大小改变时重新运行
+    /// - `--help`: 显示帮助
+    /// - `--version`: 显示版本
+    pub fn parse_long_option(&mut self, config: &mut Config) -> Result<(), String> {
+        let arg = self.next_arg()
+            .ok_or_else(|| "Expected option".to_string())?;
+        
+        if !arg.starts_with("--") || arg.len() < 3 {
+            return Err(format!("Invalid long option: {}", arg));
+        }
+
+        // 分离选项名和值（处理 --option=value 格式）
+        let (option_name, option_value) = if let Some(eq_pos) = arg.find('=') {
+            (&arg[2..eq_pos], Some(&arg[eq_pos + 1..]))
+        } else {
+            (&arg[2..], None)
+        };
+
+        match option_name {
+            "interval" => {
+                // --interval=<seconds> 或 --interval <seconds>
+                let value = if let Some(v) = option_value {
+                    v
+                } else {
+                    self.next_arg()
+                        .ok_or_else(|| "Option --interval requires an argument".to_string())?
+                };
+                let interval = value.parse::<f64>()
+                    .map_err(|_| format!("Invalid interval value: {}", value))?;
+                if interval <= 0.0 {
+                    return Err("Interval must be positive".to_string());
+                }
+                config.interval = interval;
+                Ok(())
+            }
+            "precise" => {
+                // --precise: 启用精确计时
+                if option_value.is_some() {
+                    return Err("Option --precise does not take an argument".to_string());
+                }
+                config.precise = true;
+                Ok(())
+            }
+            "no-title" => {
+                // --no-title: 禁用标题栏
+                if option_value.is_some() {
+                    return Err("Option --no-title does not take an argument".to_string());
+                }
+                config.show_title = false;
+                Ok(())
+            }
+            "no-wrap" => {
+                // --no-wrap: 禁用换行
+                if option_value.is_some() {
+                    return Err("Option --no-wrap does not take an argument".to_string());
+                }
+                config.wrap = false;
+                Ok(())
+            }
+            "exec" => {
+                // --exec: 使用 exec 模式
+                if option_value.is_some() {
+                    return Err("Option --exec does not take an argument".to_string());
+                }
+                config.use_exec = true;
+                Ok(())
+            }
+            "color" => {
+                // --color[=<when>]: 启用颜色（可选参数）
+                let mode = if let Some(v) = option_value {
+                    match v {
+                        "auto" => ColorMode::Auto,
+                        "always" => ColorMode::Always,
+                        "never" => ColorMode::Never,
+                        _ => return Err(format!("Invalid color mode: {}", v)),
+                    }
+                } else {
+                    ColorMode::Always
+                };
+                config.color_mode = mode;
+                Ok(())
+            }
+            "no-color" => {
+                // --no-color: 禁用颜色
+                if option_value.is_some() {
+                    return Err("Option --no-color does not take an argument".to_string());
+                }
+                config.color_mode = ColorMode::Never;
+                Ok(())
+            }
+            "differences" => {
+                // --differences[=<mode>]: 启用差异高亮（可选参数）
+                let mode = if let Some(v) = option_value {
+                    match v {
+                        "permanent" => DiffMode::Permanent,
+                        "cumulative" => DiffMode::Permanent, // cumulative 是 permanent 的别名
+                        _ => return Err(format!("Invalid differences mode: {}", v)),
+                    }
+                } else {
+                    DiffMode::Permanent
+                };
+                config.diff_mode = Some(mode);
+                Ok(())
+            }
+            "errexit" => {
+                // --errexit: 命令错误时退出
+                if option_value.is_some() {
+                    return Err("Option --errexit does not take an argument".to_string());
+                }
+                config.exit_condition = ExitCondition::OnError;
+                Ok(())
+            }
+            "chgexit" => {
+                // --chgexit: 输出变化时退出
+                if option_value.is_some() {
+                    return Err("Option --chgexit does not take an argument".to_string());
+                }
+                config.exit_condition = ExitCondition::OnChange;
+                Ok(())
+            }
+            "equexit" => {
+                // --equexit=<cycles>: 输出不变时退出
+                let value = option_value
+                    .ok_or_else(|| "Option --equexit requires an argument".to_string())?;
+                let cycles = value.parse::<usize>()
+                    .map_err(|_| format!("Invalid equexit value: {}", value))?;
+                if cycles == 0 {
+                    return Err("Equexit cycles must be positive".to_string());
+                }
+                config.exit_condition = ExitCondition::OnNoChange(cycles);
+                Ok(())
+            }
+            "beep" => {
+                // --beep: 输出变化时蜂鸣
+                if option_value.is_some() {
+                    return Err("Option --beep does not take an argument".to_string());
+                }
+                config.beep_on_error = true;
+                Ok(())
+            }
+            "no-rerun" => {
+                // --no-rerun: 禁用终端大小改变时重新运行
+                if option_value.is_some() {
+                    return Err("Option --no-rerun does not take an argument".to_string());
+                }
+                config.rerun_on_resize = false;
+                Ok(())
+            }
+            "help" => {
+                // --help: 显示帮助
+                if option_value.is_some() {
+                    return Err("Option --help does not take an argument".to_string());
+                }
+                Err("help".to_string())
+            }
+            "version" => {
+                // --version: 显示版本
+                if option_value.is_some() {
+                    return Err("Option --version does not take an argument".to_string());
+                }
+                Err("version".to_string())
+            }
+            _ => {
+                Err(format!("Unknown option: --{}", option_name))
+            }
+        }
+    }
 }
 
 impl Iterator for ArgParser {
@@ -491,6 +684,341 @@ mod tests {
         let result = parser.parse_short_option(&mut config);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("positive"));
+    }
+
+    // parse_long_option 测试
+    #[test]
+    fn test_parse_long_option_interval_with_equals() {
+        let args = vec!["--interval=1.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.interval, 1.5);
+    }
+
+    #[test]
+    fn test_parse_long_option_interval_with_space() {
+        let args = vec!["--interval".to_string(), "2.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.interval, 2.5);
+    }
+
+    #[test]
+    fn test_parse_long_option_interval_missing_value() {
+        let args = vec!["--interval".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_long_option_interval_invalid_value() {
+        let args = vec!["--interval=abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid interval"));
+    }
+
+    #[test]
+    fn test_parse_long_option_interval_negative() {
+        let args = vec!["--interval=-1".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    #[test]
+    fn test_parse_long_option_precise() {
+        let args = vec!["--precise".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(config.precise);
+    }
+
+    #[test]
+    fn test_parse_long_option_no_title() {
+        let args = vec!["--no-title".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(!config.show_title);
+    }
+
+    #[test]
+    fn test_parse_long_option_no_wrap() {
+        let args = vec!["--no-wrap".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(!config.wrap);
+    }
+
+    #[test]
+    fn test_parse_long_option_exec() {
+        let args = vec!["--exec".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(config.use_exec);
+    }
+
+    #[test]
+    fn test_parse_long_option_color_default() {
+        let args = vec!["--color".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_parse_long_option_color_auto() {
+        let args = vec!["--color=auto".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Auto);
+    }
+
+    #[test]
+    fn test_parse_long_option_color_always() {
+        let args = vec!["--color=always".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_parse_long_option_color_never() {
+        let args = vec!["--color=never".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Never);
+    }
+
+    #[test]
+    fn test_parse_long_option_color_invalid() {
+        let args = vec!["--color=invalid".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid color mode"));
+    }
+
+    #[test]
+    fn test_parse_long_option_no_color() {
+        let args = vec!["--no-color".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Never);
+    }
+
+    #[test]
+    fn test_parse_long_option_differences_default() {
+        let args = vec!["--differences".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_parse_long_option_differences_permanent() {
+        let args = vec!["--differences=permanent".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_parse_long_option_differences_cumulative() {
+        let args = vec!["--differences=cumulative".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_parse_long_option_differences_invalid() {
+        let args = vec!["--differences=invalid".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid differences mode"));
+    }
+
+    #[test]
+    fn test_parse_long_option_errexit() {
+        let args = vec!["--errexit".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnError);
+    }
+
+    #[test]
+    fn test_parse_long_option_chgexit() {
+        let args = vec!["--chgexit".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnChange);
+    }
+
+    #[test]
+    fn test_parse_long_option_equexit() {
+        let args = vec!["--equexit=5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnNoChange(5));
+    }
+
+    #[test]
+    fn test_parse_long_option_equexit_missing_value() {
+        let args = vec!["--equexit".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_long_option_equexit_invalid_value() {
+        let args = vec!["--equexit=abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid equexit"));
+    }
+
+    #[test]
+    fn test_parse_long_option_equexit_zero() {
+        let args = vec!["--equexit=0".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    #[test]
+    fn test_parse_long_option_beep() {
+        let args = vec!["--beep".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(config.beep_on_error);
+    }
+
+    #[test]
+    fn test_parse_long_option_no_rerun() {
+        let args = vec!["--no-rerun".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_long_option(&mut config).is_ok());
+        assert!(!config.rerun_on_resize);
+    }
+
+    #[test]
+    fn test_parse_long_option_help() {
+        let args = vec!["--help".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_long_option_version() {
+        let args = vec!["--version".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_long_option_unknown() {
+        let args = vec!["--unknown".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    #[test]
+    fn test_parse_long_option_invalid_format() {
+        let args = vec!["-short".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid long option"));
+    }
+
+    #[test]
+    fn test_parse_long_option_with_unexpected_argument() {
+        let args = vec!["--precise=value".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_long_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("does not take an argument"));
+    }
     }
 
     #[test]
@@ -689,4 +1217,3 @@ mod tests {
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Invalid option"));
     }
-}
