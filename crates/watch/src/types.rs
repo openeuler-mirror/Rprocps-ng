@@ -289,6 +289,23 @@ impl From<std::io::Error> for WatchError {
     }
 }
 
+impl std::fmt::Display for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "Watch Configuration:")?;
+        writeln!(f, "  Command: {}", self.command.join(" "))?;
+        writeln!(f, "  Interval: {:.1}s", self.interval)?;
+        writeln!(f, "  Precise: {}", self.precise)?;
+        writeln!(f, "  Show Title: {}", self.show_title)?;
+        writeln!(f, "  Wrap: {}", self.wrap)?;
+        writeln!(f, "  Use Exec: {}", self.use_exec)?;
+        writeln!(f, "  Color Mode: {:?}", self.color_mode)?;
+        writeln!(f, "  Diff Mode: {:?}", self.diff_mode)?;
+        writeln!(f, "  Exit Condition: {:?}", self.exit_condition)?;
+        writeln!(f, "  Beep on Error: {}", self.beep_on_error)?;
+        write!(f, "  Rerun on Resize: {}", self.rerun_on_resize)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -483,5 +500,56 @@ mod tests {
 
         let config_err = WatchError::ConfigError("test".to_string());
         assert!(config_err.source().is_none());
+    }
+
+    // Config Display 测试
+    #[test]
+    fn test_config_display() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string(), "hello".to_string()];
+        config.interval = 1.5;
+        
+        let display = format!("{}", config);
+        assert!(display.contains("Watch Configuration:"));
+        assert!(display.contains("Command: echo hello"));
+        assert!(display.contains("Interval: 1.5s"));
+        assert!(display.contains("Precise: false"));
+        assert!(display.contains("Show Title: true"));
+    }
+
+    #[test]
+    fn test_config_display_with_options() {
+        let mut config = Config::new();
+        config.command = vec!["date".to_string()];
+        config.precise = true;
+        config.show_title = false;
+        config.color_mode = ColorMode::Always;
+        config.diff_mode = Some(DiffMode::Permanent);
+        config.exit_condition = ExitCondition::OnError;
+        
+        let display = format!("{}", config);
+        assert!(display.contains("Precise: true"));
+        assert!(display.contains("Show Title: false"));
+        assert!(display.contains("Color Mode: Always"));
+        assert!(display.contains("Diff Mode: Some(Permanent)"));
+        assert!(display.contains("Exit Condition: OnError"));
+    }
+
+    #[test]
+    fn test_config_display_multiline() {
+        let mut config = Config::new();
+        config.command = vec!["ls".to_string(), "-la".to_string()];
+        
+        let display = format!("{}", config);
+        let lines: Vec<&str> = display.lines().collect();
+        
+        // 验证有多行输出
+        assert!(lines.len() >= 10);
+        // 验证第一行是标题
+        assert_eq!(lines[0], "Watch Configuration:");
+        // 验证每个配置项都有缩进
+        for line in &lines[1..] {
+            assert!(line.starts_with("  "));
+        }
     }
 }
