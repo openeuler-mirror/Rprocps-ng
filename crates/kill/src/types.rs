@@ -2337,7 +2337,7 @@ mod tests {
         let config = Config::new();
         let result = config.validate();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("no target"));
+        assert!(result.unwrap_err().contains("not enough arguments"));
     }
 
     #[test]
