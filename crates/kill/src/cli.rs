@@ -165,7 +165,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.list_format = Some(ListFormat::Query);
                                         }
                                         Err(_) => {
-                                            return Err(format!("unknown signal: {next_arg}"));
+                                            let valid_signals = parser.get_valid_signals_list();
+                                            return Err(format!("unknown signal {next_arg}; valid signals:\n{valid_signals}"));
                                         }
                                     }
                                 } else {
@@ -198,7 +199,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                         config.signal = signal;
                                     }
                                     Err(_) => {
-                                        return Err(format!("unknown signal: {signal_spec}"));
+                                        let valid_signals = parser.get_valid_signals_list();
+                                        return Err(format!("unknown signal {signal_spec}; valid signals:\n{valid_signals}"));
                                     }
                                 }
                             } else {
@@ -246,7 +248,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                                 config.list_format = Some(ListFormat::Query);
                                             }
                                             Err(_) => {
-                                                return Err(format!("unknown signal: {next_arg}"));
+                                                let valid_signals = parser.get_valid_signals_list();
+                                                return Err(format!("unknown signal {next_arg}; valid signals:\n{valid_signals}"));
                                             }
                                         }
                                     } else {
@@ -283,7 +286,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.signal = signal;
                                         }
                                         Err(_) => {
-                                            return Err(format!("unknown signal: {signal_spec}"));
+                                            let valid_signals = parser.get_valid_signals_list();
+                                            return Err(format!("unknown signal {signal_spec}; valid signals:\n{valid_signals}"));
                                         }
                                     }
                                 } else {
