@@ -383,58 +383,103 @@ impl SignalParser {
 
     /// 以表格格式格式化信号
     ///
-    /// 输出格式：
+    /// 输出格式（匹配原生 kill -L）：
     /// ```text
-    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL
-    ///  5) SIGTRAP      6) SIGABRT      7) SIGBUS       8) SIGFPE
+    ///  1 HUP      2 INT      3 QUIT     4 ILL      5 TRAP     6 ABRT
+    ///  6 IOT      7 BUS      8 FPE      9 KILL    10 USR1    11 SEGV
     /// ...
     /// ```
     #[allow(dead_code)]
     fn format_table(&self) -> String {
         let mut output = String::new();
-
-        // 获取所有标准信号（1-31）
-        let signals: Vec<(i32, &str)> = (1..=31)
-            .filter_map(|num| StandardSignal::from_number(num).map(|sig| (num, sig.name())))
-            .collect();
-
-        // 每行4列的表格布局
-        const COLS: usize = 4;
-        const COL_WIDTH: usize = 16;
-
-        for chunk in signals.chunks(COLS) {
+        let mut items: Vec<(i32, String)> = Vec::new();
+        
+        // 收集所有标准信号及其别名
+        for num in 1..=31 {
+            if let Some(sig) = StandardSignal::from_number(num) {
+                items.push((num, sig.short_name().to_string()));
+                
+                // 在特定信号后添加别名（使用相同的编号）
+                match num {
+                    6 => items.push((6, "IOT".to_string())),    // SIGABRT 的别名
+                    17 => items.push((17, "CLD".to_string())),  // SIGCHLD 的别名
+                    29 => items.push((29, "POLL".to_string())), // SIGIO 的别名
+                    _ => {}
+                }
+            }
+        }
+        
+        // 添加实时信号
+        items.push((34, "RTMIN".to_string()));
+        items.push((64, "RTMAX".to_string()));
+        
+        // 每行6列的表格布局
+        const COLS: usize = 6;
+        const COL_WIDTH: usize = 11; // 每列宽度：2位数字 + 1空格 + 最多7字符名称 + 1空格
+        
+        for chunk in items.chunks(COLS) {
             for (num, name) in chunk {
-                // 格式：" 1) SIGHUP      "
-                output.push_str(&format!(
-                    "{:2}) {:<width$}",
-                    num,
-                    name,
-                    width = COL_WIDTH - 4
-                ));
+                // 格式：" 1 HUP     " (右对齐数字，左对齐名称)
+                output.push_str(&format!("{:2} {:<width$}", num, name, width = COL_WIDTH - 3));
             }
             output.push('\n');
         }
-
+        
         output
     }
 
     /// 以单行格式格式化信号
     ///
-    /// 输出格式：
+    /// 输出格式（多行，匹配原生 kill 命令的分行）：
     /// ```text
-    /// HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM
+    /// HUP INT QUIT ILL TRAP ABRT IOT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM
+    /// TERM STKFLT CHLD CLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF
+    /// WINCH IO POLL PWR SYS RT<N> RTMIN+<N> RTMAX-<N>
     /// ```
     #[allow(dead_code)]
     fn format_oneline(&self) -> String {
-        // 获取所有标准信号的短名称（移除 SIG 前缀）
-        let names: Vec<String> = (1..=31)
-            .filter_map(|num| {
-                StandardSignal::from_number(num).map(|sig| sig.short_name().to_string())
-            })
-            .collect();
-
-        // 用空格连接所有名称
-        names.join(" ")
+        let mut names: Vec<String> = Vec::new();
+        
+        // 获取所有标准信号的短名称，并在特定位置插入别名
+        for num in 1..=31 {
+            if let Some(sig) = StandardSignal::from_number(num) {
+                names.push(sig.short_name().to_string());
+                
+                // 在特定信号后添加别名
+                match num {
+                    6 => names.push("IOT".to_string()),    // SIGABRT 的别名
+                    17 => names.push("CLD".to_string()),   // SIGCHLD 的别名
+                    29 => names.push("POLL".to_string()),  // SIGIO 的别名
+                    _ => {}
+                }
+            }
+        }
+        
+        // 添加实时信号描述
+        names.push("RT<N>".to_string());
+        names.push("RTMIN+<N>".to_string());
+        names.push("RTMAX-<N>".to_string());
+        
+        // 格式化为多行，匹配原生 kill 的分行方式
+        // 第1行：15个信号（索引 0-14）
+        // 第2行：14个信号（索引 15-28）
+        // 第3行：剩余信号（索引 29-）
+        let mut lines = Vec::new();
+        
+        if names.len() > 15 {
+            lines.push(names[0..15].join(" "));
+            if names.len() > 29 {
+                lines.push(names[15..29].join(" "));
+                lines.push(names[29..].join(" "));
+            } else {
+                lines.push(names[15..].join(" "));
+            }
+        } else {
+            lines.push(names.join(" "));
+        }
+        
+        // 用换行符连接所有行，并在末尾添加换行符
+        lines.join("\n") + "\n"
     }
 
     /// 查询特定信号并返回其信息
