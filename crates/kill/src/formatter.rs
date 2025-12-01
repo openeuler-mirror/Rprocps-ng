@@ -60,8 +60,8 @@ pub fn format_signal_list(format: ListFormat, query: Option<Signal>) -> String {
         ListFormat::OneLine => parser.list_signals(ListFormat::OneLine),
         ListFormat::Query => {
             if let Some(signal) = query {
-                // 返回信号的短名称
-                signal.short_name()
+                // 返回信号的短名称，添加换行符以匹配原生 kill 命令
+                format!("{}\n", signal.short_name())
             } else {
                 // 如果没有提供查询信号，返回空字符串
                 String::new()
@@ -302,23 +302,23 @@ mod tests {
 
     #[test]
     fn test_format_signal_list_query_with_signal() {
-        // 测试标准信号查询
+        // 测试标准信号查询（现在包含换行符）
         let signal = Signal::Standard(StandardSignal::SIGTERM);
         let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "TERM");
+        assert_eq!(output, "TERM\n");
 
         let signal = Signal::Standard(StandardSignal::SIGKILL);
         let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "KILL");
+        assert_eq!(output, "KILL\n");
 
         // 测试实时信号查询
         let signal = Signal::Realtime(0);
         let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "RTMIN");
+        assert_eq!(output, "RTMIN\n");
 
         let signal = Signal::Realtime(5);
         let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "RTMIN+5");
+        assert_eq!(output, "RTMIN+5\n");
     }
 
     #[test]
