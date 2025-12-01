@@ -590,7 +590,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("no target"));
+        assert!(result.unwrap_err().contains("not enough arguments"));
     }
 
     #[test]
@@ -617,21 +617,23 @@ mod tests {
     #[test]
     fn test_parse_unknown_short_option() {
         // 测试未知短选项
+        // 注意：-x 会被解析为信号格式，所以错误消息是 "invalid signal name or number"
         let args = vec!["-x".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("unknown option"));
+        assert!(result.unwrap_err().contains("invalid signal name or number"));
     }
 
     #[test]
     fn test_parse_combined_unknown_options() {
         // 测试组合的未知短选项
+        // 注意：-xyz 会被解析为信号格式，所以错误消息是 "invalid signal name or number"
         let args = vec!["-xyz".to_string()];
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("unknown option"));
+        assert!(result.unwrap_err().contains("invalid signal name or number"));
     }
 
     #[test]
@@ -960,7 +962,8 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "unknown signal: INVALID");
+        // -s 选项的错误消息包含信号列表
+        assert!(result.unwrap_err().starts_with("unknown signal INVALID; valid signals:"));
     }
 
     #[test]
@@ -969,7 +972,8 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "unknown signal: 999");
+        // --signal 选项的错误消息包含信号列表
+        assert!(result.unwrap_err().starts_with("unknown signal 999; valid signals:"));
     }
 
     #[test]
@@ -978,7 +982,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("unknown option"));
+        assert!(result.unwrap_err().contains("invalid signal name or number"));
     }
 
     // Task 3.7: 其他选项测试
@@ -1104,7 +1108,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid PID: abc");
+        assert_eq!(result.unwrap_err(), "cannot find process \"abc\"");
     }
 
     #[test]
@@ -1180,7 +1184,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("no target"));
+        assert!(result.unwrap_err().contains("not enough arguments"));
     }
 
     #[test]
@@ -1226,7 +1230,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("no target"));
+        assert!(result.unwrap_err().contains("not enough arguments"));
     }
 
     #[test]
@@ -1236,7 +1240,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("no target"));
+        assert!(result.unwrap_err().contains("not enough arguments"));
     }
 
     #[test]
@@ -1377,7 +1381,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("invalid PID"));
+        assert!(result.unwrap_err().contains("cannot find process"));
     }
 
     #[test]
@@ -1396,7 +1400,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("invalid PID"));
+        assert!(result.unwrap_err().contains("cannot find process"));
     }
 
     #[test]
@@ -1406,7 +1410,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "invalid PID: invalid");
+        assert_eq!(result.unwrap_err(), "cannot find process \"invalid\"");
     }
 
     // 测试边界条件
@@ -1533,7 +1537,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("invalid PID"));
+        assert!(result.unwrap_err().contains("cannot find process"));
     }
 
     #[test]
@@ -1543,7 +1547,7 @@ mod tests {
         let mut parser = ArgParser::new(args.into_iter());
         let result = parser.parse();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("invalid PID"));
+        assert!(result.unwrap_err().contains("cannot find process"));
     }
 
     #[test]
