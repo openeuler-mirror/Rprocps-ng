@@ -504,4 +504,172 @@ mod tests {
         assert_eq!(output.stderr.trim(), "error");
         assert_eq!(output.exit_code, 0);
     }
+
+    // ===== 边界情况测试 =====
+
+    #[tokio::test]
+    async fn test_execute_very_large_output() {
+        let executor = CommandExecutor::new(false);
+        // 生成大约 100KB 的输出
+        let command = vec![
+            "seq".to_string(),
+            "1".to_string(),
+            "10000".to_string(),
+        ];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        // 验证输出包含预期的行数
+        let line_count = output.stdout.lines().count();
+        assert_eq!(line_count, 10000);
+        // 验证第一行和最后一行
+        let lines: Vec<&str> = output.stdout.lines().collect();
+        assert_eq!(lines[0], "1");
+        assert_eq!(lines[9999], "10000");
+    }
+
+    #[tokio::test]
+    async fn test_execute_concurrent_commands() {
+        // 并发执行多个命令
+        let mut handles = vec![];
+        for i in 0..5 {
+            let exec = CommandExecutor::new(false);
+            let cmd = vec!["echo".to_string(), format!("test{}", i)];
+            let handle = tokio::spawn(async move {
+                exec.execute(&cmd).await
+            });
+            handles.push(handle);
+        }
+
+        // 等待所有命令完成
+        for handle in handles {
+            let result = handle.await.unwrap();
+            assert!(result.is_ok());
+            let output = result.unwrap();
+            assert_eq!(output.exit_code, 0);
+            assert!(output.stdout.starts_with("test"));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_execute_long_running_command() {
+        let executor = CommandExecutor::new(false);
+        // 执行一个需要一定时间的命令（sleep 1 秒）
+        let command = vec!["sleep".to_string(), "1".to_string()];
+
+        let start = Instant::now();
+        let result = executor.execute(&command).await;
+        let duration = start.elapsed();
+
+        assert!(result.is_ok());
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        // 验证命令确实运行了至少 1 秒
+        assert!(duration.as_secs() >= 1);
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_with_special_characters() {
+        let executor = CommandExecutor::new(false);
+        // 测试包含特殊字符的输出
+        let command = vec![
+            "echo".to_string(),
+            "test$VAR".to_string(),
+            "&&".to_string(),
+            "echo".to_string(),
+            "done".to_string(),
+        ];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        // 在 shell 模式下，&& 会被解释为逻辑与
+        assert!(output.stdout.contains("test"));
+        assert!(output.stdout.contains("done"));
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_with_newlines_in_output() {
+        let executor = CommandExecutor::new(false);
+        // 测试包含多行输出的命令
+        let command = vec![
+            "printf".to_string(),
+            "'line1\\nline2\\nline3\\n'".to_string(),
+        ];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        let lines: Vec<&str> = output.stdout.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0], "line1");
+        assert_eq!(lines[1], "line2");
+        assert_eq!(lines[2], "line3");
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_with_empty_string_arg() {
+        let executor = CommandExecutor::new(true);
+        // 测试空字符串参数
+        let command = vec!["echo".to_string(), "".to_string()];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        // echo 空字符串会输出一个换行符
+        assert_eq!(output.stdout, "\n");
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_with_unicode_output() {
+        let executor = CommandExecutor::new(false);
+        // 测试 Unicode 字符输出
+        let command = vec![
+            "echo".to_string(),
+            "Hello 世界 🌍".to_string(),
+        ];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_ok());
+
+        let output = result.unwrap();
+        assert_eq!(output.exit_code, 0);
+        assert!(output.stdout.contains("Hello"));
+        assert!(output.stdout.contains("世界"));
+        assert!(output.stdout.contains("🌍"));
+    }
+
+    #[tokio::test]
+    async fn test_execute_shell_vs_direct_mode_difference() {
+        // 测试 shell 模式和 direct 模式的区别
+        let shell_executor = CommandExecutor::new(false);
+        let direct_executor = CommandExecutor::new(true);
+        
+        // 在 shell 模式下，通配符会被展开
+        let command = vec!["echo".to_string(), "*.rs".to_string()];
+        
+        let shell_result = shell_executor.execute(&command).await;
+        let direct_result = direct_executor.execute(&command).await;
+        
+        assert!(shell_result.is_ok());
+        assert!(direct_result.is_ok());
+        
+        let shell_output = shell_result.unwrap();
+        let direct_output = direct_result.unwrap();
+        
+        // direct 模式下，*.rs 会被当作字面字符串
+        assert_eq!(direct_output.stdout.trim(), "*.rs");
+        // shell 模式下，*.rs 可能会被展开（如果当前目录有 .rs 文件）
+        // 或者保持原样（如果没有匹配的文件）
+        assert!(!shell_output.stdout.is_empty());
+    }
 }
