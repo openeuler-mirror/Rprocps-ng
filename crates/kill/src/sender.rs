@@ -174,6 +174,59 @@ impl SignalSender {
         }
     }
 
+    /// 使用 sigqueue 发送信号并传递数据（私有方法）
+    ///
+    /// 此方法使用 `sigqueue(2)` 系统调用发送信号，并可以传递一个整数值给目标进程。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 目标进程 ID（必须是正数，sigqueue 不支持进程组）
+    /// - `signal`: 信号编号（1-64）
+    /// - `value`: 要传递给目标进程的整数值
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 信号发送成功
+    /// - `Err(errno)`: 信号发送失败，返回错误码
+    ///
+    /// # 注意
+    ///
+    /// - sigqueue 只能发送信号到单个进程（pid > 0）
+    /// - 不支持进程组或特殊 PID 值（如 -1）
+    /// - 目标进程需要使用 sigaction 的 SA_SIGINFO 标志来接收数据
+    ///
+    /// # 安全性
+    ///
+    /// 此方法使用 `unsafe` 块调用 C 库函数 `libc::sigqueue()`。
+    fn send_signal_queue(pid: i32, signal: i32, value: i32) -> Result<(), i32> {
+        // sigqueue 只支持正数 PID
+        if pid <= 0 {
+            return Err(libc::EINVAL);
+        }
+
+        // 构造 sigval 联合体
+        // 注意：在 Rust 的 libc crate 中，sigval 是一个联合体
+        // 我们需要使用 unsafe 来初始化它
+        let sigval: libc::sigval = unsafe {
+            let mut sv: libc::sigval = std::mem::zeroed();
+            sv.sival_ptr = value as *mut libc::c_void;
+            sv
+        };
+
+        // 调用 libc::sigqueue() 系统调用
+        // SAFETY: libc::sigqueue() 是一个标准的 POSIX 系统调用
+        let result = unsafe { libc::sigqueue(pid, signal, sigval) };
+
+        if result == 0 {
+            Ok(())
+        } else {
+            let errno = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EINVAL);
+            Err(errno)
+        }
+    }
+
     /// 将 errno 错误码映射为 SendError（私有方法）
     ///
     /// 此方法将系统调用返回的 errno 错误码转换为语义化的 `SendError` 类型，
@@ -306,6 +359,59 @@ impl SignalSender {
             }
             Err(errno) => {
                 // 失败：将 errno 映射为 SendError，然后构建失败的 SendResult
+                let error = Self::map_errno(errno, pid, signal_number);
+                SendResult::failure(target, signal, error)
+            }
+        }
+    }
+
+    /// 使用 sigqueue 向单个进程发送信号并传递值
+    ///
+    /// 此方法使用 sigqueue(2) 系统调用发送信号，并可以传递一个整数值给目标进程。
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程（必须是单个进程，不支持进程组）
+    /// - `signal`: 要发送的信号
+    /// - `value`: 要传递给目标进程的整数值
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `SendResult`，包含发送结果
+    ///
+    /// # 注意
+    ///
+    /// - sigqueue 只支持单个进程（Target::Process），不支持进程组或所有进程
+    /// - 如果 target 不是单个进程，将返回 InvalidSignal 错误
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::sender::SignalSender;
+    /// use kill::types::{Signal, StandardSignal, Target};
+    ///
+    /// let sender = SignalSender::new();
+    /// let result = sender.send_with_value(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGUSR1),
+    ///     42,
+    /// );
+    /// ```
+    pub fn send_with_value(&self, target: Target, signal: Signal, value: i32) -> SendResult {
+        // sigqueue 只支持单个进程
+        let pid = target.as_pid();
+        if pid <= 0 {
+            // sigqueue 不支持进程组或特殊 PID，返回 InvalidPid 错误
+            let error = SendError::InvalidPid { pid };
+            return SendResult::failure(target, signal, error);
+        }
+
+        let signal_number = signal.number();
+
+        // 调用 sigqueue 系统调用
+        match Self::send_signal_queue(pid, signal_number, value) {
+            Ok(()) => SendResult::success(target, signal),
+            Err(errno) => {
                 let error = Self::map_errno(errno, pid, signal_number);
                 SendResult::failure(target, signal, error)
             }

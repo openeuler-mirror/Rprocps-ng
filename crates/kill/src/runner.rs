@@ -30,6 +30,7 @@
 //!     verbose: false,
 //!     print_pids: false,
 //!     require_handler: false,
+//!     queue_value: None,
 //! };
 //! let exit_code = run(&config);
 //! assert_eq!(exit_code, 0);
@@ -121,6 +122,7 @@ fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
 ///     verbose: false,
 ///     print_pids: false,
 ///     require_handler: false,
+///     queue_value: None,
 /// };
 /// let exit_code = run(&config);
 /// // exit_code 取决于信号发送是否成功
@@ -198,7 +200,18 @@ pub fn run(config: &Config) -> i32 {
             
             // 使用过滤后的目标列表发送信号
             let sender = SignalSender::new();
-            let results = sender.send_batch(&filtered_targets, config.signal);
+            
+            // 根据是否有 queue_value 选择发送方式
+            let results = if let Some(value) = config.queue_value {
+                // 使用 sigqueue 发送信号并传递值
+                filtered_targets
+                    .iter()
+                    .map(|&target| sender.send_with_value(target, config.signal, value))
+                    .collect()
+            } else {
+                // 使用普通 kill 发送信号
+                sender.send_batch(&filtered_targets, config.signal)
+            };
             
             // 格式化结果
             let (success_msgs, error_msgs) = formatter::format_batch_results(&results, config.verbose);
@@ -223,7 +236,18 @@ pub fn run(config: &Config) -> i32 {
         
         // 正常发送模式（不检查信号处理器）
         let sender = SignalSender::new();
-        let results = sender.send_batch(&config.targets, config.signal);
+        
+        // 根据是否有 queue_value 选择发送方式
+        let results = if let Some(value) = config.queue_value {
+            // 使用 sigqueue 发送信号并传递值
+            config.targets
+                .iter()
+                .map(|&target| sender.send_with_value(target, config.signal, value))
+                .collect()
+        } else {
+            // 使用普通 kill 发送信号
+            sender.send_batch(&config.targets, config.signal)
+        };
 
         // 格式化结果
         let (success_msgs, error_msgs) = formatter::format_batch_results(&results, config.verbose);
@@ -277,6 +301,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -294,6 +319,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -311,6 +337,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -331,6 +358,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -353,6 +381,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -375,6 +404,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -397,6 +427,7 @@ mod tests {
             verbose: false,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
@@ -419,6 +450,7 @@ mod tests {
             verbose: true,
             print_pids: false,
             require_handler: false,
+            queue_value: None,
         };
 
         let exit_code = run(&config);
