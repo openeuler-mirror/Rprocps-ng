@@ -8,6 +8,8 @@
 //! - 退出条件（-e, --errexit, -g, --chgexit, -q, --equexit）
 //! - 其他选项（-b, --beep, -c, --color, -x, --exec 等）
 
+use crate::types::{ColorMode, Config, DiffMode, ExitCondition};
+
 /// 命令行参数解析器
 ///
 /// 负责解析命令行参数并构建配置对象。
@@ -161,6 +163,139 @@ impl ArgParser {
     pub fn reset(&mut self, pos: usize) {
         self.current = pos;
     }
+
+    /// 解析短选项
+    ///
+    /// # 参数
+    ///
+    /// - `config`: 要更新的配置对象
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 解析成功
+    /// - `Err(String)`: 解析失败，包含错误信息
+    ///
+    /// # 支持的短选项
+    ///
+    /// - `-n <seconds>`: 设置更新间隔
+    /// - `-p`: 启用精确计时
+    /// - `-t`: 禁用标题栏
+    /// - `-w`: 禁用换行
+    /// - `-x`: 使用 exec 模式
+    /// - `-c`: 启用颜色
+    /// - `-C`: 启用颜色（同 -c）
+    /// - `-d`: 启用差异高亮（永久模式）
+    /// - `-e`: 命令错误时退出
+    /// - `-g`: 输出变化时退出
+    /// - `-q <seconds>`: 输出不变时退出
+    /// - `-b`: 输出变化时蜂鸣
+    /// - `-r`: 禁用 exec 模式
+    /// - `-h`: 显示帮助
+    /// - `-v`: 显示版本
+    pub fn parse_short_option(&mut self, config: &mut Config) -> Result<(), String> {
+        let arg = self.next_arg()
+            .ok_or_else(|| "Expected option".to_string())?;
+        
+        if !arg.starts_with('-') || arg.len() < 2 {
+            return Err(format!("Invalid option: {}", arg));
+        }
+
+        // 检查是否是长选项（以 -- 开头）
+        if arg.starts_with("--") {
+            return Err(format!("Invalid option: {}", arg));
+        }
+
+        // 处理单个短选项（如 -n）
+        let option_char = arg.chars().nth(1).unwrap();
+        
+        match option_char {
+            'n' => {
+                // -n <seconds>: 设置更新间隔
+                let value = self.next_arg()
+                    .ok_or_else(|| "Option -n requires an argument".to_string())?;
+                let interval = value.parse::<f64>()
+                    .map_err(|_| format!("Invalid interval value: {}", value))?;
+                if interval <= 0.0 {
+                    return Err("Interval must be positive".to_string());
+                }
+                config.interval = interval;
+                Ok(())
+            }
+            'p' => {
+                // -p: 启用精确计时
+                config.precise = true;
+                Ok(())
+            }
+            't' => {
+                // -t: 禁用标题栏
+                config.show_title = false;
+                Ok(())
+            }
+            'w' => {
+                // -w: 禁用换行
+                config.wrap = false;
+                Ok(())
+            }
+            'x' => {
+                // -x: 使用 exec 模式
+                config.use_exec = true;
+                Ok(())
+            }
+            'c' | 'C' => {
+                // -c/-C: 启用颜色
+                config.color_mode = ColorMode::Always;
+                Ok(())
+            }
+            'd' => {
+                // -d: 启用差异高亮（永久模式）
+                config.diff_mode = Some(DiffMode::Permanent);
+                Ok(())
+            }
+            'e' => {
+                // -e: 命令错误时退出
+                config.exit_condition = ExitCondition::OnError;
+                Ok(())
+            }
+            'g' => {
+                // -g: 输出变化时退出
+                config.exit_condition = ExitCondition::OnChange;
+                Ok(())
+            }
+            'q' => {
+                // -q <cycles>: 输出不变时退出
+                let value = self.next_arg()
+                    .ok_or_else(|| "Option -q requires an argument".to_string())?;
+                let cycles = value.parse::<usize>()
+                    .map_err(|_| format!("Invalid equexit value: {}", value))?;
+                if cycles == 0 {
+                    return Err("Equexit cycles must be positive".to_string());
+                }
+                config.exit_condition = ExitCondition::OnNoChange(cycles);
+                Ok(())
+            }
+            'b' => {
+                // -b: 输出变化时蜂鸣
+                config.beep_on_error = true;
+                Ok(())
+            }
+            'r' => {
+                // -r: 禁用终端大小改变时重新运行
+                config.rerun_on_resize = false;
+                Ok(())
+            }
+            'h' => {
+                // -h: 显示帮助
+                Err("help".to_string())
+            }
+            'v' => {
+                // -v: 显示版本
+                Err("version".to_string())
+            }
+            _ => {
+                Err(format!("Unknown option: -{}", option_char))
+            }
+        }
+    }
 }
 
 impl Iterator for ArgParser {
@@ -312,5 +447,246 @@ mod tests {
         assert_eq!(parser.next_arg(), Some(&"watch".to_string()));
         assert!(!parser.has_more());
         assert_eq!(parser.next_arg(), None);
+    }
+
+    // parse_short_option 测试
+    #[test]
+    fn test_parse_short_option_interval() {
+        let args = vec!["-n".to_string(), "1.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.interval, 1.5);
+    }
+
+    #[test]
+    fn test_parse_short_option_interval_missing_value() {
+        let args = vec!["-n".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_short_option_interval_invalid_value() {
+        let args = vec!["-n".to_string(), "abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid interval"));
+    }
+
+    #[test]
+    fn test_parse_short_option_interval_negative() {
+        let args = vec!["-n".to_string(), "-1".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    #[test]
+    fn test_parse_short_option_precise() {
+        let args = vec!["-p".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(config.precise);
+    }
+
+    #[test]
+    fn test_parse_short_option_no_title() {
+        let args = vec!["-t".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(!config.show_title);
+    }
+
+    #[test]
+    fn test_parse_short_option_no_wrap() {
+        let args = vec!["-w".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(!config.wrap);
+    }
+
+    #[test]
+    fn test_parse_short_option_exec() {
+        let args = vec!["-x".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(config.use_exec);
+    }
+
+    #[test]
+    fn test_parse_short_option_color_c() {
+        let args = vec!["-c".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_parse_short_option_color_upper_c() {
+        let args = vec!["-C".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_parse_short_option_differences() {
+        let args = vec!["-d".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_parse_short_option_errexit() {
+        let args = vec!["-e".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnError);
+    }
+
+    #[test]
+    fn test_parse_short_option_chgexit() {
+        let args = vec!["-g".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnChange);
+    }
+
+    #[test]
+    fn test_parse_short_option_equexit() {
+        let args = vec!["-q".to_string(), "5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert_eq!(config.exit_condition, ExitCondition::OnNoChange(5));
+    }
+
+    #[test]
+    fn test_parse_short_option_equexit_missing_value() {
+        let args = vec!["-q".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_short_option_equexit_invalid_value() {
+        let args = vec!["-q".to_string(), "abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid equexit"));
+    }
+
+    #[test]
+    fn test_parse_short_option_equexit_zero() {
+        let args = vec!["-q".to_string(), "0".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    #[test]
+    fn test_parse_short_option_beep() {
+        let args = vec!["-b".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(config.beep_on_error);
+    }
+
+    #[test]
+    fn test_parse_short_option_no_rerun() {
+        let args = vec!["-r".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        assert!(parser.parse_short_option(&mut config).is_ok());
+        assert!(!config.rerun_on_resize);
+    }
+
+    #[test]
+    fn test_parse_short_option_help() {
+        let args = vec!["-h".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_short_option_version() {
+        let args = vec!["-v".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_short_option_unknown() {
+        let args = vec!["-z".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    #[test]
+    fn test_parse_short_option_invalid_format() {
+        let args = vec!["--long".to_string()];
+        let mut parser = ArgParser::new(args);
+        let mut config = Config::new();
+        
+        let result = parser.parse_short_option(&mut config);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid option"));
     }
 }
