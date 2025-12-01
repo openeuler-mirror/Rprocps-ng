@@ -1,9 +1,139 @@
 //! 命令执行器
 //!
-//! 本模块负责异步执行命令并捕获输出。
-//! 支持两种执行模式：
-//! - Shell 模式：通过 sh -c 执行命令
-//! - Direct 模式：直接执行命令（--exec 选项）
+//! 本模块负责异步执行命令并捕获输出，是 watch 命令的核心组件之一。
+//!
+//! # 功能特性
+//!
+//! - **异步执行**：使用 tokio 异步运行时，不阻塞主线程
+//! - **双模式支持**：Shell 模式和 Direct 模式
+//! - **完整输出捕获**：同时捕获 stdout、stderr 和退出码
+//! - **UTF-8 处理**：自动处理无效 UTF-8 字符
+//! - **时间戳记录**：记录命令执行完成的时间
+//!
+//! # 执行模式
+//!
+//! ## Shell 模式（默认）
+//!
+//! 通过 `sh -c` 执行命令，支持 shell 特性：
+//! - 管道（`|`）
+//! - 重定向（`>`, `<`, `>>`）
+//! - 通配符（`*`, `?`）
+//! - 环境变量展开（`$VAR`）
+//! - 命令替换（`$(command)`）
+//!
+//! ## Direct 模式（--exec）
+//!
+//! 直接执行命令，不通过 shell：
+//! - 更安全（避免 shell 注入）
+//! - 不支持 shell 特性
+//! - 参数按字面值传递
+//!
+//! # 使用示例
+//!
+//! ## 基本用法
+//!
+//! ```no_run
+//! use watch::executor::CommandExecutor;
+//!
+//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! // 创建 shell 模式执行器
+//! let executor = CommandExecutor::new(false);
+//!
+//! // 执行简单命令
+//! let command = vec!["echo".to_string(), "Hello, World!".to_string()];
+//! let output = executor.execute(&command).await?;
+//!
+//! println!("Output: {}", output.stdout);
+//! println!("Exit code: {}", output.exit_code);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## Shell 特性示例
+//!
+//! ```no_run
+//! use watch::executor::CommandExecutor;
+//!
+//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! let executor = CommandExecutor::new(false);
+//!
+//! // 使用管道
+//! let command = vec![
+//!     "ps".to_string(),
+//!     "aux".to_string(),
+//!     "|".to_string(),
+//!     "grep".to_string(),
+//!     "rust".to_string(),
+//! ];
+//! let output = executor.execute(&command).await?;
+//!
+//! // 使用重定向
+//! let command = vec!["echo".to_string(), "test".to_string(), ">".to_string(), "/tmp/test.txt".to_string()];
+//! let output = executor.execute(&command).await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## Direct 模式示例
+//!
+//! ```no_run
+//! use watch::executor::CommandExecutor;
+//!
+//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! // 创建 direct 模式执行器
+//! let executor = CommandExecutor::new(true);
+//!
+//! // 直接执行命令（不通过 shell）
+//! let command = vec!["ls".to_string(), "-la".to_string(), "/tmp".to_string()];
+//! let output = executor.execute(&command).await?;
+//!
+//! println!("Files: {}", output.stdout);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## 错误处理
+//!
+//! ```no_run
+//! use watch::executor::CommandExecutor;
+//! use watch::types::WatchError;
+//!
+//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! let executor = CommandExecutor::new(false);
+//! let command = vec!["nonexistent_command".to_string()];
+//!
+//! match executor.execute(&command).await {
+//!     Ok(output) => {
+//!         // 命令执行成功，但可能有非零退出码
+//!         if output.exit_code != 0 {
+//!             eprintln!("Command failed with exit code: {}", output.exit_code);
+//!             eprintln!("Error output: {}", output.stderr);
+//!         }
+//!     }
+//!     Err(WatchError::ExecuteError(msg)) => {
+//!         // 命令执行失败（如命令不存在）
+//!         eprintln!("Execution error: {}", msg);
+//!     }
+//!     Err(e) => {
+//!         eprintln!("Other error: {}", e);
+//!     }
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # 性能考虑
+//!
+//! - 命令执行是异步的，不会阻塞其他任务
+//! - 大输出会完整捕获到内存中，注意内存使用
+//! - 并发执行多个命令是安全的
+//!
+//! # 注意事项
+//!
+//! - Shell 模式下，命令字符串会被连接后传递给 `sh -c`
+//! - Direct 模式下，第一个元素是命令名，其余是参数
+//! - 无效的 UTF-8 输出会被替换为 � 字符
+//! - 命令执行失败和命令返回非零退出码是不同的情况
 
 use crate::types::{CommandOutput, WatchError};
 use std::time::Instant;
