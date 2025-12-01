@@ -1040,6 +1040,7 @@ impl fmt::Display for ListFormat {
 ///     list_format: None,
 ///     query_signal: None,
 ///     verbose: false,
+///     print_pids: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -1071,6 +1072,11 @@ pub struct Config {
     ///
     /// 当设置为 `true` 时，程序将输出更多信息（如成功发送的信号）
     pub verbose: bool,
+
+    /// 是否仅打印 PID 而不发送信号
+    ///
+    /// 当设置为 `true` 时，程序将仅打印目标进程的 PID，而不实际发送信号
+    pub print_pids: bool,
 }
 
 impl Config {
@@ -1097,6 +1103,7 @@ impl Config {
             list_format: None,
             query_signal: None,
             verbose: false,
+            print_pids: false,
         }
     }
 
