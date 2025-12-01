@@ -191,3 +191,52 @@ pub struct CommandOutput {
     /// 命令执行完成的时间戳
     pub timestamp: std::time::Instant,
 }
+
+/// 显示状态
+///
+/// 管理当前和历史输出，以及检测到的变化。
+#[derive(Debug)]
+pub struct DisplayState {
+    /// 当前输出内容
+    pub current_output: String,
+    
+    /// 上一次的输出内容（用于差异检测）
+    pub previous_output: Option<String>,
+    
+    /// 检测到的变化列表
+    pub changes: Vec<Change>,
+    
+    /// 终端大小（宽度，高度）
+    pub terminal_size: (u16, u16),
+    
+    /// 命令执行次数
+    pub run_count: usize,
+}
+
+/// 输出变化
+///
+/// 表示输出中的一个变化位置和类型。
+#[derive(Debug, Clone)]
+pub struct Change {
+    /// 变化所在的行号（从 0 开始）
+    pub line: usize,
+    
+    /// 变化所在的列范围（起始列，结束列）
+    pub columns: (usize, usize),
+    
+    /// 变化的类型
+    pub change_type: ChangeType,
+}
+
+/// 变化类型
+///
+/// 定义输出中可能出现的变化类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChangeType {
+    /// 新增的内容
+    Added,
+    /// 删除的内容
+    Removed,
+    /// 修改的内容
+    Modified,
+}
