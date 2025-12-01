@@ -1044,6 +1044,7 @@ impl fmt::Display for ListFormat {
 ///     require_handler: false,
 ///     queue_value: None,
 ///     all: false,
+///     timeout: None,
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -1096,6 +1097,12 @@ pub struct Config {
     ///
     /// 当设置为 `true` 时，按名称查找进程时不限制只查找当前用户的进程
     pub all: bool,
+
+    /// 超时配置
+    ///
+    /// 当设置为 `Some((duration, signal))` 时，先发送初始信号，
+    /// 等待指定的毫秒数后，如果进程仍然存在，则发送后续信号
+    pub timeout: Option<(u64, Signal)>,
 }
 
 impl Config {
@@ -1126,6 +1133,7 @@ impl Config {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         }
     }
 
