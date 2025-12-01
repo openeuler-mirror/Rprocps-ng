@@ -93,3 +93,41 @@ pub struct Config {
     /// 对应 -r, --no-rerun 选项（取反）
     pub rerun_on_resize: bool,
 }
+
+impl Config {
+    /// 创建一个新的配置实例，使用默认值
+    ///
+    /// # 默认值
+    /// - `command`: 空向量（需要后续设置）
+    /// - `interval`: 2.0 秒
+    /// - `precise`: false（简单间隔模式）
+    /// - `show_title`: true（显示标题栏）
+    /// - `wrap`: true（启用自动换行）
+    /// - `use_exec`: false（通过 shell 执行）
+    /// - `color_mode`: ColorMode::Auto（自动检测）
+    /// - `diff_mode`: None（不启用差异检测）
+    /// - `exit_condition`: ExitCondition::UserInterrupt（仅用户中断时退出）
+    /// - `beep_on_error`: false（不发出蜂鸣声）
+    /// - `rerun_on_resize`: true（终端大小改变时重新运行）
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            command: Vec::new(),
+            interval: 2.0,
+            precise: false,
+            show_title: true,
+            wrap: true,
+            use_exec: false,
+            color_mode: ColorMode::Auto,
+            diff_mode: None,
+            exit_condition: ExitCondition::UserInterrupt,
+            beep_on_error: false,
+            rerun_on_resize: true,
+        }
+    }
+}
