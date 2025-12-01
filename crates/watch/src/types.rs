@@ -173,3 +173,21 @@ impl Default for Config {
         }
     }
 }
+
+/// 命令执行的输出结果
+///
+/// 包含命令执行后的所有输出信息和元数据。
+#[derive(Debug, Clone)]
+pub struct CommandOutput {
+    /// 标准输出内容
+    pub stdout: String,
+    
+    /// 标准错误输出内容
+    pub stderr: String,
+    
+    /// 命令的退出码
+    pub exit_code: i32,
+    
+    /// 命令执行完成的时间戳
+    pub timestamp: std::time::Instant,
+}
