@@ -14,4 +14,6 @@ target/
 .vscode/
 test-results/
 *plan*.md
+*PLAN*.md
 *step*.md
+*TEST*.md
