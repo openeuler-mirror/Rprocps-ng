@@ -5,4 +5,15 @@
 //! - 运行时类型（CommandOutput, DisplayState 等）
 //! - 错误类型（WatchError）
 
-// 类型定义将在后续任务中实现
+/// 颜色模式
+///
+/// 控制 ANSI 颜色序列的解释方式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorMode {
+    /// 自动检测终端是否支持颜色
+    Auto,
+    /// 总是解释颜色序列
+    Always,
+    /// 从不解释颜色序列
+    Never,
+}
