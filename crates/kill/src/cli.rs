@@ -133,13 +133,22 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
     /// ```
     pub fn parse(&mut self) -> Result<Config, String> {
         let mut config = Config::default();
+        let mut options_ended = false;  // 标记是否遇到了 -- 分隔符
+        let mut signal_specified = false;  // 标记是否已经指定了信号
 
         // 遍历所有参数
         while let Some(arg) = self.next_arg() {
-            // 处理选项
-            if let Some(opts) = arg.strip_prefix('-') {
-                // 处理长选项
-                if let Some(long_opt) = opts.strip_prefix('-') {
+            // 检查是否是 -- 分隔符
+            if arg == "--" && !options_ended {
+                options_ended = true;
+                continue;
+            }
+
+            // 处理选项（如果还没遇到 -- 分隔符）
+            if !options_ended {
+                if let Some(opts) = arg.strip_prefix('-') {
+                    // 处理长选项
+                    if let Some(long_opt) = opts.strip_prefix('-') {
                     match long_opt {
                         "help" => {
                             print_help();
@@ -284,6 +293,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                     match parser.parse(&signal_spec) {
                                         Ok(signal) => {
                                             config.signal = signal;
+                                            signal_specified = true;  // 标记信号已指定
                                         }
                                         Err(_) => {
                                             let valid_signals = parser.get_valid_signals_list();
@@ -307,17 +317,33 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 // 或者是负数 PID（如 -1, -5678）
 
                                 // 策略：
-                                // 1. 如果是纯数字且在信号范围内（0-31），优先作为信号
-                                // 2. 如果是纯数字但超出信号范围，作为 PID
-                                // 3. 如果不是纯数字，尝试作为信号名称
+                                // 1. 如果已经指定了信号，则作为负数 PID
+                                // 2. 如果是纯数字且在信号范围内（0-31），优先作为信号
+                                // 3. 如果是纯数字但超出信号范围，作为 PID
+                                // 4. 如果不是纯数字，尝试作为信号名称
 
                                 if opts.chars().all(|c| c.is_ascii_digit()) {
                                     if let Ok(num) = opts.parse::<i32>() {
+                                        // 如果已经指定了信号，则作为负数 PID
+                                        if signal_specified {
+                                            let pid = -num;
+                                            match Target::parse(pid) {
+                                                Ok(target) => {
+                                                    config.targets.push(target);
+                                                    break;
+                                                }
+                                                Err(e) => {
+                                                    return Err(e);
+                                                }
+                                            }
+                                        }
+                                        
                                         // 0-31 范围内，优先作为信号（0 是 null signal，用于检查进程是否存在）
                                         if (0..=31).contains(&num) {
                                             let parser = SignalParser::new();
                                             if let Ok(signal) = parser.parse(opts) {
                                                 config.signal = signal;
+                                                signal_specified = true;  // 标记信号已指定
                                                 break;
                                             }
                                         }
@@ -340,6 +366,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 match parser.parse(opts) {
                                     Ok(signal) => {
                                         config.signal = signal;
+                                        signal_specified = true;  // 标记信号已指定
                                         break;
                                     }
                                     Err(_) => {
@@ -350,13 +377,32 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             }
                         }
                     }
+                    }
+                } else {
+                    // 处理目标 PID 参数
+                    // 尝试将参数解析为整数
+                    match arg.parse::<i32>() {
+                        Ok(pid) => {
+                            // 使用 Target::parse() 解析 PID
+                            match Target::parse(pid) {
+                                Ok(target) => {
+                                    config.targets.push(target);
+                                }
+                                Err(e) => {
+                                    return Err(e);
+                                }
+                            }
+                        }
+                        Err(_) => {
+                            // 不是有效的整数，使用原生kill的错误消息格式
+                            return Err(format!("cannot find process \"{arg}\""));
+                        }
+                    }
                 }
             } else {
-                // 处理目标 PID 参数
-                // 尝试将参数解析为整数
+                // 遇到 -- 后，所有参数都作为 PID 处理
                 match arg.parse::<i32>() {
                     Ok(pid) => {
-                        // 使用 Target::parse() 解析 PID
                         match Target::parse(pid) {
                             Ok(target) => {
                                 config.targets.push(target);
@@ -367,7 +413,6 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                         }
                     }
                     Err(_) => {
-                        // 不是有效的整数，使用原生kill的错误消息格式
                         return Err(format!("cannot find process \"{arg}\""));
                     }
                 }

@@ -110,11 +110,21 @@ pub fn run(config: &Config) -> i32 {
 
         // 检查是否有失败
         let has_failure = results.iter().any(|r| r.is_failure());
+        let has_success = results.iter().any(|r| r.is_success());
 
-        // 返回退出码：有失败返回 1，全部成功返回 0
-        // 符合 POSIX 标准和原生 kill 命令的行为
+        // 返回退出码：
+        // - 全部成功：返回 0
+        // - 单个目标失败：返回 1
+        // - 多个目标部分失败：返回 64
+        // 符合 util-linux kill 命令的行为
         if has_failure {
-            1
+            if has_success && results.len() > 1 {
+                // 多个目标，部分成功部分失败
+                64
+            } else {
+                // 单个目标失败，或全部失败
+                1
+            }
         } else {
             0
         }
@@ -247,8 +257,8 @@ mod tests {
 
         let exit_code = run(&config);
 
-        // 应该返回 1（有失败）
-        assert_eq!(exit_code, 1);
+        // 应该返回 64（多个目标，部分失败）
+        assert_eq!(exit_code, 64);
     }
 
     #[test]
