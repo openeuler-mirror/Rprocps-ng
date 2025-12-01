@@ -237,7 +237,12 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                         config.queue_value = Some(value);
                                     }
                                     Err(_) => {
-                                        return Err(format!("invalid queue value: {}", value_str));
+                                        // 匹配原生 kill 的错误消息格式
+                                        if value_str.parse::<i64>().is_ok() {
+                                            return Err(format!("argument error: '{}': Numerical result out of range", value_str));
+                                        } else {
+                                            return Err(format!("argument error: '{}'", value_str));
+                                        }
                                     }
                                 }
                             } else {
@@ -355,7 +360,12 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                             config.queue_value = Some(value);
                                         }
                                         Err(_) => {
-                                            return Err(format!("invalid queue value: {}", value_str));
+                                            // 匹配原生 kill 的错误消息格式
+                                            if value_str.parse::<i64>().is_ok() {
+                                                return Err(format!("argument error: '{}': Numerical result out of range", value_str));
+                                            } else {
+                                                return Err(format!("argument error: '{}'", value_str));
+                                            }
                                         }
                                     }
                                 } else {
