@@ -302,6 +302,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -320,6 +321,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -338,6 +340,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -359,6 +362,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -382,6 +386,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -405,6 +410,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -428,6 +434,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
@@ -451,6 +458,7 @@ mod tests {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         };
 
         let exit_code = run(&config);
