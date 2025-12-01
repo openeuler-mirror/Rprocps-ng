@@ -111,9 +111,10 @@ pub fn run(config: &Config) -> i32 {
         // 检查是否有失败
         let has_failure = results.iter().any(|r| r.is_failure());
 
-        // 返回退出码：有失败返回 1，全部成功返回 0
+        // 返回退出码：有失败返回 64，全部成功返回 0
+        // 注意：64 是原生 kill 命令在批量操作部分失败时的退出码
         if has_failure {
-            1
+            64
         } else {
             0
         }
@@ -226,8 +227,8 @@ mod tests {
 
         let exit_code = run(&config);
 
-        // 应该返回 1（失败）
-        assert_eq!(exit_code, 1);
+        // 应该返回 64（失败）
+        assert_eq!(exit_code, 64);
     }
 
     #[test]
@@ -246,8 +247,8 @@ mod tests {
 
         let exit_code = run(&config);
 
-        // 应该返回 1（有失败）
-        assert_eq!(exit_code, 1);
+        // 应该返回 64（有失败）
+        assert_eq!(exit_code, 64);
     }
 
     #[test]

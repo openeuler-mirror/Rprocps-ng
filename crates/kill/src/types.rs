@@ -1195,7 +1195,7 @@ impl Config {
 
         // 发送模式必须至少有一个目标
         if !self.has_targets() {
-            return Err("no target process specified".to_string());
+            return Err("not enough arguments".to_string());
         }
 
         Ok(())

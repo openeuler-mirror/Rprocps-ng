@@ -343,7 +343,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                         break;
                                     }
                                     Err(_) => {
-                                        return Err(format!("unknown option: -{ch}"));
+                                        // 尝试解析整个选项字符串作为信号
+                                        return Err(format!("invalid signal name or number: {opts}"));
                                     }
                                 }
                             }
@@ -366,8 +367,8 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                         }
                     }
                     Err(_) => {
-                        // 不是有效的整数
-                        return Err(format!("invalid PID: {arg}"));
+                        // 不是有效的整数，使用原生kill的错误消息格式
+                        return Err(format!("cannot find process \"{arg}\""));
                     }
                 }
             }
