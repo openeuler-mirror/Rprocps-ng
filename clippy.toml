@@ -1,0 +1,20 @@
+# Clippy 配置
+# 用于 watch 项目及整个 Rprocps-ng 工作空间
+
+# 认知复杂度阈值
+cognitive-complexity-threshold = 30
+
+# 类型复杂度阈值
+type-complexity-threshold = 250
+
+# 单个字母变量名的最小长度
+single-char-binding-names-threshold = 4
+
+# 过多参数的阈值
+too-many-arguments-threshold = 7
+
+# 过多行数的阈值
+too-many-lines-threshold = 100
+
+# 文档注释
+missing-docs-in-crate-items = true

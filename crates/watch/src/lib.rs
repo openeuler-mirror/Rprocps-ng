@@ -14,12 +14,12 @@
 //! - [`timer`] - 时间间隔控制
 //! - [`runner`] - 主运行循环
 
-pub mod types;
 pub mod cli;
 pub mod config;
-pub mod executor;
-pub mod display;
 pub mod differ;
+pub mod display;
+pub mod executor;
+pub mod runner;
 pub mod terminal;
 pub mod timer;
-pub mod runner;
+pub mod types;
