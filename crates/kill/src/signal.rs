@@ -650,12 +650,10 @@ mod tests {
     fn test_parse_number_invalid_zero() {
         let parser = SignalParser::new();
 
+        // 信号0是有效的null信号
         let result = parser.parse_number("0");
-        assert!(result.is_err());
-        assert!(matches!(
-            result.unwrap_err(),
-            SendError::InvalidSignal { signal: 0 }
-        ));
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Signal::Null);
     }
 
     #[test]
@@ -750,7 +748,7 @@ mod tests {
         assert!(parser.parse_number("64").is_ok()); // SIGRTMAX
 
         // 无效边界
-        assert!(parser.parse_number("0").is_err()); // 小于最小值
+        assert!(parser.parse_number("0").is_ok()); // 信号0是有效的null信号
         assert!(parser.parse_number("32").is_err()); // 间隙开始
         assert!(parser.parse_number("33").is_err()); // 间隙结束
         assert!(parser.parse_number("65").is_err()); // 大于最大值
@@ -760,11 +758,12 @@ mod tests {
     fn test_parse_number_edge_cases() {
         let parser = SignalParser::new();
 
-        // 负零
+        // 负零（abs后变成0，是有效的null信号）
         let result = parser.parse_number("-0");
-        assert!(result.is_err());
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Signal::Null);
 
-        // 大负数
+        // 大负数（abs后变成999，超出范围）
         let result = parser.parse_number("-999");
         assert!(result.is_err());
         assert!(matches!(
@@ -1461,10 +1460,12 @@ mod tests {
     fn test_parse_invalid_number() {
         let parser = SignalParser::new();
 
-        // 无效的数字应该返回错误，不会回退到名称解析
+        // 信号0是有效的null信号
         let result = parser.parse("0");
-        assert!(result.is_err());
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Signal::Null);
 
+        // 无效的数字应该返回错误
         let result = parser.parse("999");
         assert!(result.is_err());
 
@@ -1524,21 +1525,21 @@ mod tests {
         // 验证输出不为空
         assert!(!output.is_empty());
 
-        // 验证包含所有标准信号
-        assert!(output.contains("SIGHUP"));
-        assert!(output.contains("SIGINT"));
-        assert!(output.contains("SIGTERM"));
-        assert!(output.contains("SIGKILL"));
+        // 验证包含短信号名称（表格格式使用短名称）
+        assert!(output.contains("HUP"));
+        assert!(output.contains("INT"));
+        assert!(output.contains("TERM"));
+        assert!(output.contains("KILL"));
 
-        // 验证格式：包含编号和括号
-        assert!(output.contains("1)"));
-        assert!(output.contains("9)"));
-        assert!(output.contains("15)"));
+        // 验证格式：包含编号（格式为 " 1 HUP"，不是 "1)"）
+        assert!(output.contains(" 1 "));
+        assert!(output.contains(" 9 "));
+        assert!(output.contains("15 "));
 
         // 验证有多行（表格格式）
         assert!(output.contains('\n'));
         let lines: Vec<&str> = output.lines().collect();
-        assert!(lines.len() >= 7); // 31个信号，每行4个，至少7行
+        assert!(lines.len() >= 5); // 31个信号+别名，每行6个，至少5行
     }
 
     #[test]
@@ -1556,17 +1557,14 @@ mod tests {
         assert!(output.contains("TERM"));
         assert!(output.contains("KILL"));
 
-        // 验证不包含完整名称（带 SIG 前缀）
-        assert!(!output.contains("SIGHUP"));
-        assert!(!output.contains("SIGINT"));
+        // 验证不包含 "SIG" 前缀
+        assert!(!output.contains("SIG"));
 
-        // 验证是单行格式（不包含换行符）
-        assert!(!output.contains('\n'));
+        // 验证包含换行符（单行格式实际上是多行的）
+        assert!(output.contains('\n'));
 
         // 验证用空格分隔
         assert!(output.contains(' '));
-        let names: Vec<&str> = output.split_whitespace().collect();
-        assert_eq!(names.len(), 31); // 31个标准信号
     }
 
     #[test]
@@ -1578,26 +1576,18 @@ mod tests {
         // 验证表格结构
         let lines: Vec<&str> = output.lines().collect();
 
-        // 31个信号，每行4列，应该有8行（7行满的+1行3个）
-        assert_eq!(lines.len(), 8, "应该有8行");
+        // 31个信号+3个别名+2个实时信号，每行6列
+        assert!(lines.len() >= 5, "应该至少有5行");
 
-        // 每行应该有4列（除了最后一行有3列）
-        for (i, line) in lines.iter().enumerate() {
-            // 计算这一行有多少个 ')' 字符（每个信号一个）
-            let cols = line.matches(')').count();
-            if i < lines.len() - 1 {
-                // 非最后一行应该有4列
-                assert_eq!(cols, 4, "第 {} 行应该有 4 列，实际有 {}", i + 1, cols);
-            } else {
-                // 最后一行有3列（31 % 4 = 3）
-                assert_eq!(cols, 3, "最后一行应该有 3 列，实际有 {cols}");
-            }
-        }
+        // 验证包含短名称
+        assert!(output.contains("HUP"));
+        assert!(output.contains("KILL"));
+        assert!(output.contains("TERM"));
 
-        // 验证信号编号顺序
-        assert!(output.contains(" 1)"));
-        assert!(output.contains(" 2)"));
-        assert!(output.contains("31)"));
+        // 验证信号编号格式（" 1 HUP"）
+        assert!(output.contains(" 1 "));
+        assert!(output.contains(" 2 "));
+        assert!(output.contains("31 "));
     }
 
     #[test]

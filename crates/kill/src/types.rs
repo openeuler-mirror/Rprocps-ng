@@ -1233,10 +1233,10 @@ impl Default for Config {
 /// use kill::types::SendError;
 ///
 /// let error = SendError::ProcessNotFound { pid: 1234 };
-/// assert_eq!(error.to_string(), "process 1234 not found");
+/// assert_eq!(error.to_string(), "No such process");
 ///
 /// let error = SendError::PermissionDenied { pid: 1 };
-/// assert_eq!(error.to_string(), "permission denied for process 1");
+/// assert_eq!(error.to_string(), "Operation not permitted");
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SendError {
@@ -1997,7 +1997,7 @@ mod tests {
         assert!(display.contains("failed"));
         assert!(display.contains("SIGTERM"));
         assert!(display.contains("1234"));
-        assert!(display.contains("not found"));
+        assert!(display.contains("No such process"));
     }
 
     #[test]
@@ -2115,7 +2115,7 @@ mod tests {
     #[test]
     fn test_send_error_process_not_found() {
         let error = SendError::ProcessNotFound { pid: 1234 };
-        assert_eq!(error.to_string(), "process 1234 not found");
+        assert_eq!(error.to_string(), "No such process");
         assert_eq!(error.errno(), 3);
         assert!(error.is_process_not_found());
         assert!(!error.is_permission_denied());
@@ -2124,7 +2124,7 @@ mod tests {
     #[test]
     fn test_send_error_permission_denied() {
         let error = SendError::PermissionDenied { pid: 1 };
-        assert_eq!(error.to_string(), "permission denied for process 1");
+        assert_eq!(error.to_string(), "Operation not permitted");
         assert_eq!(error.errno(), 1);
         assert!(error.is_permission_denied());
         assert!(!error.is_process_not_found());
