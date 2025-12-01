@@ -1,10 +1,133 @@
-//! 输出差异检测
+//! 输出差异检测模块
 //!
-//! 本模块负责检测命令输出的变化，包括：
-//! - 快速变化检测
-//! - 行级差异分析
-//! - 字符级差异定位
-//! - 支持临时和永久高亮模式
+//! 本模块提供了高效的文本差异检测功能，用于比较命令的两次输出结果，
+//! 并精确定位发生变化的位置。这是 watch 命令实现高亮显示变化的核心模块。
+//!
+//! # 功能特性
+//!
+//! - **快速变化检测**：O(min(n, m)) 时间复杂度快速判断是否有变化
+//! - **行级差异分析**：O(n + m) 时间复杂度检测新增、删除和修改的行
+//! - **字符级差异定位**：O(min(n, m)) 时间复杂度精确定位变化的字符位置
+//! - **双模式支持**：支持临时高亮（仅高亮最新变化）和永久高亮（累积所有变化）
+//! - **Unicode 友好**：正确处理多字节字符（中文、Emoji 等）
+//! - **性能优化**：早期退出、容量预分配、迭代器优化等多种性能优化技术
+//!
+//! # 架构设计
+//!
+//! 差异检测采用三层架构：
+//!
+//! 1. **快速检查层** ([`has_changes`](OutputDiffer::has_changes))
+//!    - 快速判断是否有变化，无需计算详细差异
+//!    - 先比较长度，再逐字节比较
+//!    - 适用于需要快速判断的场景
+//!
+//! 2. **行级检测层** ([`diff_lines`](OutputDiffer::diff_lines))
+//!    - 逐行比较，检测新增、删除和修改的行
+//!    - 对修改的行标记整行为变化区域
+//!    - 适用于粗粒度的差异显示
+//!
+//! 3. **字符级检测层** ([`diff_line`](OutputDiffer::diff_line))
+//!    - 逐字符比较，精确定位变化位置
+//!    - 自动合并连续的变化区域
+//!    - 适用于细粒度的差异显示
+//!
+//! # 算法复杂度
+//!
+//! | 方法 | 时间复杂度 | 空间复杂度 | 说明 |
+//! |------|-----------|-----------|------|
+//! | [`has_changes`](OutputDiffer::has_changes) | O(min(n, m)) | O(1) | 早期退出优化 |
+//! | [`diff_lines`](OutputDiffer::diff_lines) | O(n + m) | O(k) | k 为变化行数 |
+//! | [`diff_line`](OutputDiffer::diff_line) | O(min(n, m)) | O(k) | k 为变化区域数 |
+//!
+//! 其中 n 和 m 分别表示旧输出和新输出的长度（行数或字符数）。
+//!
+//! # 使用示例
+//!
+//! ## 基础用法
+//!
+//! ```rust
+//! use watch::differ::OutputDiffer;
+//! use watch::types::DiffMode;
+//!
+//! // 创建差异检测器
+//! let differ = OutputDiffer::new(DiffMode::Temporary);
+//!
+//! let old_output = "line1\nline2\nline3\n";
+//! let new_output = "line1\nmodified\nline3\n";
+//!
+//! // 快速检查是否有变化
+//! if differ.has_changes(old_output, new_output) {
+//!     println!("Output has changed!");
+//!
+//!     // 获取详细的变化信息
+//!     let changes = differ.diff(old_output, new_output);
+//!     for change in changes {
+//!         println!("Line {} changed: {:?}", change.line, change.change_type);
+//!     }
+//! }
+//! ```
+//!
+//! ## 字符级差异检测
+//!
+//! ```rust
+//! use watch::differ::OutputDiffer;
+//! use watch::types::DiffMode;
+//!
+//! let differ = OutputDiffer::new(DiffMode::Permanent);
+//!
+//! let old_line = "hello world";
+//! let new_line = "hello rust!";
+//!
+//! // 检测单行的字符级差异
+//! let changes = differ.diff_line(0, old_line, new_line);
+//! for change in changes {
+//!     println!("Changed at columns {}-{}", change.columns.0, change.columns.1);
+//! }
+//! ```
+//!
+//! ## 处理 Unicode 文本
+//!
+//! ```rust
+//! use watch::differ::OutputDiffer;
+//! use watch::types::DiffMode;
+//!
+//! let differ = OutputDiffer::new(DiffMode::Temporary);
+//!
+//! let old = "你好世界\n";
+//! let new = "你好地球\n";
+//!
+//! // 正确处理多字节字符
+//! let changes = differ.diff(old, new);
+//! assert_eq!(changes.len(), 1);
+//! ```
+//!
+//! ## 性能优化建议
+//!
+//! 1. **使用快速检查**：在需要频繁检查但不需要详细差异时，使用 [`has_changes`](OutputDiffer::has_changes)
+//! 2. **避免重复计算**：缓存差异检测结果，避免对相同内容重复计算
+//! 3. **选择合适的模式**：根据需求选择临时或永久高亮模式
+//!
+//! # 设计考虑
+//!
+//! ## 为什么使用简单的逐行比较？
+//!
+//! 虽然存在更复杂的差异算法（如 Myers diff），但对于 watch 命令的使用场景，
+//! 简单的逐行比较已经足够：
+//!
+//! - **实时性要求**：watch 需要快速响应，复杂算法会增加延迟
+//! - **输出特点**：命令输出通常是结构化的，行的顺序很少改变
+//! - **用户期望**：用户期望看到"当前行"的变化，而不是最优的编辑距离
+//!
+//! ## 为什么区分行级和字符级？
+//!
+//! - **灵活性**：允许上层根据需要选择粗粒度或细粒度的差异显示
+//! - **性能**：行级检测更快，适合大量输出的场景
+//! - **可扩展性**：未来可以添加更多的差异检测策略
+//!
+//! # 相关模块
+//!
+//! - [`types`](crate::types): 定义了 [`DiffMode`]、[`Change`] 和 [`ChangeType`] 等核心类型
+//! - [`display`](crate::display): 使用差异信息进行高亮显示
 
 use crate::types::{Change, ChangeType, DiffMode};
 
