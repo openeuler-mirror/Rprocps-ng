@@ -149,6 +149,23 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                 if let Some(opts) = arg.strip_prefix('-') {
                     // 处理长选项
                     if let Some(long_opt) = opts.strip_prefix('-') {
+                    // 检查是否包含等号（原生 kill 不支持等号语法）
+                    if long_opt.contains('=') {
+                        // 将整个参数作为信号名处理（去掉第一个 '-'）
+                        let signal_spec = format!("-{}", long_opt);
+                        let parser = SignalParser::new();
+                        match parser.parse(&signal_spec) {
+                            Ok(signal) => {
+                                config.signal = signal;
+                                signal_specified = true;
+                            }
+                            Err(_) => {
+                                return Err(format!("invalid signal name or number: {}", signal_spec));
+                            }
+                        }
+                        continue;
+                    }
+                    
                     match long_opt {
                         "help" => {
                             print_help();
@@ -218,6 +235,7 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                         }
                         "verbose" => {
                             // -v/--verbose 选项：启用详细输出模式
+                            // 注意：在原生 kill 中，-v 与 -q 组合时会输出版本信息
                             config.verbose = true;
                         }
                         "pid" => {
@@ -482,6 +500,17 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
             }
         }
 
+        // 检查互斥选项
+        if config.print_pids && config.queue_value.is_some() {
+            return Err("--pid and --queue are mutually exclusive".to_string());
+        }
+        
+        // 特殊处理：-v 与 -q 组合时，原生 kill 输出版本信息
+        if config.verbose && config.queue_value.is_some() {
+            print_version();
+            std::process::exit(0);
+        }
+        
         // Task 3.9: 验证配置的有效性
         config.validate()?;
 
@@ -578,7 +607,10 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    println!("kill {}", env!("CARGO_PKG_VERSION"));
+    println!(
+        "kill from util-linux {} (with: sigqueue, pidfd)",
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@
 
 mod common;
 
-use common::{assert_results_compatible_with_log, run_kill_command, run_system_kill_command};
+use common::{assert_results_compatible_with_log, log_test_comparison, run_kill_command, run_system_kill_command};
 
 /// 测试 -q 选项的基本功能
 ///
@@ -171,12 +171,44 @@ fn test_queue_option_with_verbose() {
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");
     
-    assert_results_compatible_with_log(
+    // 记录到日志
+    log_test_comparison(
         "test_queue_option_with_verbose",
         args,
         &refactored,
         &native,
-        "-q 与 -v 组合应该正常工作",
+    );
+    
+    // 检查退出码
+    assert_eq!(
+        refactored.exit_code, native.exit_code,
+        "-q 与 -v 组合应该正常工作\n退出码不匹配:\n  重构版本: {}\n  原生版本: {}",
+        refactored.exit_code, native.exit_code
+    );
+    
+    // 对于版本信息，只检查格式，不检查具体版本号
+    // 格式应该是: "kill from util-linux X.Y.Z (with: sigqueue, pidfd)\n"
+    assert!(
+        refactored.stdout.starts_with("kill from util-linux "),
+        "重构版本输出格式不正确: {}",
+        refactored.stdout
+    );
+    assert!(
+        refactored.stdout.contains("(with: sigqueue, pidfd)"),
+        "重构版本输出应包含功能列表: {}",
+        refactored.stdout
+    );
+    assert!(
+        native.stdout.starts_with("kill from util-linux "),
+        "原生版本输出格式不正确: {}",
+        native.stdout
+    );
+    
+    // 标准错误应该为空
+    assert_eq!(
+        refactored.stderr, native.stderr,
+        "-q 与 -v 组合应该正常工作\n标准错误不匹配:\n  重构版本: {}\n  原生版本: {}",
+        refactored.stderr, native.stderr
     );
 }
 

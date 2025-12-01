@@ -19,6 +19,7 @@
 - [`compat_verbose_option.rs`](compat_verbose_option.rs) - 详细输出测试（--verbose）
 - [`compat_pid_option.rs`](compat_pid_option.rs) - PID 打印选项测试（-p, --pid）
 - [`compat_require_handler.rs`](compat_require_handler.rs) - 信号处理器检查选项测试（-r, --require-handler）
+- [`compat_queue_option.rs`](compat_queue_option.rs) - 队列选项测试（-q, --queue，使用 sigqueue(2) 系统调用）
 
 #### 错误处理测试
 - [`compat_error_handling.rs`](compat_error_handling.rs) - 错误处理测试
@@ -28,7 +29,6 @@
 - [`compat_help.rs`](compat_help.rs) - 帮助信息测试
 
 #### 未实现功能占位
-- [`compat_queue_option.rs`](compat_queue_option.rs) - 队列选项测试（待实现）
 - [`compat_timeout_option.rs`](compat_timeout_option.rs) - 超时选项测试（待实现）
 
 ### 公共模块
@@ -145,7 +145,6 @@ cargo test -p kill --test compat_basic_usage -- --nocapture
 ### 运行忽略的测试（未实现功能）
 
 ```bash
-cargo test -p kill --test compat_queue_option -- --ignored
 cargo test -p kill --test compat_timeout_option -- --ignored
 ```
 
