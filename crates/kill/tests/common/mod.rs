@@ -234,6 +234,7 @@ impl CommandResult {
     }
 
     /// 获取合并的输出（stdout + stderr）
+    #[allow(dead_code)]
     pub fn combined_output(&self) -> String {
         format!("{}{}", self.stdout, self.stderr)
     }
@@ -302,6 +303,7 @@ pub fn run_system_kill_command(args: &[&str]) -> Option<CommandResult> {
 
 /// 断言输出包含指定字符串
 #[track_caller]
+#[allow(dead_code)]
 pub fn assert_output_contains(output: &str, expected: &str, message: &str) {
     assert!(
         output.contains(expected),
@@ -374,6 +376,7 @@ pub fn assert_results_compatible_with_log(
 
 /// 断言命令成功
 #[track_caller]
+#[allow(dead_code)]
 pub fn assert_success(result: &CommandResult, message: &str) {
     assert!(
         result.is_success(),
@@ -523,6 +526,7 @@ pub fn cleanup_test_process(mut child: Child) {
 /// # 返回值
 ///
 /// 如果系统有 kill 命令返回 true，否则返回 false
+#[allow(dead_code)]
 pub fn has_system_kill() -> bool {
     let kill_paths = ["/usr/bin/kill", "/bin/kill"];
     
