@@ -1041,6 +1041,7 @@ impl fmt::Display for ListFormat {
 ///     query_signal: None,
 ///     verbose: false,
 ///     print_pids: false,
+///     require_handler: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -1077,6 +1078,11 @@ pub struct Config {
     ///
     /// 当设置为 `true` 时，程序将仅打印目标进程的 PID，而不实际发送信号
     pub print_pids: bool,
+
+    /// 是否要求信号处理器存在
+    ///
+    /// 当设置为 `true` 时，只有当目标进程有信号处理器时才发送信号
+    pub require_handler: bool,
 }
 
 impl Config {
@@ -1104,6 +1110,7 @@ impl Config {
             query_signal: None,
             verbose: false,
             print_pids: false,
+            require_handler: false,
         }
     }
 
