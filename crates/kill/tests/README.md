@@ -16,7 +16,9 @@
 - [`compat_signal_list.rs`](compat_signal_list.rs) - 信号列表测试（-L, --table）
 - [`compat_list.rs`](compat_list.rs) - 列表功能测试（-l, --list）
 - [`compat_table.rs`](compat_table.rs) - 表格输出测试
-- [`compat_verbose_option.rs`](compat_verbose_option.rs) - 详细输出测试（-v, --verbose）
+- [`compat_verbose_option.rs`](compat_verbose_option.rs) - 详细输出测试（--verbose）
+- [`compat_pid_option.rs`](compat_pid_option.rs) - PID 打印选项测试（-p, --pid）
+- [`compat_require_handler.rs`](compat_require_handler.rs) - 信号处理器检查选项测试（-r, --require-handler）
 
 #### 错误处理测试
 - [`compat_error_handling.rs`](compat_error_handling.rs) - 错误处理测试

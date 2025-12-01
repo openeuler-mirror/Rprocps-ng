@@ -224,6 +224,10 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             // -p/--pid 选项：仅打印 PID 而不发送信号
                             config.print_pids = true;
                         }
+                        "require-handler" => {
+                            // -r/--require-handler 选项：要求信号处理器存在
+                            config.require_handler = true;
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -319,6 +323,11 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             'p' => {
                                 // -p 选项：仅打印 PID 而不发送信号
                                 config.print_pids = true;
+                                // 继续处理可能的其他短选项组合
+                            }
+                            'r' => {
+                                // -r 选项：要求信号处理器存在
+                                config.require_handler = true;
                                 // 继续处理可能的其他短选项组合
                             }
                             _ => {
