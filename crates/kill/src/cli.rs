@@ -649,10 +649,7 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    println!(
-        "kill from util-linux {} (with: sigqueue, pidfd)",
-        env!("CARGO_PKG_VERSION")
-    );
+    println!("kill {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]
