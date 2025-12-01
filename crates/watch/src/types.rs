@@ -288,3 +288,200 @@ impl From<std::io::Error> for WatchError {
         WatchError::IoError(err)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::error::Error;
+
+    // ColorMode 测试
+    #[test]
+    fn test_color_mode_equality() {
+        assert_eq!(ColorMode::Auto, ColorMode::Auto);
+        assert_eq!(ColorMode::Always, ColorMode::Always);
+        assert_eq!(ColorMode::Never, ColorMode::Never);
+        assert_ne!(ColorMode::Auto, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_color_mode_copy() {
+        let mode = ColorMode::Auto;
+        let mode2 = mode;
+        assert_eq!(mode, mode2);
+    }
+
+    // DiffMode 测试
+    #[test]
+    fn test_diff_mode_equality() {
+        assert_eq!(DiffMode::Temporary, DiffMode::Temporary);
+        assert_eq!(DiffMode::Permanent, DiffMode::Permanent);
+        assert_ne!(DiffMode::Temporary, DiffMode::Permanent);
+    }
+
+    // ExitCondition 测试
+    #[test]
+    fn test_exit_condition_equality() {
+        assert_eq!(ExitCondition::UserInterrupt, ExitCondition::UserInterrupt);
+        assert_eq!(ExitCondition::OnError, ExitCondition::OnError);
+        assert_eq!(ExitCondition::OnChange, ExitCondition::OnChange);
+        assert_eq!(ExitCondition::OnNoChange(5), ExitCondition::OnNoChange(5));
+        assert_ne!(ExitCondition::OnNoChange(5), ExitCondition::OnNoChange(10));
+    }
+
+    #[test]
+    fn test_exit_condition_clone() {
+        let cond = ExitCondition::OnNoChange(5);
+        let cond2 = cond.clone();
+        assert_eq!(cond, cond2);
+    }
+
+    // Config 测试
+    #[test]
+    fn test_config_default() {
+        let config = Config::default();
+        assert_eq!(config.interval, 2.0);
+        assert!(!config.precise);
+        assert!(config.show_title);
+        assert!(config.wrap);
+        assert!(!config.use_exec);
+        assert_eq!(config.color_mode, ColorMode::Auto);
+        assert_eq!(config.diff_mode, None);
+        assert_eq!(config.exit_condition, ExitCondition::UserInterrupt);
+        assert!(!config.beep_on_error);
+        assert!(config.rerun_on_resize);
+        assert!(config.command.is_empty());
+    }
+
+    #[test]
+    fn test_config_new() {
+        let config = Config::new();
+        assert_eq!(config.interval, 2.0);
+    }
+
+    #[test]
+    fn test_config_validate_valid() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string(), "hello".to_string()];
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_config_validate_invalid_interval_zero() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.interval = 0.0;
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("interval"));
+    }
+
+    #[test]
+    fn test_config_validate_invalid_interval_negative() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.interval = -1.0;
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("interval"));
+    }
+
+    #[test]
+    fn test_config_validate_empty_command() {
+        let config = Config::new();
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("command"));
+    }
+
+    #[test]
+    fn test_config_validate_on_no_change_zero() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnNoChange(0);
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("cycles"));
+    }
+
+    #[test]
+    fn test_config_validate_on_no_change_valid() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnNoChange(5);
+        assert!(config.validate().is_ok());
+    }
+
+    // CommandOutput 测试
+    #[test]
+    fn test_command_output_clone() {
+        let output = CommandOutput {
+            stdout: "hello".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+        let output2 = output.clone();
+        assert_eq!(output.stdout, output2.stdout);
+        assert_eq!(output.stderr, output2.stderr);
+        assert_eq!(output.exit_code, output2.exit_code);
+    }
+
+    // ChangeType 测试
+    #[test]
+    fn test_change_type_equality() {
+        assert_eq!(ChangeType::Added, ChangeType::Added);
+        assert_eq!(ChangeType::Removed, ChangeType::Removed);
+        assert_eq!(ChangeType::Modified, ChangeType::Modified);
+        assert_ne!(ChangeType::Added, ChangeType::Removed);
+    }
+
+    #[test]
+    fn test_change_type_copy() {
+        let ct = ChangeType::Modified;
+        let ct2 = ct;
+        assert_eq!(ct, ct2);
+    }
+
+    // Change 测试
+    #[test]
+    fn test_change_clone() {
+        let change = Change {
+            line: 5,
+            columns: (10, 20),
+            change_type: ChangeType::Modified,
+        };
+        let change2 = change.clone();
+        assert_eq!(change.line, change2.line);
+        assert_eq!(change.columns, change2.columns);
+        assert_eq!(change.change_type, change2.change_type);
+    }
+
+    // WatchError 测试
+    #[test]
+    fn test_watch_error_display() {
+        let err = WatchError::ExecuteError("test error".to_string());
+        let display = format!("{}", err);
+        assert!(display.contains("Command execution error"));
+        assert!(display.contains("test error"));
+    }
+
+    #[test]
+    fn test_watch_error_from_io_error() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let watch_err: WatchError = io_err.into();
+        match watch_err {
+            WatchError::IoError(_) => (),
+            _ => panic!("Expected IoError variant"),
+        }
+    }
+
+    #[test]
+    fn test_watch_error_source() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let watch_err = WatchError::IoError(io_err);
+        assert!(watch_err.source().is_some());
+
+        let config_err = WatchError::ConfigError("test".to_string());
+        assert!(config_err.source().is_none());
+    }
+}
