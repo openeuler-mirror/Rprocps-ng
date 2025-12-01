@@ -3,4 +3,443 @@
 //! 本模块负责配置的构建、验证和管理。
 //! 提供配置构建器和默认值设置。
 
-// 配置管理器将在后续任务中实现
+use crate::types::{ColorMode, Config, DiffMode, ExitCondition};
+
+/// 配置构建器
+///
+/// 提供便捷的链式调用方式来构建配置对象。
+///
+/// # 示例
+///
+/// ```
+/// use watch::config::ConfigBuilder;
+/// use watch::types::ColorMode;
+///
+/// let config = ConfigBuilder::new()
+///     .interval(1.0)
+///     .precise(true)
+///     .color_mode(ColorMode::Always)
+///     .command(vec!["date".to_string()])
+///     .build()
+///     .unwrap();
+///
+/// assert_eq!(config.interval, 1.0);
+/// assert!(config.precise);
+/// ```
+#[derive(Debug, Clone)]
+pub struct ConfigBuilder {
+    config: Config,
+}
+
+impl ConfigBuilder {
+    /// 创建新的配置构建器
+    ///
+    /// 使用默认配置值初始化。
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new();
+    /// ```
+    pub fn new() -> Self {
+        Self {
+            config: Config::new(),
+        }
+    }
+
+    /// 设置执行间隔（秒）
+    ///
+    /// # 参数
+    ///
+    /// - `interval`: 执行间隔，必须大于 0
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().interval(1.5);
+    /// ```
+    pub fn interval(mut self, interval: f64) -> Self {
+        self.config.interval = interval;
+        self
+    }
+
+    /// 设置是否使用精确间隔模式
+    ///
+    /// # 参数
+    ///
+    /// - `precise`: true 表示使用精确模式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().precise(true);
+    /// ```
+    pub fn precise(mut self, precise: bool) -> Self {
+        self.config.precise = precise;
+        self
+    }
+
+    /// 设置是否显示标题栏
+    ///
+    /// # 参数
+    ///
+    /// - `show_title`: true 表示显示标题栏
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().show_title(false);
+    /// ```
+    pub fn show_title(mut self, show_title: bool) -> Self {
+        self.config.show_title = show_title;
+        self
+    }
+
+    /// 设置是否启用自动换行
+    ///
+    /// # 参数
+    ///
+    /// - `wrap`: true 表示启用自动换行
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().wrap(false);
+    /// ```
+    pub fn wrap(mut self, wrap: bool) -> Self {
+        self.config.wrap = wrap;
+        self
+    }
+
+    /// 设置是否使用 exec 模式
+    ///
+    /// # 参数
+    ///
+    /// - `use_exec`: true 表示直接执行命令，false 表示通过 shell 执行
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().use_exec(true);
+    /// ```
+    pub fn use_exec(mut self, use_exec: bool) -> Self {
+        self.config.use_exec = use_exec;
+        self
+    }
+
+    /// 设置颜色模式
+    ///
+    /// # 参数
+    ///
+    /// - `color_mode`: 颜色模式（Auto/Always/Never）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    /// use watch::types::ColorMode;
+    ///
+    /// let builder = ConfigBuilder::new().color_mode(ColorMode::Always);
+    /// ```
+    pub fn color_mode(mut self, color_mode: ColorMode) -> Self {
+        self.config.color_mode = color_mode;
+        self
+    }
+
+    /// 设置差异高亮模式
+    ///
+    /// # 参数
+    ///
+    /// - `diff_mode`: 差异模式（None 表示不启用）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    /// use watch::types::DiffMode;
+    ///
+    /// let builder = ConfigBuilder::new().diff_mode(Some(DiffMode::Permanent));
+    /// ```
+    pub fn diff_mode(mut self, diff_mode: Option<DiffMode>) -> Self {
+        self.config.diff_mode = diff_mode;
+        self
+    }
+
+    /// 设置退出条件
+    ///
+    /// # 参数
+    ///
+    /// - `exit_condition`: 退出条件
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    /// use watch::types::ExitCondition;
+    ///
+    /// let builder = ConfigBuilder::new().exit_condition(ExitCondition::OnError);
+    /// ```
+    pub fn exit_condition(mut self, exit_condition: ExitCondition) -> Self {
+        self.config.exit_condition = exit_condition;
+        self
+    }
+
+    /// 设置是否在错误时蜂鸣
+    ///
+    /// # 参数
+    ///
+    /// - `beep_on_error`: true 表示在错误时蜂鸣
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().beep_on_error(true);
+    /// ```
+    pub fn beep_on_error(mut self, beep_on_error: bool) -> Self {
+        self.config.beep_on_error = beep_on_error;
+        self
+    }
+
+    /// 设置终端大小改变时是否重新运行
+    ///
+    /// # 参数
+    ///
+    /// - `rerun_on_resize`: true 表示重新运行
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new().rerun_on_resize(false);
+    /// ```
+    pub fn rerun_on_resize(mut self, rerun_on_resize: bool) -> Self {
+        self.config.rerun_on_resize = rerun_on_resize;
+        self
+    }
+
+    /// 设置要执行的命令
+    ///
+    /// # 参数
+    ///
+    /// - `command`: 命令及其参数
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let builder = ConfigBuilder::new()
+    ///     .command(vec!["echo".to_string(), "hello".to_string()]);
+    /// ```
+    pub fn command(mut self, command: Vec<String>) -> Self {
+        self.config.command = command;
+        self
+    }
+
+    /// 构建配置对象
+    ///
+    /// 验证配置的有效性并返回最终的配置对象。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Config)`: 有效的配置对象
+    /// - `Err(String)`: 配置无效，包含错误信息
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::config::ConfigBuilder;
+    ///
+    /// let config = ConfigBuilder::new()
+    ///     .interval(1.0)
+    ///     .command(vec!["date".to_string()])
+    ///     .build()
+    ///     .unwrap();
+    /// ```
+    pub fn build(self) -> Result<Config, String> {
+        self.config.validate()?;
+        Ok(self.config)
+    }
+}
+
+impl Default for ConfigBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_builder_new() {
+        let builder = ConfigBuilder::new();
+        assert_eq!(builder.config.interval, 2.0);
+        assert!(!builder.config.precise);
+    }
+
+    #[test]
+    fn test_builder_interval() {
+        let config = ConfigBuilder::new()
+            .interval(1.5)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert_eq!(config.interval, 1.5);
+    }
+
+    #[test]
+    fn test_builder_precise() {
+        let config = ConfigBuilder::new()
+            .precise(true)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(config.precise);
+    }
+
+    #[test]
+    fn test_builder_show_title() {
+        let config = ConfigBuilder::new()
+            .show_title(false)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(!config.show_title);
+    }
+
+    #[test]
+    fn test_builder_wrap() {
+        let config = ConfigBuilder::new()
+            .wrap(false)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(!config.wrap);
+    }
+
+    #[test]
+    fn test_builder_use_exec() {
+        let config = ConfigBuilder::new()
+            .use_exec(true)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(config.use_exec);
+    }
+
+    #[test]
+    fn test_builder_color_mode() {
+        let config = ConfigBuilder::new()
+            .color_mode(ColorMode::Always)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_builder_diff_mode() {
+        let config = ConfigBuilder::new()
+            .diff_mode(Some(DiffMode::Permanent))
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_builder_exit_condition() {
+        let config = ConfigBuilder::new()
+            .exit_condition(ExitCondition::OnError)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert_eq!(config.exit_condition, ExitCondition::OnError);
+    }
+
+    #[test]
+    fn test_builder_beep_on_error() {
+        let config = ConfigBuilder::new()
+            .beep_on_error(true)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(config.beep_on_error);
+    }
+
+    #[test]
+    fn test_builder_rerun_on_resize() {
+        let config = ConfigBuilder::new()
+            .rerun_on_resize(false)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        assert!(!config.rerun_on_resize);
+    }
+
+    #[test]
+    fn test_builder_command() {
+        let config = ConfigBuilder::new()
+            .command(vec!["echo".to_string(), "hello".to_string()])
+            .build()
+            .unwrap();
+        assert_eq!(config.command, vec!["echo".to_string(), "hello".to_string()]);
+    }
+
+    #[test]
+    fn test_builder_chain() {
+        let config = ConfigBuilder::new()
+            .interval(1.0)
+            .precise(true)
+            .show_title(false)
+            .color_mode(ColorMode::Always)
+            .command(vec!["date".to_string()])
+            .build()
+            .unwrap();
+        
+        assert_eq!(config.interval, 1.0);
+        assert!(config.precise);
+        assert!(!config.show_title);
+        assert_eq!(config.color_mode, ColorMode::Always);
+    }
+
+    #[test]
+    fn test_builder_validation_no_command() {
+        let result = ConfigBuilder::new().build();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("command"));
+    }
+
+    #[test]
+    fn test_builder_validation_invalid_interval() {
+        let result = ConfigBuilder::new()
+            .interval(0.0)
+            .command(vec!["date".to_string()])
+            .build();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("interval"));
+    }
+
+    #[test]
+    fn test_builder_default() {
+        let builder = ConfigBuilder::default();
+        assert_eq!(builder.config.interval, 2.0);
+    }
+}
