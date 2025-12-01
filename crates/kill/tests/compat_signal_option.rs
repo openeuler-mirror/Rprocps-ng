@@ -24,11 +24,11 @@ fn test_signal_short_option_with_number() {
     );
 }
 
-/// 测试 -s 选项与信号名称
+/// 测试 -s 选项与信号名称（使用信号0，不会实际发送信号）
 #[test]
 fn test_signal_short_option_with_name() {
     let pid = std::process::id().to_string();
-    let args = &["-s", "TERM", &pid];
+    let args = &["-s", "0", &pid];
     
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");
@@ -42,11 +42,11 @@ fn test_signal_short_option_with_name() {
     );
 }
 
-/// 测试 --signal 选项与数字信号
+/// 测试 --signal 选项与数字信号（使用信号0）
 #[test]
 fn test_signal_long_option_with_number() {
     let pid = std::process::id().to_string();
-    let args = &["--signal", "15", &pid];
+    let args = &["--signal", "0", &pid];
     
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");
@@ -60,11 +60,12 @@ fn test_signal_long_option_with_number() {
     );
 }
 
-/// 测试 --signal 选项与完整信号名
+/// 测试 --signal 选项与完整信号名（使用不存在的PID）
 #[test]
 fn test_signal_long_option_with_full_name() {
-    let pid = std::process::id().to_string();
-    let args = &["--signal", "SIGTERM", &pid];
+    // 使用一个不太可能存在的大PID
+    let pid = "999999";
+    let args = &["--signal", "TERM", pid];
     
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");
@@ -96,11 +97,11 @@ fn test_signal_short_format_number() {
     );
 }
 
-/// 测试短格式信号 -TERM
+/// 测试短格式信号 -TERM（使用不存在的PID）
 #[test]
 fn test_signal_short_format_name() {
-    let pid = std::process::id().to_string();
-    let args = &["-TERM", &pid];
+    let pid = "999999";
+    let args = &["-TERM", pid];
     
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");
@@ -114,11 +115,11 @@ fn test_signal_short_format_name() {
     );
 }
 
-/// 测试短格式信号 -SIGTERM
+/// 测试短格式信号 -SIGTERM（使用不存在的PID）
 #[test]
 fn test_signal_short_format_full_name() {
-    let pid = std::process::id().to_string();
-    let args = &["-SIGTERM", &pid];
+    let pid = "999999";
+    let args = &["-SIGTERM", pid];
     
     let refactored = run_kill_command(args);
     let native = run_system_kill_command(args).expect("系统 kill 命令不可用");

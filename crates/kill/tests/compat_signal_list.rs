@@ -54,8 +54,8 @@ compat_test!(test_list_signals_table_format, || {
         "表格列表命令的退出码应该一致"
     );
 
-    // 验证包含相同的格式化信号
-    let formatted_signals = vec!["1) SIGHUP", "2) SIGINT", "15) SIGTERM"];
+    // 验证包含相同的格式化信号（格式为 " 1 HUP"）
+    let formatted_signals = vec![" 1 HUP", " 2 INT", "15 TERM"];
     for signal in formatted_signals {
         assert_output_contains(
             &our_result.stdout,
@@ -124,11 +124,12 @@ compat_test!(test_query_signal_by_name, || {
             &format!("查询信号 {} 的退出码应该一致", signal_name)
         );
         
-        // 验证输出包含数字
-        if our_result.is_success() {
-            assert!(
-                our_result.stdout.trim().chars().all(|c| c.is_numeric()),
-                "信号名称查询应该返回数字"
+        // 验证输出一致性（原生 kill -l TERM 返回 TERM，不是数字）
+        if our_result.is_success() && system_result.is_success() {
+            assert_eq!(
+                our_result.stdout.trim(),
+                system_result.stdout.trim(),
+                "信号名称查询的输出应该一致"
             );
         }
     }
