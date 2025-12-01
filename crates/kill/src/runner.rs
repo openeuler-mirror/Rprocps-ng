@@ -28,6 +28,7 @@
 //!     list_format: Some(ListFormat::Table),
 //!     query_signal: None,
 //!     verbose: false,
+//!     print_pids: false,
 //! };
 //! let exit_code = run(&config);
 //! assert_eq!(exit_code, 0);
@@ -75,6 +76,7 @@ use crate::types::Config;
 ///     list_format: Some(ListFormat::Table),
 ///     query_signal: None,
 ///     verbose: false,
+///     print_pids: false,
 /// };
 /// let exit_code = run(&config);
 /// // exit_code 取决于信号发送是否成功
@@ -89,6 +91,18 @@ pub fn run(config: &Config) -> i32 {
         formatter::print_to_stdout(&[output]);
 
         // 列表模式总是返回 0
+        0
+    } else if config.print_pids {
+        // 打印 PID 模式：仅打印目标进程的 PID，不发送信号
+        // 如果启用了 verbose，也输出 "sending signal" 消息（但实际不发送）
+        for target in &config.targets {
+            if config.verbose {
+                println!("sending signal {} to pid {}", config.signal.number(), target.as_pid());
+            }
+            println!("{}", target.as_pid());
+        }
+        
+        // 打印 PID 模式总是返回 0
         0
     } else {
         // 发送模式：向目标进程发送信号
@@ -145,6 +159,7 @@ mod tests {
             list_format: Some(ListFormat::Table),
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -160,6 +175,7 @@ mod tests {
             list_format: Some(ListFormat::OneLine),
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -175,6 +191,7 @@ mod tests {
             list_format: Some(ListFormat::Query),
             query_signal: Some(Signal::Standard(StandardSignal::SIGTERM)),
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -193,6 +210,7 @@ mod tests {
             list_format: None,
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -213,6 +231,7 @@ mod tests {
             list_format: None,
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -233,6 +252,7 @@ mod tests {
             list_format: None,
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -253,6 +273,7 @@ mod tests {
             list_format: None,
             query_signal: None,
             verbose: false,
+            print_pids: false,
         };
 
         let exit_code = run(&config);
@@ -273,6 +294,7 @@ mod tests {
             list_format: None,
             query_signal: None,
             verbose: true,
+            print_pids: false,
         };
 
         let exit_code = run(&config);

@@ -220,6 +220,10 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             // -v/--verbose 选项：启用详细输出模式
                             config.verbose = true;
                         }
+                        "pid" => {
+                            // -p/--pid 选项：仅打印 PID 而不发送信号
+                            config.print_pids = true;
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
@@ -310,6 +314,11 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             'v' => {
                                 // -v 选项：启用详细输出模式
                                 config.verbose = true;
+                                // 继续处理可能的其他短选项组合
+                            }
+                            'p' => {
+                                // -p 选项：仅打印 PID 而不发送信号
+                                config.print_pids = true;
                                 // 继续处理可能的其他短选项组合
                             }
                             _ => {
