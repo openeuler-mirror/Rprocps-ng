@@ -1090,6 +1090,11 @@ pub struct Config {
     /// 当设置为 `Some(value)` 时，使用 sigqueue(2) 而不是 kill(2) 发送信号，
     /// 并将 value 作为数据传递给目标进程
     pub queue_value: Option<i32>,
+
+    /// 是否不限制按名称查找进程时的 UID
+    ///
+    /// 当设置为 `true` 时，按名称查找进程时不限制只查找当前用户的进程
+    pub all: bool,
 }
 
 impl Config {
@@ -1119,6 +1124,7 @@ impl Config {
             print_pids: false,
             require_handler: false,
             queue_value: None,
+            all: false,
         }
     }
 

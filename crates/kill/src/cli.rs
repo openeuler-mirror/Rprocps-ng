@@ -246,6 +246,10 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             // -r/--require-handler 选项：要求信号处理器存在
                             config.require_handler = true;
                         }
+                        "all" => {
+                            // -a/--all 选项：不限制按名称查找进程时的 UID
+                            config.all = true;
+                        }
                         "queue" => {
                             // -q/--queue 选项：使用 sigqueue(2) 发送信号并传递值
                             // 需要下一个参数作为要传递的值
@@ -367,6 +371,11 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                             'r' => {
                                 // -r 选项：要求信号处理器存在
                                 config.require_handler = true;
+                                // 继续处理可能的其他短选项组合
+                            }
+                            'a' => {
+                                // -a 选项：不限制按名称查找进程时的 UID
+                                config.all = true;
                                 // 继续处理可能的其他短选项组合
                             }
                             'q' => {
