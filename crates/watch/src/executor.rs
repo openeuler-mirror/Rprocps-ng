@@ -119,7 +119,10 @@ impl CommandExecutor {
             .output()
             .await
             .map_err(|e| {
-                WatchError::ExecuteError(format!("Failed to execute command '{}': {}", cmd_str, e))
+                WatchError::ExecuteError(format!(
+                    "Failed to execute command '{}': {}\nHint: Make sure the command is valid and the shell (sh) is available",
+                    cmd_str, e
+                ))
             })?;
 
         // 记录执行完成的时间戳
@@ -172,7 +175,7 @@ impl CommandExecutor {
             .await
             .map_err(|e| {
                 WatchError::ExecuteError(format!(
-                    "Failed to execute command '{}': {}",
+                    "Failed to execute command '{}': {}\nHint: Check if the command exists in PATH and is executable",
                     command[0], e
                 ))
             })?;
@@ -671,5 +674,45 @@ mod tests {
         // shell 模式下，*.rs 可能会被展开（如果当前目录有 .rs 文件）
         // 或者保持原样（如果没有匹配的文件）
         assert!(!shell_output.stdout.is_empty());
+    }
+
+    // ===== 错误消息测试 =====
+
+    #[tokio::test]
+    async fn test_error_message_format_for_invalid_command() {
+        let executor = CommandExecutor::new(true);
+        let command = vec!["nonexistent_cmd_xyz_123".to_string()];
+
+        let result = executor.execute(&command).await;
+        assert!(result.is_err());
+
+        let error = result.unwrap_err();
+        let error_msg = format!("{}", error);
+        
+        // 验证错误消息包含有用的提示信息
+        assert!(error_msg.contains("Failed to execute"));
+        assert!(error_msg.contains("nonexistent_cmd_xyz_123"));
+        assert!(error_msg.contains("Hint"));
+        assert!(error_msg.contains("PATH"));
+    }
+
+    #[tokio::test]
+    async fn test_error_message_consistency() {
+        // 测试错误消息格式的一致性
+        let executor = CommandExecutor::new(true);
+        
+        // 测试空命令错误
+        let empty_result = executor.execute(&[]).await;
+        assert!(empty_result.is_err());
+        let empty_error = format!("{}", empty_result.unwrap_err());
+        assert!(empty_error.contains("Command"));
+        assert!(empty_error.contains("empty"));
+        
+        // 测试无效命令错误
+        let invalid_result = executor.execute(&vec!["invalid_cmd_999".to_string()]).await;
+        assert!(invalid_result.is_err());
+        let invalid_error = format!("{}", invalid_result.unwrap_err());
+        assert!(invalid_error.contains("Failed to execute"));
+        assert!(invalid_error.contains("Hint"));
     }
 }
