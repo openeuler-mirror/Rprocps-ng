@@ -186,9 +186,9 @@ impl SignalParser {
         // 将负数转换为正数（为了兼容性）
         let num = num.abs();
 
-        // 检查是否为 0（无效）
+        // 信号 0 是特殊的 null signal，用于检查进程是否存在而不实际发送信号
         if num == 0 {
-            return Err(SendError::InvalidSignal { signal: 0 });
+            return Ok(Signal::Null);
         }
 
         // 标准信号范围：1-31
@@ -498,6 +498,7 @@ impl SignalParser {
 
         // 返回信号的短名称（移除 SIG 前缀）
         match signal {
+            Signal::Null => Ok("0".to_string()),
             Signal::Standard(std_sig) => Ok(std_sig.short_name().to_string()),
             Signal::Realtime(offset) => {
                 // 实时信号返回数字表示

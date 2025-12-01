@@ -303,14 +303,14 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 // 或者是负数 PID（如 -1, -5678）
 
                                 // 策略：
-                                // 1. 如果是纯数字且在信号范围内（1-31），优先作为信号
+                                // 1. 如果是纯数字且在信号范围内（0-31），优先作为信号
                                 // 2. 如果是纯数字但超出信号范围，作为 PID
                                 // 3. 如果不是纯数字，尝试作为信号名称
 
                                 if opts.chars().all(|c| c.is_ascii_digit()) {
                                     if let Ok(num) = opts.parse::<i32>() {
-                                        // 1-31 范围内，优先作为信号
-                                        if (1..=31).contains(&num) {
+                                        // 0-31 范围内，优先作为信号（0 是 null signal，用于检查进程是否存在）
+                                        if (0..=31).contains(&num) {
                                             let parser = SignalParser::new();
                                             if let Ok(signal) = parser.parse(opts) {
                                                 config.signal = signal;

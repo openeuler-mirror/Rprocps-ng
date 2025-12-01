@@ -525,16 +525,17 @@ impl fmt::Display for StandardSignal {
 
 /// 信号类型
 ///
-/// 该枚举统一表示标准 POSIX 信号和实时信号，提供类型安全的信号抽象。
+/// 该枚举统一表示标准 POSIX 信号、实时信号和特殊的 null 信号，提供类型安全的信号抽象。
 ///
 /// # 变体
 ///
+/// - [`Null`](Signal::Null): 信号 0（null signal），用于检查进程是否存在而不发送信号
 /// - [`Standard`](Signal::Standard): 标准 POSIX 信号（1-31）
 /// - [`Realtime`](Signal::Realtime): 实时信号（SIGRTMIN-SIGRTMAX，偏移量 0-31）
 ///
 /// # 设计优势
 ///
-/// - **类型安全**: 区分标准信号和实时信号，避免混淆
+/// - **类型安全**: 区分标准信号、实时信号和 null 信号，避免混淆
 /// - **统一接口**: 提供统一的方法访问信号属性
 /// - **零成本抽象**: 编译后等同于整数，无运行时开销
 ///
@@ -549,6 +550,10 @@ impl fmt::Display for StandardSignal {
 /// ```
 /// use kill::types::{Signal, StandardSignal};
 ///
+/// // Null 信号（用于检查进程是否存在）
+/// let null = Signal::Null;
+/// assert_eq!(null.number(), 0);
+///
 /// // 标准信号
 /// let term = Signal::Standard(StandardSignal::SIGTERM);
 /// assert_eq!(term.number(), 15);
@@ -561,6 +566,9 @@ impl fmt::Display for StandardSignal {
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Signal {
+    /// Null 信号（信号 0），用于检查进程是否存在而不实际发送信号
+    Null,
+
     /// 标准 POSIX 信号
     Standard(StandardSignal),
 
@@ -591,6 +599,7 @@ impl Signal {
     #[inline]
     pub const fn number(self) -> i32 {
         match self {
+            Self::Null => 0,
             Self::Standard(sig) => sig.number(),
             Self::Realtime(offset) => Self::SIGRTMIN + offset as i32,
         }
@@ -614,6 +623,7 @@ impl Signal {
     /// ```
     pub fn name(self) -> String {
         match self {
+            Self::Null => "0".to_string(),
             Self::Standard(sig) => sig.name().to_string(),
             Self::Realtime(0) => "SIGRTMIN".to_string(),
             Self::Realtime(offset) => format!("SIGRTMIN+{offset}"),
@@ -638,6 +648,7 @@ impl Signal {
     /// ```
     pub fn short_name(self) -> String {
         match self {
+            Self::Null => "0".to_string(),
             Self::Standard(sig) => sig.short_name().to_string(),
             Self::Realtime(0) => "RTMIN".to_string(),
             Self::Realtime(offset) => format!("RTMIN+{offset}"),
@@ -659,6 +670,7 @@ impl Signal {
     /// ```
     pub fn description(self) -> String {
         match self {
+            Self::Null => "Null signal (check process existence)".to_string(),
             Self::Standard(sig) => sig.description().to_string(),
             Self::Realtime(offset) => format!("Real-time signal {offset}"),
         }
@@ -1374,11 +1386,11 @@ impl SendError {
 impl fmt::Display for SendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ProcessNotFound { pid } => {
-                write!(f, "process {pid} not found")
+            Self::ProcessNotFound { .. } => {
+                write!(f, "No such process")
             }
-            Self::PermissionDenied { pid } => {
-                write!(f, "permission denied for process {pid}")
+            Self::PermissionDenied { .. } => {
+                write!(f, "Operation not permitted")
             }
             Self::InvalidSignal { signal } => {
                 write!(f, "unknown signal: {signal}")

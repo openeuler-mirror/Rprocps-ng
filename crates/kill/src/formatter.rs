@@ -122,18 +122,25 @@ pub fn format_send_result(result: &SendResult, verbose: bool) -> Option<String> 
     if result.is_success() {
         // 成功时，只有在 verbose 模式下才输出
         if verbose {
+            // 匹配原生 kill 的 verbose 输出格式：
+            // "sending signal <number> to pid <pid>"
             Some(format!(
-                "sent {} to {}\n",
-                result.signal.name(),
-                result.target
+                "sending signal {} to pid {}\n",
+                result.signal.number(),
+                result.target_pid()
             ))
         } else {
             None
         }
     } else {
         // 失败时，总是输出错误信息
+        // 格式：kill: sending signal to <pid> failed: <reason>
         let error = result.error().unwrap();
-        Some(format!("kill: ({}): {}\n", result.target_pid(), error))
+        Some(format!(
+            "kill: sending signal to {} failed: {}\n",
+            result.target_pid(),
+            error
+        ))
     }
 }
 
@@ -186,12 +193,29 @@ pub fn format_batch_results(results: &[SendResult], verbose: bool) -> (Vec<Strin
     let mut error_messages = Vec::new();
 
     for result in results {
-        if let Some(message) = format_send_result(result, verbose) {
-            if result.is_success() {
+        if result.is_success() {
+            // 成功：只在 verbose 模式下输出到 stdout
+            if let Some(message) = format_send_result(result, verbose) {
                 success_messages.push(message);
-            } else {
-                error_messages.push(message);
             }
+        } else {
+            // 失败：
+            // - verbose 模式：输出 "sending signal X to pid Y" 到 stdout
+            // - 总是输出错误信息到 stderr，格式：kill: sending signal to <pid> failed: <reason>
+            if verbose {
+                success_messages.push(format!(
+                    "sending signal {} to pid {}\n",
+                    result.signal.number(),
+                    result.target_pid()
+                ));
+            }
+            // 错误信息总是输出到 stderr
+            let error = result.error().unwrap();
+            error_messages.push(format!(
+                "kill: sending signal to {} failed: {}\n",
+                result.target_pid(),
+                error
+            ));
         }
     }
 
@@ -331,7 +355,7 @@ mod tests {
         );
 
         let output = format_send_result(&result, true);
-        assert_eq!(output, Some("sent SIGTERM to process 1234\n".to_string()));
+        assert_eq!(output, Some("sending signal 15 to pid 1234\n".to_string()));
     }
 
     #[test]
