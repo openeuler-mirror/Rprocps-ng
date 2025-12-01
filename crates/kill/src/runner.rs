@@ -40,7 +40,7 @@
 
 use crate::formatter;
 use crate::sender::SignalSender;
-use crate::types::{Config, Signal};
+use crate::types::{Config, Signal, Target};
 use std::fs;
 
 /// 检查进程是否有指定信号的处理器
@@ -270,6 +270,61 @@ pub fn run(config: &Config) -> i32 {
         let has_failure = results.iter().any(|r| r.is_failure());
         let has_success = results.iter().any(|r| r.is_success());
 
+        // 如果配置了超时选项，等待并发送后续信号
+        if let Some((timeout_ms, follow_up_signal)) = config.timeout {
+            // 只对成功发送初始信号的目标进行超时处理
+            let successful_targets: Vec<Target> = results
+                .iter()
+                .filter(|r| r.is_success())
+                .map(|r| Target::Process(r.target_pid()))
+                .collect();
+
+            if !successful_targets.is_empty() {
+                // 等待指定的超时时间
+                std::thread::sleep(std::time::Duration::from_millis(timeout_ms));
+
+                // 检查哪些进程仍然存在
+                let mut still_alive = Vec::new();
+                for target in &successful_targets {
+                    let pid = target.as_pid();
+                    if process_exists(pid) {
+                        still_alive.push(*target);
+                    }
+                }
+
+                // 如果有进程仍然存在，发送后续信号
+                if !still_alive.is_empty() {
+                    let follow_up_results = if let Some(value) = config.queue_value {
+                        // 使用 sigqueue 发送后续信号
+                        still_alive
+                            .iter()
+                            .map(|&target| sender.send_with_value(target, follow_up_signal, value))
+                            .collect()
+                    } else {
+                        // 使用普通 kill 发送后续信号
+                        sender.send_batch(&still_alive, follow_up_signal)
+                    };
+
+                    // 格式化后续信号的结果
+                    let (follow_up_success, follow_up_errors) =
+                        formatter::format_batch_results(&follow_up_results, config.verbose);
+
+                    // 输出后续信号的结果
+                    if !follow_up_success.is_empty() {
+                        formatter::print_to_stdout(&follow_up_success);
+                    }
+                    if !follow_up_errors.is_empty() {
+                        formatter::print_to_stderr(&follow_up_errors);
+                    }
+
+                    // 如果后续信号发送失败，更新失败状态
+                    if follow_up_results.iter().any(|r| r.is_failure()) {
+                        return 1;
+                    }
+                }
+            }
+        }
+
         // 返回退出码：
         // - 全部成功：返回 0
         // - 单个目标失败：返回 1
@@ -286,6 +341,24 @@ pub fn run(config: &Config) -> i32 {
         } else {
             0
         }
+    }
+}
+
+/// 检查进程是否存在
+///
+/// # 参数
+///
+/// - `pid`: 进程 ID
+///
+/// # 返回值
+///
+/// - `true`: 进程存在
+/// - `false`: 进程不存在
+fn process_exists(pid: i32) -> bool {
+    // 使用 kill(pid, 0) 检查进程是否存在
+    // 信号 0 不会实际发送信号，只检查权限和进程存在性
+    unsafe {
+        libc::kill(pid, 0) == 0
     }
 }
 

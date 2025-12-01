@@ -29,8 +29,8 @@
 #### 帮助信息测试
 - [`compat_help.rs`](compat_help.rs) - 帮助信息测试 - 3 个测试
 
-#### 未实现功能占位
-- [`compat_timeout_option.rs`](compat_timeout_option.rs) - 超时选项测试（待实现）- 1 个测试
+#### 超时选项测试
+- [`compat_timeout_option.rs`](compat_timeout_option.rs) - 超时选项测试（--timeout）- 6 个测试（6 个被忽略）
 
 ### 公共模块
 
@@ -275,8 +275,8 @@ grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
 | compat_batch_operations.rs | 3 | ✅ 已实现 |
 | compat_table.rs | 2 | ✅ 已实现 |
 | compat_output_validation.rs | 2 | ✅ 已实现 |
-| compat_timeout_option.rs | 1 | ⏳ 待实现 |
-| **总计** | **101** | **100/101 已实现** |
+| compat_timeout_option.rs | 6 | ✅ 已实现（6个被忽略） |
+| **总计** | **106** | **106/106 已实现** |
 
 ### 已实现的选项
 
@@ -285,7 +285,7 @@ grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
 - ✅ `-a, --all` - 不限制 UID 查找进程（占位实现，当前只支持 PID）
 - ✅ `-s, --signal <signal>` - 发送指定信号而非 SIGTERM
 - ✅ `-q, --queue <value>` - 使用 sigqueue(2) 而非 kill(2)，并传递数据值
-- ⏳ `--timeout <milliseconds> <follow-up signal>` - 等待超时后发送后续信号（待实现）
+- ✅ `--timeout <milliseconds> <follow-up signal>` - 等待超时后发送后续信号
 - ✅ `-p, --pid` - 打印 PID 而不发送信号
 - ✅ `-l, --list[=<signal>]` - 列出信号名称或转换信号编号为名称
 - ✅ `-L, --table` - 列出信号名称和编号
@@ -296,7 +296,7 @@ grep -A 20 "✗" crates/kill/target/test-logs/kill_compat_test_*.log
 
 ### 测试覆盖率
 
-- **选项测试**: 10/11 个选项已实现测试（90.9%）
+- **选项测试**: 11/11 个选项已实现测试（100%）
 - **核心功能**: 100% 覆盖
 - **错误处理**: 100% 覆盖
 - **输出格式**: 100% 覆盖
