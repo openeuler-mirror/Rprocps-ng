@@ -17,3 +17,14 @@ pub enum ColorMode {
     /// 从不解释颜色序列
     Never,
 }
+
+/// 差异高亮模式
+///
+/// 控制输出变化的高亮显示方式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiffMode {
+    /// 临时高亮：仅在下一次更新前高亮变化
+    Temporary,
+    /// 永久高亮：持续高亮所有变化，直到输出再次改变
+    Permanent,
+}
