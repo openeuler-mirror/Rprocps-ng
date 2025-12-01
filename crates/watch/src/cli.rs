@@ -489,6 +489,102 @@ impl ArgParser {
             }
         }
     }
+    /// 解析所有命令行参数
+    ///
+    /// 这是主要的解析入口点，整合所有解析逻辑。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Config)`: 成功解析的配置对象
+    /// - `Err(String)`: 解析失败，包含错误信息
+    ///
+    /// # 解析流程
+    ///
+    /// 1. 创建默认配置
+    /// 2. 跳过程序名（第一个参数）
+    /// 3. 循环处理所有参数：
+    ///    - 识别短选项（以 `-` 开头，不是 `--`）
+    ///    - 识别长选项（以 `--` 开头）
+    ///    - 识别命令开始位置
+    /// 4. 提取命令
+    /// 5. 验证配置有效性
+    /// 6. 返回最终配置
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::cli::ArgParser;
+    ///
+    /// let args = vec![
+    ///     "watch".to_string(),
+    ///     "-n".to_string(),
+    ///     "1".to_string(),
+    ///     "-t".to_string(),
+    ///     "date".to_string()
+    /// ];
+    /// let mut parser = ArgParser::new(args);
+    /// let config = parser.parse().unwrap();
+    /// assert_eq!(config.interval, 1.0);
+    /// assert!(!config.show_title);
+    /// assert_eq!(config.command, vec!["date".to_string()]);
+    /// ```
+    pub fn parse(&mut self) -> Result<Config, String> {
+        // 创建默认配置
+        let mut config = Config::new();
+
+        // 跳过程序名（第一个参数）
+        if self.has_more() {
+            self.next_arg();
+        }
+
+        // 循环处理所有参数，直到遇到命令
+        while self.has_more() {
+            let arg = self.peek().ok_or_else(|| "Unexpected end of arguments".to_string())?;
+
+            // 检查是否是 -- 分隔符（命令开始）
+            if arg == "--" {
+                break;
+            }
+
+            // 检查是否是长选项
+            if arg.starts_with("--") {
+                // 解析长选项
+                match self.parse_long_option(&mut config) {
+                    Ok(()) => continue,
+                    Err(e) if e == "help" || e == "version" => {
+                        // 帮助和版本信息是特殊情况，直接返回错误让调用者处理
+                        return Err(e);
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+
+            // 检查是否是短选项
+            if arg.starts_with('-') && arg != "-" {
+                // 解析短选项
+                match self.parse_short_option(&mut config) {
+                    Ok(()) => continue,
+                    Err(e) if e == "help" || e == "version" => {
+                        // 帮助和版本信息是特殊情况，直接返回错误让调用者处理
+                        return Err(e);
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+
+            // 如果不是选项，说明命令开始了
+            break;
+        }
+
+        // 提取命令
+        config.command = self.extract_command()?;
+
+        // 验证配置有效性
+        config.validate()?;
+
+        Ok(config)
+    }
+
     /// 提取命令参数
     ///
     /// 从参数列表中提取要执行的命令及其参数。
@@ -1425,3 +1521,287 @@ mod tests {
         assert_eq!(command, vec!["ls".to_string(), "--color=auto".to_string()]);
     }
 }
+
+
+    // parse 方法测试
+    #[test]
+    fn test_parse_simple_command() {
+        let args = vec!["watch".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.command, vec!["date".to_string()]);
+        assert_eq!(config.interval, 2.0); // 默认值
+    }
+
+    #[test]
+    fn test_parse_with_interval() {
+        let args = vec!["watch".to_string(), "-n".to_string(), "1".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 1.0);
+        assert_eq!(config.command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_with_multiple_options() {
+        let args = vec![
+            "watch".to_string(),
+            "-n".to_string(),
+            "1".to_string(),
+            "-t".to_string(),
+            "-p".to_string(),
+            "date".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 1.0);
+        assert!(!config.show_title);
+        assert!(config.precise);
+        assert_eq!(config.command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_with_long_options() {
+        let args = vec![
+            "watch".to_string(),
+            "--interval=1.5".to_string(),
+            "--no-title".to_string(),
+            "date".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 1.5);
+        assert!(!config.show_title);
+        assert_eq!(config.command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_mixed_options() {
+        let args = vec![
+            "watch".to_string(),
+            "-n".to_string(),
+            "1".to_string(),
+            "--no-title".to_string(),
+            "-p".to_string(),
+            "date".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 1.0);
+        assert!(!config.show_title);
+        assert!(config.precise);
+        assert_eq!(config.command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_with_separator() {
+        let args = vec![
+            "watch".to_string(),
+            "-n".to_string(),
+            "1".to_string(),
+            "--".to_string(),
+            "ls".to_string(),
+            "-la".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 1.0);
+        assert_eq!(config.command, vec!["ls".to_string(), "-la".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_command_with_arguments() {
+        let args = vec![
+            "watch".to_string(),
+            "echo".to_string(),
+            "hello".to_string(),
+            "world".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.command, vec!["echo".to_string(), "hello".to_string(), "world".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_no_command() {
+        let args = vec!["watch".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("No command specified"));
+    }
+
+    #[test]
+    fn test_parse_only_options() {
+        let args = vec!["watch".to_string(), "-n".to_string(), "1".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("No command specified"));
+    }
+
+    #[test]
+    fn test_parse_help_short() {
+        let args = vec!["watch".to_string(), "-h".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_help_long() {
+        let args = vec!["watch".to_string(), "--help".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_version_short() {
+        let args = vec!["watch".to_string(), "-v".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_version_long() {
+        let args = vec!["watch".to_string(), "--version".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_invalid_interval() {
+        let args = vec!["watch".to_string(), "-n".to_string(), "0".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    #[test]
+    fn test_parse_all_exit_conditions() {
+        // 测试 -e (errexit)
+        let args = vec!["watch".to_string(), "-e".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.exit_condition, ExitCondition::OnError);
+
+        // 测试 -g (chgexit)
+        let args = vec!["watch".to_string(), "-g".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.exit_condition, ExitCondition::OnChange);
+
+        // 测试 -q (equexit)
+        let args = vec!["watch".to_string(), "-q".to_string(), "5".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.exit_condition, ExitCondition::OnNoChange(5));
+    }
+
+    #[test]
+    fn test_parse_color_modes() {
+        // 测试 -c
+        let args = vec!["watch".to_string(), "-c".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.color_mode, ColorMode::Always);
+
+        // 测试 --color=auto
+        let args = vec!["watch".to_string(), "--color=auto".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.color_mode, ColorMode::Auto);
+
+        // 测试 --no-color
+        let args = vec!["watch".to_string(), "--no-color".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.color_mode, ColorMode::Never);
+    }
+
+    #[test]
+    fn test_parse_diff_mode() {
+        let args = vec!["watch".to_string(), "-d".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    }
+
+    #[test]
+    fn test_parse_complex_scenario() {
+        let args = vec![
+            "watch".to_string(),
+            "-n".to_string(),
+            "0.5".to_string(),
+            "-p".to_string(),
+            "-t".to_string(),
+            "-d".to_string(),
+            "-c".to_string(),
+            "-e".to_string(),
+            "--".to_string(),
+            "ls".to_string(),
+            "-la".to_string(),
+            "/tmp".to_string()
+        ];
+        let mut parser = ArgParser::new(args);
+        
+        let config = parser.parse().unwrap();
+        assert_eq!(config.interval, 0.5);
+        assert!(config.precise);
+        assert!(!config.show_title);
+        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+        assert_eq!(config.color_mode, ColorMode::Always);
+        assert_eq!(config.exit_condition, ExitCondition::OnError);
+        assert_eq!(config.command, vec!["ls".to_string(), "-la".to_string(), "/tmp".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_option_order_independence() {
+        // 选项顺序不应该影响结果
+        let args1 = vec![
+            "watch".to_string(),
+            "-n".to_string(),
+            "1".to_string(),
+            "-t".to_string(),
+            "date".to_string()
+        ];
+        let mut parser1 = ArgParser::new(args1);
+        let config1 = parser1.parse().unwrap();
+
+        let args2 = vec![
+            "watch".to_string(),
+            "-t".to_string(),
+            "-n".to_string(),
+            "1".to_string(),
+            "date".to_string()
+        ];
+        let mut parser2 = ArgParser::new(args2);
+        let config2 = parser2.parse().unwrap();
+
+        assert_eq!(config1.interval, config2.interval);
+        assert_eq!(config1.show_title, config2.show_title);
+        assert_eq!(config1.command, config2.command);
+    }
