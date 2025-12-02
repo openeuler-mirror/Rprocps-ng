@@ -1,0 +1,19 @@
+[package]
+name = "watch"
+version = "0.1.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Execute a program periodically, showing output fullscreen"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "watch"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1.35", features = ["full"] }
+crossterm = "0.27"
+libc = "0.2"
+
+[dev-dependencies]
+tokio-test = "0.4"
