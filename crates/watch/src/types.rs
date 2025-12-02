@@ -112,6 +112,48 @@ impl Config {
     pub fn new() -> Self {
         Self::default()
     }
+
+    /// 验证配置的有效性
+    ///
+    /// # 验证规则
+    /// - `interval` 必须大于 0
+    /// - `command` 不能为空
+    /// - 如果 `exit_condition` 是 `OnNoChange(n)`，则 n 必须大于 0
+    ///
+    /// # 返回值
+    /// - `Ok(())` - 配置有效
+    /// - `Err(String)` - 配置无效，返回错误消息
+    ///
+    /// # 示例
+    /// ```
+    /// # use watch::types::Config;
+    /// let mut config = Config::new();
+    /// config.command = vec!["echo".to_string(), "hello".to_string()];
+    /// assert!(config.validate().is_ok());
+    /// ```
+    pub fn validate(&self) -> Result<(), String> {
+        // 验证 interval > 0
+        if self.interval <= 0.0 {
+            return Err(format!(
+                "interval must be greater than 0, got {}",
+                self.interval
+            ));
+        }
+
+        // 验证 command 不为空
+        if self.command.is_empty() {
+            return Err("command cannot be empty".to_string());
+        }
+
+        // 验证 OnNoChange 参数 > 0
+        if let ExitCondition::OnNoChange(cycles) = self.exit_condition {
+            if cycles == 0 {
+                return Err("equexit cycles must be greater than 0".to_string());
+            }
+        }
+
+        Ok(())
+    }
 }
 
 impl Default for Config {
