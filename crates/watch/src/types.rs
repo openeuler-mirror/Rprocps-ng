@@ -240,3 +240,51 @@ pub enum ChangeType {
     /// 修改的内容
     Modified,
 }
+
+/// watch 命令的错误类型
+///
+/// 统一的错误处理机制，涵盖所有可能的错误情况。
+#[derive(Debug)]
+pub enum WatchError {
+    /// 命令执行错误
+    ExecuteError(String),
+    
+    /// 显示相关错误
+    DisplayError(String),
+    
+    /// 终端操作错误
+    TerminalError(String),
+    
+    /// 配置错误
+    ConfigError(String),
+    
+    /// I/O 错误
+    IoError(std::io::Error),
+}
+
+impl std::fmt::Display for WatchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WatchError::ExecuteError(msg) => write!(f, "Command execution error: {}", msg),
+            WatchError::DisplayError(msg) => write!(f, "Display error: {}", msg),
+            WatchError::TerminalError(msg) => write!(f, "Terminal error: {}", msg),
+            WatchError::ConfigError(msg) => write!(f, "Configuration error: {}", msg),
+            WatchError::IoError(err) => write!(f, "I/O error: {}", err),
+        }
+    }
+}
+
+impl std::error::Error for WatchError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            WatchError::IoError(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for WatchError {
+    fn from(err: std::io::Error) -> Self {
+        WatchError::IoError(err)
+    }
+}
