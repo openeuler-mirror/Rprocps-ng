@@ -34,6 +34,7 @@
 //! let config = cli::parse().expect("Failed to parse arguments");
 //! ```
 
+use crate::lookup;
 use crate::signal::SignalParser;
 use crate::types::{Config, ListFormat, Target};
 
@@ -502,43 +503,14 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                     }
                     }
                 } else {
-                    // 处理目标 PID 参数
-                    // 尝试将参数解析为整数
-                    match arg.parse::<i32>() {
-                        Ok(pid) => {
-                            // 使用 Target::parse() 解析 PID
-                            match Target::parse(pid) {
-                                Ok(target) => {
-                                    config.targets.push(target);
-                                }
-                                Err(e) => {
-                                    return Err(e);
-                                }
-                            }
-                        }
-                        Err(_) => {
-                            // 不是有效的整数，使用原生kill的错误消息格式
-                            return Err(format!("cannot find process \"{arg}\""));
-                        }
-                    }
+                    // 处理目标 PID 或进程名称参数
+                    let targets = Self::parse_target_or_process_name(&arg, config.all)?;
+                    config.targets.extend(targets);
                 }
             } else {
-                // 遇到 -- 后，所有参数都作为 PID 处理
-                match arg.parse::<i32>() {
-                    Ok(pid) => {
-                        match Target::parse(pid) {
-                            Ok(target) => {
-                                config.targets.push(target);
-                            }
-                            Err(e) => {
-                                return Err(e);
-                            }
-                        }
-                    }
-                    Err(_) => {
-                        return Err(format!("cannot find process \"{arg}\""));
-                    }
-                }
+                // 遇到 -- 后，所有参数都作为 PID 或进程名称处理
+                let targets = Self::parse_target_or_process_name(&arg, config.all)?;
+                config.targets.extend(targets);
             }
         }
 
@@ -557,6 +529,52 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
         config.validate()?;
 
         Ok(config)
+    }
+
+    /// 解析目标参数（PID 或进程名称）
+    ///
+    /// # 参数
+    ///
+    /// - `arg`: 参数字符串（可能是 PID 或进程名称）
+    /// - `all_users`: 是否查找所有用户的进程
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Vec<Target>)`: 成功解析的目标列表
+    /// - `Err(String)`: 解析错误消息
+    fn parse_target_or_process_name(arg: &str, all_users: bool) -> Result<Vec<Target>, String> {
+        // 首先尝试将参数解析为整数（PID）
+        match arg.parse::<i32>() {
+            Ok(pid) => {
+                // 使用 Target::parse() 解析 PID
+                Target::parse(pid).map(|target| vec![target])
+            }
+            Err(_) => {
+                // 不是有效的整数，检查是否是进程名称
+                if lookup::is_process_name(arg) {
+                    // 这是一个进程名称，查找对应的 PID
+                    match lookup::find_processes_by_name(arg, all_users) {
+                        Ok(pids) => {
+                            if pids.is_empty() {
+                                // 没有找到匹配的进程
+                                return Err(format!("cannot find process \"{arg}\""));
+                            }
+                            // 将找到的所有 PID 转换为 Target
+                            pids.into_iter()
+                                .map(Target::parse)
+                                .collect::<Result<Vec<_>, _>>()
+                        }
+                        Err(_) => {
+                            // 查找进程时出错
+                            Err(format!("cannot find process \"{arg}\""))
+                        }
+                    }
+                } else {
+                    // 不是有效的整数也不是进程名称
+                    Err(format!("cannot find process \"{arg}\""))
+                }
+            }
+        }
     }
 }
 

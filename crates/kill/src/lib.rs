@@ -30,6 +30,7 @@
 
 pub mod cli;
 pub mod formatter;
+pub mod lookup;
 pub mod runner;
 pub mod sender;
 pub mod signal;
