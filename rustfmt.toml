@@ -1,0 +1,27 @@
+# Rust 代码格式化配置
+# 用于 watch 项目及整个 Rprocps-ng 工作空间
+# 仅包含 stable 版本支持的选项
+
+edition = "2021"
+
+# 基本格式
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+
+# 其他
+use_small_heuristics = "Default"
+reorder_imports = true
+reorder_modules = true
+remove_nested_parens = true
+
+# 注意：以下选项需要 nightly 版本，已注释
+# wrap_comments = true
+# comment_width = 80
+# normalize_comments = true
+# imports_granularity = "Crate"
+# group_imports = "StdExternalCrate"
+# fn_single_line = false
+# where_single_line = false
+# struct_lit_single_line = false
+# enum_discrim_align_threshold = 0
