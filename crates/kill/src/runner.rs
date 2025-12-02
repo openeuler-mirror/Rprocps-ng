@@ -32,6 +32,7 @@
 //!     require_handler: false,
 //!     queue_value: None,
 //!     all: false,
+//!     timeout: None,
 //! };
 //! let exit_code = run(&config);
 //! assert_eq!(exit_code, 0);
@@ -125,6 +126,7 @@ fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
 ///     require_handler: false,
 ///     queue_value: None,
 ///     all: false,
+///     timeout: None,
 /// };
 /// let exit_code = run(&config);
 /// // exit_code 取决于信号发送是否成功
@@ -305,6 +307,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -324,6 +327,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -343,6 +347,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -365,6 +370,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -389,6 +395,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -413,6 +420,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -437,6 +445,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
@@ -461,6 +470,7 @@ mod tests {
             require_handler: false,
             queue_value: None,
             all: false,
+            timeout: None,
         };
 
         let exit_code = run(&config);
