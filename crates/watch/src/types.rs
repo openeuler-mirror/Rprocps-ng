@@ -28,3 +28,19 @@ pub enum DiffMode {
     /// 永久高亮：持续高亮所有变化，直到输出再次改变
     Permanent,
 }
+
+/// 退出条件
+///
+/// 定义 watch 命令何时应该退出。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExitCondition {
+    /// 用户中断（Ctrl+C）
+    UserInterrupt,
+    /// 命令返回非零退出码时退出（-e, --errexit）
+    OnError,
+    /// 输出发生变化时退出（-g, --chgexit）
+    OnChange,
+    /// 输出在指定次数内未发生变化时退出（-q, --equexit）
+    /// 参数为连续未变化的次数
+    OnNoChange(usize),
+}
