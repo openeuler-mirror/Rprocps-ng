@@ -271,6 +271,39 @@ impl<I: Iterator<Item = String>> ArgParser<I> {
                                 return Err("option '--queue' requires an argument".to_string());
                             }
                         }
+                        "timeout" => {
+                            // --timeout 选项：等待超时后发送后续信号
+                            // 格式：--timeout <milliseconds> <follow-up signal>
+                            // 需要两个参数：超时时间（毫秒）和后续信号
+                            if let Some(timeout_str) = self.next_arg() {
+                                match timeout_str.parse::<u64>() {
+                                    Ok(timeout_ms) => {
+                                        // 获取后续信号
+                                        if let Some(signal_spec) = self.next_arg() {
+                                            let parser = SignalParser::new();
+                                            match parser.parse(&signal_spec) {
+                                                Ok(signal) => {
+                                                    config.timeout = Some((timeout_ms, signal));
+                                                }
+                                                Err(_) => {
+                                                    // 匹配原生 kill 的错误消息格式（包含有效信号列表）
+                                                    let valid_signals = parser.get_valid_signals_list();
+                                                    return Err(format!("unknown signal {}; valid signals:\n{}", signal_spec, valid_signals));
+                                                }
+                                            }
+                                        } else {
+                                            return Err("option '--timeout' requires two arguments: <milliseconds> <signal>".to_string());
+                                        }
+                                    }
+                                    Err(_) => {
+                                        // 匹配原生 kill 的错误消息格式
+                                        return Err(format!("argument error: '{}'", timeout_str));
+                                    }
+                                }
+                            } else {
+                                return Err("option '--timeout' requires two arguments: <milliseconds> <signal>".to_string());
+                            }
+                        }
                         _ => {
                             // TODO: 其他长选项将在后续任务中实现
                             return Err(format!("unknown option: --{long_opt}"));
