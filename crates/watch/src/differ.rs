@@ -644,4 +644,195 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (0, 3));
     }
+
+    // 综合测试和边界情况
+    #[test]
+    fn test_diff_all_change_types_together() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "line1\nline2\nline3\nline4\n";
+        let new = "line1\nmodified2\nline3\nline5\n";
+
+        let changes = differ.diff(old, new);
+        
+        // 应该检测到两个修改
+        assert_eq!(changes.len(), 2);
+        assert_eq!(changes[0].line, 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+        assert_eq!(changes[1].line, 3);
+        assert_eq!(changes[1].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_consecutive_added_lines() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "line1\n";
+        let new = "line1\nline2\nline3\nline4\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 3);
+        
+        for (i, change) in changes.iter().enumerate() {
+            assert_eq!(change.line, i + 1);
+            assert_eq!(change.change_type, ChangeType::Added);
+        }
+    }
+
+    #[test]
+    fn test_diff_consecutive_removed_lines() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "line1\nline2\nline3\nline4\n";
+        let new = "line1\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 3);
+        
+        for (i, change) in changes.iter().enumerate() {
+            assert_eq!(change.line, i + 1);
+            assert_eq!(change.change_type, ChangeType::Removed);
+        }
+    }
+
+    #[test]
+    fn test_diff_very_long_lines() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let long_line = "a".repeat(1000);
+        let modified_long_line = format!("{}b", "a".repeat(999));
+
+        let changes = differ.diff(&long_line, &modified_long_line);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_many_lines() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old_lines: Vec<String> = (0..100).map(|i| format!("line{}", i)).collect();
+        let mut new_lines = old_lines.clone();
+        new_lines[50] = "modified50".to_string();
+
+        let old = old_lines.join("\n");
+        let new = new_lines.join("\n");
+
+        let changes = differ.diff(&old, &new);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].line, 50);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_special_characters() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "tab\there\nnewline\n";
+        let new = "tab\tthere\nnewline\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].line, 0);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_line_with_tabs() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "hello\tworld", "hello\tRust");
+        
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+        // "world" -> "Rust"
+        assert!(changes[0].columns.0 >= 6);
+    }
+
+    #[test]
+    fn test_diff_only_whitespace_changes() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "hello world\n";
+        let new = "hello  world\n"; // 双空格
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_case_sensitivity() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "Hello World\n";
+        let new = "hello world\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_mixed_operations() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "line1\nline2\nline3\n";
+        let new = "line0\nline1\nmodified3\nline4\n";
+
+        let changes = differ.diff(old, new);
+        // line1 -> line0 (modified)
+        // line2 -> line1 (modified)
+        // line3 -> modified3 (modified)
+        // 新增 line4 (added)
+        assert_eq!(changes.len(), 4);
+    }
+
+    #[test]
+    fn test_diff_emoji_changes() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "Hello 😀\n";
+        let new = "Hello 😁\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_diff_line_all_different() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let changes = differ.diff_line(0, "abcde", "12345");
+        
+        // 整行都不同，应该是一个连续的变化区域
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].columns, (0, 5));
+        assert_eq!(changes[0].change_type, ChangeType::Modified);
+    }
+
+    #[test]
+    fn test_has_changes_and_diff_consistency() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let test_cases = vec![
+            ("hello\n", "hello\n", false),
+            ("hello\n", "world\n", true),
+            ("line1\nline2\n", "line1\nline3\n", true),
+            ("", "", false),
+            ("a", "b", true),
+        ];
+
+        for (old, new, expected_has_changes) in test_cases {
+            let has_changes = differ.has_changes(old, new);
+            let changes = differ.diff(old, new);
+            let has_diff = !changes.is_empty();
+
+            assert_eq!(has_changes, expected_has_changes);
+            assert_eq!(has_changes, has_diff,
+                "has_changes and diff should be consistent for old='{}', new='{}'", old, new);
+        }
+    }
+
+    #[test]
+    fn test_diff_preserves_line_numbers() {
+        let differ = OutputDiffer::new(DiffMode::Temporary);
+        let old = "line0\nline1\nline2\nline3\nline4\n";
+        let new = "line0\nmodified1\nline2\nmodified3\nline4\n";
+
+        let changes = differ.diff(old, new);
+        assert_eq!(changes.len(), 2);
+        
+        // 验证行号正确
+        assert_eq!(changes[0].line, 1);
+        assert_eq!(changes[1].line, 3);
+    }
 }
