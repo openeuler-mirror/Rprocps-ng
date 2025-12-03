@@ -283,6 +283,74 @@ impl Default for ConfigBuilder {
     }
 }
 
+/// 配置验证辅助函数
+impl Config {
+    /// 验证间隔值是否有效
+    ///
+    /// # 参数
+    ///
+    /// - `interval`: 要验证的间隔值
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 间隔值有效
+    /// - `Err(String)`: 间隔值无效
+    pub fn validate_interval(interval: f64) -> Result<(), String> {
+        if interval <= 0.0 {
+            return Err(format!(
+                "interval must be greater than 0, got {}",
+                interval
+            ));
+        }
+        if interval.is_nan() {
+            return Err("interval cannot be NaN".to_string());
+        }
+        if interval.is_infinite() {
+            return Err("interval cannot be infinite".to_string());
+        }
+        Ok(())
+    }
+
+    /// 验证命令是否有效
+    ///
+    /// # 参数
+    ///
+    /// - `command`: 要验证的命令
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 命令有效
+    /// - `Err(String)`: 命令无效
+    pub fn validate_command(command: &[String]) -> Result<(), String> {
+        if command.is_empty() {
+            return Err("command cannot be empty".to_string());
+        }
+        if command[0].is_empty() {
+            return Err("command name cannot be empty".to_string());
+        }
+        Ok(())
+    }
+
+    /// 验证退出条件是否有效
+    ///
+    /// # 参数
+    ///
+    /// - `exit_condition`: 要验证的退出条件
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 退出条件有效
+    /// - `Err(String)`: 退出条件无效
+    pub fn validate_exit_condition(exit_condition: &ExitCondition) -> Result<(), String> {
+        if let ExitCondition::OnNoChange(cycles) = exit_condition {
+            if *cycles == 0 {
+                return Err("equexit cycles must be greater than 0".to_string());
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -441,5 +509,76 @@ mod tests {
     fn test_builder_default() {
         let builder = ConfigBuilder::default();
         assert_eq!(builder.config.interval, 2.0);
+    }
+
+    #[test]
+    fn test_validate_interval_valid() {
+        assert!(Config::validate_interval(1.0).is_ok());
+        assert!(Config::validate_interval(0.1).is_ok());
+        assert!(Config::validate_interval(100.0).is_ok());
+    }
+
+    #[test]
+    fn test_validate_interval_zero() {
+        let result = Config::validate_interval(0.0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("greater than 0"));
+    }
+
+    #[test]
+    fn test_validate_interval_negative() {
+        let result = Config::validate_interval(-1.0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("greater than 0"));
+    }
+
+    #[test]
+    fn test_validate_interval_nan() {
+        let result = Config::validate_interval(f64::NAN);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("NaN"));
+    }
+
+    #[test]
+    fn test_validate_interval_infinite() {
+        let result = Config::validate_interval(f64::INFINITY);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("infinite"));
+    }
+
+    #[test]
+    fn test_validate_command_valid() {
+        assert!(Config::validate_command(&vec!["echo".to_string()]).is_ok());
+        assert!(Config::validate_command(&vec!["ls".to_string(), "-l".to_string()]).is_ok());
+    }
+
+    #[test]
+    fn test_validate_command_empty() {
+        let result = Config::validate_command(&vec![]);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("cannot be empty"));
+    }
+
+    #[test]
+    fn test_validate_command_empty_name() {
+        let result = Config::validate_command(&vec!["".to_string()]);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("name cannot be empty"));
+    }
+
+    #[test]
+    fn test_validate_exit_condition_valid() {
+        assert!(Config::validate_exit_condition(&ExitCondition::UserInterrupt).is_ok());
+        assert!(Config::validate_exit_condition(&ExitCondition::OnError).is_ok());
+        assert!(Config::validate_exit_condition(&ExitCondition::OnChange).is_ok());
+        assert!(Config::validate_exit_condition(&ExitCondition::OnNoChange(1)).is_ok());
+        assert!(Config::validate_exit_condition(&ExitCondition::OnNoChange(10)).is_ok());
+    }
+
+    #[test]
+    fn test_validate_exit_condition_zero_cycles() {
+        let result = Config::validate_exit_condition(&ExitCondition::OnNoChange(0));
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be greater than 0"));
     }
 }
