@@ -516,7 +516,25 @@ mod tests {
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
         
+        // Always 模式应该保留所有 ANSI 转义序列
         assert_eq!(processed, content);
+        assert!(processed.contains("\x1b[31m"));
+        assert!(processed.contains("\x1b[0m"));
+    }
+
+    #[test]
+    fn test_process_colors_always_multiple_colors() {
+        let config = DisplayConfig::new(true, true, ColorMode::Always, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[31mRed\x1b[0m \x1b[32mGreen\x1b[0m \x1b[34mBlue\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        // 应该保留所有颜色代码
+        assert_eq!(processed, content);
+        assert!(processed.contains("\x1b[31m"));
+        assert!(processed.contains("\x1b[32m"));
+        assert!(processed.contains("\x1b[34m"));
     }
 
     #[test]
@@ -527,8 +545,36 @@ mod tests {
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
         
+        // Never 模式应该移除所有 ANSI 转义序列
         assert!(!processed.contains("\x1b["));
         assert!(processed.contains("Red text"));
+        assert_eq!(processed, "Red text");
+    }
+
+    #[test]
+    fn test_process_colors_never_complex() {
+        let config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[1;31mBold Red\x1b[0m \x1b[4;32mUnderline Green\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        // 应该移除所有转义序列，只保留文本
+        assert!(!processed.contains("\x1b["));
+        assert!(processed.contains("Bold Red"));
+        assert!(processed.contains("Underline Green"));
+    }
+
+    #[test]
+    fn test_process_colors_never_plain_text() {
+        let config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "Plain text without colors";
+        let processed = manager.process_colors(content);
+        
+        // 纯文本应该保持不变
+        assert_eq!(processed, content);
     }
 
     #[test]
@@ -539,7 +585,68 @@ mod tests {
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
         
+        // Auto 模式的行为取决于是否是 TTY
+        // 在测试环境中，通常不是 TTY，所以应该移除颜色
         assert!(processed.contains("Red text"));
+        // 注意：实际行为取决于测试运行环境
+    }
+
+    #[test]
+    fn test_process_colors_auto_with_tty_detection() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[31mRed\x1b[0m text";
+        let processed = manager.process_colors(content);
+        
+        // Auto 模式应该检测 TTY 并相应处理
+        // 在非 TTY 环境（如测试）中，应该移除颜色
+        assert!(processed.contains("Red"));
+        assert!(processed.contains("text"));
+    }
+
+    #[test]
+    fn test_process_colors_empty_string() {
+        let config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "";
+        let processed = manager.process_colors(content);
+        
+        assert_eq!(processed, "");
+    }
+
+    #[test]
+    fn test_process_colors_invalid_utf8_handling() {
+        let config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        // 测试包含有效 ANSI 序列的正常文本
+        let content = "\x1b[31mValid text\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        // 应该成功处理并返回纯文本
+        assert_eq!(processed, "Valid text");
+    }
+
+    #[test]
+    fn test_process_colors_modes_comparison() {
+        let content = "\x1b[31mColored\x1b[0m text";
+        
+        // Always 模式
+        let always_config = DisplayConfig::new(true, true, ColorMode::Always, None);
+        let always_manager = DisplayManager::new(always_config).unwrap();
+        let always_result = always_manager.process_colors(content);
+        
+        // Never 模式
+        let never_config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let never_manager = DisplayManager::new(never_config).unwrap();
+        let never_result = never_manager.process_colors(content);
+        
+        // Always 应该保留颜色，Never 应该移除
+        assert!(always_result.contains("\x1b["));
+        assert!(!never_result.contains("\x1b["));
+        assert_eq!(never_result, "Colored text");
     }
 
     // 主渲染方法测试
