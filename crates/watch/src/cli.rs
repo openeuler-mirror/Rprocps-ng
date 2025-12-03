@@ -10,6 +10,45 @@
 
 use crate::types::{ColorMode, Config, DiffMode, ExitCondition};
 
+/// 打印帮助信息
+///
+/// 输出 watch 命令的使用说明、选项列表和示例。
+/// 格式与 procps-ng watch 命令保持一致。
+pub fn print_help() {
+    println!();
+    println!("Usage:");
+    println!(" watch [options] command");
+    println!();
+    println!("Options:");
+    println!("  -b, --beep             beep if command has a non-zero exit");
+    println!("  -c, --color            interpret ANSI color and style sequences");
+    println!("  -C, --no-color         do not interpret ANSI color and style sequences");
+    println!("  -d, --differences[=<permanent>]");
+    println!("                         highlight changes between updates");
+    println!("  -e, --errexit          exit if command has a non-zero exit");
+    println!("  -g, --chgexit          exit when output from command changes");
+    println!("  -q, --equexit <cycles>");
+    println!("                         exit when output from command does not change");
+    println!("  -n, --interval <secs>  seconds to wait between updates");
+    println!("  -p, --precise          attempt run command in precise intervals");
+    println!("  -r, --no-rerun         do not rerun program on window resize");
+    println!("  -t, --no-title         turn off header");
+    println!("  -w, --no-wrap          turn off line wrapping");
+    println!("  -x, --exec             pass command to exec instead of \"sh -c\"");
+    println!();
+    println!(" -h, --help     display this help and exit");
+    println!(" -v, --version  output version information and exit");
+    println!();
+    println!("For more details see watch(1).");
+}
+
+/// 打印版本信息
+///
+/// 输出 watch 命令的版本号，使用 Cargo 标准格式。
+pub fn print_version() {
+    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+}
+
 /// 命令行参数解析器
 ///
 /// 负责解析命令行参数并构建配置对象。
@@ -1804,4 +1843,42 @@ mod tests {
         assert_eq!(config1.interval, config2.interval);
         assert_eq!(config1.show_title, config2.show_title);
         assert_eq!(config1.command, config2.command);
+    }
+
+
+    // print_help 和 print_version 测试
+    #[test]
+    fn test_print_help_output() {
+        // 这个测试主要验证函数可以正常调用
+        // 实际输出格式需要手动验证
+        print_help();
+        // 如果没有 panic，说明函数正常工作
+    }
+
+    #[test]
+    fn test_print_version_output() {
+        // 这个测试主要验证函数可以正常调用
+        // 实际输出格式需要手动验证
+        print_version();
+        // 如果没有 panic，说明函数正常工作
+    }
+
+    #[test]
+    fn test_help_option_triggers_help() {
+        // 验证 -h 选项会触发帮助
+        let args = vec!["watch".to_string(), "-h".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_version_option_triggers_version() {
+        // 验证 -v 选项会触发版本信息
+        let args = vec!["watch".to_string(), "-v".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
     }
