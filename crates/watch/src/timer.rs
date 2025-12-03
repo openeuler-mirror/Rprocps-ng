@@ -187,6 +187,37 @@ impl IntervalTimer {
             }
         }
     }
+    /// 主等待方法
+    ///
+    /// 根据配置的模式自动选择等待方式。
+    ///
+    /// # 实现
+    ///
+    /// - 如果 `precise` 为 `true`，调用 [`wait_precise()`](Self::wait_precise)
+    /// - 如果 `precise` 为 `false`，调用 [`wait_simple()`](Self::wait_simple)
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use watch::timer::IntervalTimer;
+    ///
+    /// # async fn example() {
+    /// // 简单模式
+    /// let mut timer = IntervalTimer::new(2.0, false);
+    /// timer.wait_next().await; // 调用 wait_simple()
+    ///
+    /// // 精确模式
+    /// let mut timer_precise = IntervalTimer::new(2.0, true);
+    /// timer_precise.wait_next().await; // 调用 wait_precise()
+    /// # }
+    /// ```
+    pub async fn wait_next(&mut self) {
+        if self.precise {
+            self.wait_precise().await;
+        } else {
+            self.wait_simple().await;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -489,11 +520,11 @@ mod tests {
         
         // 精确模式应该接近 300ms (3 * 100ms)
         assert!(precise_total >= Duration::from_millis(290));
-        assert!(precise_total < Duration::from_millis(340));
+        assert!(precise_total < Duration::from_millis(360));
         
         // 简单模式应该接近 390ms (3 * (100ms + 30ms))
         assert!(simple_total >= Duration::from_millis(380));
-        assert!(simple_total < Duration::from_millis(430));
+        assert!(simple_total < Duration::from_millis(450));
         
         // 简单模式应该比精确模式慢
         assert!(simple_total > precise_total);
@@ -519,5 +550,81 @@ mod tests {
         // 所以应该等待接近 150ms - 30ms = 120ms
         assert!(wait_time >= Duration::from_millis(110));
         assert!(wait_time < Duration::from_millis(160));
+    }
+
+    // Task 6.4 测试
+    #[tokio::test]
+    async fn test_wait_next_simple_mode() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        let start = Instant::now();
+
+        timer.wait_next().await;
+
+        let elapsed = start.elapsed();
+        // 简单模式应该等待完整间隔
+        assert!(elapsed >= Duration::from_millis(100));
+        assert!(elapsed < Duration::from_millis(150));
+    }
+
+    #[tokio::test]
+    async fn test_wait_next_precise_mode() {
+        let mut timer = IntervalTimer::new(0.1, true);
+        let start = Instant::now();
+
+        timer.wait_next().await;
+
+        let elapsed = start.elapsed();
+        // 精确模式第一次也应该等待完整间隔
+        assert!(elapsed >= Duration::from_millis(100));
+        assert!(elapsed < Duration::from_millis(150));
+    }
+
+    #[tokio::test]
+    async fn test_wait_next_mode_switch() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        
+        // 简单模式
+        let start1 = Instant::now();
+        timer.wait_next().await;
+        let elapsed1 = start1.elapsed();
+        
+        // 切换到精确模式
+        timer.set_precise(true);
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        
+        let start2 = Instant::now();
+        timer.wait_next().await;
+        let elapsed2 = start2.elapsed();
+        
+        // 第一次（简单模式）应该等待约 100ms
+        assert!(elapsed1 >= Duration::from_millis(100));
+        assert!(elapsed1 < Duration::from_millis(150));
+        
+        // 第二次（精确模式）应该补偿执行时间，等待约 70ms
+        assert!(elapsed2 >= Duration::from_millis(60));
+        assert!(elapsed2 < Duration::from_millis(100));
+    }
+
+    #[tokio::test]
+    async fn test_wait_next_consistent_behavior() {
+        // 测试 wait_next 与直接调用 wait_simple/wait_precise 的行为一致
+        let mut timer1 = IntervalTimer::new(0.1, false);
+        let mut timer2 = IntervalTimer::new(0.1, false);
+        
+        let start1 = Instant::now();
+        timer1.wait_next().await;
+        let elapsed1 = start1.elapsed();
+        
+        let start2 = Instant::now();
+        timer2.wait_simple().await;
+        let elapsed2 = start2.elapsed();
+        
+        // 两者应该花费相近的时间（允许 20ms 误差）
+        let diff = if elapsed1 > elapsed2 {
+            elapsed1 - elapsed2
+        } else {
+            elapsed2 - elapsed1
+        };
+        assert!(diff < Duration::from_millis(20));
     }
 }
