@@ -110,6 +110,31 @@ impl IntervalTimer {
     pub fn set_precise(&mut self, precise: bool) {
         self.precise = precise;
     }
+
+    /// 简单等待模式
+    ///
+    /// 等待固定的间隔时间，不考虑命令执行时间。
+    ///
+    /// # 实现
+    ///
+    /// 使用 `tokio::time::sleep` 等待 `interval` 时间，然后更新 `last_run`。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use watch::timer::IntervalTimer;
+    ///
+    /// # async fn example() {
+    /// let mut timer = IntervalTimer::new(2.0, false);
+    ///
+    /// // 等待 2 秒
+    /// timer.wait_simple().await;
+    /// # }
+    /// ```
+    pub async fn wait_simple(&mut self) {
+        tokio::time::sleep(self.interval).await;
+        self.last_run = Some(Instant::now());
+    }
 }
 
 #[cfg(test)]
@@ -177,5 +202,94 @@ mod tests {
 
         timer.set_precise(false);
         assert!(!timer.precise);
+    }
+
+    // Task 6.2 测试
+    #[tokio::test]
+    async fn test_wait_simple() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        let start = Instant::now();
+
+        timer.wait_simple().await;
+
+        let elapsed = start.elapsed();
+        // 应该等待至少 0.1 秒
+        assert!(elapsed >= Duration::from_millis(100));
+        // 但不应该超过太多（允许 50ms 误差）
+        assert!(elapsed < Duration::from_millis(150));
+    }
+
+    #[tokio::test]
+    async fn test_wait_simple_updates_last_run() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        assert!(timer.last_run.is_none());
+
+        timer.wait_simple().await;
+
+        assert!(timer.last_run.is_some());
+        // 刚运行完，elapsed 应该很小
+        let elapsed = timer.last_run.unwrap().elapsed();
+        assert!(elapsed < Duration::from_millis(10));
+    }
+
+    #[tokio::test]
+    async fn test_wait_simple_multiple_times() {
+        let mut timer = IntervalTimer::new(0.05, false);
+        let start = Instant::now();
+
+        // 等待 3 次
+        for _ in 0..3 {
+            timer.wait_simple().await;
+        }
+
+        let elapsed = start.elapsed();
+        // 应该等待至少 150ms (3 * 50ms)
+        assert!(elapsed >= Duration::from_millis(150));
+        // 但不应该超过太多
+        assert!(elapsed < Duration::from_millis(200));
+    }
+
+    #[tokio::test]
+    async fn test_wait_simple_with_different_intervals() {
+        let mut timer = IntervalTimer::new(0.05, false);
+
+        let start = Instant::now();
+        timer.wait_simple().await;
+        let first_elapsed = start.elapsed();
+
+        // 改变间隔
+        timer.set_interval(0.1);
+
+        let start2 = Instant::now();
+        timer.wait_simple().await;
+        let second_elapsed = start2.elapsed();
+
+        // 第一次应该等待约 50ms
+        assert!(first_elapsed >= Duration::from_millis(50));
+        assert!(first_elapsed < Duration::from_millis(100));
+
+        // 第二次应该等待约 100ms
+        assert!(second_elapsed >= Duration::from_millis(100));
+        assert!(second_elapsed < Duration::from_millis(150));
+    }
+
+    #[tokio::test]
+    async fn test_wait_simple_concurrent() {
+        // 测试并发等待
+        let mut handles = vec![];
+        for i in 0..3 {
+            let handle = tokio::spawn(async move {
+                let mut timer = IntervalTimer::new(0.05, false);
+                timer.wait_simple().await;
+                i
+            });
+            handles.push(handle);
+        }
+
+        // 等待所有任务完成
+        for handle in handles {
+            let result = handle.await.unwrap();
+            assert!(result < 3);
+        }
     }
 }
