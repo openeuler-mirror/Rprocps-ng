@@ -10,7 +10,7 @@ use crate::differ::OutputDiffer;
 use crate::display::{DisplayConfig, DisplayManager};
 use crate::executor::CommandExecutor;
 use crate::timer::IntervalTimer;
-use crate::types::{Change, CommandOutput, Config, ExitCondition, WatchError};
+use crate::types::{Change, CommandOutput, Config, DiffMode, ExitCondition, WatchError};
 
 /// Watch 主运行器
 ///
@@ -482,6 +482,11 @@ impl WatchRunner {
             let command_str = self.config.command.join(" ");
             self.display
                 .render(&command_str, self.config.interval, &output.stdout)?;
+
+            // 3.1. 如果是临时模式，渲染后立即清除变化信息
+            if matches!(self.config.diff_mode, Some(DiffMode::Temporary)) {
+                self.display.state_mut().changes.clear();
+            }
 
             // 3.5. 蜂鸣（如果命令失败且启用了蜂鸣）
             if self.config.beep_on_error && output.exit_code != 0 {

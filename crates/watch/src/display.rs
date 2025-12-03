@@ -7,7 +7,7 @@
 //! - 处理换行和颜色
 
 use crate::terminal::Terminal;
-use crate::types::{ColorMode, DiffMode, DisplayState, WatchError};
+use crate::types::{Change, ColorMode, DiffMode, DisplayState, WatchError};
 
 /// 显示配置
 ///
@@ -407,29 +407,104 @@ mod tests {
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
         
+        // 未启用差异高亮时，内容应该保持不变
         assert_eq!(highlighted, content);
     }
 
     #[test]
-    fn test_apply_diff_highlight_temporary() {
+    fn test_apply_diff_highlight_temporary_no_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
         let manager = DisplayManager::new(config).unwrap();
         
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
         
+        // 没有变化时，不应该应用高亮
         assert_eq!(highlighted, content);
     }
 
     #[test]
-    fn test_apply_diff_highlight_permanent() {
+    fn test_apply_diff_highlight_temporary_with_changes() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
+        let mut manager = DisplayManager::new(config).unwrap();
+        
+        // 添加一些变化
+        manager.state_mut().changes = vec![Change {
+            line: 0,
+            columns: (0, 5),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+        
+        let content = "test content";
+        let highlighted = manager.apply_diff_highlight(content);
+        
+        // 有变化时，应该应用反色高亮
+        assert_eq!(highlighted, "\x1b[7mtest content\x1b[0m");
+    }
+
+    #[test]
+    fn test_apply_diff_highlight_permanent_no_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
         let manager = DisplayManager::new(config).unwrap();
         
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
         
+        // 没有变化时，不应该应用高亮
         assert_eq!(highlighted, content);
+    }
+
+    #[test]
+    fn test_apply_diff_highlight_permanent_with_changes() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
+        let mut manager = DisplayManager::new(config).unwrap();
+        
+        // 添加一些变化
+        manager.state_mut().changes = vec![Change {
+            line: 0,
+            columns: (0, 5),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+        
+        let content = "test content";
+        let highlighted = manager.apply_diff_highlight(content);
+        
+        // 有变化时，应该应用反色高亮
+        assert_eq!(highlighted, "\x1b[7mtest content\x1b[0m");
+    }
+
+    #[test]
+    fn test_diff_highlight_modes_behavior() {
+        // 测试两种模式的行为差异
+        // Temporary 模式：在 runner 中渲染后会清除 changes
+        // Permanent 模式：在 runner 中渲染后不会清除 changes
+        
+        // 这个测试验证 apply_diff_highlight 本身的逻辑
+        // 实际的清除逻辑在 runner.rs 中实现
+        
+        let temp_config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
+        let perm_config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
+        
+        let mut temp_manager = DisplayManager::new(temp_config).unwrap();
+        let mut perm_manager = DisplayManager::new(perm_config).unwrap();
+        
+        // 两个管理器都添加变化
+        let change = Change {
+            line: 0,
+            columns: (0, 5),
+            change_type: crate::types::ChangeType::Modified,
+        };
+        temp_manager.state_mut().changes = vec![change.clone()];
+        perm_manager.state_mut().changes = vec![change];
+        
+        let content = "test";
+        
+        // 两种模式在有变化时的高亮行为应该相同
+        let temp_highlighted = temp_manager.apply_diff_highlight(content);
+        let perm_highlighted = perm_manager.apply_diff_highlight(content);
+        
+        assert_eq!(temp_highlighted, perm_highlighted);
+        assert_eq!(temp_highlighted, "\x1b[7mtest\x1b[0m");
     }
 
     // 颜色处理测试
