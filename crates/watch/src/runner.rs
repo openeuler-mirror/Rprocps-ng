@@ -645,7 +645,7 @@ impl WatchRunner {
     /// config.command = vec!["date".to_string()];
     ///
     /// let runner = WatchRunner::new(config)?;
-    /// let error = WatchError::InvalidConfig("测试错误".to_string());
+    /// let error = WatchError::ConfigError("测试错误".to_string());
     /// let should_continue = runner.handle_error(&error);
     /// if !should_continue {
     ///     eprintln!("致命错误，退出");
