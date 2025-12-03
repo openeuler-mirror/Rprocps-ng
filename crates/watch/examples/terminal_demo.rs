@@ -63,7 +63,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     
-    println!("\n5. 测试幂等性...");
+    println!("\n5. 测试屏幕操作...");
+    term.enter_alternate_screen()?;
+    
+    // 清屏
+    term.clear()?;
+    println!("   ✓ 清除屏幕");
+    
+    // 移动光标
+    term.move_cursor(5, 5)?;
+    print!("在位置 (5, 5) 的文本");
+    io::stdout().flush()?;
+    println!("\n   ✓ 移动光标到 (5, 5)");
+    
+    thread::sleep(Duration::from_secs(1));
+    
+    // 隐藏光标
+    term.hide_cursor()?;
+    println!("   ✓ 隐藏光标");
+    
+    thread::sleep(Duration::from_secs(1));
+    
+    // 显示光标
+    term.show_cursor()?;
+    println!("   ✓ 显示光标");
+    
+    // 刷新输出
+    term.flush()?;
+    println!("   ✓ 刷新输出缓冲区");
+    
+    thread::sleep(Duration::from_secs(1));
+    
+    term.leave_alternate_screen()?;
+    
+    println!("\n6. 测试幂等性...");
     term.enter_alternate_screen()?;
     term.enter_alternate_screen()?; // 重复调用
     println!("   ✓ 重复进入备用屏幕（幂等）");
@@ -71,6 +104,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     term.leave_alternate_screen()?;
     term.leave_alternate_screen()?; // 重复调用
     println!("   ✓ 重复离开备用屏幕（幂等）");
+    
+    println!("\n7. 测试组合操作...");
+    term.enter_alternate_screen()?;
+    term.clear()?;
+    term.hide_cursor()?;
+    term.move_cursor(10, 10)?;
+    print!("组合操作测试");
+    term.flush()?;
+    println!("\n   ✓ 组合操作成功");
+    
+    thread::sleep(Duration::from_secs(1));
+    
+    term.show_cursor()?;
+    term.leave_alternate_screen()?;
     
     println!("\n=== 演示完成 ===");
     println!("Terminal 将在 Drop 时自动清理资源");
