@@ -209,11 +209,19 @@ impl OutputDiffer {
     /// assert_eq!(changes[0].change_type, ChangeType::Modified);
     /// ```
     pub fn diff_lines(&self, old: &str, new: &str) -> Vec<Change> {
+        // 早期退出：如果内容完全相同，直接返回空向量
+        if old == new {
+            return Vec::new();
+        }
+
         let old_lines: Vec<&str> = old.lines().collect();
         let new_lines: Vec<&str> = new.lines().collect();
 
-        let mut changes = Vec::new();
         let max_lines = old_lines.len().max(new_lines.len());
+        
+        // 预分配容量，减少重新分配
+        // 估计最多有 max_lines 个变化
+        let mut changes = Vec::with_capacity(max_lines.min(16));
 
         for line_num in 0..max_lines {
             let old_line = old_lines.get(line_num);
@@ -298,17 +306,27 @@ impl OutputDiffer {
     /// assert!(!changes.is_empty());
     /// ```
     pub fn diff_line(&self, line_num: usize, old: &str, new: &str) -> Vec<Change> {
-        let old_chars: Vec<char> = old.chars().collect();
-        let new_chars: Vec<char> = new.chars().collect();
+        // 早期退出：如果内容完全相同，直接返回空向量
+        if old == new {
+            return Vec::new();
+        }
+
+        // 使用迭代器而不是收集到 Vec，减少内存分配
+        let mut old_chars = old.chars();
+        let mut new_chars = new.chars();
 
         let mut changes = Vec::new();
         let mut change_start: Option<usize> = None;
+        let mut pos = 0;
 
-        let max_len = old_chars.len().max(new_chars.len());
+        loop {
+            let old_char = old_chars.next();
+            let new_char = new_chars.next();
 
-        for i in 0..max_len {
-            let old_char = old_chars.get(i);
-            let new_char = new_chars.get(i);
+            // 如果两个都结束了，退出循环
+            if old_char.is_none() && new_char.is_none() {
+                break;
+            }
 
             let is_different = old_char != new_char;
 
@@ -316,7 +334,7 @@ impl OutputDiffer {
                 // 发现变化
                 if change_start.is_none() {
                     // 开始一个新的变化区域
-                    change_start = Some(i);
+                    change_start = Some(pos);
                 }
             } else {
                 // 字符相同
@@ -324,19 +342,21 @@ impl OutputDiffer {
                     // 结束当前的变化区域
                     changes.push(Change {
                         line: line_num,
-                        columns: (start, i),
+                        columns: (start, pos),
                         change_type: ChangeType::Modified,
                     });
                     change_start = None;
                 }
             }
+
+            pos += 1;
         }
 
         // 处理行尾的变化区域
         if let Some(start) = change_start {
             changes.push(Change {
                 line: line_num,
-                columns: (start, max_len),
+                columns: (start, pos),
                 change_type: ChangeType::Modified,
             });
         }
