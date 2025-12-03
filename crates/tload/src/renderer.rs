@@ -334,6 +334,171 @@ impl GraphRenderer {
         
         height.min(max_height)
     }
+
+    /// 渲染 ASCII 图形
+    ///
+    /// 将历史负载数据渲染为 ASCII 图形字符串。
+    ///
+    /// # 返回值
+    ///
+    /// 返回包含完整图形的字符串，每行以换行符结束。
+    ///
+    /// # 图形格式
+    ///
+    /// - 使用 `*` 字符绘制图形
+    /// - 从底部向上绘制（y 轴从下到上）
+    /// - 从左到右显示历史数据（最新数据在右侧）
+    /// - 空白位置使用空格填充
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::renderer::{GraphRenderer, RenderConfig};
+    /// use tload::types::LoadData;
+    ///
+    /// let config = RenderConfig::new(Some(1.0));
+    /// let mut renderer = GraphRenderer::new(config, (20, 10));
+    ///
+    /// renderer.update(LoadData::new(3.0, 2.0, 1.0));
+    /// renderer.update(LoadData::new(5.0, 3.0, 2.0));
+    /// renderer.update(LoadData::new(4.0, 3.0, 2.0));
+    ///
+    /// let output = renderer.render();
+    /// assert!(!output.is_empty());
+    /// ```
+    pub fn render(&self) -> String {
+        let (width, height) = self.state.terminal_size;
+        let width = width as usize;
+        let height = height as usize;
+        
+        if height == 0 || width == 0 {
+            return String::new();
+        }
+        
+        // 创建二维字符数组
+        let mut grid = vec![vec![' '; width]; height];
+        
+        // 为每个历史数据点绘制一列
+        for (col_index, load_data) in self.state.history.iter().enumerate() {
+            if col_index >= width {
+                break;
+            }
+            
+            // 计算这个负载值对应的高度
+            let col_height = self.calculate_height(load_data.one_min);
+            
+            // 从底部向上绘制
+            for row in 0..col_height {
+                if row < height {
+                    // 注意：grid[0] 是顶部，grid[height-1] 是底部
+                    // 所以我们需要从底部开始填充
+                    let grid_row = height - 1 - row;
+                    grid[grid_row][col_index] = '*';
+                }
+            }
+        }
+        
+        // 将二维数组转换为字符串
+        let mut output = String::new();
+        for row in &grid {
+            for &ch in row {
+                output.push(ch);
+            }
+            output.push('\n');
+        }
+        
+        output
+    }
+
+    /// 绘制单列
+    ///
+    /// 为指定的高度生成一列字符。
+    ///
+    /// # 参数
+    ///
+    /// - `height`: 列的高度
+    /// - `max_height`: 最大高度（终端高度）
+    ///
+    /// # 返回值
+    ///
+    /// 返回一个字符向量，从底部到顶部
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::renderer::{GraphRenderer, RenderConfig};
+    ///
+    /// let config = RenderConfig::new(None);
+    /// let renderer = GraphRenderer::new(config, (80, 24));
+    ///
+    /// let column = renderer.draw_column(5, 10);
+    /// assert_eq!(column.len(), 10);
+    /// ```
+    pub fn draw_column(&self, height: usize, max_height: usize) -> Vec<char> {
+        let mut column = vec![' '; max_height];
+        
+        // 从底部向上填充
+        for i in 0..height.min(max_height) {
+            column[max_height - 1 - i] = '*';
+        }
+        
+        column
+    }
+
+    /// 绘制单行
+    ///
+    /// 为指定的行索引生成一行字符。
+    ///
+    /// # 参数
+    ///
+    /// - `row_index`: 行索引（0 是顶部）
+    ///
+    /// # 返回值
+    ///
+    /// 返回一个字符向量，表示这一行的内容
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::renderer::{GraphRenderer, RenderConfig};
+    /// use tload::types::LoadData;
+    ///
+    /// let config = RenderConfig::new(Some(1.0));
+    /// let mut renderer = GraphRenderer::new(config, (20, 10));
+    ///
+    /// renderer.update(LoadData::new(5.0, 3.0, 2.0));
+    ///
+    /// let row = renderer.draw_row(5);
+    /// assert_eq!(row.len(), 20);
+    /// ```
+    pub fn draw_row(&self, row_index: usize) -> Vec<char> {
+        let width = self.state.terminal_size.0 as usize;
+        let height = self.state.terminal_size.1 as usize;
+        let mut row = vec![' '; width];
+        
+        if row_index >= height {
+            return row;
+        }
+        
+        // 为每个历史数据点检查是否在这一行有字符
+        for (col_index, load_data) in self.state.history.iter().enumerate() {
+            if col_index >= width {
+                break;
+            }
+            
+            let col_height = self.calculate_height(load_data.one_min);
+            
+            // 检查这一行是否应该有字符
+            // row_index = 0 是顶部，height - 1 是底部
+            let rows_from_bottom = height - 1 - row_index;
+            
+            if rows_from_bottom < col_height {
+                row[col_index] = '*';
+            }
+        }
+        
+        row
+    }
 }
 
 #[cfg(test)]
@@ -700,5 +865,263 @@ mod tests {
         // 所以 height(11.0) 应该约为 11
         let height = renderer.calculate_height(11.0);
         assert!(height >= 10 && height <= 12);
+    }
+
+    // ASCII 图形绘制测试
+    #[test]
+    fn test_render_empty() {
+        let config = RenderConfig::new(Some(1.0));
+        let renderer = GraphRenderer::new(config, (10, 5));
+        
+        let output = renderer.render();
+        
+        // 应该有 5 行，每行 10 个字符 + 换行符
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 5);
+        
+        // 所有行都应该是空格
+        for line in lines {
+            assert_eq!(line.len(), 10);
+            assert!(line.chars().all(|c| c == ' '));
+        }
+    }
+
+    #[test]
+    fn test_render_single_data() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (10, 5));
+        
+        renderer.update(LoadData::new(3.0, 2.0, 1.0));
+        
+        let output = renderer.render();
+        let lines: Vec<&str> = output.lines().collect();
+        
+        assert_eq!(lines.len(), 5);
+        
+        // 第一列应该有 3 个 * (从底部数起)
+        // 行索引: 0(顶), 1, 2(有*), 3(有*), 4(有*,底)
+        assert_eq!(lines[0].chars().nth(0).unwrap(), ' ');
+        assert_eq!(lines[1].chars().nth(0).unwrap(), ' ');
+        assert_eq!(lines[2].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
+    }
+
+    #[test]
+    fn test_render_multiple_data() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (10, 5));
+        
+        renderer.update(LoadData::new(2.0, 1.5, 1.0));
+        renderer.update(LoadData::new(4.0, 3.0, 2.0));
+        renderer.update(LoadData::new(3.0, 2.5, 2.0));
+        
+        let output = renderer.render();
+        let lines: Vec<&str> = output.lines().collect();
+        
+        assert_eq!(lines.len(), 5);
+        
+        // 检查第一列（高度 2）
+        assert_eq!(lines[3].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
+        
+        // 检查第二列（高度 4）
+        assert_eq!(lines[1].chars().nth(1).unwrap(), '*');
+        assert_eq!(lines[2].chars().nth(1).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(1).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(1).unwrap(), '*');
+        
+        // 检查第三列（高度 3）
+        assert_eq!(lines[2].chars().nth(2).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(2).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(2).unwrap(), '*');
+    }
+
+    #[test]
+    fn test_render_zero_size() {
+        let config = RenderConfig::new(Some(1.0));
+        let renderer = GraphRenderer::new(config, (0, 0));
+        
+        let output = renderer.render();
+        assert!(output.is_empty());
+    }
+
+    #[test]
+    fn test_render_max_height() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (5, 5));
+        
+        // 添加一个超过终端高度的负载
+        renderer.update(LoadData::new(100.0, 50.0, 25.0));
+        
+        let output = renderer.render();
+        let lines: Vec<&str> = output.lines().collect();
+        
+        // 第一列应该填满整个高度（但不超过 height - 1 = 4）
+        let first_col_stars = lines.iter()
+            .filter(|line| line.chars().nth(0).unwrap() == '*')
+            .count();
+        
+        assert_eq!(first_col_stars, 4); // 最大高度是 5 - 1 = 4
+    }
+
+    #[test]
+    fn test_draw_column_empty() {
+        let config = RenderConfig::new(None);
+        let renderer = GraphRenderer::new(config, (80, 24));
+        
+        let column = renderer.draw_column(0, 10);
+        assert_eq!(column.len(), 10);
+        assert!(column.iter().all(|&c| c == ' '));
+    }
+
+    #[test]
+    fn test_draw_column_partial() {
+        let config = RenderConfig::new(None);
+        let renderer = GraphRenderer::new(config, (80, 24));
+        
+        let column = renderer.draw_column(3, 10);
+        assert_eq!(column.len(), 10);
+        
+        // 前 7 个应该是空格，后 3 个应该是 *
+        for i in 0..7 {
+            assert_eq!(column[i], ' ');
+        }
+        for i in 7..10 {
+            assert_eq!(column[i], '*');
+        }
+    }
+
+    #[test]
+    fn test_draw_column_full() {
+        let config = RenderConfig::new(None);
+        let renderer = GraphRenderer::new(config, (80, 24));
+        
+        let column = renderer.draw_column(10, 10);
+        assert_eq!(column.len(), 10);
+        assert!(column.iter().all(|&c| c == '*'));
+    }
+
+    #[test]
+    fn test_draw_column_overflow() {
+        let config = RenderConfig::new(None);
+        let renderer = GraphRenderer::new(config, (80, 24));
+        
+        // 高度超过最大值
+        let column = renderer.draw_column(15, 10);
+        assert_eq!(column.len(), 10);
+        assert!(column.iter().all(|&c| c == '*'));
+    }
+
+    #[test]
+    fn test_draw_row_empty() {
+        let config = RenderConfig::new(Some(1.0));
+        let renderer = GraphRenderer::new(config, (20, 10));
+        
+        let row = renderer.draw_row(0);
+        assert_eq!(row.len(), 20);
+        assert!(row.iter().all(|&c| c == ' '));
+    }
+
+    #[test]
+    fn test_draw_row_with_data() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (20, 10));
+        
+        renderer.update(LoadData::new(5.0, 3.0, 2.0));
+        renderer.update(LoadData::new(3.0, 2.0, 1.0));
+        
+        // 绘制底部行（索引 9）
+        let row = renderer.draw_row(9);
+        assert_eq!(row.len(), 20);
+        
+        // 两列都应该有 *
+        assert_eq!(row[0], '*');
+        assert_eq!(row[1], '*');
+    }
+
+    #[test]
+    fn test_draw_row_middle() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (20, 10));
+        
+        renderer.update(LoadData::new(5.0, 3.0, 2.0)); // 高度 5
+        renderer.update(LoadData::new(3.0, 2.0, 1.0)); // 高度 3
+        
+        // 绘制中间行（索引 7，从底部数第 3 行）
+        let row = renderer.draw_row(7);
+        
+        // 第一列应该有 *（高度 5 >= 3）
+        assert_eq!(row[0], '*');
+        
+        // 第二列应该有 *（高度 3 >= 3）
+        assert_eq!(row[1], '*');
+    }
+
+    #[test]
+    fn test_draw_row_top() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (20, 10));
+        
+        renderer.update(LoadData::new(3.0, 2.0, 1.0));
+        
+        // 绘制顶部行（索引 0）
+        let row = renderer.draw_row(0);
+        
+        // 应该全是空格（高度 3 不够到顶部）
+        assert!(row.iter().all(|&c| c == ' '));
+    }
+
+    #[test]
+    fn test_draw_row_out_of_bounds() {
+        let config = RenderConfig::new(Some(1.0));
+        let renderer = GraphRenderer::new(config, (20, 10));
+        
+        let row = renderer.draw_row(100);
+        assert_eq!(row.len(), 20);
+        assert!(row.iter().all(|&c| c == ' '));
+    }
+
+    #[test]
+    fn test_render_scrolling_effect() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (5, 5));
+        
+        // 添加多个数据点
+        for i in 1..=3 {
+            renderer.update(LoadData::new(i as f64, i as f64, i as f64));
+        }
+        
+        let output = renderer.render();
+        let lines: Vec<&str> = output.lines().collect();
+        
+        // 验证数据从左到右排列
+        // 第一列高度 1，第二列高度 2，第三列高度 3
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*'); // 第一列底部
+        assert_eq!(lines[3].chars().nth(1).unwrap(), '*'); // 第二列
+        assert_eq!(lines[4].chars().nth(1).unwrap(), '*');
+        assert_eq!(lines[2].chars().nth(2).unwrap(), '*'); // 第三列
+        assert_eq!(lines[3].chars().nth(2).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(2).unwrap(), '*');
+    }
+
+    #[test]
+    fn test_render_output_format() {
+        let config = RenderConfig::new(Some(1.0));
+        let mut renderer = GraphRenderer::new(config, (5, 3));
+        
+        renderer.update(LoadData::new(2.0, 1.0, 1.0));
+        
+        let output = renderer.render();
+        
+        // 验证输出格式
+        assert!(output.ends_with('\n'));
+        
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 3);
+        
+        for line in lines {
+            assert_eq!(line.len(), 5);
+        }
     }
 }
