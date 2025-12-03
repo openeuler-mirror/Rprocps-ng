@@ -28,8 +28,10 @@ fn main() {
     for i in 1..=3 {
         match collector.collect() {
             Ok(load) => {
-                println!("   第{}次: {:.2} {:.2} {:.2}", 
-                    i, load.one_min, load.five_min, load.fifteen_min);
+                println!(
+                    "   第{}次: {:.2} {:.2} {:.2}",
+                    i, load.one_min, load.five_min, load.fifteen_min
+                );
             }
             Err(e) => {
                 println!("   第{}次失败: {}", i, e);

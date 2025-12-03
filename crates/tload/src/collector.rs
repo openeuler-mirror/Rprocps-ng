@@ -97,10 +97,10 @@ impl LoadCollector {
     pub fn collect(&self) -> Result<LoadData, TloadError> {
         // 读取文件内容
         let content = self.read_loadavg()?;
-        
+
         // 解析负载数据
         let load_data = self.parse_loadavg(&content)?;
-        
+
         Ok(load_data)
     }
 
@@ -111,13 +111,9 @@ impl LoadCollector {
     /// - `Ok(String)`: 文件内容
     /// - `Err(TloadError)`: 读取失败
     fn read_loadavg(&self) -> Result<String, TloadError> {
-        fs::read_to_string(&self.loadavg_path)
-            .map_err(|e| {
-                TloadError::CollectorError(format!(
-                    "Failed to read {}: {}",
-                    self.loadavg_path, e
-                ))
-            })
+        fs::read_to_string(&self.loadavg_path).map_err(|e| {
+            TloadError::CollectorError(format!("Failed to read {}: {}", self.loadavg_path, e))
+        })
     }
 
     /// 解析 loadavg 文件内容
@@ -140,7 +136,7 @@ impl LoadCollector {
     fn parse_loadavg(&self, content: &str) -> Result<LoadData, TloadError> {
         // 按空白字符分割
         let parts: Vec<&str> = content.split_whitespace().collect();
-        
+
         // 检查是否有足够的字段
         if parts.len() < 3 {
             return Err(TloadError::CollectorError(format!(
@@ -148,15 +144,15 @@ impl LoadCollector {
                 parts.len()
             )));
         }
-        
+
         // 解析三个负载值
         let one_min = self.parse_load_value(parts[0], "1-minute")?;
         let five_min = self.parse_load_value(parts[1], "5-minute")?;
         let fifteen_min = self.parse_load_value(parts[2], "15-minute")?;
-        
+
         // 验证负载值的合理性
         self.validate_load_values(one_min, five_min, fifteen_min)?;
-        
+
         // 创建 LoadData
         Ok(LoadData::new(one_min, five_min, fifteen_min))
     }
@@ -205,21 +201,21 @@ impl LoadCollector {
                 "Load values cannot be negative".to_string(),
             ));
         }
-        
+
         // 检查是否为 NaN
         if one_min.is_nan() || five_min.is_nan() || fifteen_min.is_nan() {
             return Err(TloadError::CollectorError(
                 "Load values cannot be NaN".to_string(),
             ));
         }
-        
+
         // 检查是否为无限大
         if one_min.is_infinite() || five_min.is_infinite() || fifteen_min.is_infinite() {
             return Err(TloadError::CollectorError(
                 "Load values cannot be infinite".to_string(),
             ));
         }
-        
+
         Ok(())
     }
 }
@@ -271,7 +267,7 @@ mod tests {
         if std::path::Path::new("/proc/loadavg").exists() {
             let result = collector.collect();
             assert!(result.is_ok());
-            
+
             let load = result.unwrap();
             assert!(load.one_min >= 0.0);
             assert!(load.five_min >= 0.0);
@@ -283,10 +279,10 @@ mod tests {
     fn test_collect_with_temp_file() {
         let temp_file = create_temp_loadavg("1.23 2.34 3.45 2/567 12345\n");
         let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
-        
+
         let result = collector.collect();
         assert!(result.is_ok());
-        
+
         let load = result.unwrap();
         assert_eq!(load.one_min, 1.23);
         assert_eq!(load.five_min, 2.34);
@@ -298,7 +294,7 @@ mod tests {
         let collector = LoadCollector::with_path("/nonexistent/loadavg");
         let result = collector.collect();
         assert!(result.is_err());
-        
+
         let err = result.unwrap_err();
         assert!(matches!(err, TloadError::CollectorError(_)));
         assert!(err.to_string().contains("Failed to read"));
@@ -309,7 +305,7 @@ mod tests {
     fn test_load_data_valid() {
         let temp_file = create_temp_loadavg("0.50 0.75 1.00 1/100 1000\n");
         let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
-        
+
         let load = collector.collect().unwrap();
         assert!(load.one_min >= 0.0);
         assert!(load.five_min >= 0.0);
@@ -323,11 +319,11 @@ mod tests {
     fn test_load_data_timestamp() {
         let temp_file = create_temp_loadavg("1.0 2.0 3.0 1/100 1000\n");
         let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
-        
+
         let before = std::time::Instant::now();
         let load = collector.collect().unwrap();
         let after = std::time::Instant::now();
-        
+
         // 时间戳应该在收集前后之间
         assert!(load.timestamp >= before);
         assert!(load.timestamp <= after);
@@ -337,7 +333,7 @@ mod tests {
     #[test]
     fn test_parse_loadavg_valid() {
         let collector = LoadCollector::new();
-        
+
         // 标准格式
         let result = collector.parse_loadavg("1.23 2.34 3.45 2/567 12345");
         assert!(result.is_ok());
@@ -386,7 +382,10 @@ mod tests {
         let collector = LoadCollector::new();
         let result = collector.parse_loadavg("1.23 2.34");
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("expected at least 3 fields"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("expected at least 3 fields"));
     }
 
     #[test]
@@ -418,7 +417,10 @@ mod tests {
         let collector = LoadCollector::new();
         let result = collector.parse_loadavg("-1.0 2.0 3.0 1/100 1000");
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("cannot be negative"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("cannot be negative"));
     }
 
     #[test]
@@ -489,7 +491,7 @@ mod tests {
     fn test_collect_multiple_times() {
         let temp_file = create_temp_loadavg("1.0 2.0 3.0 1/100 1000\n");
         let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
-        
+
         // 多次收集应该都成功
         for _ in 0..3 {
             let result = collector.collect();

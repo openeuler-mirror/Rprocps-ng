@@ -66,10 +66,7 @@ impl Config {
     pub fn validate(&self) -> Result<(), String> {
         // 验证 delay > 0
         if self.delay <= 0.0 {
-            return Err(format!(
-                "Delay must be greater than 0, got {}",
-                self.delay
-            ));
+            return Err(format!("Delay must be greater than 0, got {}", self.delay));
         }
 
         if self.delay.is_nan() {
@@ -359,7 +356,7 @@ mod tests {
     #[test]
     fn test_load_data_clone() {
         let load1 = LoadData::new(1.5, 1.2, 1.0);
-        let load2 = load1.clone();
+        let load2 = load1;
         assert_eq!(load1.one_min, load2.one_min);
         assert_eq!(load1.five_min, load2.five_min);
         assert_eq!(load1.fifteen_min, load2.fifteen_min);

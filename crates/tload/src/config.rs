@@ -154,10 +154,7 @@ impl Config {
     /// ```
     pub fn validate_delay(delay: f64) -> Result<(), String> {
         if delay <= 0.0 {
-            return Err(format!(
-                "Delay must be greater than 0, got {}",
-                delay
-            ));
+            return Err(format!("Delay must be greater than 0, got {}", delay));
         }
         if delay.is_nan() {
             return Err("Delay cannot be NaN (Not a Number)".to_string());
@@ -213,19 +210,13 @@ mod tests {
 
     #[test]
     fn test_builder_delay() {
-        let config = ConfigBuilder::new()
-            .delay(1.5)
-            .build()
-            .unwrap();
+        let config = ConfigBuilder::new().delay(1.5).build().unwrap();
         assert_eq!(config.delay, 1.5);
     }
 
     #[test]
     fn test_builder_scale() {
-        let config = ConfigBuilder::new()
-            .scale(Some(5))
-            .build()
-            .unwrap();
+        let config = ConfigBuilder::new().scale(Some(5)).build().unwrap();
         assert_eq!(config.scale, Some(5));
     }
 
@@ -246,7 +237,7 @@ mod tests {
             .tty(Some("/dev/tty2".to_string()))
             .build()
             .unwrap();
-        
+
         assert_eq!(config.delay, 1.0);
         assert_eq!(config.scale, Some(10));
         assert_eq!(config.tty, Some("/dev/tty2".to_string()));
@@ -312,26 +303,19 @@ mod tests {
     // 构建验证测试
     #[test]
     fn test_build_valid() {
-        let result = ConfigBuilder::new()
-            .delay(1.0)
-            .scale(Some(5))
-            .build();
+        let result = ConfigBuilder::new().delay(1.0).scale(Some(5)).build();
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_build_invalid_delay() {
-        let result = ConfigBuilder::new()
-            .delay(0.0)
-            .build();
+        let result = ConfigBuilder::new().delay(0.0).build();
         assert!(result.is_err());
     }
 
     #[test]
     fn test_build_invalid_scale() {
-        let result = ConfigBuilder::new()
-            .scale(Some(0))
-            .build();
+        let result = ConfigBuilder::new().scale(Some(0)).build();
         assert!(result.is_err());
     }
 }
