@@ -141,48 +141,132 @@ impl DisplayManager {
     }
 
     /// 获取终端控制器的引用
-    ///
-    /// # 返回值
-    ///
-    /// 终端控制器的不可变引用
     pub fn terminal(&self) -> &Terminal {
         &self.terminal
     }
 
     /// 获取终端控制器的可变引用
-    ///
-    /// # 返回值
-    ///
-    /// 终端控制器的可变引用
     pub fn terminal_mut(&mut self) -> &mut Terminal {
         &mut self.terminal
     }
 
     /// 获取显示配置的引用
-    ///
-    /// # 返回值
-    ///
-    /// 显示配置的不可变引用
     pub fn config(&self) -> &DisplayConfig {
         &self.config
     }
 
     /// 获取显示状态的引用
-    ///
-    /// # 返回值
-    ///
-    /// 显示状态的不可变引用
     pub fn state(&self) -> &DisplayState {
         &self.state
     }
 
     /// 获取显示状态的可变引用
-    ///
-    /// # 返回值
-    ///
-    /// 显示状态的可变引用
     pub fn state_mut(&mut self) -> &mut DisplayState {
         &mut self.state
+    }
+
+    /// 渲染标题栏
+    ///
+    /// 生成标题栏文本，包含命令名称、间隔和当前时间。
+    pub fn render_title(&self, command: &str, interval: f64) -> String {
+        use chrono::Local;
+        
+        let (width, _) = self.state.terminal_size;
+        let timestamp = Local::now().format("%a %b %e %H:%M:%S %Y").to_string();
+        
+        // 截断过长的命令名
+        let max_cmd_len = width.saturating_sub(40).max(20) as usize;
+        let cmd_display = if command.len() > max_cmd_len {
+            format!("{}...", &command[..max_cmd_len.saturating_sub(3)])
+        } else {
+            command.to_string()
+        };
+        
+        format!("Every {:.1}s: {}    {}", interval, cmd_display, timestamp)
+    }
+
+    /// 渲染内容
+    ///
+    /// 处理输出内容，应用换行和截断规则。
+    pub fn render_content(&self, content: &str) -> String {
+        let (width, _) = self.state.terminal_size;
+        
+        if self.config.wrap {
+            content.to_string()
+        } else {
+            content
+                .lines()
+                .map(|line| {
+                    if line.len() > width as usize {
+                        &line[..width as usize]
+                    } else {
+                        line
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        }
+    }
+
+    /// 应用差异高亮
+    pub fn apply_diff_highlight(&self, content: &str) -> String {
+        match self.config.diff_mode {
+            None => content.to_string(),
+            Some(DiffMode::Temporary) | Some(DiffMode::Permanent) => {
+                if !self.state.changes.is_empty() {
+                    format!("\x1b[7m{}\x1b[0m", content)
+                } else {
+                    content.to_string()
+                }
+            }
+        }
+    }
+
+    /// 处理颜色
+    pub fn process_colors(&self, content: &str) -> String {
+        match self.config.color_mode {
+            ColorMode::Always => content.to_string(),
+            ColorMode::Never => {
+                let stripped = strip_ansi_escapes::strip(content);
+                String::from_utf8(stripped).unwrap_or_else(|_| content.to_string())
+            }
+            ColorMode::Auto => {
+                if atty::is(atty::Stream::Stdout) {
+                    content.to_string()
+                } else {
+                    let stripped = strip_ansi_escapes::strip(content);
+                    String::from_utf8(stripped).unwrap_or_else(|_| content.to_string())
+                }
+            }
+        }
+    }
+
+    /// 渲染完整输出
+    pub fn render(&mut self, command: &str, interval: f64, output: &str) -> Result<(), WatchError> {
+        self.terminal.clear()?;
+        self.terminal.move_cursor(0, 0)?;
+        
+        if self.config.show_title {
+            let title = self.render_title(command, interval);
+            self.terminal.write_line(&title)?;
+            self.terminal.write_line("")?;
+        }
+        
+        let content = self.render_content(output);
+        let content = self.apply_diff_highlight(&content);
+        let content = self.process_colors(&content);
+        
+        self.terminal.write(&content)?;
+        self.terminal.flush()?;
+        
+        // 更新状态：只有在不是第一次运行时才设置 previous_output
+        if self.state.run_count > 0 {
+            self.state.previous_output = Some(self.state.current_output.clone());
+        }
+        self.state.current_output = output.to_string();
+        self.state.run_count += 1;
+        
+        Ok(())
     }
 }
 
@@ -190,10 +274,10 @@ impl DisplayManager {
 mod tests {
     use super::*;
 
+    // DisplayConfig 测试
     #[test]
     fn test_display_config_new() {
         let config = DisplayConfig::new(true, false, ColorMode::Always, Some(DiffMode::Permanent));
-        
         assert!(config.show_title);
         assert!(!config.wrap);
         assert_eq!(config.color_mode, ColorMode::Always);
@@ -203,18 +287,17 @@ mod tests {
     #[test]
     fn test_display_config_default() {
         let config = DisplayConfig::default();
-        
         assert!(config.show_title);
         assert!(config.wrap);
         assert_eq!(config.color_mode, ColorMode::Auto);
         assert_eq!(config.diff_mode, None);
     }
 
+    // DisplayManager 基础测试
     #[test]
     fn test_display_manager_new() {
         let config = DisplayConfig::default();
         let result = DisplayManager::new(config);
-        
         assert!(result.is_ok());
         
         let manager = result.unwrap();
@@ -229,20 +312,185 @@ mod tests {
         let config = DisplayConfig::new(false, true, ColorMode::Never, None);
         let mut manager = DisplayManager::new(config).unwrap();
         
-        // 测试配置访问
         assert!(!manager.config().show_title);
         assert!(manager.config().wrap);
         assert_eq!(manager.config().color_mode, ColorMode::Never);
-        
-        // 测试状态访问
         assert_eq!(manager.state().run_count, 0);
         
-        // 测试可变状态访问
         manager.state_mut().run_count = 5;
         assert_eq!(manager.state().run_count, 5);
         
-        // 测试终端访问
         let _terminal = manager.terminal();
         let _terminal_mut = manager.terminal_mut();
+    }
+
+    // 标题栏渲染测试
+    #[test]
+    fn test_render_title_format() {
+        let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
+        let title = manager.render_title("date", 2.0);
+        
+        assert!(title.contains("Every 2.0s"));
+        assert!(title.contains("date"));
+        assert!(title.len() > 20);
+    }
+
+    #[test]
+    fn test_render_title_long_command() {
+        let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
+        let long_cmd = "a".repeat(200);
+        let title = manager.render_title(&long_cmd, 1.5);
+        
+        assert!(title.contains("Every 1.5s"));
+        assert!(title.contains("..."));
+        assert!(title.len() < 300);
+    }
+
+    #[test]
+    fn test_render_title_different_intervals() {
+        let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
+        
+        let title1 = manager.render_title("cmd", 0.5);
+        assert!(title1.contains("0.5s"));
+        
+        let title2 = manager.render_title("cmd", 10.0);
+        assert!(title2.contains("10.0s"));
+    }
+
+    // 内容渲染测试
+    #[test]
+    fn test_render_content_with_wrap() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "Line 1\nLine 2\nLine 3";
+        let rendered = manager.render_content(content);
+        
+        assert_eq!(rendered, content);
+    }
+
+    #[test]
+    fn test_render_content_without_wrap() {
+        let config = DisplayConfig::new(true, false, ColorMode::Auto, None);
+        let mut manager = DisplayManager::new(config).unwrap();
+        manager.state_mut().terminal_size = (10, 24);
+        
+        let content = "This is a very long line that should be truncated";
+        let rendered = manager.render_content(content);
+        
+        assert!(rendered.len() <= 10);
+    }
+
+    #[test]
+    fn test_render_content_multiline_without_wrap() {
+        let config = DisplayConfig::new(true, false, ColorMode::Auto, None);
+        let mut manager = DisplayManager::new(config).unwrap();
+        manager.state_mut().terminal_size = (15, 24);
+        
+        let content = "Short\nThis is a very long line\nAnother short";
+        let rendered = manager.render_content(content);
+        
+        let lines: Vec<&str> = rendered.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0], "Short");
+        assert!(lines[1].len() <= 15);
+        assert_eq!(lines[2], "Another short");
+    }
+
+    // 差异高亮测试
+    #[test]
+    fn test_apply_diff_highlight_disabled() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "test content";
+        let highlighted = manager.apply_diff_highlight(content);
+        
+        assert_eq!(highlighted, content);
+    }
+
+    #[test]
+    fn test_apply_diff_highlight_temporary() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "test content";
+        let highlighted = manager.apply_diff_highlight(content);
+        
+        assert_eq!(highlighted, content);
+    }
+
+    #[test]
+    fn test_apply_diff_highlight_permanent() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "test content";
+        let highlighted = manager.apply_diff_highlight(content);
+        
+        assert_eq!(highlighted, content);
+    }
+
+    // 颜色处理测试
+    #[test]
+    fn test_process_colors_always() {
+        let config = DisplayConfig::new(true, true, ColorMode::Always, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[31mRed text\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        assert_eq!(processed, content);
+    }
+
+    #[test]
+    fn test_process_colors_never() {
+        let config = DisplayConfig::new(true, true, ColorMode::Never, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[31mRed text\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        assert!(!processed.contains("\x1b["));
+        assert!(processed.contains("Red text"));
+    }
+
+    #[test]
+    fn test_process_colors_auto() {
+        let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
+        let manager = DisplayManager::new(config).unwrap();
+        
+        let content = "\x1b[31mRed text\x1b[0m";
+        let processed = manager.process_colors(content);
+        
+        assert!(processed.contains("Red text"));
+    }
+
+    // 主渲染方法测试
+    #[test]
+    fn test_render_complete_flow() {
+        let config = DisplayConfig::default();
+        let mut manager = DisplayManager::new(config).unwrap();
+        
+        let result = manager.render("date", 2.0, "Mon Dec  3 15:30:00 2024");
+        assert!(result.is_ok());
+        
+        assert_eq!(manager.state().run_count, 1);
+        assert_eq!(manager.state().current_output, "Mon Dec  3 15:30:00 2024");
+        assert!(manager.state().previous_output.is_none());
+    }
+
+    #[test]
+    fn test_render_multiple_times() {
+        let config = DisplayConfig::default();
+        let mut manager = DisplayManager::new(config).unwrap();
+        
+        manager.render("echo", 1.0, "output 1").unwrap();
+        assert_eq!(manager.state().run_count, 1);
+        
+        manager.render("echo", 1.0, "output 2").unwrap();
+        assert_eq!(manager.state().run_count, 2);
+        assert_eq!(manager.state().current_output, "output 2");
+        assert_eq!(manager.state().previous_output.as_deref(), Some("output 1"));
     }
 }
