@@ -218,6 +218,83 @@ impl IntervalTimer {
             self.wait_simple().await;
         }
     }
+
+    /// 获取自上次运行以来的时间
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(Duration)`: 如果已经运行过，返回自上次运行以来的时间
+    /// - `None`: 如果还没有运行过（`last_run` 为 None）
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use watch::timer::IntervalTimer;
+    ///
+    /// # async fn example() {
+    /// let mut timer = IntervalTimer::new(2.0, false);
+    ///
+    /// // 第一次运行前
+    /// assert!(timer.elapsed().is_none());
+    ///
+    /// // 运行一次
+    /// timer.wait_next().await;
+    ///
+    /// // 现在可以获取经过的时间
+    /// if let Some(elapsed) = timer.elapsed() {
+    ///     println!("自上次运行以来: {:?}", elapsed);
+    /// }
+    /// # }
+    /// ```
+    pub fn elapsed(&self) -> Option<Duration> {
+        self.last_run.map(|instant| instant.elapsed())
+    }
+
+    /// 获取距离下次运行的剩余时间
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(Duration)`: 如果已经运行过，返回距离下次运行的剩余时间
+    ///   - 如果已经超时，返回 `Duration::ZERO`
+    /// - `None`: 如果还没有运行过（`last_run` 为 None）
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use watch::timer::IntervalTimer;
+    /// use std::time::Duration;
+    ///
+    /// # async fn example() {
+    /// let mut timer = IntervalTimer::new(2.0, false);
+    ///
+    /// // 第一次运行前
+    /// assert!(timer.next_run_in().is_none());
+    ///
+    /// // 运行一次
+    /// timer.wait_next().await;
+    ///
+    /// // 立即检查，应该接近 interval
+    /// if let Some(remaining) = timer.next_run_in() {
+    ///     println!("距离下次运行: {:?}", remaining);
+    /// }
+    ///
+    /// // 等待一段时间后
+    /// tokio::time::sleep(Duration::from_secs(1)).await;
+    /// if let Some(remaining) = timer.next_run_in() {
+    ///     println!("距离下次运行: {:?}", remaining);
+    /// }
+    /// # }
+    /// ```
+    pub fn next_run_in(&self) -> Option<Duration> {
+        self.last_run.map(|instant| {
+            let elapsed = instant.elapsed();
+            if elapsed >= self.interval {
+                Duration::ZERO
+            } else {
+                self.interval - elapsed
+            }
+        })
+    }
 }
 
 #[cfg(test)]
@@ -626,5 +703,96 @@ mod tests {
             elapsed2 - elapsed1
         };
         assert!(diff < Duration::from_millis(20));
+    }
+
+    // Task 6.5 测试
+    #[test]
+    fn test_elapsed_before_first_run() {
+        let timer = IntervalTimer::new(2.0, false);
+        // 第一次运行前应该返回 None
+        assert!(timer.elapsed().is_none());
+    }
+
+    #[tokio::test]
+    async fn test_elapsed_after_run() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        
+        // 运行一次
+        timer.wait_next().await;
+        
+        // 立即检查，应该接近 0
+        let elapsed = timer.elapsed().unwrap();
+        assert!(elapsed < Duration::from_millis(10));
+        
+        // 等待一段时间
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        
+        // 再次检查，应该接近 50ms
+        let elapsed = timer.elapsed().unwrap();
+        assert!(elapsed >= Duration::from_millis(45));
+        assert!(elapsed < Duration::from_millis(60));
+    }
+
+    #[test]
+    fn test_next_run_in_before_first_run() {
+        let timer = IntervalTimer::new(2.0, false);
+        // 第一次运行前应该返回 None
+        assert!(timer.next_run_in().is_none());
+    }
+
+    #[tokio::test]
+    async fn test_next_run_in_after_run() {
+        let mut timer = IntervalTimer::new(0.2, false);
+        
+        // 运行一次
+        timer.wait_next().await;
+        
+        // 立即检查，应该接近完整间隔（200ms）
+        let next_run = timer.next_run_in().unwrap();
+        assert!(next_run >= Duration::from_millis(190));
+        assert!(next_run <= Duration::from_millis(200));
+        
+        // 等待一段时间
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        
+        // 再次检查，应该接近 100ms
+        let next_run = timer.next_run_in().unwrap();
+        assert!(next_run >= Duration::from_millis(90));
+        assert!(next_run < Duration::from_millis(110));
+    }
+
+    #[tokio::test]
+    async fn test_next_run_in_after_interval_passed() {
+        let mut timer = IntervalTimer::new(0.1, false);
+        
+        // 运行一次
+        timer.wait_next().await;
+        
+        // 等待超过间隔时间
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        
+        // 应该返回 0，因为已经超过了下次运行时间
+        let next_run = timer.next_run_in().unwrap();
+        assert_eq!(next_run, Duration::ZERO);
+    }
+
+    #[tokio::test]
+    async fn test_elapsed_and_next_run_in_consistency() {
+        let mut timer = IntervalTimer::new(0.2, false);
+        
+        // 运行一次
+        timer.wait_next().await;
+        
+        // 等待一段时间
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        
+        // elapsed + next_run_in 应该接近 interval
+        let elapsed = timer.elapsed().unwrap();
+        let next_run = timer.next_run_in().unwrap();
+        let total = elapsed + next_run;
+        
+        // 总和应该接近 200ms（允许一些误差）
+        assert!(total >= Duration::from_millis(190));
+        assert!(total <= Duration::from_millis(210));
     }
 }
