@@ -462,9 +462,25 @@ impl Drop for Terminal {
     /// 清理终端状态
     ///
     /// 确保在 Terminal 被销毁时恢复终端到正常状态。
+    ///
+    /// 清理操作包括：
+    /// - 显示光标（如果被隐藏）
+    /// - 离开备用屏幕模式
+    /// - 禁用原始模式
+    ///
+    /// 所有清理操作都会忽略错误，确保即使某个操作失败，
+    /// 其他清理操作仍会继续执行。
     fn drop(&mut self) {
-        // 尽力恢复终端状态，忽略错误
+        // 尽力恢复终端状态，忽略所有错误
+        // 按照相反的顺序清理，确保终端状态正确恢复
+        
+        // 1. 显示光标（防止光标被隐藏）
+        let _ = self.show_cursor();
+        
+        // 2. 离开备用屏幕
         let _ = self.leave_alternate_screen();
+        
+        // 3. 禁用原始模式
         let _ = self.disable_raw_mode();
     }
 }
@@ -560,6 +576,45 @@ mod tests {
         
         // 如果清理正确，终端应该恢复正常状态
         // 这个测试主要确保 drop 不会 panic
+    }
+
+    #[test]
+    fn test_terminal_drop_with_hidden_cursor() {
+        // 测试隐藏光标后的清理
+        {
+            let mut term = Terminal::new().unwrap();
+            term.enter_alternate_screen().unwrap();
+            term.hide_cursor().unwrap();
+            // Drop 应该显示光标
+        }
+    }
+
+    #[test]
+    fn test_terminal_drop_partial_state() {
+        // 测试部分状态下的清理
+        {
+            let mut term = Terminal::new().unwrap();
+            // 只进入备用屏幕，不启用原始模式
+            term.enter_alternate_screen().unwrap();
+            // Drop 应该正确清理
+        }
+        
+        {
+            let mut term = Terminal::new().unwrap();
+            // 只尝试启用原始模式（可能失败）
+            let _ = term.enable_raw_mode();
+            // Drop 应该正确清理
+        }
+    }
+
+    #[test]
+    fn test_terminal_drop_no_state_change() {
+        // 测试没有状态改变时的清理
+        {
+            let term = Terminal::new().unwrap();
+            // 没有任何状态改变
+            // Drop 应该安全执行
+        }
     }
 
     #[test]
