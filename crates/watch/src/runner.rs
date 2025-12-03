@@ -10,7 +10,7 @@ use crate::differ::OutputDiffer;
 use crate::display::{DisplayConfig, DisplayManager};
 use crate::executor::CommandExecutor;
 use crate::timer::IntervalTimer;
-use crate::types::{Config, WatchError};
+use crate::types::{Change, CommandOutput, Config, WatchError};
 
 /// Watch 主运行器
 ///
@@ -187,6 +187,82 @@ impl WatchRunner {
     pub fn timer_mut(&mut self) -> &mut IntervalTimer {
         &mut self.timer
     }
+
+    /// 检查是否应该退出
+    ///
+    /// 根据配置的退出条件判断是否应该退出 watch 循环。
+    ///
+    /// # 参数
+    ///
+    /// - `output`: 命令执行的输出结果
+    /// - `changes`: 检测到的变化列表
+    ///
+    /// # 返回值
+    ///
+    /// - `true`: 应该退出
+    /// - `false`: 继续运行
+    ///
+    /// # 退出条件
+    ///
+    /// - `UserInterrupt`: 总是返回 false（用户中断由信号处理）
+    /// - `OnError`: 当命令退出码非零时返回 true
+    /// - `OnChange`: 当检测到输出变化时返回 true
+    /// - `OnNoChange(n)`: 当连续 n 次无变化时返回 true
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::runner::WatchRunner;
+    /// use watch::types::{Config, CommandOutput, ExitCondition};
+    /// use std::time::Instant;
+    ///
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut config = Config::new();
+    /// config.command = vec!["date".to_string()];
+    /// config.exit_condition = ExitCondition::OnError;
+    ///
+    /// let mut runner = WatchRunner::new(config)?;
+    ///
+    /// let output = CommandOutput {
+    ///     stdout: "output".to_string(),
+    ///     stderr: "".to_string(),
+    ///     exit_code: 1,
+    ///     timestamp: Instant::now(),
+    /// };
+    ///
+    /// // 因为退出码非零，应该退出
+    /// assert!(runner.should_exit(&output, &[]));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn should_exit(&mut self, output: &CommandOutput, changes: &[Change]) -> bool {
+        use crate::types::ExitCondition;
+
+        match &self.config.exit_condition {
+            // 用户中断由信号处理机制处理，这里总是返回 false
+            ExitCondition::UserInterrupt => false,
+
+            // 命令返回非零退出码时退出
+            ExitCondition::OnError => output.exit_code != 0,
+
+            // 输出发生变化时退出
+            ExitCondition::OnChange => !changes.is_empty(),
+
+            // 连续指定次数无变化时退出
+            ExitCondition::OnNoChange(required_cycles) => {
+                if changes.is_empty() {
+                    // 无变化，增加计数
+                    self.no_change_count += 1;
+                    // 检查是否达到要求的次数
+                    self.no_change_count >= *required_cycles
+                } else {
+                    // 有变化，重置计数
+                    self.no_change_count = 0;
+                    false
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -348,5 +424,242 @@ mod tests {
         assert_eq!(runner.config().exit_condition, ExitCondition::OnError);
         assert!(runner.config().beep_on_error);
         assert!(!runner.config().rerun_on_resize);
+    }
+
+    // should_exit() 测试
+    #[test]
+    fn test_should_exit_user_interrupt() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::UserInterrupt;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // UserInterrupt 总是返回 false（由信号处理）
+        assert!(!runner.should_exit(&output, &[]));
+        assert!(!runner.should_exit(&output, &[Change {
+            line: 0,
+            columns: (0, 4),
+            change_type: crate::types::ChangeType::Modified,
+        }]));
+    }
+
+    #[test]
+    fn test_should_exit_on_error_with_zero_exit_code() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnError;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // 退出码为 0，不应该退出
+        assert!(!runner.should_exit(&output, &[]));
+    }
+
+    #[test]
+    fn test_should_exit_on_error_with_non_zero_exit_code() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnError;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "error".to_string(),
+            exit_code: 1,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // 退出码非零，应该退出
+        assert!(runner.should_exit(&output, &[]));
+    }
+
+    #[test]
+    fn test_should_exit_on_change_with_no_changes() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnChange;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // 没有变化，不应该退出
+        assert!(!runner.should_exit(&output, &[]));
+    }
+
+    #[test]
+    fn test_should_exit_on_change_with_changes() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnChange;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        let changes = vec![Change {
+            line: 0,
+            columns: (0, 4),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+
+        // 有变化，应该退出
+        assert!(runner.should_exit(&output, &changes));
+    }
+
+    #[test]
+    fn test_should_exit_on_no_change_counting() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnNoChange(3);
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // 第一次无变化
+        assert!(!runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 1);
+
+        // 第二次无变化
+        assert!(!runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 2);
+
+        // 第三次无变化，应该退出
+        assert!(runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 3);
+    }
+
+    #[test]
+    fn test_should_exit_on_no_change_reset_on_change() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnNoChange(3);
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        let changes = vec![Change {
+            line: 0,
+            columns: (0, 4),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+
+        // 第一次无变化
+        assert!(!runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 1);
+
+        // 第二次无变化
+        assert!(!runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 2);
+
+        // 有变化，计数器应该重置
+        assert!(!runner.should_exit(&output, &changes));
+        assert_eq!(runner.no_change_count, 0);
+
+        // 重新开始计数
+        assert!(!runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 1);
+    }
+
+    #[test]
+    fn test_should_exit_on_no_change_single_cycle() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnNoChange(1);
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        let output = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        // 第一次无变化就应该退出
+        assert!(runner.should_exit(&output, &[]));
+        assert_eq!(runner.no_change_count, 1);
+    }
+
+    #[test]
+    fn test_should_exit_multiple_conditions() {
+        // 测试不同退出条件的独立性
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let output_success = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+            timestamp: std::time::Instant::now(),
+        };
+
+        let output_error = CommandOutput {
+            stdout: "test".to_string(),
+            stderr: "error".to_string(),
+            exit_code: 1,
+            timestamp: std::time::Instant::now(),
+        };
+
+        let changes = vec![Change {
+            line: 0,
+            columns: (0, 4),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+
+        // OnError 条件
+        config.exit_condition = ExitCondition::OnError;
+        let mut runner = WatchRunner::new(config.clone()).unwrap();
+        assert!(!runner.should_exit(&output_success, &[]));
+        assert!(runner.should_exit(&output_error, &[]));
+
+        // OnChange 条件
+        config.exit_condition = ExitCondition::OnChange;
+        let mut runner = WatchRunner::new(config.clone()).unwrap();
+        assert!(!runner.should_exit(&output_success, &[]));
+        assert!(runner.should_exit(&output_success, &changes));
+
+        // UserInterrupt 条件
+        config.exit_condition = ExitCondition::UserInterrupt;
+        let mut runner = WatchRunner::new(config).unwrap();
+        assert!(!runner.should_exit(&output_error, &changes));
     }
 }
