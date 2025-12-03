@@ -141,6 +141,7 @@ use std::time::Instant;
 /// 命令执行器
 ///
 /// 负责执行命令并捕获输出。根据配置选择使用 shell 或直接执行。
+#[derive(Debug)]
 pub struct CommandExecutor {
     /// 是否使用 exec 模式（直接执行，不通过 shell）
     use_exec: bool,

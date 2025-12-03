@@ -160,6 +160,7 @@ use crate::types::{Change, ChangeType, DiffMode};
 ///     println!("Found {} changes", changes.len());
 /// }
 /// ```
+#[derive(Debug)]
 pub struct OutputDiffer {
     /// 差异高亮模式
     mode: DiffMode,
