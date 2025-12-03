@@ -611,7 +611,7 @@ mod tests {
     fn test_terminal_drop_no_state_change() {
         // 测试没有状态改变时的清理
         {
-            let term = Terminal::new().unwrap();
+            let _term = Terminal::new().unwrap();
             // 没有任何状态改变
             // Drop 应该安全执行
         }
