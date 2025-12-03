@@ -695,6 +695,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tload"
+version = "0.1.0"
+dependencies = [
+ "crossterm",
+ "tokio",
+]
+
+[[package]]
 name = "tokio"
 version = "1.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

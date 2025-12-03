@@ -1,0 +1,22 @@
+[package]
+name = "tload"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+authors = ["Rprocps-ng Contributors"]
+description = "Graphical representation of system load average"
+repository = "https://gitee.com/openeuler/Rprocps-ng"
+
+[[bin]]
+name = "tload"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1.0", features = ["full"] }
+crossterm = "0.27"
+
+[dev-dependencies]
+
+[lib]
+name = "tload"
+path = "src/lib.rs"
