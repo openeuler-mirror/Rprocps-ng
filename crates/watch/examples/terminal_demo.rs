@@ -105,7 +105,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     term.leave_alternate_screen()?; // 重复调用
     println!("   ✓ 重复离开备用屏幕（幂等）");
     
-    println!("\n7. 测试组合操作...");
+    println!("\n7. 测试终端尺寸获取...");
+    match term.size() {
+        Ok((width, height)) => {
+            println!("   ✓ 终端尺寸: {}x{}", width, height);
+            
+            match term.width() {
+                Ok(w) => println!("   ✓ 终端宽度: {}", w),
+                Err(e) => println!("   ⚠ 无法获取宽度: {}", e),
+            }
+            
+            match term.height() {
+                Ok(h) => println!("   ✓ 终端高度: {}", h),
+                Err(e) => println!("   ⚠ 无法获取高度: {}", e),
+            }
+        }
+        Err(e) => {
+            println!("   ⚠ 无法获取终端尺寸（可能不在 TTY 环境中）");
+            println!("   错误: {}", e);
+        }
+    }
+    
+    println!("\n8. 测试组合操作...");
     term.enter_alternate_screen()?;
     term.clear()?;
     term.hide_cursor()?;
