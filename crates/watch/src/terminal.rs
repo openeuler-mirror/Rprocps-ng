@@ -369,6 +369,93 @@ impl Terminal {
     pub fn height(&self) -> Result<u16, WatchError> {
         self.size().map(|(_, h)| h)
     }
+
+    /// 写入内容到终端
+    ///
+    /// 将字符串内容写入终端，不自动换行。
+    ///
+    /// # 参数
+    ///
+    /// - `content`: 要写入的内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功写入
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.write("Hello, ").unwrap();
+    /// term.write("World!").unwrap();
+    /// term.flush().unwrap();
+    /// ```
+    pub fn write(&mut self, content: &str) -> Result<(), WatchError> {
+        write!(self.stdout, "{}", content)
+            .map_err(|e| WatchError::TerminalError(format!("Failed to write to terminal: {}", e)))?;
+        Ok(())
+    }
+
+    /// 写入一行内容到终端
+    ///
+    /// 将字符串内容写入终端，并自动换行。
+    ///
+    /// # 参数
+    ///
+    /// - `content`: 要写入的内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功写入
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.write_line("Hello, World!").unwrap();
+    /// term.flush().unwrap();
+    /// ```
+    pub fn write_line(&mut self, content: &str) -> Result<(), WatchError> {
+        writeln!(self.stdout, "{}", content)
+            .map_err(|e| WatchError::TerminalError(format!("Failed to write line to terminal: {}", e)))?;
+        Ok(())
+    }
+
+    /// 在指定位置写入内容
+    ///
+    /// 先移动光标到指定位置，然后写入内容。
+    ///
+    /// # 参数
+    ///
+    /// - `x`: 列位置（从 0 开始）
+    /// - `y`: 行位置（从 0 开始）
+    /// - `content`: 要写入的内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功写入
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.write_at(10, 5, "Hello at (10, 5)").unwrap();
+    /// term.flush().unwrap();
+    /// ```
+    pub fn write_at(&mut self, x: u16, y: u16, content: &str) -> Result<(), WatchError> {
+        self.move_cursor(x, y)?;
+        self.write(content)?;
+        Ok(())
+    }
 }
 
 impl Drop for Terminal {
@@ -628,5 +715,92 @@ mod tests {
             assert_eq!(w, width_result.unwrap());
             assert_eq!(h, height_result.unwrap());
         }
+    }
+
+    // 输出写入测试
+    #[test]
+    fn test_terminal_write() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 写入操作应该成功
+        let result = term.write("Hello");
+        assert!(result.is_ok());
+        
+        // 多次写入
+        assert!(term.write(" ").is_ok());
+        assert!(term.write("World").is_ok());
+        
+        // 刷新输出
+        assert!(term.flush().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_write_line() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 写入行操作应该成功
+        let result = term.write_line("Hello, World!");
+        assert!(result.is_ok());
+        
+        // 多行写入
+        assert!(term.write_line("Line 1").is_ok());
+        assert!(term.write_line("Line 2").is_ok());
+        assert!(term.write_line("Line 3").is_ok());
+        
+        // 刷新输出
+        assert!(term.flush().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_write_at() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 在指定位置写入
+        let result = term.write_at(5, 5, "At (5,5)");
+        assert!(result.is_ok());
+        
+        // 在不同位置写入
+        assert!(term.write_at(10, 10, "At (10,10)").is_ok());
+        assert!(term.write_at(0, 0, "At (0,0)").is_ok());
+        
+        // 刷新输出
+        assert!(term.flush().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_write_empty() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 写入空字符串应该成功
+        assert!(term.write("").is_ok());
+        assert!(term.write_line("").is_ok());
+        assert!(term.write_at(0, 0, "").is_ok());
+    }
+
+    #[test]
+    fn test_terminal_write_special_chars() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 写入特殊字符
+        assert!(term.write("Tab:\t").is_ok());
+        assert!(term.write_line("Newline in content\n").is_ok());
+        assert!(term.write("Unicode: 你好世界 🚀").is_ok());
+        
+        // 刷新输出
+        assert!(term.flush().is_ok());
+    }
+
+    #[test]
+    fn test_terminal_write_operations_combined() {
+        let mut term = Terminal::new().unwrap();
+        
+        // 测试组合写入操作
+        assert!(term.enter_alternate_screen().is_ok());
+        assert!(term.clear().is_ok());
+        assert!(term.write_at(0, 0, "Header").is_ok());
+        assert!(term.write_at(0, 2, "Content line 1").is_ok());
+        assert!(term.write_at(0, 3, "Content line 2").is_ok());
+        assert!(term.flush().is_ok());
+        assert!(term.leave_alternate_screen().is_ok());
     }
 }
