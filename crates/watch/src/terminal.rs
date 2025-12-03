@@ -302,6 +302,73 @@ impl Terminal {
             .map_err(|e| WatchError::TerminalError(format!("Failed to flush output: {}", e)))?;
         Ok(())
     }
+
+    /// 获取终端尺寸
+    ///
+    /// 返回终端的宽度和高度（以字符为单位）。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok((width, height))`: 成功获取尺寸
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let term = Terminal::new().unwrap();
+    /// let (width, height) = term.size().unwrap();
+    /// println!("终端尺寸: {}x{}", width, height);
+    /// ```
+    pub fn size(&self) -> Result<(u16, u16), WatchError> {
+        terminal::size()
+            .map_err(|e| WatchError::TerminalError(format!("Failed to get terminal size: {}", e)))
+    }
+
+    /// 获取终端宽度
+    ///
+    /// 返回终端的宽度（以字符为单位）。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(width)`: 成功获取宽度
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let term = Terminal::new().unwrap();
+    /// let width = term.width().unwrap();
+    /// println!("终端宽度: {}", width);
+    /// ```
+    pub fn width(&self) -> Result<u16, WatchError> {
+        self.size().map(|(w, _)| w)
+    }
+
+    /// 获取终端高度
+    ///
+    /// 返回终端的高度（以字符为单位）。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(height)`: 成功获取高度
+    /// - `Err(WatchError)`: 操作失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::terminal::Terminal;
+    ///
+    /// let term = Terminal::new().unwrap();
+    /// let height = term.height().unwrap();
+    /// println!("终端高度: {}", height);
+    /// ```
+    pub fn height(&self) -> Result<u16, WatchError> {
+        self.size().map(|(_, h)| h)
+    }
 }
 
 impl Drop for Terminal {
@@ -493,5 +560,73 @@ mod tests {
         assert!(term.flush().is_ok());
         assert!(term.show_cursor().is_ok());
         assert!(term.leave_alternate_screen().is_ok());
+    }
+
+    // 终端尺寸测试
+    #[test]
+    fn test_terminal_size() {
+        let term = Terminal::new().unwrap();
+        
+        // 获取终端尺寸（在某些环境中可能失败）
+        let result = term.size();
+        
+        if result.is_ok() {
+            let (width, height) = result.unwrap();
+            // 终端尺寸应该是合理的值
+            assert!(width > 0, "Width should be greater than 0");
+            assert!(height > 0, "Height should be greater than 0");
+            assert!(width < 10000, "Width should be reasonable");
+            assert!(height < 10000, "Height should be reasonable");
+        } else {
+            // 在非 TTY 环境中，获取尺寸可能失败
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn test_terminal_width() {
+        let term = Terminal::new().unwrap();
+        
+        let result = term.width();
+        
+        if result.is_ok() {
+            let width = result.unwrap();
+            assert!(width > 0, "Width should be greater than 0");
+            assert!(width < 10000, "Width should be reasonable");
+        }
+    }
+
+    #[test]
+    fn test_terminal_height() {
+        let term = Terminal::new().unwrap();
+        
+        let result = term.height();
+        
+        if result.is_ok() {
+            let height = result.unwrap();
+            assert!(height > 0, "Height should be greater than 0");
+            assert!(height < 10000, "Height should be reasonable");
+        }
+    }
+
+    #[test]
+    fn test_terminal_size_consistency() {
+        let term = Terminal::new().unwrap();
+        
+        // 测试 size()、width() 和 height() 的一致性
+        let size_result = term.size();
+        let width_result = term.width();
+        let height_result = term.height();
+        
+        // 如果 size() 成功，width() 和 height() 也应该成功
+        if size_result.is_ok() {
+            let (w, h) = size_result.unwrap();
+            
+            assert!(width_result.is_ok());
+            assert!(height_result.is_ok());
+            
+            assert_eq!(w, width_result.unwrap());
+            assert_eq!(h, height_result.unwrap());
+        }
     }
 }
