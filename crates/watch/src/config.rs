@@ -548,20 +548,20 @@ mod tests {
 
     #[test]
     fn test_validate_command_valid() {
-        assert!(Config::validate_command(&vec!["echo".to_string()]).is_ok());
-        assert!(Config::validate_command(&vec!["ls".to_string(), "-l".to_string()]).is_ok());
+        assert!(Config::validate_command(&["echo".to_string()]).is_ok());
+        assert!(Config::validate_command(&["ls".to_string(), "-l".to_string()]).is_ok());
     }
 
     #[test]
     fn test_validate_command_empty() {
-        let result = Config::validate_command(&vec![]);
+        let result = Config::validate_command(&[]);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("cannot be empty"));
     }
 
     #[test]
     fn test_validate_command_empty_name() {
-        let result = Config::validate_command(&vec!["".to_string()]);
+        let result = Config::validate_command(&["".to_string()]);
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("name cannot be empty"));
     }
