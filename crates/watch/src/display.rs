@@ -85,6 +85,7 @@ impl Default for DisplayConfig {
 /// let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
 /// let manager = DisplayManager::new(config).unwrap();
 /// ```
+#[derive(Debug)]
 pub struct DisplayManager {
     /// 终端控制器
     terminal: Terminal,

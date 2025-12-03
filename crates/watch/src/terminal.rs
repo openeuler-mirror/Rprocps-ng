@@ -17,7 +17,7 @@ use std::io::{self, Write};
 /// 终端控制器
 ///
 /// 封装所有终端操作，提供统一的接口。
-/// 
+///
 /// # 示例
 ///
 /// ```no_run
@@ -28,6 +28,7 @@ use std::io::{self, Write};
 /// // ... 使用终端
 /// term.leave_alternate_screen().unwrap();
 /// ```
+#[derive(Debug)]
 pub struct Terminal {
     /// 标准输出句柄
     stdout: io::Stdout,
