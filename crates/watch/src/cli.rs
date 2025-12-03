@@ -489,6 +489,74 @@ impl ArgParser {
             }
         }
     }
+    /// 提取命令参数
+    ///
+    /// 从参数列表中提取要执行的命令及其参数。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Vec<String>)`: 成功提取的命令和参数列表
+    /// - `Err(String)`: 提取失败，包含错误信息
+    ///
+    /// # 处理规则
+    ///
+    /// 1. 如果遇到 `--` 分隔符，之后的所有参数都作为命令
+    /// 2. 如果没有 `--`，第一个非选项参数（不以 `-` 开头）开始作为命令
+    /// 3. 命令不能为空
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use watch::cli::ArgParser;
+    ///
+    /// // 使用 -- 分隔符
+    /// let args = vec!["watch".to_string(), "-n".to_string(), "1".to_string(),
+    ///                 "--".to_string(), "echo".to_string(), "hello".to_string()];
+    /// let mut parser = ArgParser::new(args);
+    /// parser.next_arg(); // skip "watch"
+    /// parser.next_arg(); // skip "-n"
+    /// parser.next_arg(); // skip "1"
+    /// let command = parser.extract_command().unwrap();
+    /// assert_eq!(command, vec!["echo".to_string(), "hello".to_string()]);
+    /// ```
+    pub fn extract_command(&mut self) -> Result<Vec<String>, String> {
+        let mut command = Vec::new();
+
+        // 遍历剩余的参数
+        while let Some(arg) = self.next_arg() {
+            // 检查是否是 -- 分隔符
+            if arg == "--" {
+                // -- 之后的所有参数都是命令
+                while let Some(cmd_arg) = self.next_arg() {
+                    command.push(cmd_arg.clone());
+                }
+                break;
+            }
+
+            // 如果是选项（以 - 开头但不是单独的 -），这是一个错误
+            if arg.starts_with('-') && arg != "-" {
+                // 这是一个选项，应该已经被解析过了
+                // 如果到这里说明有未处理的选项，这是一个错误
+                return Err(format!("Unexpected option: {}", arg));
+            }
+
+            // 这是命令的一部分
+            command.push(arg.clone());
+            
+            // 找到第一个非选项参数后，后续所有参数都是命令的一部分
+            while let Some(cmd_arg) = self.next_arg() {
+                command.push(cmd_arg.clone());
+            }
+            break;
+        }
+
+        // 验证命令不为空
+        if command.is_empty() {
+            return Err("No command specified".to_string());
+        }
+
+        Ok(command)
+    }
 }
 
 impl Iterator for ArgParser {
@@ -1019,7 +1087,6 @@ mod tests {
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("does not take an argument"));
     }
-    }
 
     #[test]
     fn test_parse_short_option_precise() {
@@ -1217,3 +1284,144 @@ mod tests {
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("Invalid option"));
     }
+
+
+    // extract_command 测试
+    #[test]
+    fn test_extract_command_simple() {
+        let args = vec!["watch".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_with_arguments() {
+        let args = vec!["watch".to_string(), "echo".to_string(), "hello".to_string(), "world".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["echo".to_string(), "hello".to_string(), "world".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_with_separator() {
+        let args = vec!["watch".to_string(), "-n".to_string(), "1".to_string(), 
+                        "--".to_string(), "echo".to_string(), "hello".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        parser.next_arg(); // skip "-n"
+        parser.next_arg(); // skip "1"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["echo".to_string(), "hello".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_with_separator_and_options_after() {
+        // -- 之后的选项应该被当作命令参数
+        let args = vec!["watch".to_string(), "--".to_string(), "ls".to_string(), "-la".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["ls".to_string(), "-la".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_empty() {
+        let args = vec!["watch".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let result = parser.extract_command();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("No command specified"));
+    }
+
+    #[test]
+    fn test_extract_command_only_separator() {
+        let args = vec!["watch".to_string(), "--".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let result = parser.extract_command();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("No command specified"));
+    }
+
+    #[test]
+    fn test_extract_command_with_dash_argument() {
+        // 单独的 - 应该被当作命令参数（stdin）
+        let args = vec!["watch".to_string(), "cat".to_string(), "-".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["cat".to_string(), "-".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_complex_with_quotes() {
+        // 测试包含特殊字符的命令
+        let args = vec!["watch".to_string(), "echo".to_string(), "hello world".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["echo".to_string(), "hello world".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_after_all_options() {
+        let args = vec!["watch".to_string(), "-n".to_string(), "1".to_string(), 
+                        "-t".to_string(), "date".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        parser.next_arg(); // skip "-n"
+        parser.next_arg(); // skip "1"
+        parser.next_arg(); // skip "-t"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["date".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_unexpected_option() {
+        // 如果在提取命令时遇到未处理的选项，应该报错
+        let args = vec!["watch".to_string(), "-z".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let result = parser.extract_command();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unexpected option"));
+    }
+
+    #[test]
+    fn test_extract_command_multiple_separators() {
+        // 第一个 -- 之后的所有内容都是命令，包括后续的 --
+        let args = vec!["watch".to_string(), "--".to_string(), "echo".to_string(), 
+                        "--".to_string(), "test".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["echo".to_string(), "--".to_string(), "test".to_string()]);
+    }
+
+    #[test]
+    fn test_extract_command_with_long_options_in_command() {
+        // -- 之后的长选项应该被当作命令参数
+        let args = vec!["watch".to_string(), "--".to_string(), "ls".to_string(), 
+                        "--color=auto".to_string()];
+        let mut parser = ArgParser::new(args);
+        parser.next_arg(); // skip "watch"
+        
+        let command = parser.extract_command().unwrap();
+        assert_eq!(command, vec!["ls".to_string(), "--color=auto".to_string()]);
+    }
+}
