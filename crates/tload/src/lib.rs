@@ -6,6 +6,7 @@ pub mod cli;
 pub mod collector;
 pub mod config;
 pub mod renderer;
+pub mod runner;
 pub mod terminal;
 pub mod timer;
 pub mod types;
