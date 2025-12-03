@@ -547,6 +547,60 @@ impl WatchRunner {
             }
         }
     }
+
+    /// 清理资源
+    ///
+    /// 显式清理运行器使用的资源。虽然大部分清理工作由 Drop trait 自动完成，
+    /// 但此方法提供了一个显式的清理点，可用于日志记录和调试。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 清理成功
+    /// - `Err(WatchError)`: 清理过程中发生错误
+    ///
+    /// # 注意
+    ///
+    /// 此方法是可选的。即使不调用，资源也会在 WatchRunner 被 drop 时自动清理。
+    /// Terminal 的 Drop trait 会确保终端状态正确恢复。
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::runner::WatchRunner;
+    /// use watch::types::Config;
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut config = Config::new();
+    /// config.command = vec!["date".to_string()];
+    ///
+    /// let mut runner = WatchRunner::new(config)?;
+    /// let exit_code = runner.run().await?;
+    ///
+    /// // 显式清理（可选）
+    /// runner.cleanup()?;
+    ///
+    /// std::process::exit(exit_code);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn cleanup(&mut self) -> Result<(), WatchError> {
+        // 大部分清理工作由 Drop trait 自动完成
+        // 这里可以添加额外的清理逻辑，如日志记录
+
+        // 清理显示状态
+        self.display.state_mut().changes.clear();
+        self.display.state_mut().current_output.clear();
+        self.display.state_mut().previous_output = None;
+
+        // 重置运行状态
+        self.no_change_count = 0;
+        self.previous_output = None;
+
+        // Terminal 的 Drop trait 会自动清理终端状态
+        // 包括：恢复光标、离开备用屏幕、恢复终端模式等
+
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1304,5 +1358,71 @@ mod tests {
         let mut runner = WatchRunner::new(config).unwrap();
         runner.no_change_count = 2;
         assert_eq!(runner.get_exit_code(&output_success, &[]), 8);
+    }
+
+    // cleanup() 测试
+    #[test]
+    fn test_cleanup_clears_state() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 设置一些状态
+        runner.no_change_count = 5;
+        runner.previous_output = Some("test output".to_string());
+        runner.display.state_mut().current_output = "current".to_string();
+        runner.display.state_mut().previous_output = Some("previous".to_string());
+        runner.display.state_mut().changes = vec![Change {
+            line: 0,
+            columns: (0, 4),
+            change_type: crate::types::ChangeType::Modified,
+        }];
+
+        // 调用 cleanup
+        let result = runner.cleanup();
+        assert!(result.is_ok());
+
+        // 验证状态被清理
+        assert_eq!(runner.no_change_count, 0);
+        assert!(runner.previous_output.is_none());
+        assert!(runner.display.state().current_output.is_empty());
+        assert!(runner.display.state().previous_output.is_none());
+        assert!(runner.display.state().changes.is_empty());
+    }
+
+    #[test]
+    fn test_cleanup_multiple_calls() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 多次调用 cleanup 应该都成功
+        assert!(runner.cleanup().is_ok());
+        assert!(runner.cleanup().is_ok());
+        assert!(runner.cleanup().is_ok());
+    }
+
+    #[test]
+    fn test_cleanup_idempotent() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 设置状态
+        runner.no_change_count = 3;
+        runner.previous_output = Some("test".to_string());
+
+        // 第一次清理
+        runner.cleanup().unwrap();
+        assert_eq!(runner.no_change_count, 0);
+        assert!(runner.previous_output.is_none());
+
+        // 第二次清理应该保持相同状态
+        runner.cleanup().unwrap();
+        assert_eq!(runner.no_change_count, 0);
+        assert!(runner.previous_output.is_none());
     }
 }
