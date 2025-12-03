@@ -341,7 +341,7 @@ impl OutputDiffer {
         let new_lines: Vec<&str> = new.lines().collect();
 
         let max_lines = old_lines.len().max(new_lines.len());
-        
+
         // 预分配容量，减少重新分配
         // 估计最多有 max_lines 个变化
         let mut changes = Vec::with_capacity(max_lines.min(16));
@@ -628,10 +628,10 @@ mod tests {
 
         let changes = differ.diff(old, new);
         assert_eq!(changes.len(), 2);
-        
+
         assert_eq!(changes[0].line, 0);
         assert_eq!(changes[0].change_type, ChangeType::Modified);
-        
+
         assert_eq!(changes[1].line, 2);
         assert_eq!(changes[1].change_type, ChangeType::Modified);
     }
@@ -639,16 +639,16 @@ mod tests {
     #[test]
     fn test_diff_empty_strings() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
-        
+
         // 两个都为空
         let changes = differ.diff("", "");
         assert_eq!(changes.len(), 0);
-        
+
         // 旧的为空，新的有内容
         let changes = differ.diff("", "new line\n");
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].change_type, ChangeType::Added);
-        
+
         // 旧的有内容，新的为空
         let changes = differ.diff("old line\n", "");
         assert_eq!(changes.len(), 1);
@@ -691,7 +691,7 @@ mod tests {
     fn test_diff_line_single_char_change() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello", "hallo");
-        
+
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].line, 0);
         assert_eq!(changes[0].columns, (1, 2)); // 'e' -> 'a'
@@ -702,13 +702,13 @@ mod tests {
     fn test_diff_line_multiple_separate_changes() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello world", "hallo warld");
-        
+
         // 应该有两个独立的变化区域
         assert_eq!(changes.len(), 2);
-        
+
         // 第一个变化: 'e' -> 'a'
         assert_eq!(changes[0].columns, (1, 2));
-        
+
         // 第二个变化: 'o' -> 'a'
         assert_eq!(changes[1].columns, (7, 8));
     }
@@ -717,7 +717,7 @@ mod tests {
     fn test_diff_line_continuous_changes() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello", "hXYZo");
-        
+
         // 连续的变化应该合并为一个区域
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (1, 4)); // "ell" -> "XYZ"
@@ -727,12 +727,12 @@ mod tests {
     #[test]
     fn test_diff_line_different_lengths() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
-        
+
         // 新字符串更长
         let changes = differ.diff_line(0, "hello", "hello world");
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (5, 11)); // 新增 " world"
-        
+
         // 新字符串更短
         let changes = differ.diff_line(0, "hello world", "hello");
         assert_eq!(changes.len(), 1);
@@ -743,7 +743,7 @@ mod tests {
     fn test_diff_line_end_change() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello", "hellX");
-        
+
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (4, 5)); // 'o' -> 'X'
     }
@@ -752,7 +752,7 @@ mod tests {
     fn test_diff_line_start_change() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello", "Xello");
-        
+
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (0, 1)); // 'h' -> 'X'
     }
@@ -761,7 +761,7 @@ mod tests {
     fn test_diff_line_unicode_chars() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "你好世界", "你好地球");
-        
+
         // "世界" -> "地球"
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].line, 0);
@@ -772,16 +772,16 @@ mod tests {
     #[test]
     fn test_diff_line_empty_strings() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
-        
+
         // 两个都为空
         let changes = differ.diff_line(0, "", "");
         assert_eq!(changes.len(), 0);
-        
+
         // 旧的为空
         let changes = differ.diff_line(0, "", "new");
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (0, 3));
-        
+
         // 新的为空
         let changes = differ.diff_line(0, "old", "");
         assert_eq!(changes.len(), 1);
@@ -796,7 +796,7 @@ mod tests {
         let new = "line1\nmodified2\nline3\nline5\n";
 
         let changes = differ.diff(old, new);
-        
+
         // 应该检测到两个修改
         assert_eq!(changes.len(), 2);
         assert_eq!(changes[0].line, 1);
@@ -813,7 +813,7 @@ mod tests {
 
         let changes = differ.diff(old, new);
         assert_eq!(changes.len(), 3);
-        
+
         for (i, change) in changes.iter().enumerate() {
             assert_eq!(change.line, i + 1);
             assert_eq!(change.change_type, ChangeType::Added);
@@ -828,7 +828,7 @@ mod tests {
 
         let changes = differ.diff(old, new);
         assert_eq!(changes.len(), 3);
-        
+
         for (i, change) in changes.iter().enumerate() {
             assert_eq!(change.line, i + 1);
             assert_eq!(change.change_type, ChangeType::Removed);
@@ -878,7 +878,7 @@ mod tests {
     fn test_diff_line_with_tabs() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "hello\tworld", "hello\tRust");
-        
+
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].change_type, ChangeType::Modified);
         // "world" -> "Rust"
@@ -936,7 +936,7 @@ mod tests {
     fn test_diff_line_all_different() {
         let differ = OutputDiffer::new(DiffMode::Temporary);
         let changes = differ.diff_line(0, "abcde", "12345");
-        
+
         // 整行都不同，应该是一个连续的变化区域
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].columns, (0, 5));
@@ -960,8 +960,11 @@ mod tests {
             let has_diff = !changes.is_empty();
 
             assert_eq!(has_changes, expected_has_changes);
-            assert_eq!(has_changes, has_diff,
-                "has_changes and diff should be consistent for old='{}', new='{}'", old, new);
+            assert_eq!(
+                has_changes, has_diff,
+                "has_changes and diff should be consistent for old='{}', new='{}'",
+                old, new
+            );
         }
     }
 
@@ -973,7 +976,7 @@ mod tests {
 
         let changes = differ.diff(old, new);
         assert_eq!(changes.len(), 2);
-        
+
         // 验证行号正确
         assert_eq!(changes[0].line, 1);
         assert_eq!(changes[1].line, 3);
