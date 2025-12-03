@@ -135,20 +135,20 @@ impl Config {
         // 验证 interval > 0
         if self.interval <= 0.0 {
             return Err(format!(
-                "interval must be greater than 0, got {}",
+                "Interval must be greater than 0, got {}. Use a positive number (e.g., 1.0, 2.5)",
                 self.interval
             ));
         }
 
         // 验证 command 不为空
         if self.command.is_empty() {
-            return Err("command cannot be empty".to_string());
+            return Err("Command cannot be empty. Please specify a command to execute.".to_string());
         }
 
         // 验证 OnNoChange 参数 > 0
         if let ExitCondition::OnNoChange(cycles) = self.exit_condition {
             if cycles == 0 {
-                return Err("equexit cycles must be greater than 0".to_string());
+                return Err("Equexit cycles must be greater than 0. Specify how many consecutive unchanged outputs should trigger exit.".to_string());
             }
         }
 
@@ -389,7 +389,7 @@ mod tests {
         config.interval = 0.0;
         let result = config.validate();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("interval"));
+        assert!(result.unwrap_err().to_lowercase().contains("interval"));
     }
 
     #[test]
@@ -399,7 +399,7 @@ mod tests {
         config.interval = -1.0;
         let result = config.validate();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("interval"));
+        assert!(result.unwrap_err().to_lowercase().contains("interval"));
     }
 
     #[test]
