@@ -16,6 +16,7 @@ tokio = { version = "1.0", features = ["full"] }
 crossterm = "0.27"
 
 [dev-dependencies]
+tempfile = "3.8"
 
 [lib]
 name = "tload"
