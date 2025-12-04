@@ -483,6 +483,14 @@ impl WatchRunner {
             self.display
                 .render(&command_str, self.config.interval, &output.stdout)?;
 
+            // 3.5. 蜂鸣（如果命令失败且启用了蜂鸣）
+            if self.config.beep_on_error && output.exit_code != 0 {
+                // 发出蜂鸣声（ASCII BEL 字符）
+                print!("\x07");
+                use std::io::Write;
+                let _ = std::io::stdout().flush();
+            }
+
             // 4. 检查退出条件
             if self.should_exit(&output, &changes) {
                 // 根据退出条件返回相应的退出码
@@ -1633,5 +1641,38 @@ mod tests {
             let error = WatchError::ExecuteError("测试错误".to_string());
             assert!(runner.handle_error(&error));
         }
+    }
+
+    // 蜂鸣功能测试
+    #[test]
+    fn test_beep_on_error_enabled_with_failure() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.beep_on_error = true;
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        // 验证配置正确设置
+        assert!(runner.config().beep_on_error);
+    }
+
+    #[test]
+    fn test_beep_on_error_disabled() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.beep_on_error = false;
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        // 验证配置正确设置
+        assert!(!runner.config().beep_on_error);
+    }
+
+    #[test]
+    fn test_beep_on_error_default() {
+        let config = Config::new();
+
+        // 默认情况下蜂鸣应该是关闭的
+        assert!(!config.beep_on_error);
     }
 }
