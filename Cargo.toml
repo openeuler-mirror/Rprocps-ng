@@ -26,3 +26,15 @@ edition = "2021"
 [dependencies]
 regex = { workspace = true }
 serde_json = { workspace = true }
+
+[[test]]
+name = "compatibility_tests"
+path = "tests/compatibility_tests.rs"
+
+[[test]]
+name = "example_test"
+path = "tests/example_test.rs"
+
+[[test]]
+name = "tolerance_tests"
+path = "tests/tolerance_tests.rs"
