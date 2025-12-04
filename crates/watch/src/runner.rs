@@ -744,7 +744,7 @@ mod tests {
 
         match result.unwrap_err() {
             WatchError::ConfigError(msg) => {
-                assert!(msg.contains("interval"));
+                assert!(msg.to_lowercase().contains("interval"));
             }
             _ => panic!("Expected ConfigError"),
         }

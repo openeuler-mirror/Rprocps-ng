@@ -236,12 +236,12 @@ impl ArgParser {
             .ok_or_else(|| "Expected option".to_string())?;
         
         if !arg.starts_with('-') || arg.len() < 2 {
-            return Err(format!("Invalid option: {}", arg));
+            return Err(format!("Invalid option '{}': options must start with '-'", arg));
         }
 
         // 检查是否是长选项（以 -- 开头）
         if arg.starts_with("--") {
-            return Err(format!("Invalid option: {}", arg));
+            return Err(format!("Invalid option '{}': use parse_long_option() for long options", arg));
         }
 
         // 处理单个短选项（如 -n）
@@ -331,7 +331,7 @@ impl ArgParser {
                 Err("version".to_string())
             }
             _ => {
-                Err(format!("Unknown option: -{}", option_char))
+                Err(format!("Unknown option '-{}'. Use --help to see available options.", option_char))
             }
         }
     }
@@ -369,7 +369,7 @@ impl ArgParser {
             .ok_or_else(|| "Expected option".to_string())?;
         
         if !arg.starts_with("--") || arg.len() < 3 {
-            return Err(format!("Invalid long option: {}", arg));
+            return Err(format!("Invalid long option '{}': long options must start with '--' and have at least one character", arg));
         }
 
         // 分离选项名和值（处理 --option=value 格式）
@@ -435,7 +435,7 @@ impl ArgParser {
                         "auto" => ColorMode::Auto,
                         "always" => ColorMode::Always,
                         "never" => ColorMode::Never,
-                        _ => return Err(format!("Invalid color mode: {}", v)),
+                        _ => return Err(format!("Invalid color mode '{}'. Valid values: auto, always, never", v)),
                     }
                 } else {
                     ColorMode::Always
@@ -457,7 +457,7 @@ impl ArgParser {
                     match v {
                         "permanent" => DiffMode::Permanent,
                         "cumulative" => DiffMode::Permanent, // cumulative 是 permanent 的别名
-                        _ => return Err(format!("Invalid differences mode: {}", v)),
+                        _ => return Err(format!("Invalid differences mode '{}'. Valid values: permanent, temporary, cumulative", v)),
                     }
                 } else {
                     DiffMode::Permanent
@@ -524,7 +524,7 @@ impl ArgParser {
                 Err("version".to_string())
             }
             _ => {
-                Err(format!("Unknown option: --{}", option_name))
+                Err(format!("Unknown option '--{}'. Use --help to see available options.", option_name))
             }
         }
     }
@@ -667,7 +667,7 @@ impl ArgParser {
                 }
             } else if arg.starts_with('-') && arg != "-" {
                 // 如果是选项（以 - 开头但不是单独的 -），这是一个错误
-                return Err(format!("Unexpected option: {}", arg));
+                return Err(format!("Unexpected option '{}' after command. All options must come before the command.", arg));
             } else {
                 // 这是命令的一部分
                 command.push(arg.clone());
@@ -681,7 +681,7 @@ impl ArgParser {
 
         // 验证命令不为空
         if command.is_empty() {
-            return Err("No command specified".to_string());
+            return Err("No command specified. Usage: watch [options] <command>".to_string());
         }
 
         Ok(command)

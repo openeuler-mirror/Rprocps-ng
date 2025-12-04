@@ -298,15 +298,15 @@ impl Config {
     pub fn validate_interval(interval: f64) -> Result<(), String> {
         if interval <= 0.0 {
             return Err(format!(
-                "interval must be greater than 0, got {}",
+                "Interval must be greater than 0, got {}. Use a positive number (e.g., 1.0, 2.5)",
                 interval
             ));
         }
         if interval.is_nan() {
-            return Err("interval cannot be NaN".to_string());
+            return Err("Interval cannot be NaN (Not a Number). Please provide a valid number.".to_string());
         }
         if interval.is_infinite() {
-            return Err("interval cannot be infinite".to_string());
+            return Err("Interval cannot be infinite. Please provide a finite number.".to_string());
         }
         Ok(())
     }
@@ -323,10 +323,10 @@ impl Config {
     /// - `Err(String)`: 命令无效
     pub fn validate_command(command: &[String]) -> Result<(), String> {
         if command.is_empty() {
-            return Err("command cannot be empty".to_string());
+            return Err("Command cannot be empty. Please specify a command to execute.".to_string());
         }
         if command[0].is_empty() {
-            return Err("command name cannot be empty".to_string());
+            return Err("Command name cannot be empty. The first argument must be a valid command.".to_string());
         }
         Ok(())
     }
@@ -344,7 +344,7 @@ impl Config {
     pub fn validate_exit_condition(exit_condition: &ExitCondition) -> Result<(), String> {
         if let ExitCondition::OnNoChange(cycles) = exit_condition {
             if *cycles == 0 {
-                return Err("equexit cycles must be greater than 0".to_string());
+                return Err("Equexit cycles must be greater than 0. Specify how many consecutive unchanged outputs should trigger exit.".to_string());
             }
         }
         Ok(())
@@ -502,7 +502,7 @@ mod tests {
             .command(vec!["date".to_string()])
             .build();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("interval"));
+        assert!(result.unwrap_err().to_lowercase().contains("interval"));
     }
 
     #[test]
