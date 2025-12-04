@@ -79,11 +79,7 @@ fn main() {
 
     // 测试无效延迟
     println!("\n6. 测试无效延迟:");
-    let args = vec![
-        "tload".to_string(),
-        "-d".to_string(),
-        "0".to_string(),
-    ];
+    let args = vec!["tload".to_string(), "-d".to_string(), "0".to_string()];
     let mut parser = ArgParser::new(args);
     match parser.parse() {
         Ok(_) => println!("   ✗ 应该拒绝零延迟"),

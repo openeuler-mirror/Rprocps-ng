@@ -9,8 +9,7 @@
 
 use crate::types::TloadError;
 use crossterm::{
-    cursor,
-    execute,
+    cursor, execute,
     terminal::{self, Clear, ClearType},
 };
 use std::fs::OpenOptions;
@@ -45,13 +44,13 @@ use std::io::{self, Write};
 pub struct Terminal {
     /// 输出目标（标准输出或 TTY 文件）
     output: Box<dyn Write>,
-    
+
     /// 终端大小（宽度，高度）
     size: (u16, u16),
-    
+
     /// 是否处于原始模式
     raw_mode_enabled: bool,
-    
+
     /// 是否隐藏了光标
     cursor_hidden: bool,
 }
@@ -93,10 +92,10 @@ impl Terminal {
             // 使用标准输出
             Box::new(io::stdout())
         };
-        
+
         // 获取终端大小，如果失败则使用默认值（用于测试环境）
         let size = terminal::size().unwrap_or((80, 24));
-        
+
         Ok(Self {
             output,
             size,
@@ -127,17 +126,16 @@ impl Terminal {
     /// ```
     pub fn init(&mut self) -> Result<(), TloadError> {
         // 启用原始模式
-        terminal::enable_raw_mode().map_err(|e| {
-            TloadError::TerminalError(format!("Failed to enable raw mode: {}", e))
-        })?;
+        terminal::enable_raw_mode()
+            .map_err(|e| TloadError::TerminalError(format!("Failed to enable raw mode: {}", e)))?;
         self.raw_mode_enabled = true;
-        
+
         // 隐藏光标
         self.hide_cursor()?;
-        
+
         // 清除屏幕
         self.clear()?;
-        
+
         Ok(())
     }
 
@@ -157,9 +155,8 @@ impl Terminal {
     /// term.clear().unwrap();
     /// ```
     pub fn clear(&mut self) -> Result<(), TloadError> {
-        execute!(self.output, Clear(ClearType::All)).map_err(|e| {
-            TloadError::TerminalError(format!("Failed to clear screen: {}", e))
-        })?;
+        execute!(self.output, Clear(ClearType::All))
+            .map_err(|e| TloadError::TerminalError(format!("Failed to clear screen: {}", e)))?;
         Ok(())
     }
 
@@ -232,9 +229,8 @@ impl Terminal {
     /// term.hide_cursor().unwrap();
     /// ```
     pub fn hide_cursor(&mut self) -> Result<(), TloadError> {
-        execute!(self.output, cursor::Hide).map_err(|e| {
-            TloadError::TerminalError(format!("Failed to hide cursor: {}", e))
-        })?;
+        execute!(self.output, cursor::Hide)
+            .map_err(|e| TloadError::TerminalError(format!("Failed to hide cursor: {}", e)))?;
         self.cursor_hidden = true;
         Ok(())
     }
@@ -255,9 +251,8 @@ impl Terminal {
     /// term.show_cursor().unwrap();
     /// ```
     pub fn show_cursor(&mut self) -> Result<(), TloadError> {
-        execute!(self.output, cursor::Show).map_err(|e| {
-            TloadError::TerminalError(format!("Failed to show cursor: {}", e))
-        })?;
+        execute!(self.output, cursor::Show)
+            .map_err(|e| TloadError::TerminalError(format!("Failed to show cursor: {}", e)))?;
         self.cursor_hidden = false;
         Ok(())
     }
@@ -279,9 +274,9 @@ impl Terminal {
     /// term.flush().unwrap();
     /// ```
     pub fn flush(&mut self) -> Result<(), TloadError> {
-        self.output.flush().map_err(|e| {
-            TloadError::TerminalError(format!("Failed to flush output: {}", e))
-        })?;
+        self.output
+            .flush()
+            .map_err(|e| TloadError::TerminalError(format!("Failed to flush output: {}", e)))?;
         Ok(())
     }
 
@@ -354,12 +349,12 @@ impl Terminal {
     pub fn restore(&mut self) -> Result<(), TloadError> {
         // 清除屏幕
         self.clear()?;
-        
+
         // 显示光标
         if self.cursor_hidden {
             self.show_cursor()?;
         }
-        
+
         // 禁用原始模式
         if self.raw_mode_enabled {
             terminal::disable_raw_mode().map_err(|e| {
@@ -367,7 +362,7 @@ impl Terminal {
             })?;
             self.raw_mode_enabled = false;
         }
-        
+
         Ok(())
     }
 }
@@ -392,7 +387,7 @@ mod tests {
     fn test_terminal_new_stdout() {
         let result = Terminal::new(None);
         assert!(result.is_ok());
-        
+
         let term = result.unwrap();
         assert!(!term.raw_mode_enabled);
         assert!(!term.cursor_hidden);
@@ -408,7 +403,7 @@ mod tests {
     fn test_terminal_size() {
         let term = Terminal::new(None).unwrap();
         let (width, height) = term.size();
-        
+
         // 终端大小应该是合理的值
         assert!(width > 0, "Width should be greater than 0");
         assert!(height > 0, "Height should be greater than 0");
@@ -424,10 +419,10 @@ mod tests {
     #[test]
     fn test_terminal_write() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         let result = term.write("Hello, World!");
         assert!(result.is_ok());
-        
+
         let result = term.flush();
         assert!(result.is_ok());
     }
@@ -435,7 +430,7 @@ mod tests {
     #[test]
     fn test_terminal_write_empty() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         let result = term.write("");
         assert!(result.is_ok());
     }
@@ -443,7 +438,7 @@ mod tests {
     #[test]
     fn test_terminal_move_cursor() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         assert!(term.move_cursor(0, 0).is_ok());
         assert!(term.move_cursor(10, 5).is_ok());
         assert!(term.move_cursor(100, 50).is_ok());
@@ -452,13 +447,13 @@ mod tests {
     #[test]
     fn test_terminal_cursor_visibility() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         assert!(!term.cursor_hidden);
-        
+
         let result = term.hide_cursor();
         assert!(result.is_ok());
         assert!(term.cursor_hidden);
-        
+
         let result = term.show_cursor();
         assert!(result.is_ok());
         assert!(!term.cursor_hidden);
@@ -467,7 +462,7 @@ mod tests {
     #[test]
     fn test_terminal_cursor_hide_show_multiple() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 多次隐藏和显示
         assert!(term.hide_cursor().is_ok());
         assert!(term.hide_cursor().is_ok());
@@ -478,10 +473,10 @@ mod tests {
     #[test]
     fn test_terminal_flush() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         let result = term.flush();
         assert!(result.is_ok());
-        
+
         // 多次刷新
         assert!(term.flush().is_ok());
         assert!(term.flush().is_ok());
@@ -490,14 +485,14 @@ mod tests {
     #[test]
     fn test_terminal_update_size() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         let (old_width, old_height) = term.size();
-        
+
         let result = term.update_size();
         assert!(result.is_ok());
-        
+
         let (new_width, new_height) = term.size();
-        
+
         // 大小应该保持一致（除非终端真的改变了）
         assert_eq!(old_width, new_width);
         assert_eq!(old_height, new_height);
@@ -506,14 +501,14 @@ mod tests {
     #[test]
     fn test_terminal_init_restore() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 初始化可能在非 TTY 环境中失败
         let init_result = term.init();
-        
+
         if init_result.is_ok() {
             assert!(term.raw_mode_enabled);
             assert!(term.cursor_hidden);
-            
+
             // 恢复
             let restore_result = term.restore();
             assert!(restore_result.is_ok());
@@ -525,7 +520,7 @@ mod tests {
     #[test]
     fn test_terminal_restore_without_init() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 没有初始化就恢复应该也能成功
         let result = term.restore();
         assert!(result.is_ok());
@@ -545,7 +540,7 @@ mod tests {
     #[test]
     fn test_terminal_operations_combined() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 测试组合操作
         assert!(term.clear().is_ok());
         assert!(term.hide_cursor().is_ok());
@@ -558,7 +553,7 @@ mod tests {
     #[test]
     fn test_terminal_write_special_chars() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 写入特殊字符
         assert!(term.write("Tab:\t").is_ok());
         assert!(term.write("Unicode: 你好世界 🚀").is_ok());
@@ -568,7 +563,7 @@ mod tests {
     #[test]
     fn test_terminal_multiple_writes() {
         let mut term = Terminal::new(None).unwrap();
-        
+
         // 多次写入
         for i in 0..10 {
             assert!(term.write(&format!("Line {}\n", i)).is_ok());
@@ -580,7 +575,7 @@ mod tests {
     fn test_terminal_size_reasonable() {
         let term = Terminal::new(None).unwrap();
         let (width, height) = term.size();
-        
+
         // 验证尺寸在合理范围内
         assert!(width < 10000, "Width should be reasonable");
         assert!(height < 10000, "Height should be reasonable");

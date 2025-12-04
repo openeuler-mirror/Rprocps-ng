@@ -53,7 +53,7 @@ pub fn print_version() {
 pub struct ArgParser {
     /// 命令行参数列表
     args: Vec<String>,
-    
+
     /// 当前解析位置
     current: usize,
 }
@@ -74,10 +74,7 @@ impl ArgParser {
     /// let parser = ArgParser::new(args);
     /// ```
     pub fn new(args: Vec<String>) -> Self {
-        Self {
-            args,
-            current: 0,
-        }
+        Self { args, current: 0 }
     }
 
     /// 查看当前参数但不移动位置
@@ -125,9 +122,10 @@ impl ArgParser {
     /// - `Ok(f64)`: 解析成功的延迟值
     /// - `Err(String)`: 解析失败，包含错误信息
     fn parse_delay(value: &str) -> Result<f64, String> {
-        let delay = value.parse::<f64>()
+        let delay = value
+            .parse::<f64>()
             .map_err(|_| format!("Invalid delay value: {}", value))?;
-        
+
         Config::validate_delay(delay)?;
         Ok(delay)
     }
@@ -143,9 +141,10 @@ impl ArgParser {
     /// - `Ok(u32)`: 解析成功的缩放值
     /// - `Err(String)`: 解析失败，包含错误信息
     fn parse_scale(value: &str) -> Result<u32, String> {
-        let scale = value.parse::<u32>()
+        let scale = value
+            .parse::<u32>()
             .map_err(|_| format!("Invalid scale value: {}", value))?;
-        
+
         Config::validate_scale(Some(scale))?;
         Ok(scale)
     }
@@ -165,7 +164,7 @@ impl ArgParser {
         if value.is_empty() {
             return Err("TTY path cannot be empty".to_string());
         }
-        
+
         Ok(value.to_string())
     }
 
@@ -187,25 +186,33 @@ impl ArgParser {
     /// - `-h`: 显示帮助
     /// - `-V`: 显示版本
     fn parse_short_option(&mut self, mut builder: ConfigBuilder) -> Result<ConfigBuilder, String> {
-        let arg = self.next_arg()
+        let arg = self
+            .next_arg()
             .ok_or_else(|| "Expected option".to_string())?;
-        
+
         if !arg.starts_with('-') || arg.len() < 2 {
-            return Err(format!("Invalid option '{}': options must start with '-'", arg));
+            return Err(format!(
+                "Invalid option '{}': options must start with '-'",
+                arg
+            ));
         }
 
         // 检查是否是长选项（以 -- 开头）
         if arg.starts_with("--") {
-            return Err(format!("Invalid option '{}': use parse_long_option() for long options", arg));
+            return Err(format!(
+                "Invalid option '{}': use parse_long_option() for long options",
+                arg
+            ));
         }
 
         // 处理单个短选项（如 -d）
         let option_char = arg.chars().nth(1).unwrap();
-        
+
         match option_char {
             'd' => {
                 // -d <seconds>: 设置更新延迟
-                let value = self.next_arg()
+                let value = self
+                    .next_arg()
                     .ok_or_else(|| "Option -d requires an argument".to_string())?;
                 let delay = Self::parse_delay(value)?;
                 builder = builder.delay(delay);
@@ -213,7 +220,8 @@ impl ArgParser {
             }
             's' => {
                 // -s <num>: 设置垂直缩放
-                let value = self.next_arg()
+                let value = self
+                    .next_arg()
                     .ok_or_else(|| "Option -s requires an argument".to_string())?;
                 let scale = Self::parse_scale(value)?;
                 builder = builder.scale(Some(scale));
@@ -227,9 +235,10 @@ impl ArgParser {
                 // -V: 显示版本
                 Err("version".to_string())
             }
-            _ => {
-                Err(format!("Unknown option '-{}'. Use --help to see available options.", option_char))
-            }
+            _ => Err(format!(
+                "Unknown option '-{}'. Use --help to see available options.",
+                option_char
+            )),
         }
     }
 
@@ -251,9 +260,10 @@ impl ArgParser {
     /// - `--help`: 显示帮助
     /// - `--version`: 显示版本
     fn parse_long_option(&mut self, mut builder: ConfigBuilder) -> Result<ConfigBuilder, String> {
-        let arg = self.next_arg()
+        let arg = self
+            .next_arg()
             .ok_or_else(|| "Expected option".to_string())?;
-        
+
         if !arg.starts_with("--") || arg.len() < 3 {
             return Err(format!("Invalid long option '{}': long options must start with '--' and have at least one character", arg));
         }
@@ -304,9 +314,10 @@ impl ArgParser {
                 }
                 Err("version".to_string())
             }
-            _ => {
-                Err(format!("Unknown option '--{}'. Use --help to see available options.", option_name))
-            }
+            _ => Err(format!(
+                "Unknown option '--{}'. Use --help to see available options.",
+                option_name
+            )),
         }
     }
 
@@ -358,7 +369,9 @@ impl ArgParser {
 
         // 循环处理所有参数
         while self.has_more() {
-            let arg = self.peek().ok_or_else(|| "Unexpected end of arguments".to_string())?;
+            let arg = self
+                .peek()
+                .ok_or_else(|| "Unexpected end of arguments".to_string())?;
 
             // 检查是否是长选项
             if arg.starts_with("--") {
@@ -463,7 +476,11 @@ mod tests {
 
     #[test]
     fn test_parse_delay_long() {
-        let args = vec!["tload".to_string(), "--delay".to_string(), "2.5".to_string()];
+        let args = vec![
+            "tload".to_string(),
+            "--delay".to_string(),
+            "2.5".to_string(),
+        ];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
         assert_eq!(config.delay, 2.5);

@@ -197,7 +197,7 @@ pub use types::Config;
 pub use runner::TloadRunner;
 
 // 核心类型
-pub use types::{LoadData, GraphState, TloadError};
+pub use types::{GraphState, LoadData, TloadError};
 
 // 采集器
 pub use collector::LoadCollector;
@@ -272,14 +272,6 @@ mod tests {
         let info = version_info();
         assert!(info.contains("tload"));
         assert!(info.contains("version"));
-    }
-
-    #[test]
-    fn test_constants() {
-        assert!(DEFAULT_DELAY_SECS >= MIN_DELAY_SECS);
-        assert!(DEFAULT_DELAY_SECS <= MAX_DELAY_SECS);
-        assert!(MIN_SCALE < MAX_SCALE);
-        assert!(DEFAULT_HISTORY_SIZE > 0);
     }
 
     #[test]

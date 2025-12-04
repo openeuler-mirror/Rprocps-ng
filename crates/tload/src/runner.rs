@@ -38,19 +38,19 @@ use std::sync::Arc;
 pub struct TloadRunner {
     /// 配置
     config: Config,
-    
+
     /// 负载收集器
     collector: LoadCollector,
-    
+
     /// 图形渲染器
     renderer: GraphRenderer,
-    
+
     /// 终端控制器
     terminal: Terminal,
-    
+
     /// 间隔定时器
     timer: IntervalTimer,
-    
+
     /// 退出标志
     should_exit: Arc<AtomicBool>,
 }
@@ -79,26 +79,26 @@ impl TloadRunner {
     pub fn new(config: Config) -> Result<Self, TloadError> {
         // 验证配置
         config.validate().map_err(TloadError::ConfigError)?;
-        
+
         // 创建负载收集器
         let collector = LoadCollector::default();
-        
+
         // 创建终端控制器
         let terminal = Terminal::new(config.tty.clone())?;
         let terminal_size = terminal.size();
-        
+
         // 创建渲染配置
         let render_config = RenderConfig::new(config.scale.map(|s| s as f64));
-        
+
         // 创建图形渲染器
         let renderer = GraphRenderer::new(render_config, terminal_size);
-        
+
         // 创建间隔定时器
         let timer = IntervalTimer::new(config.delay);
-        
+
         // 创建退出标志
         let should_exit = Arc::new(AtomicBool::new(false));
-        
+
         Ok(Self {
             config,
             collector,
@@ -136,10 +136,10 @@ impl TloadRunner {
     pub fn init(&mut self) -> Result<(), TloadError> {
         // 初始化终端
         self.terminal.init()?;
-        
+
         // 设置信号处理器（Ctrl+C）
         self.setup_signal_handler()?;
-        
+
         Ok(())
     }
 
@@ -148,7 +148,7 @@ impl TloadRunner {
     /// 处理 Ctrl+C 信号，优雅退出。
     fn setup_signal_handler(&self) -> Result<(), TloadError> {
         let should_exit = Arc::clone(&self.should_exit);
-        
+
         tokio::spawn(async move {
             if let Err(e) = tokio::signal::ctrl_c().await {
                 eprintln!("Failed to listen for Ctrl+C: {}", e);
@@ -156,7 +156,7 @@ impl TloadRunner {
                 should_exit.store(true, Ordering::SeqCst);
             }
         });
-        
+
         Ok(())
     }
 
@@ -194,41 +194,41 @@ impl TloadRunner {
     pub async fn run(&mut self) -> Result<(), TloadError> {
         // 初始化
         self.init()?;
-        
+
         // 主循环
         loop {
             // 1. 收集负载数据
             let load = self.collector.collect()?;
-            
+
             // 2. 更新渲染器
             self.renderer.update(load);
-            
+
             // 3. 渲染图形
             let graph = self.renderer.render();
-            
+
             // 4. 显示到终端
             self.terminal.clear()?;
             self.terminal.move_cursor(0, 0)?;
             self.terminal.write(&graph)?;
             self.terminal.flush()?;
-            
+
             // 5. 检查退出条件
             if self.should_exit() {
                 break;
             }
-            
+
             // 6. 等待下一次更新
             self.timer.wait_next().await;
-            
+
             // 更新终端大小（如果改变）
             self.terminal.update_size()?;
             let new_size = self.terminal.size();
             self.renderer.update_terminal_size(new_size);
         }
-        
+
         // 清理
         self.cleanup()?;
-        
+
         Ok(())
     }
 
@@ -265,7 +265,7 @@ impl TloadRunner {
     pub fn cleanup(&mut self) -> Result<(), TloadError> {
         // 恢复终端状态
         self.terminal.restore()?;
-        
+
         Ok(())
     }
 
@@ -302,9 +302,11 @@ mod tests {
 
     #[test]
     fn test_runner_new_invalid_config() {
-        let mut config = Config::default();
-        config.delay = 0.0; // 无效的 delay
-        
+        let config = Config {
+            delay: 0.0, // 无效的 delay
+            ..Default::default()
+        };
+
         let result = TloadRunner::new(config);
         assert!(result.is_err());
     }
@@ -313,7 +315,7 @@ mod tests {
     fn test_runner_config_access() {
         let config = Config::default();
         let runner = TloadRunner::new(config.clone()).unwrap();
-        
+
         assert_eq!(runner.config().delay, config.delay);
         assert_eq!(runner.config().scale, config.scale);
     }
@@ -322,7 +324,7 @@ mod tests {
     fn test_runner_should_exit_initial() {
         let config = Config::default();
         let runner = TloadRunner::new(config).unwrap();
-        
+
         // 初始状态应该是 false
         assert!(!runner.should_exit());
     }
@@ -331,10 +333,10 @@ mod tests {
     fn test_runner_should_exit_set() {
         let config = Config::default();
         let runner = TloadRunner::new(config).unwrap();
-        
+
         // 设置退出标志
         runner.should_exit.store(true, Ordering::SeqCst);
-        
+
         assert!(runner.should_exit());
     }
 
@@ -342,7 +344,7 @@ mod tests {
     fn test_runner_cleanup() {
         let config = Config::default();
         let mut runner = TloadRunner::new(config).unwrap();
-        
+
         let result = runner.cleanup();
         assert!(result.is_ok());
     }
@@ -351,7 +353,7 @@ mod tests {
     fn test_runner_cleanup_multiple() {
         let config = Config::default();
         let mut runner = TloadRunner::new(config).unwrap();
-        
+
         // 多次清理应该都能成功
         assert!(runner.cleanup().is_ok());
         assert!(runner.cleanup().is_ok());
@@ -359,12 +361,14 @@ mod tests {
 
     #[test]
     fn test_runner_with_custom_config() {
-        let mut config = Config::default();
-        config.delay = 1.5;
-        config.scale = Some(2);
-        
+        let config = Config {
+            delay: 1.5,
+            scale: Some(2),
+            ..Default::default()
+        };
+
         let runner = TloadRunner::new(config).unwrap();
-        
+
         assert_eq!(runner.config().delay, 1.5);
         assert_eq!(runner.config().scale, Some(2));
     }
