@@ -10,7 +10,7 @@ use crate::differ::OutputDiffer;
 use crate::display::{DisplayConfig, DisplayManager};
 use crate::executor::CommandExecutor;
 use crate::timer::IntervalTimer;
-use crate::types::{Change, CommandOutput, Config, WatchError};
+use crate::types::{Change, CommandOutput, Config, ExitCondition, WatchError};
 
 /// Watch 主运行器
 ///
@@ -600,6 +600,91 @@ impl WatchRunner {
         // 包括：恢复光标、离开备用屏幕、恢复终端模式等
 
         Ok(())
+    }
+
+    /// 处理运行时错误并决定是否继续
+    ///
+    /// 此方法处理 watch 循环中可能发生的各种错误，并决定程序是否应该继续运行或退出。
+    ///
+    /// # 参数
+    ///
+    /// * `error` - 要处理的错误
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `true` 表示程序应该继续运行，`false` 表示应该退出。
+    ///
+    /// # 错误处理策略
+    ///
+    /// - **命令执行错误**: 记录日志并继续（除非设置了 --errexit）
+    /// - **显示错误**: 尝试恢复，记录日志，继续运行
+    /// - **终端错误**: 尝试重新初始化，记录日志，如果可能则继续
+    /// - **致命错误**: 返回 false 以退出
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::runner::WatchRunner;
+    /// use watch::types::{Config, WatchError};
+    ///
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut config = Config::new();
+    /// config.command = vec!["date".to_string()];
+    ///
+    /// let runner = WatchRunner::new(config)?;
+    /// let error = WatchError::InvalidConfig("测试错误".to_string());
+    /// let should_continue = runner.handle_error(&error);
+    /// if !should_continue {
+    ///     eprintln!("致命错误，退出");
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn handle_error(&self, error: &WatchError) -> bool {
+        match error {
+            // 命令执行错误 - 除非设置了 errexit，否则继续
+            WatchError::ExecuteError(msg) => {
+                eprintln!("命令执行错误: {}", msg);
+                // 如果配置了 errexit，应该退出
+                // 否则，继续并重试
+                !matches!(self.config.exit_condition, ExitCondition::OnError)
+            }
+
+            // 显示错误 - 尝试恢复
+            WatchError::DisplayError(msg) => {
+                eprintln!("显示错误: {}", msg);
+                // 显示错误通常是可恢复的
+                // 下一个渲染周期可能会成功
+                true
+            }
+
+            // 终端错误 - 尝试恢复
+            WatchError::TerminalError(msg) => {
+                eprintln!("终端错误: {}", msg);
+                // 终端错误可能是可恢复的
+                // 例如，如果终端被调整大小
+                true
+            }
+
+            // 配置错误 - 致命错误
+            WatchError::ConfigError(msg) => {
+                eprintln!("配置错误: {}", msg);
+                // 配置错误是致命的
+                false
+            }
+
+            // IO 错误 - 取决于严重程度
+            WatchError::IoError(err) => {
+                eprintln!("I/O 错误: {}", err);
+                // 大多数 IO 错误是可恢复的
+                // 只在关键错误（如管道断开）时退出
+                match err.kind() {
+                    std::io::ErrorKind::BrokenPipe => false,
+                    std::io::ErrorKind::NotFound => false,
+                    _ => true,
+                }
+            }
+        }
     }
 }
 
@@ -1424,5 +1509,129 @@ mod tests {
         runner.cleanup().unwrap();
         assert_eq!(runner.no_change_count, 0);
         assert!(runner.previous_output.is_none());
+    }
+
+    // handle_error() 测试
+    #[test]
+    fn test_handle_error_execute_error_with_errexit() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::OnError;
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let error = WatchError::ExecuteError("命令执行失败".to_string());
+        // 配置了 errexit，应该返回 false（退出）
+        assert!(!runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_execute_error_without_errexit() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.exit_condition = ExitCondition::UserInterrupt;
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let error = WatchError::ExecuteError("命令执行失败".to_string());
+        // 没有配置 errexit，应该返回 true（继续）
+        assert!(runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_display_error() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let error = WatchError::DisplayError("显示错误".to_string());
+        // 显示错误是可恢复的，应该返回 true（继续）
+        assert!(runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_terminal_error() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let error = WatchError::TerminalError("终端错误".to_string());
+        // 终端错误是可恢复的，应该返回 true（继续）
+        assert!(runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_config_error() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let error = WatchError::ConfigError("配置错误".to_string());
+        // 配置错误是致命的，应该返回 false（退出）
+        assert!(!runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_io_error_broken_pipe() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let io_error = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "管道断开");
+        let error = WatchError::IoError(io_error);
+        // BrokenPipe 是致命错误，应该返回 false（退出）
+        assert!(!runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_io_error_not_found() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let io_error = std::io::Error::new(std::io::ErrorKind::NotFound, "文件未找到");
+        let error = WatchError::IoError(io_error);
+        // NotFound 是致命错误，应该返回 false（退出）
+        assert!(!runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_io_error_recoverable() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let runner = WatchRunner::new(config).unwrap();
+
+        let io_error = std::io::Error::new(std::io::ErrorKind::Interrupted, "操作被中断");
+        let error = WatchError::IoError(io_error);
+        // Interrupted 是可恢复的，应该返回 true（继续）
+        assert!(runner.handle_error(&error));
+    }
+
+    #[test]
+    fn test_handle_error_different_exit_conditions() {
+        // 测试不同的退出条件对错误处理的影响
+        let exit_conditions = vec![
+            ExitCondition::UserInterrupt,
+            ExitCondition::OnChange,
+            ExitCondition::OnNoChange(3),
+        ];
+
+        for exit_condition in exit_conditions {
+            let mut config = Config::new();
+            config.command = vec!["echo".to_string()];
+            config.exit_condition = exit_condition;
+
+            let runner = WatchRunner::new(config).unwrap();
+
+            // 执行错误在非 OnError 条件下应该继续
+            let error = WatchError::ExecuteError("测试错误".to_string());
+            assert!(runner.handle_error(&error));
+        }
     }
 }
