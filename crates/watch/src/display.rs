@@ -7,7 +7,10 @@
 //! - 处理换行和颜色
 
 use crate::terminal::Terminal;
-use crate::types::{Change, ColorMode, DiffMode, DisplayState, WatchError};
+use crate::types::{ColorMode, DiffMode, DisplayState, WatchError};
+
+#[cfg(test)]
+use crate::types::Change;
 
 /// 显示配置
 ///
