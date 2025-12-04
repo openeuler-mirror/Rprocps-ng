@@ -229,3 +229,293 @@ impl Default for LoadCollector {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use tempfile::NamedTempFile;
+
+    // 辅助函数：创建临时 loadavg 文件
+    fn create_temp_loadavg(content: &str) -> NamedTempFile {
+        let mut file = NamedTempFile::new().unwrap();
+        file.write_all(content.as_bytes()).unwrap();
+        file.flush().unwrap();
+        file
+    }
+
+    // LoadCollector 基础测试
+    #[test]
+    fn test_collector_new() {
+        let collector = LoadCollector::new();
+        assert_eq!(collector.loadavg_path, "/proc/loadavg");
+    }
+
+    #[test]
+    fn test_collector_with_path() {
+        let collector = LoadCollector::with_path("/custom/path");
+        assert_eq!(collector.loadavg_path, "/custom/path");
+    }
+
+    #[test]
+    fn test_collector_default() {
+        let collector = LoadCollector::default();
+        assert_eq!(collector.loadavg_path, "/proc/loadavg");
+    }
+
+    // collect() 方法测试
+    #[test]
+    fn test_collect_success() {
+        // 在真实系统上测试（如果 /proc/loadavg 存在）
+        let collector = LoadCollector::new();
+        if std::path::Path::new("/proc/loadavg").exists() {
+            let result = collector.collect();
+            assert!(result.is_ok());
+            
+            let load = result.unwrap();
+            assert!(load.one_min >= 0.0);
+            assert!(load.five_min >= 0.0);
+            assert!(load.fifteen_min >= 0.0);
+        }
+    }
+
+    #[test]
+    fn test_collect_with_temp_file() {
+        let temp_file = create_temp_loadavg("1.23 2.34 3.45 2/567 12345\n");
+        let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
+        
+        let result = collector.collect();
+        assert!(result.is_ok());
+        
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 1.23);
+        assert_eq!(load.five_min, 2.34);
+        assert_eq!(load.fifteen_min, 3.45);
+    }
+
+    #[test]
+    fn test_collect_file_not_found() {
+        let collector = LoadCollector::with_path("/nonexistent/loadavg");
+        let result = collector.collect();
+        assert!(result.is_err());
+        
+        let err = result.unwrap_err();
+        assert!(matches!(err, TloadError::CollectorError(_)));
+        assert!(err.to_string().contains("Failed to read"));
+    }
+
+    // LoadData 验证测试
+    #[test]
+    fn test_load_data_valid() {
+        let temp_file = create_temp_loadavg("0.50 0.75 1.00 1/100 1000\n");
+        let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
+        
+        let load = collector.collect().unwrap();
+        assert!(load.one_min >= 0.0);
+        assert!(load.five_min >= 0.0);
+        assert!(load.fifteen_min >= 0.0);
+        assert!(!load.one_min.is_nan());
+        assert!(!load.five_min.is_nan());
+        assert!(!load.fifteen_min.is_nan());
+    }
+
+    #[test]
+    fn test_load_data_timestamp() {
+        let temp_file = create_temp_loadavg("1.0 2.0 3.0 1/100 1000\n");
+        let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
+        
+        let before = std::time::Instant::now();
+        let load = collector.collect().unwrap();
+        let after = std::time::Instant::now();
+        
+        // 时间戳应该在收集前后之间
+        assert!(load.timestamp >= before);
+        assert!(load.timestamp <= after);
+    }
+
+    // parse_loadavg() 测试
+    #[test]
+    fn test_parse_loadavg_valid() {
+        let collector = LoadCollector::new();
+        
+        // 标准格式
+        let result = collector.parse_loadavg("1.23 2.34 3.45 2/567 12345");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 1.23);
+        assert_eq!(load.five_min, 2.34);
+        assert_eq!(load.fifteen_min, 3.45);
+    }
+
+    #[test]
+    fn test_parse_loadavg_with_newline() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("0.50 0.75 1.00 1/100 1000\n");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 0.50);
+        assert_eq!(load.five_min, 0.75);
+        assert_eq!(load.fifteen_min, 1.00);
+    }
+
+    #[test]
+    fn test_parse_loadavg_zero_values() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("0.00 0.00 0.00 1/100 1000");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 0.0);
+        assert_eq!(load.five_min, 0.0);
+        assert_eq!(load.fifteen_min, 0.0);
+    }
+
+    #[test]
+    fn test_parse_loadavg_high_values() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("100.50 200.75 300.99 1/100 1000");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 100.50);
+        assert_eq!(load.five_min, 200.75);
+        assert_eq!(load.fifteen_min, 300.99);
+    }
+
+    // parse_loadavg() 无效输入测试
+    #[test]
+    fn test_parse_loadavg_invalid_too_few_fields() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("1.23 2.34");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("expected at least 3 fields"));
+    }
+
+    #[test]
+    fn test_parse_loadavg_invalid_empty() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_loadavg_invalid_not_number() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("abc def ghi 1/100 1000");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("Failed to parse"));
+    }
+
+    #[test]
+    fn test_parse_loadavg_invalid_partial_number() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("1.23 abc 3.45 1/100 1000");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("5-minute"));
+    }
+
+    // validate_load_values() 测试
+    #[test]
+    fn test_parse_loadavg_negative_values() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("-1.0 2.0 3.0 1/100 1000");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("cannot be negative"));
+    }
+
+    #[test]
+    fn test_validate_load_values_valid() {
+        let collector = LoadCollector::new();
+        let result = collector.validate_load_values(1.0, 2.0, 3.0);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_load_values_zero() {
+        let collector = LoadCollector::new();
+        let result = collector.validate_load_values(0.0, 0.0, 0.0);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_validate_load_values_negative() {
+        let collector = LoadCollector::new();
+        let result = collector.validate_load_values(-1.0, 2.0, 3.0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("negative"));
+    }
+
+    #[test]
+    fn test_validate_load_values_nan() {
+        let collector = LoadCollector::new();
+        let result = collector.validate_load_values(f64::NAN, 2.0, 3.0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("NaN"));
+    }
+
+    #[test]
+    fn test_validate_load_values_infinite() {
+        let collector = LoadCollector::new();
+        let result = collector.validate_load_values(f64::INFINITY, 2.0, 3.0);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("infinite"));
+    }
+
+    // parse_load_value() 测试
+    #[test]
+    fn test_parse_load_value_valid() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_load_value("1.23", "test");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1.23);
+    }
+
+    #[test]
+    fn test_parse_load_value_integer() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_load_value("5", "test");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 5.0);
+    }
+
+    #[test]
+    fn test_parse_load_value_invalid() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_load_value("abc", "test-field");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("test-field"));
+    }
+
+    // 边界情况测试
+    #[test]
+    fn test_collect_multiple_times() {
+        let temp_file = create_temp_loadavg("1.0 2.0 3.0 1/100 1000\n");
+        let collector = LoadCollector::with_path(temp_file.path().to_str().unwrap());
+        
+        // 多次收集应该都成功
+        for _ in 0..3 {
+            let result = collector.collect();
+            assert!(result.is_ok());
+        }
+    }
+
+    #[test]
+    fn test_parse_loadavg_extra_whitespace() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("  1.23   2.34   3.45  1/100 1000  ");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 1.23);
+        assert_eq!(load.five_min, 2.34);
+        assert_eq!(load.fifteen_min, 3.45);
+    }
+
+    #[test]
+    fn test_parse_loadavg_tabs() {
+        let collector = LoadCollector::new();
+        let result = collector.parse_loadavg("1.23\t2.34\t3.45\t1/100\t1000");
+        assert!(result.is_ok());
+        let load = result.unwrap();
+        assert_eq!(load.one_min, 1.23);
+        assert_eq!(load.five_min, 2.34);
+        assert_eq!(load.fifteen_min, 3.45);
+    }
+}
