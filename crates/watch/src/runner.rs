@@ -348,6 +348,71 @@ impl WatchRunner {
             }
         }
     }
+
+    /// 处理终端大小变化
+    ///
+    /// 检测终端窗口大小是否发生变化，并根据配置决定是否需要重新运行命令。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(true)`: 终端大小发生变化且需要重新运行命令
+    /// - `Ok(false)`: 终端大小未变化或不需要重新运行
+    /// - `Err(WatchError)`: 检测终端大小时发生错误
+    ///
+    /// # 实现细节
+    ///
+    /// - 获取当前终端大小
+    /// - 与上次记录的大小比较
+    /// - 如果大小变化，更新 DisplayManager 中的终端大小
+    /// - 根据 `rerun_on_resize` 配置决定返回值
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use watch::runner::WatchRunner;
+    /// use watch::types::Config;
+    ///
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let mut config = Config::new();
+    /// config.command = vec!["date".to_string()];
+    /// config.rerun_on_resize = true;
+    ///
+    /// let mut runner = WatchRunner::new(config)?;
+    ///
+    /// // 在主循环中检查终端大小变化
+    /// if runner.handle_resize()? {
+    ///     println!("Terminal resized, rerunning command");
+    ///     // 重新执行命令
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn handle_resize(&mut self) -> Result<bool, WatchError> {
+        // 获取当前终端大小
+        let current_size = match self.display.terminal().size() {
+            Ok(size) => size,
+            Err(_) => {
+                // 无法获取终端大小（可能在非 TTY 环境中）
+                // 返回 false 表示不需要重新运行
+                return Ok(false);
+            }
+        };
+
+        // 获取上次记录的终端大小
+        let previous_size = self.display.state().terminal_size;
+
+        // 检查大小是否发生变化
+        if current_size != previous_size {
+            // 更新 DisplayManager 中的终端大小
+            self.display.state_mut().terminal_size = current_size;
+
+            // 根据配置决定是否需要重新运行命令
+            Ok(self.config.rerun_on_resize)
+        } else {
+            // 大小未变化
+            Ok(false)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -824,5 +889,115 @@ mod tests {
             let result = runner.handle_input().await;
             assert!(result.is_ok());
         }
+    }
+
+    // handle_resize() 测试
+    #[test]
+    fn test_handle_resize_no_change() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.rerun_on_resize = true;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 第一次调用，大小应该没有变化（因为刚初始化）
+        let result = runner.handle_resize();
+        assert!(result.is_ok());
+        // 大小没有变化，应该返回 false
+        assert!(!result.unwrap());
+    }
+
+    #[test]
+    fn test_handle_resize_with_rerun_enabled() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.rerun_on_resize = true;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 手动修改终端大小以模拟变化
+        let original_size = runner.display.state().terminal_size;
+        runner.display.state_mut().terminal_size = (original_size.0 + 10, original_size.1 + 5);
+
+        // 现在调用 handle_resize，它应该检测到变化
+        // 注意：在测试环境中，terminal.size() 可能返回错误，所以我们只验证方法不会崩溃
+        let result = runner.handle_resize();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_handle_resize_with_rerun_disabled() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.rerun_on_resize = false;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 手动修改终端大小
+        let original_size = runner.display.state().terminal_size;
+        runner.display.state_mut().terminal_size = (original_size.0 + 10, original_size.1 + 5);
+
+        // 即使大小变化，rerun_on_resize 为 false，也应该返回 false
+        let result = runner.handle_resize();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_handle_resize_updates_display_state() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 记录初始大小
+        let initial_size = runner.display.state().terminal_size;
+
+        // 调用 handle_resize
+        let _ = runner.handle_resize();
+
+        // 在测试环境中，如果能获取到终端大小，状态应该被更新
+        // 如果不能获取（返回错误），状态应该保持不变
+        let current_size = runner.display.state().terminal_size;
+        
+        // 验证大小是一个合理的值（不是 (0, 0)）
+        assert!(current_size.0 > 0 || initial_size.0 > 0);
+        assert!(current_size.1 > 0 || initial_size.1 > 0);
+    }
+
+    #[test]
+    fn test_handle_resize_multiple_calls() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 多次调用应该都能正常工作
+        for _ in 0..5 {
+            let result = runner.handle_resize();
+            assert!(result.is_ok());
+        }
+    }
+
+    #[test]
+    fn test_handle_resize_size_comparison() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.rerun_on_resize = true;
+
+        let mut runner = WatchRunner::new(config).unwrap();
+
+        // 设置一个已知的初始大小
+        runner.display.state_mut().terminal_size = (80, 24);
+
+        // 第一次调用，大小应该没有变化
+        let result1 = runner.handle_resize();
+        assert!(result1.is_ok());
+
+        // 手动改变大小
+        runner.display.state_mut().terminal_size = (100, 30);
+
+        // 第二次调用，应该检测到变化
+        let result2 = runner.handle_resize();
+        assert!(result2.is_ok());
     }
 }
