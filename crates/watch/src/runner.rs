@@ -691,11 +691,7 @@ impl WatchRunner {
                 eprintln!("I/O 错误: {}", err);
                 // 大多数 IO 错误是可恢复的
                 // 只在关键错误（如管道断开）时退出
-                match err.kind() {
-                    std::io::ErrorKind::BrokenPipe => false,
-                    std::io::ErrorKind::NotFound => false,
-                    _ => true,
-                }
+                !matches!(err.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::NotFound)
             }
         }
     }
@@ -1129,8 +1125,9 @@ mod tests {
         let result = runner.handle_input().await;
         assert!(result.is_ok());
         let should_exit = result.unwrap();
-        // should_exit 应该是 bool 类型
-        assert!(should_exit == true || should_exit == false);
+        // should_exit 应该是 bool 类型（这个断言总是为真，因为 bool 只有两个值）
+        // 简化为类型检查
+        let _: bool = should_exit;
     }
 
     #[tokio::test]

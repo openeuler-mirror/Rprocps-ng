@@ -31,9 +31,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     thread::sleep(Duration::from_secs(2));
     
     // 在备用屏幕中显示内容
-    print!("\n   这是备用屏幕中的内容！\n");
-    print!("   你现在看到的是独立的屏幕缓冲区\n");
-    print!("\n   2秒后将离开备用屏幕...\n");
+    println!("\n   这是备用屏幕中的内容！");
+    println!("   你现在看到的是独立的屏幕缓冲区");
+    println!("\n   2秒后将离开备用屏幕...");
     io::stdout().flush()?;
     
     thread::sleep(Duration::from_secs(2));

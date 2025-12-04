@@ -657,32 +657,26 @@ impl ArgParser {
     pub fn extract_command(&mut self) -> Result<Vec<String>, String> {
         let mut command = Vec::new();
 
-        // 遍历剩余的参数
-        while let Some(arg) = self.next_arg() {
+        // 获取第一个参数
+        if let Some(arg) = self.next_arg() {
             // 检查是否是 -- 分隔符
             if arg == "--" {
                 // -- 之后的所有参数都是命令
                 while let Some(cmd_arg) = self.next_arg() {
                     command.push(cmd_arg.clone());
                 }
-                break;
-            }
-
-            // 如果是选项（以 - 开头但不是单独的 -），这是一个错误
-            if arg.starts_with('-') && arg != "-" {
-                // 这是一个选项，应该已经被解析过了
-                // 如果到这里说明有未处理的选项，这是一个错误
+            } else if arg.starts_with('-') && arg != "-" {
+                // 如果是选项（以 - 开头但不是单独的 -），这是一个错误
                 return Err(format!("Unexpected option: {}", arg));
+            } else {
+                // 这是命令的一部分
+                command.push(arg.clone());
+                
+                // 找到第一个非选项参数后，后续所有参数都是命令的一部分
+                while let Some(cmd_arg) = self.next_arg() {
+                    command.push(cmd_arg.clone());
+                }
             }
-
-            // 这是命令的一部分
-            command.push(arg.clone());
-            
-            // 找到第一个非选项参数后，后续所有参数都是命令的一部分
-            while let Some(cmd_arg) = self.next_arg() {
-                command.push(cmd_arg.clone());
-            }
-            break;
         }
 
         // 验证命令不为空
