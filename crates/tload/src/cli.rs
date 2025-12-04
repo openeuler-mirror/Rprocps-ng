@@ -402,3 +402,355 @@ impl ArgParser {
         builder.build()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ArgParser 基础功能测试
+    #[test]
+    fn test_parser_new() {
+        let args = vec!["tload".to_string()];
+        let parser = ArgParser::new(args);
+        assert_eq!(parser.current, 0);
+        assert!(parser.has_more());
+    }
+
+    #[test]
+    fn test_peek() {
+        let args = vec!["tload".to_string(), "-d".to_string()];
+        let parser = ArgParser::new(args);
+        assert_eq!(parser.peek(), Some(&"tload".to_string()));
+        assert_eq!(parser.peek(), Some(&"tload".to_string())); // peek 不移动位置
+    }
+
+    #[test]
+    fn test_next_arg() {
+        let args = vec!["tload".to_string(), "-d".to_string()];
+        let mut parser = ArgParser::new(args);
+        assert_eq!(parser.next_arg(), Some(&"tload".to_string()));
+        assert_eq!(parser.next_arg(), Some(&"-d".to_string()));
+        assert_eq!(parser.next_arg(), None);
+    }
+
+    #[test]
+    fn test_has_more() {
+        let args = vec!["tload".to_string()];
+        let mut parser = ArgParser::new(args);
+        assert!(parser.has_more());
+        parser.next_arg();
+        assert!(!parser.has_more());
+    }
+
+    // parse() 方法测试
+    #[test]
+    fn test_parse_no_args() {
+        let args = vec!["tload".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 2.0); // 默认值
+        assert_eq!(config.scale, None);
+        assert_eq!(config.tty, None);
+    }
+
+    #[test]
+    fn test_parse_delay_short() {
+        let args = vec!["tload".to_string(), "-d".to_string(), "1.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 1.5);
+    }
+
+    #[test]
+    fn test_parse_delay_long() {
+        let args = vec!["tload".to_string(), "--delay".to_string(), "2.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 2.5);
+    }
+
+    #[test]
+    fn test_parse_delay_long_with_equals() {
+        let args = vec!["tload".to_string(), "--delay=3.5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 3.5);
+    }
+
+    #[test]
+    fn test_parse_scale_short() {
+        let args = vec!["tload".to_string(), "-s".to_string(), "10".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.scale, Some(10));
+    }
+
+    #[test]
+    fn test_parse_scale_long() {
+        let args = vec!["tload".to_string(), "--scale".to_string(), "5".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.scale, Some(5));
+    }
+
+    #[test]
+    fn test_parse_scale_long_with_equals() {
+        let args = vec!["tload".to_string(), "--scale=15".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.scale, Some(15));
+    }
+
+    #[test]
+    fn test_parse_tty() {
+        let args = vec!["tload".to_string(), "/dev/tty1".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.tty, Some("/dev/tty1".to_string()));
+    }
+
+    #[test]
+    fn test_parse_combined() {
+        let args = vec![
+            "tload".to_string(),
+            "-d".to_string(),
+            "1.0".to_string(),
+            "-s".to_string(),
+            "5".to_string(),
+            "/dev/tty2".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 1.0);
+        assert_eq!(config.scale, Some(5));
+        assert_eq!(config.tty, Some("/dev/tty2".to_string()));
+    }
+
+    #[test]
+    fn test_parse_combined_long_options() {
+        let args = vec![
+            "tload".to_string(),
+            "--delay=0.5".to_string(),
+            "--scale=20".to_string(),
+            "/dev/tty3".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 0.5);
+        assert_eq!(config.scale, Some(20));
+        assert_eq!(config.tty, Some("/dev/tty3".to_string()));
+    }
+
+    #[test]
+    fn test_parse_mixed_options() {
+        let args = vec![
+            "tload".to_string(),
+            "-d".to_string(),
+            "1.5".to_string(),
+            "--scale=10".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 1.5);
+        assert_eq!(config.scale, Some(10));
+    }
+
+    // 无效参数测试
+    #[test]
+    fn test_parse_invalid_delay_zero() {
+        let args = vec!["tload".to_string(), "-d".to_string(), "0".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("greater than 0"));
+    }
+
+    #[test]
+    fn test_parse_invalid_delay_negative() {
+        let args = vec!["tload".to_string(), "-d".to_string(), "-1".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("greater than 0"));
+    }
+
+    #[test]
+    fn test_parse_invalid_delay_not_number() {
+        let args = vec!["tload".to_string(), "-d".to_string(), "abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid delay value"));
+    }
+
+    #[test]
+    fn test_parse_invalid_scale_zero() {
+        let args = vec!["tload".to_string(), "-s".to_string(), "0".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("greater than 0"));
+    }
+
+    #[test]
+    fn test_parse_invalid_scale_not_number() {
+        let args = vec!["tload".to_string(), "-s".to_string(), "xyz".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid scale value"));
+    }
+
+    #[test]
+    fn test_parse_missing_delay_value() {
+        let args = vec!["tload".to_string(), "-d".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_missing_scale_value() {
+        let args = vec!["tload".to_string(), "-s".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    // 帮助和版本测试
+    #[test]
+    fn test_parse_help_short() {
+        let args = vec!["tload".to_string(), "-h".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_help_long() {
+        let args = vec!["tload".to_string(), "--help".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_version_short() {
+        let args = vec!["tload".to_string(), "-V".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_version_long() {
+        let args = vec!["tload".to_string(), "--version".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    // 未知选项测试
+    #[test]
+    fn test_parse_unknown_short_option() {
+        let args = vec!["tload".to_string(), "-x".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    #[test]
+    fn test_parse_unknown_long_option() {
+        let args = vec!["tload".to_string(), "--unknown".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    // 边界情况测试
+    #[test]
+    fn test_parse_empty_tty() {
+        let args = vec!["tload".to_string(), "".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("cannot be empty"));
+    }
+
+    #[test]
+    fn test_parse_very_small_delay() {
+        let args = vec!["tload".to_string(), "-d".to_string(), "0.001".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.delay, 0.001);
+    }
+
+    #[test]
+    fn test_parse_very_large_scale() {
+        let args = vec!["tload".to_string(), "-s".to_string(), "1000".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.scale, Some(1000));
+    }
+
+    // 辅助函数测试
+    #[test]
+    fn test_parse_delay_valid() {
+        assert!(ArgParser::parse_delay("1.5").is_ok());
+        assert_eq!(ArgParser::parse_delay("2.0").unwrap(), 2.0);
+    }
+
+    #[test]
+    fn test_parse_delay_invalid() {
+        assert!(ArgParser::parse_delay("0").is_err());
+        assert!(ArgParser::parse_delay("-1").is_err());
+        assert!(ArgParser::parse_delay("abc").is_err());
+    }
+
+    #[test]
+    fn test_parse_scale_valid() {
+        assert!(ArgParser::parse_scale("5").is_ok());
+        assert_eq!(ArgParser::parse_scale("10").unwrap(), 10);
+    }
+
+    #[test]
+    fn test_parse_scale_invalid() {
+        assert!(ArgParser::parse_scale("0").is_err());
+        assert!(ArgParser::parse_scale("xyz").is_err());
+    }
+
+    #[test]
+    fn test_parse_tty_valid() {
+        assert!(ArgParser::parse_tty("/dev/tty1").is_ok());
+        assert_eq!(
+            ArgParser::parse_tty("/dev/tty2").unwrap(),
+            "/dev/tty2".to_string()
+        );
+    }
+
+    #[test]
+    fn test_parse_tty_invalid() {
+        assert!(ArgParser::parse_tty("").is_err());
+    }
+
+    // print_help 和 print_version 测试
+    #[test]
+    fn test_print_help_no_panic() {
+        // 验证函数可以正常调用而不 panic
+        print_help();
+    }
+
+    #[test]
+    fn test_print_version_no_panic() {
+        // 验证函数可以正常调用而不 panic
+        print_version();
+    }
+}
