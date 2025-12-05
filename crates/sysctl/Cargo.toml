@@ -6,6 +6,10 @@ license = "GPL-2.0-or-later"
 description = "A Rust implementation of the sysctl command for reading and writing kernel parameters"
 authors = ["Rprocps-ng Contributors"]
 
+[lib]
+name = "sysctl"
+path = "src/lib.rs"
+
 [[bin]]
 name = "sysctl"
 path = "src/main.rs"
