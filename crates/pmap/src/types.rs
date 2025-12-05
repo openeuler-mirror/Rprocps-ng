@@ -247,6 +247,7 @@ impl MappingTotals {
 ///
 /// 包含 pmap 运行所需的所有配置选项。
 #[derive(Debug, Clone, PartialEq)]
+#[derive(Default)]
 pub struct Config {
     /// 要查询的进程 ID 列表
     pub pids: Vec<i32>,
@@ -267,18 +268,6 @@ pub struct Config {
     pub rc_option: RcOption,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            pids: Vec::new(),
-            format: DisplayFormat::default(),
-            show_path: false,
-            quiet: false,
-            range: None,
-            rc_option: RcOption::default(),
-        }
-    }
-}
 
 impl Config {
     /// 创建新的配置
