@@ -330,9 +330,109 @@ fn parse_map_line(line: &str) -> Option<MapEntry> {
 /// }
 /// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn read_smaps(_pid: i32) -> io::Result<Vec<SmapsEntry>> {
-    // TODO: 在 Task 0.3 中实现
-    unimplemented!("read_smaps will be implemented in Task 0.3")
+pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
+    let path = format!("/proc/{}/smaps", pid);
+    let content = fs::read_to_string(&path)?;
+    
+    let mut entries = Vec::new();
+    let mut lines = content.lines().peekable();
+    
+    while let Some(line) = lines.next() {
+        // 尝试解析为 map 行
+        if let Some(map) = parse_map_line(line) {
+            // 创建一个新的 SmapsEntry，初始化所有字段为 0
+            let mut entry = SmapsEntry {
+                map,
+                size: 0,
+                rss: 0,
+                pss: 0,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 0,
+                private_dirty: 0,
+                referenced: 0,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 0,
+                mmu_page_size: 0,
+                locked: 0,
+            };
+            
+            // 解析后续的统计信息行
+            while let Some(&next_line) = lines.peek() {
+                // 如果下一行是新的 map 行（包含地址范围），则停止
+                if next_line.contains('-') && next_line.split_whitespace().next()
+                    .map(|s| s.contains('-')).unwrap_or(false) {
+                    break;
+                }
+                
+                // 解析统计信息行
+                if let Some((key, value)) = parse_smaps_field(next_line) {
+                    match key {
+                        "Size" => entry.size = value,
+                        "Rss" => entry.rss = value,
+                        "Pss" => entry.pss = value,
+                        "Shared_Clean" => entry.shared_clean = value,
+                        "Shared_Dirty" => entry.shared_dirty = value,
+                        "Private_Clean" => entry.private_clean = value,
+                        "Private_Dirty" => entry.private_dirty = value,
+                        "Referenced" => entry.referenced = value,
+                        "Anonymous" => entry.anonymous = value,
+                        "Swap" => entry.swap = value,
+                        "KernelPageSize" => entry.kernel_page_size = value,
+                        "MMUPageSize" => entry.mmu_page_size = value,
+                        "Locked" => entry.locked = value,
+                        _ => {} // 忽略未知字段
+                    }
+                }
+                
+                lines.next(); // 消费这一行
+            }
+            
+            entries.push(entry);
+        }
+    }
+    
+    Ok(entries)
+}
+
+/// 解析 smaps 统计信息行
+///
+/// 解析格式如 "Size:                328 kB" 的行
+///
+/// # 参数
+///
+/// - `line`: smaps 文件中的统计信息行
+///
+/// # 返回值
+///
+/// 成功时返回 `Some((key, value))`，其中 value 是以 KB 为单位的数值。
+/// 解析失败时返回 `None`。
+fn parse_smaps_field(line: &str) -> Option<(&str, u64)> {
+    let line = line.trim();
+    if line.is_empty() {
+        return None;
+    }
+    
+    // 分割为键和值部分
+    let parts: Vec<&str> = line.split(':').collect();
+    if parts.len() != 2 {
+        return None;
+    }
+    
+    let key = parts[0].trim();
+    let value_str = parts[1].trim();
+    
+    // 解析数值（可能包含单位，如 "328 kB"）
+    let value_parts: Vec<&str> = value_str.split_whitespace().collect();
+    if value_parts.is_empty() {
+        return None;
+    }
+    
+    // 解析数值部分
+    let value = value_parts[0].parse::<u64>().ok()?;
+    
+    Some((key, value))
 }
 
 #[cfg(test)]
@@ -512,5 +612,124 @@ mod tests {
         // 测试读取不存在的进程
         let result = read_maps(999999);
         assert!(result.is_err(), "Should fail for nonexistent process");
+    }
+
+    // Task 0.3 新增测试
+
+    #[test]
+    fn test_parse_smaps_field_standard() {
+        let line = "Size:                328 kB";
+        let result = parse_smaps_field(line);
+        assert_eq!(result, Some(("Size", 328)));
+        
+        let line2 = "Rss:                 296 kB";
+        let result2 = parse_smaps_field(line2);
+        assert_eq!(result2, Some(("Rss", 296)));
+    }
+
+    #[test]
+    fn test_parse_smaps_field_no_unit() {
+        let line = "Size:                328";
+        let result = parse_smaps_field(line);
+        assert_eq!(result, Some(("Size", 328)));
+    }
+
+    #[test]
+    fn test_parse_smaps_field_underscore_key() {
+        let line = "Shared_Clean:          0 kB";
+        let result = parse_smaps_field(line);
+        assert_eq!(result, Some(("Shared_Clean", 0)));
+        
+        let line2 = "Private_Dirty:       100 kB";
+        let result2 = parse_smaps_field(line2);
+        assert_eq!(result2, Some(("Private_Dirty", 100)));
+    }
+
+    #[test]
+    fn test_parse_smaps_field_invalid() {
+        assert!(parse_smaps_field("").is_none());
+        assert!(parse_smaps_field("invalid line").is_none());
+        assert!(parse_smaps_field("NoColon 123").is_none());
+        assert!(parse_smaps_field("Key: not_a_number kB").is_none());
+    }
+
+    #[test]
+    fn test_read_smaps_self() {
+        // 测试读取当前进程的 smaps
+        let pid = std::process::id() as i32;
+        let smaps = read_smaps(pid).expect("Failed to read self smaps");
+        
+        // 当前进程应该至少有一些内存映射
+        assert!(!smaps.is_empty(), "Process should have at least one smaps entry");
+        
+        // 验证数据的合理性
+        for entry in &smaps {
+            // 地址范围应该有效
+            assert!(entry.map.address_start < entry.map.address_end);
+            
+            // Size 应该大于 0（映射区域大小）
+            assert!(entry.size > 0, "Size should be greater than 0");
+            
+            // RSS 不应该超过 Size
+            assert!(entry.rss <= entry.size, "RSS should not exceed Size");
+            
+            // PSS 不应该超过 RSS
+            if entry.pss > 0 {
+                assert!(entry.pss <= entry.rss, "PSS should not exceed RSS");
+            }
+        }
+    }
+
+    #[test]
+    fn test_read_smaps_nonexistent_process() {
+        // 测试读取不存在的进程
+        let result = read_smaps(999999);
+        assert!(result.is_err(), "Should fail for nonexistent process");
+    }
+
+    #[test]
+    fn test_smaps_entry_fields() {
+        // 测试 SmapsEntry 的所有字段都能正确设置
+        let map = MapEntry {
+            address_start: 0x00400000,
+            address_end: 0x00452000,
+            perms: "r-xp".to_string(),
+            offset: 0x00000000,
+            dev: "08:02".to_string(),
+            inode: 173521,
+            pathname: "/usr/bin/bash".to_string(),
+        };
+
+        let entry = SmapsEntry {
+            map,
+            size: 328,
+            rss: 296,
+            pss: 296,
+            shared_clean: 0,
+            shared_dirty: 0,
+            private_clean: 296,
+            private_dirty: 0,
+            referenced: 296,
+            anonymous: 0,
+            swap: 0,
+            kernel_page_size: 4,
+            mmu_page_size: 4,
+            locked: 0,
+        };
+
+        // 验证所有字段
+        assert_eq!(entry.size, 328);
+        assert_eq!(entry.rss, 296);
+        assert_eq!(entry.pss, 296);
+        assert_eq!(entry.shared_clean, 0);
+        assert_eq!(entry.shared_dirty, 0);
+        assert_eq!(entry.private_clean, 296);
+        assert_eq!(entry.private_dirty, 0);
+        assert_eq!(entry.referenced, 296);
+        assert_eq!(entry.anonymous, 0);
+        assert_eq!(entry.swap, 0);
+        assert_eq!(entry.kernel_page_size, 4);
+        assert_eq!(entry.mmu_page_size, 4);
+        assert_eq!(entry.locked, 0);
     }
 }
