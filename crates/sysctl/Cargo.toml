@@ -1,0 +1,18 @@
+[package]
+name = "sysctl"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "A Rust implementation of the sysctl command for reading and writing kernel parameters"
+authors = ["Rprocps-ng Contributors"]
+
+[[bin]]
+name = "sysctl"
+path = "src/main.rs"
+
+[dependencies]
+libproc = { path = "../libproc" }
+regex = "1.10"
+glob = "0.3"
+
+[dev-dependencies]
