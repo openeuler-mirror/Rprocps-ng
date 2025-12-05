@@ -328,8 +328,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_display_format_default() {
+    fn test_display_format_variants() {
+        // 测试默认值
         assert_eq!(DisplayFormat::default(), DisplayFormat::Default);
+        
+        // 测试所有变体都能正确创建
+        let formats = vec![
+            DisplayFormat::Default,
+            DisplayFormat::Extended,
+            DisplayFormat::Detailed,
+            DisplayFormat::Everything,
+            DisplayFormat::Device,
+        ];
+        
+        // 验证每个格式都是唯一的
+        for (i, format1) in formats.iter().enumerate() {
+            for (j, format2) in formats.iter().enumerate() {
+                if i == j {
+                    assert_eq!(format1, format2);
+                } else {
+                    assert_ne!(format1, format2);
+                }
+            }
+        }
+        
+        // 测试 Clone 和 Copy
+        let format = DisplayFormat::Extended;
+        let cloned = format.clone();
+        let copied = format;
+        assert_eq!(format, cloned);
+        assert_eq!(format, copied);
+        
+        // 测试 Debug
+        let debug_str = format!("{:?}", DisplayFormat::Default);
+        assert!(debug_str.contains("Default"));
     }
 
     #[test]
