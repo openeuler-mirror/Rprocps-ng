@@ -240,6 +240,27 @@ mod tests {
     }
 
     #[test]
+    fn test_validate_pids_invalid() {
+        // 综合测试：验证所有无效 PID 情况
+        
+        // 测试负数
+        let config_negative = Config::new().with_pids(vec![-1, -5]);
+        assert!(config_negative.validate_pids().is_err());
+        
+        // 测试零
+        let config_zero = Config::new().with_pids(vec![0]);
+        assert!(config_zero.validate_pids().is_err());
+        
+        // 测试混合（包含有效和无效）
+        let config_mixed = Config::new().with_pids(vec![1, 0, 2]);
+        assert!(config_mixed.validate_pids().is_err());
+        
+        // 测试空列表
+        let config_empty = Config::new();
+        assert!(config_empty.validate_pids().is_err());
+    }
+
+    #[test]
     fn test_validate_range_valid() {
         let config = Config::new()
             .with_pids(vec![1])
