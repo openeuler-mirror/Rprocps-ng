@@ -134,8 +134,22 @@ pub fn read_sysctl(name: &str) -> Result<SysctlEntry> {
 /// # Ok::<(), libproc::Error>(())
 /// ```
 pub fn write_sysctl(name: &str, value: &str) -> Result<()> {
-    // 将在 Task 0.4 中实现
-    unimplemented!("write_sysctl will be implemented in Task 0.4")
+    // 转换参数名为文件路径
+    let path = name_to_path(name);
+    
+    // 检查文件是否可写
+    if !is_writable(&path) {
+        return Err(Error::Other(format!(
+            "Parameter '{}' is read-only",
+            name
+        )));
+    }
+    
+    // 写入值到文件
+    fs::write(&path, value)
+        .map_err(|e| Error::Io(e))?;
+    
+    Ok(())
 }
 
 /// 列出所有内核参数
