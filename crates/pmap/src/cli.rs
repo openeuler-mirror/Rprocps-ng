@@ -834,10 +834,11 @@ mod tests {
 
     #[test]
     fn test_parse_rc_create() {
-        let args = vec!["pmap".to_string(), "-n".to_string(), "1234".to_string()];
+        let args = vec!["pmap".to_string(), "-n".to_string()];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
         assert_eq!(config.rc_option, RcOption::Create);
+        assert!(config.pids.is_empty());
     }
 
     #[test]
@@ -845,11 +846,11 @@ mod tests {
         let args = vec![
             "pmap".to_string(),
             "--create-rc".to_string(),
-            "1234".to_string(),
         ];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
         assert_eq!(config.rc_option, RcOption::Create);
+        assert!(config.pids.is_empty());
     }
 
     #[test]
@@ -858,7 +859,6 @@ mod tests {
             "pmap".to_string(),
             "-N".to_string(),
             "/tmp/pmaprc".to_string(),
-            "1234".to_string(),
         ];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
@@ -866,6 +866,7 @@ mod tests {
             config.rc_option,
             RcOption::CreateTo("/tmp/pmaprc".to_string())
         );
+        assert!(config.pids.is_empty());
     }
 
     #[test]
@@ -873,7 +874,6 @@ mod tests {
         let args = vec![
             "pmap".to_string(),
             "--create-rc-to=/tmp/pmaprc".to_string(),
-            "1234".to_string(),
         ];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
@@ -881,6 +881,7 @@ mod tests {
             config.rc_option,
             RcOption::CreateTo("/tmp/pmaprc".to_string())
         );
+        assert!(config.pids.is_empty());
     }
 
     // 组合选项测试
