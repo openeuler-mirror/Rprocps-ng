@@ -34,6 +34,7 @@
 //! # Ok::<(), std::io::Error>(())
 //! ```
 
+use std::fs;
 use std::io;
 
 /// 内存映射条目
@@ -216,8 +217,85 @@ pub struct SmapsEntry {
 /// # Ok::<(), std::io::Error>(())
 /// ```
 pub fn read_maps(pid: i32) -> io::Result<Vec<MapEntry>> {
-    // TODO: 在 Task 0.2 中实现
-    unimplemented!("read_maps will be implemented in Task 0.2")
+    let path = format!("/proc/{}/maps", pid);
+    let content = fs::read_to_string(&path)?;
+    
+    let mut entries = Vec::new();
+    for line in content.lines() {
+        if let Some(entry) = parse_map_line(line) {
+            entries.push(entry);
+        }
+    }
+    
+    Ok(entries)
+}
+
+/// 解析单行 maps 条目
+///
+/// 解析 `/proc/[pid]/maps` 文件中的一行，返回 `MapEntry`。
+///
+/// # 格式
+///
+/// ```text
+/// address           perms offset  dev   inode   pathname
+/// 00400000-00452000 r-xp 00000000 08:02 173521 /usr/bin/bash
+/// ```
+///
+/// # 参数
+///
+/// - `line`: maps 文件中的一行
+///
+/// # 返回值
+///
+/// 成功时返回 `Some(MapEntry)`，解析失败时返回 `None`。
+fn parse_map_line(line: &str) -> Option<MapEntry> {
+    // 分割行为多个部分
+    let parts: Vec<&str> = line.split_whitespace().collect();
+    
+    // 至少需要 5 个部分：address, perms, offset, dev, inode
+    if parts.len() < 5 {
+        return None;
+    }
+    
+    // 解析地址范围 (格式: start-end)
+    let addr_parts: Vec<&str> = parts[0].split('-').collect();
+    if addr_parts.len() != 2 {
+        return None;
+    }
+    
+    let address_start = u64::from_str_radix(addr_parts[0], 16).ok()?;
+    let address_end = u64::from_str_radix(addr_parts[1], 16).ok()?;
+    
+    // 解析权限字符串
+    let perms = parts[1].to_string();
+    
+    // 解析偏移量（十六进制）
+    let offset = u64::from_str_radix(parts[2], 16).ok()?;
+    
+    // 解析设备号
+    let dev = parts[3].to_string();
+    
+    // 解析 inode
+    let inode = parts[4].parse().ok()?;
+    
+    // 解析路径名（可能包含空格，也可能不存在）
+    let pathname = if parts.len() > 5 {
+        // 将剩余部分用空格连接（处理路径名中包含空格的情况）
+        parts[5..].join(" ")
+    } else {
+        // 没有路径名
+        String::new()
+    };
+    
+    Some(MapEntry {
+        address_start,
+        address_end,
+        perms,
+        offset,
+        dev,
+        inode,
+        pathname,
+    })
 }
 
 /// 读取进程的详细内存映射
@@ -252,7 +330,7 @@ pub fn read_maps(pid: i32) -> io::Result<Vec<MapEntry>> {
 /// }
 /// # Ok::<(), std::io::Error>(())
 /// ```
-pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
+pub fn read_smaps(_pid: i32) -> io::Result<Vec<SmapsEntry>> {
     // TODO: 在 Task 0.3 中实现
     unimplemented!("read_smaps will be implemented in Task 0.3")
 }
@@ -328,5 +406,111 @@ mod tests {
         let cloned = entry.clone();
         assert_eq!(entry.address_start, cloned.address_start);
         assert_eq!(entry.pathname, cloned.pathname);
+    }
+
+    // Task 0.2 新增测试
+    
+    #[test]
+    fn test_parse_map_line_standard() {
+        let line = "00400000-00452000 r-xp 00000000 08:02 173521 /usr/bin/bash";
+        let entry = parse_map_line(line).expect("Failed to parse standard map line");
+        
+        assert_eq!(entry.address_start, 0x00400000);
+        assert_eq!(entry.address_end, 0x00452000);
+        assert_eq!(entry.perms, "r-xp");
+        assert_eq!(entry.offset, 0x00000000);
+        assert_eq!(entry.dev, "08:02");
+        assert_eq!(entry.inode, 173521);
+        assert_eq!(entry.pathname, "/usr/bin/bash");
+    }
+
+    #[test]
+    fn test_parse_map_line_no_pathname() {
+        let line = "7ffff7dd7000-7ffff7dfc000 r--p 00000000 00:00 0";
+        let entry = parse_map_line(line).expect("Failed to parse map line without pathname");
+        
+        assert_eq!(entry.address_start, 0x7ffff7dd7000);
+        assert_eq!(entry.address_end, 0x7ffff7dfc000);
+        assert_eq!(entry.perms, "r--p");
+        assert_eq!(entry.offset, 0x00000000);
+        assert_eq!(entry.dev, "00:00");
+        assert_eq!(entry.inode, 0);
+        assert_eq!(entry.pathname, "");
+    }
+
+    #[test]
+    fn test_parse_map_line_with_spaces() {
+        let line = "7ffff7dd7000-7ffff7dfc000 r--p 00000000 08:02 12345 /path/with spaces/file.so";
+        let entry = parse_map_line(line).expect("Failed to parse map line with spaces in pathname");
+        
+        assert_eq!(entry.pathname, "/path/with spaces/file.so");
+    }
+
+    #[test]
+    fn test_parse_map_line_special_markers() {
+        // 测试 [heap]
+        let line = "00602000-00623000 rw-p 00000000 00:00 0 [heap]";
+        let entry = parse_map_line(line).expect("Failed to parse heap marker");
+        assert_eq!(entry.pathname, "[heap]");
+        
+        // 测试 [stack]
+        let line2 = "7ffffffde000-7ffffffff000 rw-p 00000000 00:00 0 [stack]";
+        let entry2 = parse_map_line(line2).expect("Failed to parse stack marker");
+        assert_eq!(entry2.pathname, "[stack]");
+        
+        // 测试 [vdso]
+        let line3 = "7ffff7ffa000-7ffff7ffc000 r-xp 00000000 00:00 0 [vdso]";
+        let entry3 = parse_map_line(line3).expect("Failed to parse vdso marker");
+        assert_eq!(entry3.pathname, "[vdso]");
+    }
+
+    #[test]
+    fn test_parse_map_line_invalid() {
+        // 测试无效格式
+        assert!(parse_map_line("").is_none());
+        assert!(parse_map_line("invalid line").is_none());
+        assert!(parse_map_line("00400000 r-xp 00000000 08:02 173521").is_none()); // 缺少 '-'
+    }
+
+    #[test]
+    fn test_parse_map_line_different_perms() {
+        // 测试不同的权限组合
+        let test_cases = vec![
+            ("00400000-00401000 r--p 00000000 00:00 0", "r--p"),
+            ("00400000-00401000 rw-p 00000000 00:00 0", "rw-p"),
+            ("00400000-00401000 r-xp 00000000 00:00 0", "r-xp"),
+            ("00400000-00401000 rwxp 00000000 00:00 0", "rwxp"),
+            ("00400000-00401000 ---p 00000000 00:00 0", "---p"),
+            ("00400000-00401000 rw-s 00000000 00:00 0", "rw-s"), // 共享映射
+        ];
+        
+        for (line, expected_perms) in test_cases {
+            let entry = parse_map_line(line).expect(&format!("Failed to parse: {}", line));
+            assert_eq!(entry.perms, expected_perms);
+        }
+    }
+
+    #[test]
+    fn test_read_maps_self() {
+        // 测试读取当前进程的内存映射
+        let pid = std::process::id() as i32;
+        let maps = read_maps(pid).expect("Failed to read self maps");
+        
+        // 当前进程应该至少有一些内存映射
+        assert!(!maps.is_empty(), "Process should have at least one memory mapping");
+        
+        // 验证地址范围的合理性
+        for entry in &maps {
+            assert!(entry.address_start < entry.address_end, 
+                "Start address should be less than end address");
+            assert!(!entry.perms.is_empty(), "Permissions should not be empty");
+        }
+    }
+
+    #[test]
+    fn test_read_maps_nonexistent_process() {
+        // 测试读取不存在的进程
+        let result = read_maps(999999);
+        assert!(result.is_err(), "Should fail for nonexistent process");
     }
 }
