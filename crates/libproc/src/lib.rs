@@ -58,6 +58,32 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! ## 内存映射
+//!
+//! ```rust,no_run
+//! use libproc::{read_maps, read_smaps};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取进程的内存映射
+//! let maps = read_maps(1234)?;
+//! for entry in maps {
+//!     println!("{:016x}-{:016x} {} {}",
+//!         entry.address_start,
+//!         entry.address_end,
+//!         entry.perms,
+//!         entry.pathname);
+//! }
+//!
+//! // 读取详细的内存统计信息
+//! let smaps = read_smaps(1234)?;
+//! for entry in smaps {
+//!     println!("Mapping at {:016x}: {} KB RSS",
+//!         entry.map.address_start, entry.rss);
+//! }
+//! # Ok(())
+//! # }
+//! ```
 
 mod cache;
 mod error;
@@ -90,6 +116,9 @@ pub use cache::{CacheConfig, CacheStats, LruCache};
 
 // 公开系统信息模块
 pub use sysinfo::{MemInfoData, SysInfo};
+
+// 公开内存映射模块
+pub use maps::{MapEntry, SmapsEntry, read_maps, read_smaps};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
