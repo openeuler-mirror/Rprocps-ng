@@ -5,7 +5,6 @@
 
 use crate::types::{Config, DisplayFormat};
 use std::fs;
-use std::io::{self, Write};
 use std::path::PathBuf;
 
 /// RC 文件管理器
@@ -36,7 +35,7 @@ impl RcManager {
             .ok()
             .map(|home| PathBuf::from(home).join(".pmaprc"))
     }
-    
+
     /// 读取默认 RC 文件
     ///
     /// 从 ~/.pmaprc 读取配置。
@@ -51,12 +50,12 @@ impl RcManager {
     /// - 文件不存在或无法读取
     /// - 配置格式无效
     pub fn read_default() -> Result<Config, String> {
-        let path = Self::default_rc_path()
-            .ok_or_else(|| "Cannot determine HOME directory".to_string())?;
-        
+        let path =
+            Self::default_rc_path().ok_or_else(|| "Cannot determine HOME directory".to_string())?;
+
         Self::read_from(path.to_str().unwrap())
     }
-    
+
     /// 从指定文件读取 RC 配置
     ///
     /// # 参数
@@ -69,10 +68,10 @@ impl RcManager {
     pub fn read_from(path: &str) -> Result<Config, String> {
         let content = fs::read_to_string(path)
             .map_err(|e| format!("Failed to read RC file '{}': {}", path, e))?;
-        
+
         Self::parse_rc_content(&content)
     }
-    
+
     /// 创建默认 RC 文件
     ///
     /// 在 ~/.pmaprc 创建新的配置文件。
@@ -81,12 +80,12 @@ impl RcManager {
     ///
     /// 成功时返回 Ok(())，失败时返回错误信息。
     pub fn create_default() -> Result<(), String> {
-        let path = Self::default_rc_path()
-            .ok_or_else(|| "Cannot determine HOME directory".to_string())?;
-        
+        let path =
+            Self::default_rc_path().ok_or_else(|| "Cannot determine HOME directory".to_string())?;
+
         Self::create_to(path.to_str().unwrap())
     }
-    
+
     /// 创建 RC 文件到指定路径
     ///
     /// # 参数
@@ -99,13 +98,13 @@ impl RcManager {
     pub fn create_to(path: &str) -> Result<(), String> {
         let config = Config::default();
         let content = Self::generate_rc_content(&config);
-        
+
         fs::write(path, content)
             .map_err(|e| format!("Failed to write RC file '{}': {}", path, e))?;
-        
+
         Ok(())
     }
-    
+
     /// 解析 RC 文件内容
     ///
     /// # 参数
@@ -126,46 +125,65 @@ impl RcManager {
     /// ```
     pub fn parse_rc_content(content: &str) -> Result<Config, String> {
         let mut config = Config::default();
-        
+
         for (line_num, line) in content.lines().enumerate() {
             let line = line.trim();
-            
+
             // 跳过空行和注释
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            
+
             // 解析 key = value 格式
             let parts: Vec<&str> = line.splitn(2, '=').collect();
             if parts.len() != 2 {
-                return Err(format!("Invalid format at line {}: '{}'", line_num + 1, line));
+                return Err(format!(
+                    "Invalid format at line {}: '{}'",
+                    line_num + 1,
+                    line
+                ));
             }
-            
+
             let key = parts[0].trim();
             let value = parts[1].trim();
-            
+
             match key {
                 "format" => {
-                    config.format = Self::parse_format(value)
-                        .ok_or_else(|| format!("Invalid format value at line {}: '{}'", line_num + 1, value))?;
+                    config.format = Self::parse_format(value).ok_or_else(|| {
+                        format!("Invalid format value at line {}: '{}'", line_num + 1, value)
+                    })?;
                 }
                 "show_path" => {
-                    config.show_path = Self::parse_bool(value)
-                        .ok_or_else(|| format!("Invalid boolean value at line {}: '{}'", line_num + 1, value))?;
+                    config.show_path = Self::parse_bool(value).ok_or_else(|| {
+                        format!(
+                            "Invalid boolean value at line {}: '{}'",
+                            line_num + 1,
+                            value
+                        )
+                    })?;
                 }
                 "quiet" => {
-                    config.quiet = Self::parse_bool(value)
-                        .ok_or_else(|| format!("Invalid boolean value at line {}: '{}'", line_num + 1, value))?;
+                    config.quiet = Self::parse_bool(value).ok_or_else(|| {
+                        format!(
+                            "Invalid boolean value at line {}: '{}'",
+                            line_num + 1,
+                            value
+                        )
+                    })?;
                 }
                 _ => {
-                    return Err(format!("Unknown configuration key at line {}: '{}'", line_num + 1, key));
+                    return Err(format!(
+                        "Unknown configuration key at line {}: '{}'",
+                        line_num + 1,
+                        key
+                    ));
                 }
             }
         }
-        
+
         Ok(config)
     }
-    
+
     /// 生成 RC 文件内容
     ///
     /// # 参数
@@ -177,11 +195,11 @@ impl RcManager {
     /// RC 文件的文本内容
     pub fn generate_rc_content(config: &Config) -> String {
         let mut content = String::new();
-        
+
         content.push_str("# pmap configuration file\n");
         content.push_str("# Generated by pmap\n");
-        content.push_str("\n");
-        
+        content.push('\n');
+
         // 格式
         let format_str = match config.format {
             DisplayFormat::Default => "default",
@@ -191,16 +209,16 @@ impl RcManager {
             DisplayFormat::Device => "device",
         };
         content.push_str(&format!("format = {}\n", format_str));
-        
+
         // 显示路径
         content.push_str(&format!("show_path = {}\n", config.show_path));
-        
+
         // 安静模式
         content.push_str(&format!("quiet = {}\n", config.quiet));
-        
+
         content
     }
-    
+
     /// 解析格式字符串
     fn parse_format(s: &str) -> Option<DisplayFormat> {
         match s.to_lowercase().as_str() {
@@ -212,7 +230,7 @@ impl RcManager {
             _ => None,
         }
     }
-    
+
     /// 解析布尔值字符串
     fn parse_bool(s: &str) -> Option<bool> {
         match s.to_lowercase().as_str() {
@@ -237,12 +255,30 @@ mod tests {
 
     #[test]
     fn test_parse_format() {
-        assert_eq!(RcManager::parse_format("default"), Some(DisplayFormat::Default));
-        assert_eq!(RcManager::parse_format("extended"), Some(DisplayFormat::Extended));
-        assert_eq!(RcManager::parse_format("detailed"), Some(DisplayFormat::Detailed));
-        assert_eq!(RcManager::parse_format("everything"), Some(DisplayFormat::Everything));
-        assert_eq!(RcManager::parse_format("device"), Some(DisplayFormat::Device));
-        assert_eq!(RcManager::parse_format("DEFAULT"), Some(DisplayFormat::Default));
+        assert_eq!(
+            RcManager::parse_format("default"),
+            Some(DisplayFormat::Default)
+        );
+        assert_eq!(
+            RcManager::parse_format("extended"),
+            Some(DisplayFormat::Extended)
+        );
+        assert_eq!(
+            RcManager::parse_format("detailed"),
+            Some(DisplayFormat::Detailed)
+        );
+        assert_eq!(
+            RcManager::parse_format("everything"),
+            Some(DisplayFormat::Everything)
+        );
+        assert_eq!(
+            RcManager::parse_format("device"),
+            Some(DisplayFormat::Device)
+        );
+        assert_eq!(
+            RcManager::parse_format("DEFAULT"),
+            Some(DisplayFormat::Default)
+        );
         assert_eq!(RcManager::parse_format("invalid"), None);
     }
 
@@ -253,13 +289,13 @@ mod tests {
         assert_eq!(RcManager::parse_bool("1"), Some(true));
         assert_eq!(RcManager::parse_bool("on"), Some(true));
         assert_eq!(RcManager::parse_bool("TRUE"), Some(true));
-        
+
         assert_eq!(RcManager::parse_bool("false"), Some(false));
         assert_eq!(RcManager::parse_bool("no"), Some(false));
         assert_eq!(RcManager::parse_bool("0"), Some(false));
         assert_eq!(RcManager::parse_bool("off"), Some(false));
         assert_eq!(RcManager::parse_bool("FALSE"), Some(false));
-        
+
         assert_eq!(RcManager::parse_bool("invalid"), None);
     }
 
@@ -271,7 +307,7 @@ format = extended
 show_path = true
 quiet = false
 "#;
-        
+
         let config = RcManager::parse_rc_content(content).unwrap();
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(config.show_path);
@@ -294,7 +330,7 @@ quiet = false
             ("everything", DisplayFormat::Everything),
             ("device", DisplayFormat::Device),
         ];
-        
+
         for (format_str, expected) in formats {
             let content = format!("format = {}\n", format_str);
             let config = RcManager::parse_rc_content(&content).unwrap();
@@ -312,7 +348,7 @@ show_path = true
 # Final comment
 quiet = false
 "#;
-        
+
         let config = RcManager::parse_rc_content(content).unwrap();
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(config.show_path);
@@ -329,7 +365,7 @@ show_path = true
 quiet = false
 
 "#;
-        
+
         let config = RcManager::parse_rc_content(content).unwrap();
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(config.show_path);
@@ -380,7 +416,7 @@ quiet = false
     fn test_generate_rc_content_default() {
         let config = Config::default();
         let content = RcManager::generate_rc_content(&config);
-        
+
         assert!(content.contains("# pmap configuration file"));
         assert!(content.contains("format = default"));
         assert!(content.contains("show_path = false"));
@@ -393,9 +429,9 @@ quiet = false
             .with_format(DisplayFormat::Extended)
             .with_show_path(true)
             .with_quiet(true);
-        
+
         let content = RcManager::generate_rc_content(&config);
-        
+
         assert!(content.contains("format = extended"));
         assert!(content.contains("show_path = true"));
         assert!(content.contains("quiet = true"));
@@ -410,7 +446,7 @@ quiet = false
             (DisplayFormat::Everything, "everything"),
             (DisplayFormat::Device, "device"),
         ];
-        
+
         for (format, expected_str) in formats {
             let config = Config::default().with_format(format);
             let content = RcManager::generate_rc_content(&config);
@@ -425,10 +461,10 @@ quiet = false
             .with_format(DisplayFormat::Extended)
             .with_show_path(true)
             .with_quiet(false);
-        
+
         let content = RcManager::generate_rc_content(&original);
         let parsed = RcManager::parse_rc_content(&content).unwrap();
-        
+
         assert_eq!(parsed.format, original.format);
         assert_eq!(parsed.show_path, original.show_path);
         assert_eq!(parsed.quiet, original.quiet);
@@ -439,7 +475,7 @@ quiet = false
         // 只设置部分选项，其他使用默认值
         let content = "format = extended\n";
         let config = RcManager::parse_rc_content(content).unwrap();
-        
+
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(!config.show_path); // 默认值
         assert!(!config.quiet); // 默认值
