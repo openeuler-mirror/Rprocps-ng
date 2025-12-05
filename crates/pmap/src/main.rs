@@ -67,7 +67,7 @@ fn main() -> ExitCode {
 
     // 2. 创建参数解析器并解析配置
     let mut parser = ArgParser::new(args);
-    
+
     let config = match parser.parse() {
         Ok(c) => c,
         Err(e) => {
@@ -79,7 +79,7 @@ fn main() -> ExitCode {
                 print_version();
                 return ExitCode::SUCCESS;
             }
-            
+
             // 4. 处理其他错误
             eprintln!("pmap: {}", e);
             eprintln!("Try 'pmap --help' for more information.");

@@ -111,11 +111,11 @@ impl ArgParser {
     /// - `Err(String)`: 解析失败，包含错误信息
     fn parse_range(value: &str) -> Result<AddressRange, String> {
         let parts: Vec<&str> = value.split(',').collect();
-        
+
         if parts.is_empty() || parts.len() > 2 {
             return Err("Invalid range format. Expected: <low>[,<high>]".to_string());
         }
-        
+
         // 解析起始地址
         let low_str = parts[0].trim();
         let low = if low_str.starts_with("0x") || low_str.starts_with("0X") {
@@ -124,7 +124,7 @@ impl ArgParser {
             low_str.parse::<u64>()
         }
         .map_err(|_| format!("Invalid low address: {}", low_str))?;
-        
+
         // 解析结束地址（如果有）
         let high = if parts.len() == 2 {
             let high_str = parts[1].trim();
@@ -138,7 +138,7 @@ impl ArgParser {
         } else {
             None
         };
-        
+
         Ok(AddressRange::new(low, high))
     }
 
@@ -187,27 +187,27 @@ impl ArgParser {
     /// - `Err(String)`: 解析失败，包含错误信息
     fn parse_pids(&mut self) -> Result<Vec<i32>, String> {
         let mut pids = Vec::new();
-        
+
         while self.has_more() {
             let arg = self.next_arg().unwrap();
-            
+
             // 如果遇到选项，说明 PID 列表结束
             if arg.starts_with('-') {
                 return Err(format!("Unexpected option '{}' after PIDs", arg));
             }
-            
+
             // 解析 PID
             let pid = arg
                 .parse::<i32>()
                 .map_err(|_| format!("Invalid PID: {}", arg))?;
-            
+
             if pid <= 0 {
                 return Err(format!("PID must be positive: {}", pid));
             }
-            
+
             pids.push(pid);
         }
-        
+
         Ok(pids)
     }
 
