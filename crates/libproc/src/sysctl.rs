@@ -164,8 +164,10 @@ pub fn list_all_sysctls() -> Result<Vec<SysctlEntry>> {
 /// assert_eq!(path.to_str().unwrap(), "/proc/sys/kernel/hostname");
 /// ```
 pub fn name_to_path(name: &str) -> PathBuf {
-    // 将在 Task 0.2 中实现
-    unimplemented!("name_to_path will be implemented in Task 0.2")
+    // 将点分格式的参数名转换为文件路径
+    // 例如: kernel.hostname -> /proc/sys/kernel/hostname
+    let path_str = name.replace('.', "/");
+    PathBuf::from(format!("/proc/sys/{}", path_str))
 }
 
 /// 将文件路径转换为参数名
@@ -192,8 +194,12 @@ pub fn name_to_path(name: &str) -> PathBuf {
 /// assert_eq!(name, "kernel.hostname");
 /// ```
 pub fn path_to_name(path: &Path) -> String {
-    // 将在 Task 0.2 中实现
-    unimplemented!("path_to_name will be implemented in Task 0.2")
+    // 将文件路径转换为点分格式的参数名
+    // 例如: /proc/sys/kernel/hostname -> kernel.hostname
+    path.strip_prefix("/proc/sys")
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('/', ".")
 }
 
 /// 检查文件是否可写
