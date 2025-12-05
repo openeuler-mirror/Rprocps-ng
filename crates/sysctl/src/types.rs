@@ -33,6 +33,55 @@ pub enum Operation {
     LoadSystem,
 }
 
+/// 输出模式
+///
+/// 定义了 sysctl 命令的输出格式选项。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OutputMode {
+    /// 标准输出模式
+    ///
+    /// 输出格式为 `name = value`
+    #[default]
+    Standard,
+
+    /// 仅输出参数名
+    ///
+    /// 对应 `-N`, `--names` 选项
+    NamesOnly,
+
+    /// 仅输出参数值
+    ///
+    /// 对应 `-n`, `--values` 选项
+    ValuesOnly,
+
+    /// 二进制输出模式
+    ///
+    /// 输出值时不添加换行符，对应 `-b`, `--binary` 选项
+    Binary,
+}
+
+impl OutputMode {
+    /// 检查是否为标准输出模式
+    pub fn is_standard(&self) -> bool {
+        matches!(self, OutputMode::Standard)
+    }
+
+    /// 检查是否为仅名称模式
+    pub fn is_names_only(&self) -> bool {
+        matches!(self, OutputMode::NamesOnly)
+    }
+
+    /// 检查是否为仅值模式
+    pub fn is_values_only(&self) -> bool {
+        matches!(self, OutputMode::ValuesOnly)
+    }
+
+    /// 检查是否为二进制模式
+    pub fn is_binary(&self) -> bool {
+        matches!(self, OutputMode::Binary)
+    }
+}
+
 impl Operation {
     /// 检查是否为显示所有参数操作
     pub fn is_display_all(&self) -> bool {
@@ -132,5 +181,82 @@ mod tests {
         let op = Operation::DisplayAll;
         let debug_str = format!("{:?}", op);
         assert!(debug_str.contains("DisplayAll"));
+    }
+
+    // ==================== OutputMode 测试 ====================
+
+    #[test]
+    fn test_output_mode_default() {
+        let mode = OutputMode::default();
+        assert_eq!(mode, OutputMode::Standard);
+        assert!(mode.is_standard());
+    }
+
+    #[test]
+    fn test_output_mode_standard() {
+        let mode = OutputMode::Standard;
+        assert!(mode.is_standard());
+        assert!(!mode.is_names_only());
+        assert!(!mode.is_values_only());
+        assert!(!mode.is_binary());
+    }
+
+    #[test]
+    fn test_output_mode_names_only() {
+        let mode = OutputMode::NamesOnly;
+        assert!(!mode.is_standard());
+        assert!(mode.is_names_only());
+        assert!(!mode.is_values_only());
+        assert!(!mode.is_binary());
+    }
+
+    #[test]
+    fn test_output_mode_values_only() {
+        let mode = OutputMode::ValuesOnly;
+        assert!(!mode.is_standard());
+        assert!(!mode.is_names_only());
+        assert!(mode.is_values_only());
+        assert!(!mode.is_binary());
+    }
+
+    #[test]
+    fn test_output_mode_binary() {
+        let mode = OutputMode::Binary;
+        assert!(!mode.is_standard());
+        assert!(!mode.is_names_only());
+        assert!(!mode.is_values_only());
+        assert!(mode.is_binary());
+    }
+
+    #[test]
+    fn test_output_mode_clone() {
+        let mode = OutputMode::NamesOnly;
+        let cloned = mode;  // Copy trait
+        assert_eq!(mode, cloned);
+    }
+
+    #[test]
+    fn test_output_mode_copy() {
+        let mode = OutputMode::Standard;
+        let copied = mode;
+        assert_eq!(mode, copied);
+        // 验证 Copy trait - 原值仍然可用
+        assert!(mode.is_standard());
+        assert!(copied.is_standard());
+    }
+
+    #[test]
+    fn test_output_mode_equality() {
+        assert_eq!(OutputMode::Standard, OutputMode::Standard);
+        assert_eq!(OutputMode::NamesOnly, OutputMode::NamesOnly);
+        assert_ne!(OutputMode::Standard, OutputMode::NamesOnly);
+        assert_ne!(OutputMode::ValuesOnly, OutputMode::Binary);
+    }
+
+    #[test]
+    fn test_output_mode_debug() {
+        let mode = OutputMode::Binary;
+        let debug_str = format!("{:?}", mode);
+        assert!(debug_str.contains("Binary"));
     }
 }
