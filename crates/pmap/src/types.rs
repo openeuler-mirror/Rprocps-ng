@@ -1,0 +1,447 @@
+//! 核心类型定义
+//!
+//! 本模块定义了 pmap 使用的所有核心数据类型。
+
+/// 显示格式
+///
+/// 定义 pmap 支持的不同输出格式。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayFormat {
+    /// 默认格式：地址范围、大小、权限、映射名称
+    Default,
+    
+    /// 扩展格式 (-x)：包含 RSS、Dirty 等信息
+    Extended,
+    
+    /// 详细格式 (-X)：根据 /proc/PID/smaps 显示详细信息
+    Detailed,
+    
+    /// 完整格式 (-XX)：显示内核提供的所有信息
+    Everything,
+    
+    /// 设备格式 (-d)：显示设备号和 inode
+    Device,
+}
+
+impl Default for DisplayFormat {
+    fn default() -> Self {
+        Self::Default
+    }
+}
+
+/// 地址范围
+///
+/// 用于过滤内存映射的地址范围。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddressRange {
+    /// 起始地址（包含）
+    pub low: u64,
+    
+    /// 结束地址（包含），None 表示无上限
+    pub high: Option<u64>,
+}
+
+impl AddressRange {
+    /// 创建新的地址范围
+    ///
+    /// # 参数
+    ///
+    /// - `low`: 起始地址
+    /// - `high`: 结束地址（可选）
+    pub fn new(low: u64, high: Option<u64>) -> Self {
+        Self { low, high }
+    }
+    
+    /// 检查给定地址是否在范围内
+    ///
+    /// # 参数
+    ///
+    /// - `addr`: 要检查的地址
+    ///
+    /// # 返回值
+    ///
+    /// 如果地址在范围内返回 true，否则返回 false。
+    pub fn contains(&self, addr: u64) -> bool {
+        if addr < self.low {
+            return false;
+        }
+        
+        match self.high {
+            Some(high) => addr <= high,
+            None => true,
+        }
+    }
+}
+
+/// RC 文件选项
+///
+/// 定义如何处理配置文件（RC 文件）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RcOption {
+    /// 不使用 RC 文件
+    None,
+    
+    /// 读取默认 RC 文件
+    Read,
+    
+    /// 从指定文件读取 RC
+    ReadFrom(String),
+    
+    /// 创建新的默认 RC 文件
+    Create,
+    
+    /// 创建新的 RC 文件到指定路径
+    CreateTo(String),
+}
+
+impl Default for RcOption {
+    fn default() -> Self {
+        Self::None
+    }
+}
+
+/// 内存映射信息
+///
+/// 表示一个内存映射区域的完整信息。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryMapping {
+    /// 起始地址
+    pub address_start: u64,
+    
+    /// 结束地址
+    pub address_end: u64,
+    
+    /// 权限字符串（如 "r-xp"）
+    pub perms: String,
+    
+    /// 文件偏移量
+    pub offset: u64,
+    
+    /// 设备号（如 "08:02"）
+    pub dev: String,
+    
+    /// Inode 号
+    pub inode: u64,
+    
+    /// 映射的文件路径或特殊标记
+    pub pathname: String,
+    
+    /// 映射大小（KB）
+    pub size: u64,
+    
+    /// 常驻内存大小（KB）
+    pub rss: u64,
+    
+    /// 按比例共享内存大小（KB）
+    pub pss: u64,
+    
+    /// 共享的干净页面（KB）
+    pub shared_clean: u64,
+    
+    /// 共享的脏页面（KB）
+    pub shared_dirty: u64,
+    
+    /// 私有的干净页面（KB）
+    pub private_clean: u64,
+    
+    /// 私有的脏页面（KB）
+    pub private_dirty: u64,
+    
+    /// 被引用的内存（KB）
+    pub referenced: u64,
+    
+    /// 匿名内存（KB）
+    pub anonymous: u64,
+    
+    /// 交换到磁盘的内存（KB）
+    pub swap: u64,
+    
+    /// 内核页面大小（KB）
+    pub kernel_page_size: u64,
+    
+    /// MMU 页面大小（KB）
+    pub mmu_page_size: u64,
+    
+    /// 被锁定的内存（KB）
+    pub locked: u64,
+}
+
+impl MemoryMapping {
+    /// 计算映射区域的大小（字节）
+    pub fn size_bytes(&self) -> u64 {
+        self.address_end.saturating_sub(self.address_start)
+    }
+    
+    /// 计算映射区域的大小（KB）
+    pub fn size_kb(&self) -> u64 {
+        self.size_bytes() / 1024
+    }
+}
+
+/// 内存映射统计总计
+///
+/// 用于汇总所有内存映射的统计信息。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MappingTotals {
+    /// 总映射大小（KB）
+    pub total_size: u64,
+    
+    /// 总常驻内存（KB）
+    pub total_rss: u64,
+    
+    /// 总按比例共享内存（KB）
+    pub total_pss: u64,
+    
+    /// 总共享干净页面（KB）
+    pub total_shared_clean: u64,
+    
+    /// 总共享脏页面（KB）
+    pub total_shared_dirty: u64,
+    
+    /// 总私有干净页面（KB）
+    pub total_private_clean: u64,
+    
+    /// 总私有脏页面（KB）
+    pub total_private_dirty: u64,
+    
+    /// 总被引用内存（KB）
+    pub total_referenced: u64,
+    
+    /// 总匿名内存（KB）
+    pub total_anonymous: u64,
+    
+    /// 总交换内存（KB）
+    pub total_swap: u64,
+    
+    /// 总锁定内存（KB）
+    pub total_locked: u64,
+    
+    /// 映射数量
+    pub count: usize,
+}
+
+impl MappingTotals {
+    /// 创建新的空统计
+    pub fn new() -> Self {
+        Self::default()
+    }
+    
+    /// 添加一个映射到统计中
+    pub fn add_mapping(&mut self, mapping: &MemoryMapping) {
+        self.total_size += mapping.size;
+        self.total_rss += mapping.rss;
+        self.total_pss += mapping.pss;
+        self.total_shared_clean += mapping.shared_clean;
+        self.total_shared_dirty += mapping.shared_dirty;
+        self.total_private_clean += mapping.private_clean;
+        self.total_private_dirty += mapping.private_dirty;
+        self.total_referenced += mapping.referenced;
+        self.total_anonymous += mapping.anonymous;
+        self.total_swap += mapping.swap;
+        self.total_locked += mapping.locked;
+        self.count += 1;
+    }
+}
+
+/// pmap 配置
+///
+/// 包含 pmap 运行所需的所有配置选项。
+#[derive(Debug, Clone, PartialEq)]
+pub struct Config {
+    /// 要查询的进程 ID 列表
+    pub pids: Vec<i32>,
+    
+    /// 显示格式
+    pub format: DisplayFormat,
+    
+    /// 是否显示完整路径
+    pub show_path: bool,
+    
+    /// 是否安静模式（不显示头部和尾部）
+    pub quiet: bool,
+    
+    /// 地址范围过滤（可选）
+    pub range: Option<AddressRange>,
+    
+    /// RC 文件选项
+    pub rc_option: RcOption,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            pids: Vec::new(),
+            format: DisplayFormat::default(),
+            show_path: false,
+            quiet: false,
+            range: None,
+            rc_option: RcOption::default(),
+        }
+    }
+}
+
+impl Config {
+    /// 创建新的配置
+    pub fn new() -> Self {
+        Self::default()
+    }
+    
+    /// 设置进程 ID 列表
+    pub fn with_pids(mut self, pids: Vec<i32>) -> Self {
+        self.pids = pids;
+        self
+    }
+    
+    /// 设置显示格式
+    pub fn with_format(mut self, format: DisplayFormat) -> Self {
+        self.format = format;
+        self
+    }
+    
+    /// 设置是否显示完整路径
+    pub fn with_show_path(mut self, show_path: bool) -> Self {
+        self.show_path = show_path;
+        self
+    }
+    
+    /// 设置是否安静模式
+    pub fn with_quiet(mut self, quiet: bool) -> Self {
+        self.quiet = quiet;
+        self
+    }
+    
+    /// 设置地址范围过滤
+    pub fn with_range(mut self, range: Option<AddressRange>) -> Self {
+        self.range = range;
+        self
+    }
+    
+    /// 设置 RC 文件选项
+    pub fn with_rc_option(mut self, rc_option: RcOption) -> Self {
+        self.rc_option = rc_option;
+        self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_display_format_default() {
+        assert_eq!(DisplayFormat::default(), DisplayFormat::Default);
+    }
+
+    #[test]
+    fn test_address_range_contains() {
+        let range = AddressRange::new(0x1000, Some(0x2000));
+        
+        assert!(!range.contains(0x0FFF));
+        assert!(range.contains(0x1000));
+        assert!(range.contains(0x1500));
+        assert!(range.contains(0x2000));
+        assert!(!range.contains(0x2001));
+    }
+
+    #[test]
+    fn test_address_range_no_high() {
+        let range = AddressRange::new(0x1000, None);
+        
+        assert!(!range.contains(0x0FFF));
+        assert!(range.contains(0x1000));
+        assert!(range.contains(0xFFFFFFFF));
+        assert!(range.contains(u64::MAX));
+    }
+
+    #[test]
+    fn test_config_default() {
+        let config = Config::default();
+        
+        assert!(config.pids.is_empty());
+        assert_eq!(config.format, DisplayFormat::Default);
+        assert!(!config.show_path);
+        assert!(!config.quiet);
+        assert!(config.range.is_none());
+        assert_eq!(config.rc_option, RcOption::None);
+    }
+
+    #[test]
+    fn test_memory_mapping_size_calculation() {
+        let mapping = MemoryMapping {
+            address_start: 0x00400000,
+            address_end: 0x00452000,
+            perms: "r-xp".to_string(),
+            offset: 0,
+            dev: "08:02".to_string(),
+            inode: 173521,
+            pathname: "/usr/bin/bash".to_string(),
+            size: 328,
+            rss: 296,
+            pss: 296,
+            shared_clean: 0,
+            shared_dirty: 0,
+            private_clean: 296,
+            private_dirty: 0,
+            referenced: 296,
+            anonymous: 0,
+            swap: 0,
+            kernel_page_size: 4,
+            mmu_page_size: 4,
+            locked: 0,
+        };
+        
+        // 0x00452000 - 0x00400000 = 0x52000 = 335872 bytes
+        assert_eq!(mapping.size_bytes(), 335872);
+        // 335872 / 1024 = 328 KB
+        assert_eq!(mapping.size_kb(), 328);
+    }
+
+    #[test]
+    fn test_mapping_totals_add() {
+        let mut totals = MappingTotals::new();
+        
+        let mapping = MemoryMapping {
+            address_start: 0x00400000,
+            address_end: 0x00452000,
+            perms: "r-xp".to_string(),
+            offset: 0,
+            dev: "08:02".to_string(),
+            inode: 173521,
+            pathname: "/usr/bin/bash".to_string(),
+            size: 328,
+            rss: 296,
+            pss: 296,
+            shared_clean: 0,
+            shared_dirty: 0,
+            private_clean: 296,
+            private_dirty: 0,
+            referenced: 296,
+            anonymous: 0,
+            swap: 0,
+            kernel_page_size: 4,
+            mmu_page_size: 4,
+            locked: 0,
+        };
+        
+        totals.add_mapping(&mapping);
+        
+        assert_eq!(totals.total_size, 328);
+        assert_eq!(totals.total_rss, 296);
+        assert_eq!(totals.total_pss, 296);
+        assert_eq!(totals.count, 1);
+    }
+
+    #[test]
+    fn test_config_builder() {
+        let config = Config::new()
+            .with_pids(vec![1, 2, 3])
+            .with_format(DisplayFormat::Extended)
+            .with_show_path(true)
+            .with_quiet(true);
+        
+        assert_eq!(config.pids, vec![1, 2, 3]);
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(config.show_path);
+        assert!(config.quiet);
+    }
+}
