@@ -8,7 +8,7 @@
 
 use crate::formatter::OutputFormatter;
 use crate::rc::RcManager;
-use crate::types::{Config, DisplayFormat, RcOption};
+use crate::types::{Config, DisplayFormat, MemoryMapping, RcOption};
 
 /// pmap 主运行器
 ///
@@ -125,10 +125,133 @@ impl PmapRunner {
         // 2. 验证配置
         self.config.validate().map_err(|e| e.to_string())?;
 
-        // 3. 处理 PID 列表（后续实现）
-        // TODO: 在 Task 7.2 中实现
+        // 3. 处理 PID 列表
+        for pid in &self.config.pids {
+            if let Err(e) = self.process_pid(*pid) {
+                eprintln!("pmap: {}: {}", pid, e);
+                // 继续处理其他 PID
+            }
+        }
 
         Ok(0)
+    }
+
+    /// 处理单个 PID
+    ///
+    /// 收集指定 PID 的内存映射信息并输出。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 处理成功
+    /// - `Err(String)`: 处理失败
+    fn process_pid(&self, pid: i32) -> Result<(), String> {
+        // 1. 收集内存映射数据
+        let mappings = self.collect_mappings(pid)?;
+
+        // 2. 过滤（后续实现）
+        // TODO: 在 Task 7.3 中实现地址范围过滤
+
+        // 3. 格式化输出（后续实现）
+        // TODO: 在 Task 7.4 中实现
+
+        Ok(())
+    }
+
+    /// 收集进程的内存映射数据
+    ///
+    /// 根据配置的显示格式，从 libproc 读取相应的数据。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Vec<MemoryMapping>)`: 成功收集的内存映射列表
+    /// - `Err(String)`: 收集失败
+    ///
+    /// # 数据源选择
+    ///
+    /// - Default 格式：使用 `/proc/[pid]/maps`（基本信息）
+    /// - Extended/Detailed/Everything 格式：使用 `/proc/[pid]/smaps`（详细信息）
+    /// - Device 格式：使用 `/proc/[pid]/maps`（基本信息）
+    fn collect_mappings(&self, pid: i32) -> Result<Vec<MemoryMapping>, String> {
+        // 根据显示格式选择数据源
+        let need_smaps = matches!(
+            self.config.format,
+            DisplayFormat::Extended | DisplayFormat::Detailed | DisplayFormat::Everything
+        );
+
+        if need_smaps {
+            // 读取 smaps（详细信息）
+            let smaps_entries = libproc::maps::read_smaps(pid)
+                .map_err(|e| format!("cannot read smaps: {}", e))?;
+
+            // 转换为 MemoryMapping
+            Ok(smaps_entries
+                .into_iter()
+                .map(|entry| MemoryMapping {
+                    address_start: entry.map.address_start,
+                    address_end: entry.map.address_end,
+                    perms: entry.map.perms,
+                    offset: entry.map.offset,
+                    dev: entry.map.dev,
+                    inode: entry.map.inode,
+                    pathname: entry.map.pathname,
+                    size: entry.size,
+                    rss: entry.rss,
+                    pss: entry.pss,
+                    shared_clean: entry.shared_clean,
+                    shared_dirty: entry.shared_dirty,
+                    private_clean: entry.private_clean,
+                    private_dirty: entry.private_dirty,
+                    referenced: entry.referenced,
+                    anonymous: entry.anonymous,
+                    swap: entry.swap,
+                    kernel_page_size: entry.kernel_page_size,
+                    mmu_page_size: entry.mmu_page_size,
+                    locked: entry.locked,
+                })
+                .collect())
+        } else {
+            // 读取 maps（基本信息）
+            let map_entries = libproc::maps::read_maps(pid)
+                .map_err(|e| format!("cannot read maps: {}", e))?;
+
+            // 转换为 MemoryMapping（只有基本信息，其他字段为 0）
+            Ok(map_entries
+                .into_iter()
+                .map(|entry| {
+                    let size = (entry.address_end - entry.address_start) / 1024;
+                    MemoryMapping {
+                        address_start: entry.address_start,
+                        address_end: entry.address_end,
+                        perms: entry.perms,
+                        offset: entry.offset,
+                        dev: entry.dev,
+                        inode: entry.inode,
+                        pathname: entry.pathname,
+                        size,
+                        rss: 0,
+                        pss: 0,
+                        shared_clean: 0,
+                        shared_dirty: 0,
+                        private_clean: 0,
+                        private_dirty: 0,
+                        referenced: 0,
+                        anonymous: 0,
+                        swap: 0,
+                        kernel_page_size: 0,
+                        mmu_page_size: 0,
+                        locked: 0,
+                    }
+                })
+                .collect())
+        }
     }
 
     /// 处理 RC 文件操作
@@ -337,3 +460,97 @@ mod tests {
         let _ = std::fs::remove_file("/tmp/test2.rc");
     }
 }
+    #[test]
+    fn test_collect_mappings_self() {
+        // 测试读取自身进程的内存映射
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+        
+        let pid = std::process::id() as i32;
+        let result = runner.collect_mappings(pid);
+        
+        // 应该能成功读取
+        assert!(result.is_ok());
+        let mappings = result.unwrap();
+        
+        // 应该至少有一些映射
+        assert!(!mappings.is_empty());
+        
+        // 验证映射的基本属性
+        for mapping in &mappings {
+            assert!(mapping.address_end > mapping.address_start);
+            assert!(!mapping.perms.is_empty());
+        }
+    }
+
+    #[test]
+    fn test_collect_mappings_with_extended_format() {
+        // 测试扩展格式（需要 smaps）
+        let mut config = Config::default();
+        config.format = DisplayFormat::Extended;
+        
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+        
+        let result = runner.collect_mappings(pid);
+        assert!(result.is_ok());
+        
+        let mappings = result.unwrap();
+        assert!(!mappings.is_empty());
+    }
+
+    #[test]
+    fn test_collect_mappings_invalid_pid() {
+        // 测试无效的 PID
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+        
+        // 使用一个不太可能存在的 PID
+        let result = runner.collect_mappings(999999);
+        
+        // 应该返回错误
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("cannot read"));
+    }
+
+    #[test]
+    fn test_process_pid_self() {
+        // 测试处理自身进程
+        let mut config = Config::default();
+        config.pids = vec![std::process::id() as i32];
+        
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+        
+        let result = runner.process_pid(pid);
+        // 目前只实现了收集，没有输出，所以应该成功
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_run_with_valid_pid() {
+        // 测试运行时处理有效的 PID
+        let mut config = Config::default();
+        config.pids = vec![std::process::id() as i32];
+        
+        let runner = PmapRunner::new(config);
+        let result = runner.run();
+        
+        // 应该成功
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 0);
+    }
+
+    #[test]
+    fn test_run_with_multiple_pids() {
+        // 测试处理多个 PID
+        let mut config = Config::default();
+        let self_pid = std::process::id() as i32;
+        config.pids = vec![self_pid, 1]; // 1 是 init 进程，通常存在
+        
+        let runner = PmapRunner::new(config);
+        let result = runner.run();
+        
+        // 应该成功（即使某些 PID 失败，也会继续）
+        assert!(result.is_ok());
+    }
