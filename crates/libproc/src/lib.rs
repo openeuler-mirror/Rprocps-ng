@@ -118,7 +118,7 @@ pub use cache::{CacheConfig, CacheStats, LruCache};
 pub use sysinfo::{MemInfoData, SysInfo};
 
 // 公开内存映射模块
-pub use maps::{MapEntry, SmapsEntry, read_maps, read_smaps};
+pub use maps::{read_maps, read_smaps, MapEntry, SmapsEntry};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};

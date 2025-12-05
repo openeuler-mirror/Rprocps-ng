@@ -15,8 +15,8 @@
 //! // 读取进程的内存映射
 //! let maps = read_maps(1234)?;
 //! for entry in maps {
-//!     println!("{:016x}-{:016x} {} {}", 
-//!         entry.address_start, 
+//!     println!("{:016x}-{:016x} {} {}",
+//!         entry.address_start,
 //!         entry.address_end,
 //!         entry.perms,
 //!         entry.pathname);
@@ -73,22 +73,22 @@ use std::io;
 pub struct MapEntry {
     /// 映射区域的起始地址
     pub address_start: u64,
-    
+
     /// 映射区域的结束地址
     pub address_end: u64,
-    
+
     /// 权限字符串（rwxp 或 rwxs）
     pub perms: String,
-    
+
     /// 文件偏移量
     pub offset: u64,
-    
+
     /// 设备号（major:minor）
     pub dev: String,
-    
+
     /// 文件 inode 号
     pub inode: u64,
-    
+
     /// 映射的文件路径或特殊标记
     pub pathname: String,
 }
@@ -147,43 +147,43 @@ pub struct MapEntry {
 pub struct SmapsEntry {
     /// 基本映射信息
     pub map: MapEntry,
-    
+
     /// 映射区域大小（KB）
     pub size: u64,
-    
+
     /// 常驻内存大小（KB）
     pub rss: u64,
-    
+
     /// 按比例共享内存大小（KB）
     pub pss: u64,
-    
+
     /// 共享的干净页面（KB）
     pub shared_clean: u64,
-    
+
     /// 共享的脏页面（KB）
     pub shared_dirty: u64,
-    
+
     /// 私有的干净页面（KB）
     pub private_clean: u64,
-    
+
     /// 私有的脏页面（KB）
     pub private_dirty: u64,
-    
+
     /// 被引用的内存（KB）
     pub referenced: u64,
-    
+
     /// 匿名内存（KB）
     pub anonymous: u64,
-    
+
     /// 交换到磁盘的内存（KB）
     pub swap: u64,
-    
+
     /// 内核页面大小（KB）
     pub kernel_page_size: u64,
-    
+
     /// MMU 页面大小（KB）
     pub mmu_page_size: u64,
-    
+
     /// 被锁定的内存（KB）
     pub locked: u64,
 }
@@ -219,14 +219,14 @@ pub struct SmapsEntry {
 pub fn read_maps(pid: i32) -> io::Result<Vec<MapEntry>> {
     let path = format!("/proc/{}/maps", pid);
     let content = fs::read_to_string(&path)?;
-    
+
     let mut entries = Vec::new();
     for line in content.lines() {
         if let Some(entry) = parse_map_line(line) {
             entries.push(entry);
         }
     }
-    
+
     Ok(entries)
 }
 
@@ -251,33 +251,33 @@ pub fn read_maps(pid: i32) -> io::Result<Vec<MapEntry>> {
 fn parse_map_line(line: &str) -> Option<MapEntry> {
     // 分割行为多个部分
     let parts: Vec<&str> = line.split_whitespace().collect();
-    
+
     // 至少需要 5 个部分：address, perms, offset, dev, inode
     if parts.len() < 5 {
         return None;
     }
-    
+
     // 解析地址范围 (格式: start-end)
     let addr_parts: Vec<&str> = parts[0].split('-').collect();
     if addr_parts.len() != 2 {
         return None;
     }
-    
+
     let address_start = u64::from_str_radix(addr_parts[0], 16).ok()?;
     let address_end = u64::from_str_radix(addr_parts[1], 16).ok()?;
-    
+
     // 解析权限字符串
     let perms = parts[1].to_string();
-    
+
     // 解析偏移量（十六进制）
     let offset = u64::from_str_radix(parts[2], 16).ok()?;
-    
+
     // 解析设备号
     let dev = parts[3].to_string();
-    
+
     // 解析 inode
     let inode = parts[4].parse().ok()?;
-    
+
     // 解析路径名（可能包含空格，也可能不存在）
     let pathname = if parts.len() > 5 {
         // 将剩余部分用空格连接（处理路径名中包含空格的情况）
@@ -286,7 +286,7 @@ fn parse_map_line(line: &str) -> Option<MapEntry> {
         // 没有路径名
         String::new()
     };
-    
+
     Some(MapEntry {
         address_start,
         address_end,
@@ -333,10 +333,10 @@ fn parse_map_line(line: &str) -> Option<MapEntry> {
 pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
     let path = format!("/proc/{}/smaps", pid);
     let content = fs::read_to_string(&path)?;
-    
+
     let mut entries = Vec::new();
     let mut lines = content.lines().peekable();
-    
+
     while let Some(line) = lines.next() {
         // 尝试解析为 map 行
         if let Some(map) = parse_map_line(line) {
@@ -357,15 +357,20 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                 mmu_page_size: 0,
                 locked: 0,
             };
-            
+
             // 解析后续的统计信息行
             while let Some(&next_line) = lines.peek() {
                 // 如果下一行是新的 map 行（包含地址范围），则停止
-                if next_line.contains('-') && next_line.split_whitespace().next()
-                    .map(|s| s.contains('-')).unwrap_or(false) {
+                if next_line.contains('-')
+                    && next_line
+                        .split_whitespace()
+                        .next()
+                        .map(|s| s.contains('-'))
+                        .unwrap_or(false)
+                {
                     break;
                 }
-                
+
                 // 解析统计信息行
                 if let Some((key, value)) = parse_smaps_field(next_line) {
                     match key {
@@ -385,14 +390,14 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                         _ => {} // 忽略未知字段
                     }
                 }
-                
+
                 lines.next(); // 消费这一行
             }
-            
+
             entries.push(entry);
         }
     }
-    
+
     Ok(entries)
 }
 
@@ -413,25 +418,25 @@ fn parse_smaps_field(line: &str) -> Option<(&str, u64)> {
     if line.is_empty() {
         return None;
     }
-    
+
     // 分割为键和值部分
     let parts: Vec<&str> = line.split(':').collect();
     if parts.len() != 2 {
         return None;
     }
-    
+
     let key = parts[0].trim();
     let value_str = parts[1].trim();
-    
+
     // 解析数值（可能包含单位，如 "328 kB"）
     let value_parts: Vec<&str> = value_str.split_whitespace().collect();
     if value_parts.is_empty() {
         return None;
     }
-    
+
     // 解析数值部分
     let value = value_parts[0].parse::<u64>().ok()?;
-    
+
     Some((key, value))
 }
 
@@ -509,12 +514,12 @@ mod tests {
     }
 
     // Task 0.2 新增测试
-    
+
     #[test]
     fn test_parse_map_line_standard() {
         let line = "00400000-00452000 r-xp 00000000 08:02 173521 /usr/bin/bash";
         let entry = parse_map_line(line).expect("Failed to parse standard map line");
-        
+
         assert_eq!(entry.address_start, 0x00400000);
         assert_eq!(entry.address_end, 0x00452000);
         assert_eq!(entry.perms, "r-xp");
@@ -528,7 +533,7 @@ mod tests {
     fn test_parse_map_line_no_pathname() {
         let line = "7ffff7dd7000-7ffff7dfc000 r--p 00000000 00:00 0";
         let entry = parse_map_line(line).expect("Failed to parse map line without pathname");
-        
+
         assert_eq!(entry.address_start, 0x7ffff7dd7000);
         assert_eq!(entry.address_end, 0x7ffff7dfc000);
         assert_eq!(entry.perms, "r--p");
@@ -542,7 +547,7 @@ mod tests {
     fn test_parse_map_line_with_spaces() {
         let line = "7ffff7dd7000-7ffff7dfc000 r--p 00000000 08:02 12345 /path/with spaces/file.so";
         let entry = parse_map_line(line).expect("Failed to parse map line with spaces in pathname");
-        
+
         assert_eq!(entry.pathname, "/path/with spaces/file.so");
     }
 
@@ -552,12 +557,12 @@ mod tests {
         let line = "00602000-00623000 rw-p 00000000 00:00 0 [heap]";
         let entry = parse_map_line(line).expect("Failed to parse heap marker");
         assert_eq!(entry.pathname, "[heap]");
-        
+
         // 测试 [stack]
         let line2 = "7ffffffde000-7ffffffff000 rw-p 00000000 00:00 0 [stack]";
         let entry2 = parse_map_line(line2).expect("Failed to parse stack marker");
         assert_eq!(entry2.pathname, "[stack]");
-        
+
         // 测试 [vdso]
         let line3 = "7ffff7ffa000-7ffff7ffc000 r-xp 00000000 00:00 0 [vdso]";
         let entry3 = parse_map_line(line3).expect("Failed to parse vdso marker");
@@ -569,7 +574,8 @@ mod tests {
         // 测试无效格式
         assert!(parse_map_line("").is_none());
         assert!(parse_map_line("invalid line").is_none());
-        assert!(parse_map_line("00400000 r-xp 00000000 08:02 173521").is_none()); // 缺少 '-'
+        assert!(parse_map_line("00400000 r-xp 00000000 08:02 173521").is_none());
+        // 缺少 '-'
     }
 
     #[test]
@@ -583,7 +589,7 @@ mod tests {
             ("00400000-00401000 ---p 00000000 00:00 0", "---p"),
             ("00400000-00401000 rw-s 00000000 00:00 0", "rw-s"), // 共享映射
         ];
-        
+
         for (line, expected_perms) in test_cases {
             let entry = parse_map_line(line).expect(&format!("Failed to parse: {}", line));
             assert_eq!(entry.perms, expected_perms);
@@ -595,14 +601,19 @@ mod tests {
         // 测试读取当前进程的内存映射
         let pid = std::process::id() as i32;
         let maps = read_maps(pid).expect("Failed to read self maps");
-        
+
         // 当前进程应该至少有一些内存映射
-        assert!(!maps.is_empty(), "Process should have at least one memory mapping");
-        
+        assert!(
+            !maps.is_empty(),
+            "Process should have at least one memory mapping"
+        );
+
         // 验证地址范围的合理性
         for entry in &maps {
-            assert!(entry.address_start < entry.address_end, 
-                "Start address should be less than end address");
+            assert!(
+                entry.address_start < entry.address_end,
+                "Start address should be less than end address"
+            );
             assert!(!entry.perms.is_empty(), "Permissions should not be empty");
         }
     }
@@ -621,7 +632,7 @@ mod tests {
         let line = "Size:                328 kB";
         let result = parse_smaps_field(line);
         assert_eq!(result, Some(("Size", 328)));
-        
+
         let line2 = "Rss:                 296 kB";
         let result2 = parse_smaps_field(line2);
         assert_eq!(result2, Some(("Rss", 296)));
@@ -639,7 +650,7 @@ mod tests {
         let line = "Shared_Clean:          0 kB";
         let result = parse_smaps_field(line);
         assert_eq!(result, Some(("Shared_Clean", 0)));
-        
+
         let line2 = "Private_Dirty:       100 kB";
         let result2 = parse_smaps_field(line2);
         assert_eq!(result2, Some(("Private_Dirty", 100)));
@@ -658,21 +669,24 @@ mod tests {
         // 测试读取当前进程的 smaps
         let pid = std::process::id() as i32;
         let smaps = read_smaps(pid).expect("Failed to read self smaps");
-        
+
         // 当前进程应该至少有一些内存映射
-        assert!(!smaps.is_empty(), "Process should have at least one smaps entry");
-        
+        assert!(
+            !smaps.is_empty(),
+            "Process should have at least one smaps entry"
+        );
+
         // 验证数据的合理性
         for entry in &smaps {
             // 地址范围应该有效
             assert!(entry.map.address_start < entry.map.address_end);
-            
+
             // Size 应该大于 0（映射区域大小）
             assert!(entry.size > 0, "Size should be greater than 0");
-            
+
             // RSS 不应该超过 Size
             assert!(entry.rss <= entry.size, "RSS should not exceed Size");
-            
+
             // PSS 不应该超过 RSS
             if entry.pss > 0 {
                 assert!(entry.pss <= entry.rss, "PSS should not exceed RSS");
@@ -754,19 +768,19 @@ Locked:                0 kB
 Size:                132 kB
 Rss:                  28 kB
 "#;
-        
+
         // 写入临时文件
         use std::io::Write;
         let temp_path = "/tmp/test_smaps_entry.txt";
         let mut file = std::fs::File::create(temp_path).unwrap();
         file.write_all(smaps_content.as_bytes()).unwrap();
         drop(file);
-        
+
         // 手动解析（模拟 read_smaps 的逻辑）
         let content = std::fs::read_to_string(temp_path).unwrap();
         let mut entries = Vec::new();
         let mut lines = content.lines().peekable();
-        
+
         while let Some(line) = lines.next() {
             if let Some(map) = parse_map_line(line) {
                 let mut entry = SmapsEntry {
@@ -785,13 +799,18 @@ Rss:                  28 kB
                     mmu_page_size: 0,
                     locked: 0,
                 };
-                
+
                 while let Some(&next_line) = lines.peek() {
-                    if next_line.contains('-') && next_line.split_whitespace().next()
-                        .map(|s| s.contains('-')).unwrap_or(false) {
+                    if next_line.contains('-')
+                        && next_line
+                            .split_whitespace()
+                            .next()
+                            .map(|s| s.contains('-'))
+                            .unwrap_or(false)
+                    {
                         break;
                     }
-                    
+
                     if let Some((key, value)) = parse_smaps_field(next_line) {
                         match key {
                             "Size" => entry.size = value,
@@ -810,17 +829,17 @@ Rss:                  28 kB
                             _ => {}
                         }
                     }
-                    
+
                     lines.next();
                 }
-                
+
                 entries.push(entry);
             }
         }
-        
+
         // 验证解析结果
         assert_eq!(entries.len(), 2);
-        
+
         // 验证第一个条目
         let entry1 = &entries[0];
         assert_eq!(entry1.map.address_start, 0x00400000);
@@ -832,13 +851,13 @@ Rss:                  28 kB
         assert_eq!(entry1.pss, 296);
         assert_eq!(entry1.private_clean, 296);
         assert_eq!(entry1.kernel_page_size, 4);
-        
+
         // 验证第二个条目
         let entry2 = &entries[1];
         assert_eq!(entry2.map.address_start, 0x00452000);
         assert_eq!(entry2.size, 132);
         assert_eq!(entry2.rss, 28);
-        
+
         // 清理临时文件
         std::fs::remove_file(temp_path).ok();
     }
@@ -851,20 +870,20 @@ Size:                328 kB
 Rss:                 296 kB
 Private_Clean:       296 kB
 "#;
-        
+
         // 写入临时文件
         use std::io::Write;
         let temp_path = "/tmp/test_smaps_missing.txt";
         let mut file = std::fs::File::create(temp_path).unwrap();
         file.write_all(smaps_content.as_bytes()).unwrap();
         drop(file);
-        
+
         // 手动解析
         let content = std::fs::read_to_string(temp_path).unwrap();
         let mut lines = content.lines().peekable();
-        
+
         let mut entry: Option<SmapsEntry> = None;
-        
+
         while let Some(line) = lines.next() {
             if let Some(map) = parse_map_line(line) {
                 let mut smaps_entry = SmapsEntry {
@@ -883,13 +902,18 @@ Private_Clean:       296 kB
                     mmu_page_size: 0,
                     locked: 0,
                 };
-                
+
                 while let Some(&next_line) = lines.peek() {
-                    if next_line.contains('-') && next_line.split_whitespace().next()
-                        .map(|s| s.contains('-')).unwrap_or(false) {
+                    if next_line.contains('-')
+                        && next_line
+                            .split_whitespace()
+                            .next()
+                            .map(|s| s.contains('-'))
+                            .unwrap_or(false)
+                    {
                         break;
                     }
-                    
+
                     if let Some((key, value)) = parse_smaps_field(next_line) {
                         match key {
                             "Size" => smaps_entry.size = value,
@@ -908,23 +932,23 @@ Private_Clean:       296 kB
                             _ => {}
                         }
                     }
-                    
+
                     lines.next();
                 }
-                
+
                 entry = Some(smaps_entry);
                 break;
             }
         }
-        
+
         // 验证解析结果
         let entry = entry.expect("Should parse entry");
-        
+
         // 验证已提供的字段
         assert_eq!(entry.size, 328);
         assert_eq!(entry.rss, 296);
         assert_eq!(entry.private_clean, 296);
-        
+
         // 验证缺失的字段默认为 0
         assert_eq!(entry.pss, 0);
         assert_eq!(entry.shared_clean, 0);
@@ -936,7 +960,7 @@ Private_Clean:       296 kB
         assert_eq!(entry.kernel_page_size, 0);
         assert_eq!(entry.mmu_page_size, 0);
         assert_eq!(entry.locked, 0);
-        
+
         // 清理临时文件
         std::fs::remove_file(temp_path).ok();
     }

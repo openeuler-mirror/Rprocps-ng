@@ -117,7 +117,8 @@
 //!     .format(DisplayFormat::Extended)
 //!     .show_path(true)
 //!     .quiet(false)
-//!     .build();
+//!     .build()
+//!     .map_err(|e| e.to_string())?;
 //!
 //! let runner = PmapRunner::new(config);
 //! runner.run()?;
