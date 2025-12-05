@@ -152,8 +152,8 @@ impl PmapRunner {
         // 1. 收集内存映射数据
         let mappings = self.collect_mappings(pid)?;
 
-        // 2. 过滤（后续实现）
-        // TODO: 在 Task 7.3 中实现地址范围过滤
+        // 2. 应用地址范围过滤
+        let filtered_mappings = self.filter_mappings(mappings);
 
         // 3. 格式化输出（后续实现）
         // TODO: 在 Task 7.4 中实现
@@ -251,6 +251,55 @@ impl PmapRunner {
                     }
                 })
                 .collect())
+        }
+    }
+
+    /// 过滤内存映射
+    ///
+    /// 根据配置的地址范围过滤内存映射列表。
+    ///
+    /// # 参数
+    ///
+    /// - `mappings`: 要过滤的内存映射列表
+    ///
+    /// # 返回值
+    ///
+    /// 过滤后的内存映射列表
+    ///
+    /// # 过滤规则
+    ///
+    /// - 如果没有配置地址范围（`range` 为 `None`），返回所有映射
+    /// - 如果配置了地址范围，只返回起始地址在范围内的映射
+    /// - 使用 `AddressRange::contains()` 方法判断地址是否在范围内
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// # use pmap::runner::PmapRunner;
+    /// # use pmap::types::{Config, AddressRange};
+    /// # fn example() -> Result<(), String> {
+    /// let mut config = Config::default();
+    /// config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
+    /// config.pids = vec![1234];
+    ///
+    /// let runner = PmapRunner::new(config);
+    /// // runner.run()?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    fn filter_mappings(&self, mappings: Vec<MemoryMapping>) -> Vec<MemoryMapping> {
+        match &self.config.range {
+            Some(range) => {
+                // 应用地址范围过滤
+                mappings
+                    .into_iter()
+                    .filter(|mapping| range.contains(mapping.address_start))
+                    .collect()
+            }
+            None => {
+                // 没有配置范围，返回所有映射
+                mappings
+            }
         }
     }
 
@@ -553,4 +602,233 @@ mod tests {
         
         // 应该成功（即使某些 PID 失败，也会继续）
         assert!(result.is_ok());
+    }
+    #[test]
+    fn test_filter_mappings_no_range() {
+        // 测试没有地址范围过滤
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x500000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 1024,
+                rss: 512,
+                pss: 256,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 512,
+                private_dirty: 0,
+                referenced: 512,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+            MemoryMapping {
+                address_start: 0x600000,
+                address_end: 0x700000,
+                perms: "rw-p".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12346,
+                pathname: "/bin/test".to_string(),
+                size: 1024,
+                rss: 1024,
+                pss: 1024,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 0,
+                private_dirty: 1024,
+                referenced: 1024,
+                anonymous: 1024,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let filtered = runner.filter_mappings(mappings.clone());
+        
+        // 没有范围过滤，应该返回所有映射
+        assert_eq!(filtered.len(), 2);
+        assert_eq!(filtered[0].address_start, 0x400000);
+        assert_eq!(filtered[1].address_start, 0x600000);
+    }
+
+    #[test]
+    fn test_filter_mappings_with_range() {
+        // 测试有地址范围过滤
+        use crate::types::AddressRange;
+        
+        let mut config = Config::default();
+        config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
+        
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+            MemoryMapping {
+                address_start: 0x600000,
+                address_end: 0x700000,
+                perms: "rw-p".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12346,
+                pathname: "/bin/test".to_string(),
+                size: 1024,
+                rss: 1024,
+                pss: 1024,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 0,
+                private_dirty: 1024,
+                referenced: 1024,
+                anonymous: 1024,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let filtered = runner.filter_mappings(mappings);
+        
+        // 只有第一个映射在范围内
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].address_start, 0x400000);
+    }
+
+    #[test]
+    fn test_filter_mappings_with_no_upper_bound() {
+        // 测试没有上限的地址范围
+        use crate::types::AddressRange;
+        
+        let mut config = Config::default();
+        config.range = Some(AddressRange::new(0x500000, None));
+        
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+            MemoryMapping {
+                address_start: 0x600000,
+                address_end: 0x700000,
+                perms: "rw-p".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12346,
+                pathname: "/bin/test".to_string(),
+                size: 1024,
+                rss: 1024,
+                pss: 1024,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 0,
+                private_dirty: 1024,
+                referenced: 1024,
+                anonymous: 1024,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let filtered = runner.filter_mappings(mappings);
+        
+        // 只有第二个映射在范围内（>= 0x500000）
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].address_start, 0x600000);
+    }
+
+    #[test]
+    fn test_filter_mappings_empty_result() {
+        // 测试过滤后结果为空
+        use crate::types::AddressRange;
+        
+        let mut config = Config::default();
+        config.range = Some(AddressRange::new(0x800000, Some(0x900000)));
+        
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let filtered = runner.filter_mappings(mappings);
+        
+        // 没有映射在范围内
+        assert_eq!(filtered.len(), 0);
     }
