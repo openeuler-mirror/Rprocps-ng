@@ -73,6 +73,9 @@ mod sysinfo;
 // 公开 items 模块
 pub mod items;
 
+// 公开 maps 模块
+pub mod maps;
+
 // 公开进程树模块
 pub mod tree {
     //! 进程树构建和遍历功能
