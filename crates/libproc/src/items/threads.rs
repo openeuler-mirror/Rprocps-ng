@@ -1,13 +1,13 @@
 //! 线程信息相关的 Item 实现
 //!
-//! 这些 Item 从 /proc/[pid]/task/ 目录中读取进程的线程信息。
+//! 这些 Item 从 /proc/\[pid\]/task/ 目录中读取进程的线程信息。
 
 use crate::process_data::ProcessData;
 use crate::{Item, ItemId, Result};
 
 /// 线程数量
 ///
-/// 从 /proc/[pid]/task 目录统计线程数量。
+/// 从 /proc/\[pid\]/task 目录统计线程数量。
 /// 这比从 stat 文件读取更准确。
 pub struct ThreadCount;
 

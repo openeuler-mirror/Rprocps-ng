@@ -843,10 +843,7 @@ mod tests {
 
     #[test]
     fn test_parse_rc_create_long() {
-        let args = vec![
-            "pmap".to_string(),
-            "--create-rc".to_string(),
-        ];
+        let args = vec!["pmap".to_string(), "--create-rc".to_string()];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
         assert_eq!(config.rc_option, RcOption::Create);
@@ -871,10 +868,7 @@ mod tests {
 
     #[test]
     fn test_parse_rc_create_to_long() {
-        let args = vec![
-            "pmap".to_string(),
-            "--create-rc-to=/tmp/pmaprc".to_string(),
-        ];
+        let args = vec!["pmap".to_string(), "--create-rc-to=/tmp/pmaprc".to_string()];
         let mut parser = ArgParser::new(args);
         let config = parser.parse().unwrap();
         assert_eq!(

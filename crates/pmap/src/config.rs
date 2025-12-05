@@ -30,9 +30,14 @@ impl Config {
     /// ```
     pub fn validate(&self) -> Result<()> {
         // 如果是创建 RC 文件操作，不允许有 PID
-        if matches!(self.rc_option, crate::types::RcOption::Create | crate::types::RcOption::CreateTo(_)) {
+        if matches!(
+            self.rc_option,
+            crate::types::RcOption::Create | crate::types::RcOption::CreateTo(_)
+        ) {
             if !self.pids.is_empty() {
-                return Err(anyhow!("创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）"));
+                return Err(anyhow!(
+                    "创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）"
+                ));
             }
         } else {
             // 其他情况需要验证 PID

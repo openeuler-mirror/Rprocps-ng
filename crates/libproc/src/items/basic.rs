@@ -29,7 +29,7 @@ impl Item for Ppid {
     }
 }
 
-/// 进程命令名（来自 /proc/[pid]/comm）
+/// 进程命令名（来自 /proc/\[pid\]/comm）
 pub struct Comm;
 
 impl Item for Comm {
@@ -42,7 +42,7 @@ impl Item for Comm {
     }
 }
 
-/// 进程命令行（来自 /proc/[pid]/cmdline）
+/// 进程命令行（来自 /proc/\[pid\]/cmdline）
 pub struct Cmdline;
 
 impl Item for Cmdline {
@@ -177,7 +177,7 @@ impl Item for Wchan {
     }
 }
 
-/// 可执行文件路径（/proc/[pid]/exe）
+/// 可执行文件路径（/proc/\[pid\]/exe）
 pub struct Exe;
 
 impl Item for Exe {
@@ -200,7 +200,7 @@ impl Item for Exe {
     }
 }
 
-/// 进程根目录（/proc/[pid]/root）
+/// 进程根目录（/proc/\[pid\]/root）
 pub struct Root;
 
 impl Item for Root {
@@ -223,7 +223,7 @@ impl Item for Root {
     }
 }
 
-/// 当前工作目录（/proc/[pid]/cwd）
+/// 当前工作目录（/proc/\[pid\]/cwd）
 pub struct Cwd;
 
 impl Item for Cwd {

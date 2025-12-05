@@ -1,6 +1,6 @@
 //! 网络信息相关的 Item 实现
 //!
-//! 这些 Item 从 /proc/[pid]/net/ 目录中读取进程的网络统计信息。
+//! 这些 Item 从 /proc/\[pid\]/net/ 目录中读取进程的网络统计信息。
 
 use crate::process_data::ProcessData;
 use crate::{Item, ItemId, Result};

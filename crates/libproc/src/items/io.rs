@@ -1,13 +1,13 @@
 //! I/O 统计相关的 Item 实现
 //!
-//! 这些 Item 从 /proc/[pid]/io 文件中读取进程的 I/O 统计信息。
+//! 这些 Item 从 /proc/\[pid\]/io 文件中读取进程的 I/O 统计信息。
 
 use crate::process_data::ProcessData;
 use crate::{Item, ItemId, Result};
 
 /// 从磁盘读取的字节数
 ///
-/// 从 /proc/[pid]/io 的 `read_bytes` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `read_bytes` 字段读取。
 /// 这包括实际从存储设备读取的字节数。
 pub struct ReadBytes;
 
@@ -22,7 +22,7 @@ impl Item for ReadBytes {
 
 /// 写入磁盘的字节数
 ///
-/// 从 /proc/[pid]/io 的 `write_bytes` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `write_bytes` 字段读取。
 /// 这包括实际写入存储设备的字节数。
 pub struct WriteBytes;
 
@@ -37,7 +37,7 @@ impl Item for WriteBytes {
 
 /// 读取系统调用的字节数
 ///
-/// 从 /proc/[pid]/io 的 `rchar` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `rchar` 字段读取。
 /// 这包括所有读取操作传输的字节数（包括缓存）。
 pub struct RChar;
 
@@ -52,7 +52,7 @@ impl Item for RChar {
 
 /// 写入系统调用的字节数
 ///
-/// 从 /proc/[pid]/io 的 `wchar` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `wchar` 字段读取。
 /// 这包括所有写入操作传输的字节数（包括缓存）。
 pub struct WChar;
 
@@ -67,7 +67,7 @@ impl Item for WChar {
 
 /// 读取系统调用次数
 ///
-/// 从 /proc/[pid]/io 的 `syscr` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `syscr` 字段读取。
 pub struct SyscR;
 
 impl Item for SyscR {
@@ -81,7 +81,7 @@ impl Item for SyscR {
 
 /// 写入系统调用次数
 ///
-/// 从 /proc/[pid]/io 的 `syscw` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `syscw` 字段读取。
 pub struct SyscW;
 
 impl Item for SyscW {
@@ -95,7 +95,7 @@ impl Item for SyscW {
 
 /// 取消写入的字节数
 ///
-/// 从 /proc/[pid]/io 的 `cancelled_write_bytes` 字段读取。
+/// 从 /proc/\[pid\]/io 的 `cancelled_write_bytes` 字段读取。
 /// 这是由于截断页缓存而未实际写入磁盘的字节数。
 pub struct CancelledWriteBytes;
 
