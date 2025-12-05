@@ -269,10 +269,86 @@ impl OutputFormatter {
         output
     }
     
-    /// 格式化详细格式输出（占位符）
-    fn format_detailed(&self, _pid: i32, _mappings: &[MemoryMapping]) -> String {
-        // TODO: 在 Task 5.4 中实现
-        String::new()
+    /// 格式化详细格式输出
+    fn format_detailed(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+        let mut output = String::new();
+        
+        // 输出头部（除非是安静模式）
+        if !self.quiet {
+            output.push_str(&self.format_header_detailed(pid));
+        }
+        
+        // 输出每个映射
+        for mapping in mappings {
+            output.push_str(&self.format_mapping_detailed(mapping));
+        }
+        
+        // 输出尾部（除非是安静模式）
+        if !self.quiet {
+            let totals = self.calculate_totals(mappings);
+            output.push_str(&self.format_footer_detailed(&totals));
+        }
+        
+        output
+    }
+    
+    /// 格式化详细格式的头部
+    fn format_header_detailed(&self, pid: i32) -> String {
+        let mut output = String::new();
+        // 第一行：PID 和进程名
+        output.push_str(&format!("{}:   \n", pid));
+        // 第二行：列标题
+        output.push_str("Address           Kbytes     RSS     PSS Shared_Clean Shared_Dirty Private_Clean Private_Dirty Referenced Anonymous Swap Mode  Mapping\n");
+        output
+    }
+    
+    /// 格式化详细格式的单个映射
+    fn format_mapping_detailed(&self, mapping: &MemoryMapping) -> String {
+        let addr = self.format_address(mapping.address_start);
+        let size = format!("{:>7}", mapping.size);
+        let rss = format!("{:>7}", mapping.rss);
+        let pss = format!("{:>7}", mapping.pss);
+        let shared_clean = format!("{:>12}", mapping.shared_clean);
+        let shared_dirty = format!("{:>12}", mapping.shared_dirty);
+        let private_clean = format!("{:>13}", mapping.private_clean);
+        let private_dirty = format!("{:>13}", mapping.private_dirty);
+        let referenced = format!("{:>10}", mapping.referenced);
+        let anonymous = format!("{:>9}", mapping.anonymous);
+        let swap = format!("{:>4}", mapping.swap);
+        let perms = self.format_perms(&mapping.perms);
+        let pathname = if self.show_path {
+            &mapping.pathname
+        } else {
+            mapping.pathname.rsplit('/').next().unwrap_or(&mapping.pathname)
+        };
+        
+        format!("{} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+            addr, size, rss, pss, shared_clean, shared_dirty,
+            private_clean, private_dirty, referenced, anonymous,
+            swap, perms, pathname)
+    }
+    
+    /// 格式化详细格式的尾部
+    fn format_footer_detailed(&self, totals: &MappingTotals) -> String {
+        let mut output = String::new();
+        // 分隔线
+        output.push_str("================  ======  ======  ======  ============  ============  =============  =============  ==========  =========  ====\n");
+        // 总计行
+        let size = format!("{:>7}", totals.total_size);
+        let rss = format!("{:>7}", totals.total_rss);
+        let pss = format!("{:>7}", totals.total_pss);
+        let shared_clean = format!("{:>12}", totals.total_shared_clean);
+        let shared_dirty = format!("{:>12}", totals.total_shared_dirty);
+        let private_clean = format!("{:>13}", totals.total_private_clean);
+        let private_dirty = format!("{:>13}", totals.total_private_dirty);
+        let referenced = format!("{:>10}", totals.total_referenced);
+        let anonymous = format!("{:>9}", totals.total_anonymous);
+        let swap = format!("{:>4}", totals.total_swap);
+        
+        output.push_str(&format!("total kB          {} {} {} {} {} {} {} {} {} {}\n",
+            size, rss, pss, shared_clean, shared_dirty,
+            private_clean, private_dirty, referenced, anonymous, swap));
+        output
     }
     
     /// 格式化完整格式输出（占位符）
@@ -762,5 +838,228 @@ mod tests {
         assert!(total_line.contains("984"));
         assert!(total_line.contains("880"));
         assert!(total_line.contains("90"));
+    }
+
+    #[test]
+    fn test_format_detailed() {
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, false, false);
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x452000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 173521,
+                pathname: "/usr/bin/bash".to_string(),
+                size: 884,
+                rss: 800,
+                pss: 750,
+                shared_clean: 100,
+                shared_dirty: 50,
+                private_clean: 600,
+                private_dirty: 50,
+                referenced: 800,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let output = formatter.format(1234, &mappings);
+        // 检查头部
+        assert!(output.contains("1234:"));
+        assert!(output.contains("Address"));
+        assert!(output.contains("PSS"));
+        assert!(output.contains("Shared_Clean"));
+        assert!(output.contains("Shared_Dirty"));
+        assert!(output.contains("Private_Clean"));
+        assert!(output.contains("Private_Dirty"));
+        assert!(output.contains("Referenced"));
+        assert!(output.contains("Anonymous"));
+        assert!(output.contains("Swap"));
+        
+        // 检查映射内容
+        assert!(output.contains("0000000000400000"));
+        assert!(output.contains("884"));
+        assert!(output.contains("800"));
+        assert!(output.contains("750"));
+        assert!(output.contains("bash"));
+        
+        // 检查尾部
+        assert!(output.contains("================"));
+        assert!(output.contains("total kB"));
+    }
+
+    #[test]
+    fn test_format_detailed_quiet() {
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, false, true);
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x452000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 173521,
+                pathname: "/usr/bin/bash".to_string(),
+                size: 884,
+                rss: 800,
+                pss: 750,
+                shared_clean: 100,
+                shared_dirty: 50,
+                private_clean: 600,
+                private_dirty: 50,
+                referenced: 800,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let output = formatter.format(1234, &mappings);
+        // 安静模式不应该包含头部和尾部
+        assert!(!output.contains("1234:"));
+        assert!(!output.contains("Address"));
+        assert!(!output.contains("total kB"));
+        // 但应该包含映射内容
+        assert!(output.contains("0000000000400000"));
+    }
+
+    #[test]
+    fn test_format_detailed_all_fields() {
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, false, false);
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x7f0000000000,
+                address_end: 0x7f0000100000,
+                perms: "rw-p".to_string(),
+                offset: 0,
+                dev: "00:00".to_string(),
+                inode: 0,
+                pathname: "[heap]".to_string(),
+                size: 1024,
+                rss: 512,
+                pss: 512,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 256,
+                private_dirty: 256,
+                referenced: 512,
+                anonymous: 512,
+                swap: 128,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let output = formatter.format(5678, &mappings);
+        // 验证所有字段都正确显示
+        assert!(output.contains("7f0000000000"));
+        assert!(output.contains("1024"));
+        assert!(output.contains("512"));
+        assert!(output.contains("256"));
+        assert!(output.contains("128"));
+        assert!(output.contains("[heap]"));
+    }
+
+    #[test]
+    fn test_format_detailed_totals() {
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, false, false);
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x452000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 173521,
+                pathname: "/usr/bin/bash".to_string(),
+                size: 884,
+                rss: 800,
+                pss: 750,
+                shared_clean: 100,
+                shared_dirty: 50,
+                private_clean: 600,
+                private_dirty: 50,
+                referenced: 800,
+                anonymous: 0,
+                swap: 10,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+            MemoryMapping {
+                address_start: 0x600000,
+                address_end: 0x601000,
+                perms: "rw-p".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 0,
+                pathname: "[heap]".to_string(),
+                size: 100,
+                rss: 80,
+                pss: 80,
+                shared_clean: 0,
+                shared_dirty: 5,
+                private_clean: 0,
+                private_dirty: 75,
+                referenced: 80,
+                anonymous: 80,
+                swap: 5,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let output = formatter.format(1234, &mappings);
+        // 检查总计行包含所有累加值
+        assert!(output.contains("total kB"));
+        let lines: Vec<&str> = output.lines().collect();
+        let total_line = lines.iter().find(|l| l.contains("total kB")).unwrap();
+        // size=984, rss=880, pss=830, shared_clean=100, shared_dirty=55
+        // private_clean=600, private_dirty=125, referenced=880, anonymous=80, swap=15
+        assert!(total_line.contains("984"));
+        assert!(total_line.contains("880"));
+        assert!(total_line.contains("830"));
+    }
+
+    #[test]
+    fn test_format_detailed_show_path() {
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, true, false);
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x452000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 173521,
+                pathname: "/usr/lib/x86_64-linux-gnu/libc.so.6".to_string(),
+                size: 884,
+                rss: 800,
+                pss: 750,
+                shared_clean: 100,
+                shared_dirty: 50,
+                private_clean: 600,
+                private_dirty: 50,
+                referenced: 800,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        let output = formatter.format(1234, &mappings);
+        // show_path 模式应该显示完整路径
+        assert!(output.contains("/usr/lib/x86_64-linux-gnu/libc.so.6"));
     }
 }

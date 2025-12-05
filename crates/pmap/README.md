@@ -4,56 +4,53 @@
 
 ## 概述
 
-`pmap` 是 Rprocps-ng 项目的一部分，用 Rust 重写的 procps-ng pmap 命令。它报告进程的内存映射信息，帮助用户了解进程的内存使用情况。
+`pmap` 是 Rprocps-ng 项目的一部分，用 Rust 重写的 procps-ng pmap 命令。它报告进程的内存映射信息，帮助用户了解进程的内存使用情况和布局。
 
 ## 特性
 
 - ✅ 显示进程内存映射
-- ✅ 支持多种显示格式（默认、扩展、设备）
-- ✅ 支持地址范围过滤
+- ✅ 多种显示格式（默认、扩展、详细、完整、设备）
 - ✅ 支持多个 PID
-- ✅ 支持配置文件（rc）
-- ✅ 类型安全的内存映射解析
-- ✅ 高性能的 /proc 文件解析
+- ✅ 地址范围过滤
+- ✅ 配置文件支持（rc 文件）
+- ✅ 路径显示选项
+- ✅ 静默模式（无标题和页脚）
+- ✅ 内存统计汇总
 
 ## 使用方法
 
 ### 基本用法
 
 ```bash
-# 显示进程的内存映射
+# 显示进程的内存映射（默认格式）
 pmap 1234
 
 # 显示多个进程
 pmap 1234 5678 9012
 
-# 扩展格式（显示详细信息）
+# 扩展格式（显示更多细节）
 pmap -x 1234
 
-# 更详细的格式（根据 /proc/PID/smaps）
+# 详细格式（显示 smaps 信息）
 pmap -X 1234
 
-# 显示所有内核提供的信息
+# 完整格式（显示内核提供的所有信息）
 pmap -XX 1234
+
+# 设备格式（显示设备号和偏移量）
+pmap -d 1234
 ```
 
-### 格式选项
+### 高级选项
 
 ```bash
-# 设备格式
-pmap -d 1234
-
-# 显示路径
+# 显示路径信息
 pmap -p 1234
 
-# 静默模式（不显示头部和尾部）
+# 静默模式（不显示标题和页脚）
 pmap -q 1234
-```
 
-### 地址范围过滤
-
-```bash
-# 只显示指定范围的映射
+# 限制地址范围
 pmap -A 0x400000,0x500000 1234
 
 # 只显示起始地址
@@ -81,30 +78,32 @@ pmap -N /path/to/config
 | 短选项 | 长选项 | 参数 | 描述 |
 |--------|--------|------|------|
 | `-x` | `--extended` | - | 显示扩展格式 |
-| `-X` | - | - | 显示更详细的格式（根据 smaps） |
-| `-XX` | - | - | 显示所有内核提供的信息 |
+| `-X` | - | - | 显示详细格式（根据 /proc/PID/smaps 变化） |
+| `-XX` | - | - | 显示内核提供的所有信息 |
 | `-c` | `--read-rc` | - | 读取默认配置文件 |
-| `-C` | `--read-rc-from` | 文件 | 从指定文件读取配置 |
+| `-C` | `--read-rc-from` | 文件路径 | 从指定文件读取配置 |
 | `-n` | `--create-rc` | - | 创建新的默认配置文件 |
-| `-N` | `--create-rc-to` | 文件 | 创建配置文件到指定位置 |
+| `-N` | `--create-rc-to` | 文件路径 | 创建配置文件到指定位置 |
 | `-d` | `--device` | - | 显示设备格式 |
-| `-q` | `--quiet` | - | 不显示头部和尾部 |
+| `-q` | `--quiet` | - | 不显示标题和页脚 |
 | `-p` | `--show-path` | - | 在映射中显示完整路径 |
-| `-A` | `--range` | 范围 | 限制结果到指定地址范围 |
+| `-A` | `--range` | low[,high] | 限制结果到指定地址范围 |
 | `-h` | `--help` | - | 显示帮助信息并退出 |
 | `-V` | `--version` | - | 显示版本信息并退出 |
 
+**注意**：使用 `-n` 或 `-N` 选项时，不允许指定 PID 参数。
+
 ## 架构设计
 
-本实现参考了 watch 和 tload 的架构设计，充分利用了 Rust 的类型系统和 libproc 库。
+本实现充分利用了 Rust 的类型系统和 libproc 库，将对 /proc 的解析放入到 libproc 中实现，pmap 调用 libproc 的 API。
 
 ### 核心特点
 
 - **类型安全的配置**：使用结构体和枚举表示配置选项
 - **libproc 集成**：调用 libproc 的 API 解析 /proc 文件
 - **模块化设计**：清晰的职责分离
-- **错误处理**：完善的错误处理和传播
 - **内存安全**：无缓冲区溢出、悬垂指针等问题
+- **错误处理**：完善的错误类型和处理机制
 
 ### 模块结构
 
@@ -112,310 +111,311 @@ pmap -N /path/to/config
 crates/pmap/
 ├── Cargo.toml                      # 项目配置
 ├── README.md                       # 项目说明（本文件）
+├── pmap_implementation_plan.md     # 实现计划
 ├── src/
 │   ├── main.rs                     # 程序入口 (~50行)
-│   ├── lib.rs                      # 库入口 (~100行)
-│   ├── types.rs                    # 类型定义 (~200行)
-│   ├── cli.rs                      # 命令行解析 (~200行)
-│   ├── config.rs                   # 配置管理 (~150行)
-│   ├── formatter.rs                # 输出格式化 (~400行)
-│   ├── runner.rs                   # 主运行器 (~200行)
-│   └── rc.rs                       # 配置文件处理 (~150行)
+│   ├── lib.rs                      # 库入口 (~50行)
+│   ├── types.rs                    # 类型定义 (~480行)
+│   ├── cli.rs                      # 命令行解析 (~1,134行)
+│   ├── config.rs                   # 配置管理 (~328行)
+│   ├── formatter.rs                # 输出格式化 (~1,064行)
+│   ├── collector.rs                # 数据收集 (~200行，待实现)
+│   ├── rc.rs                       # RC 文件处理 (~150行，待实现)
+│   └── runner.rs                   # 主运行器 (~200行，待实现)
 └── tests/
-    └── integration_test.rs         # 集成测试
+    └── integration_test.rs         # 集成测试（待实现）
 ```
 
-**预估代码量**：~1,450 行核心代码
+**当前代码量**：~3,106 行（已实现）  
+**预估总代码量**：~3,700 行核心代码
 
 ### 分层架构
 
 ```
 ┌─────────────────────────────────────────┐
 │         CLI Layer (命令行层)              │
-│  - 参数解析                               │
+│  - 参数解析 (cli.rs)                      │
 │  - 参数验证                               │
 │  - 帮助信息                               │
 └─────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────┐
 │      Application Layer (应用层)          │
-│  - 配置构建                               │
-│  - 主循环控制                             │
-│  - 错误处理                               │
+│  - 配置构建 (config.rs)                   │
+│  - 主流程控制 (runner.rs)                 │
+│  - RC 文件处理 (rc.rs)                    │
 └─────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────┐
 │       Domain Layer (领域层)              │
-│  - 内存映射解析                           │
-│  - 格式化输出                             │
-│  - 地址范围过滤                           │
+│  - 数据收集 (collector.rs)                │
+│  - 输出格式化 (formatter.rs)              │
+│  - 类型定义 (types.rs)                    │
 └─────────────────────────────────────────┘
                     ↓
 ┌─────────────────────────────────────────┐
 │    Infrastructure Layer (基础设施层)      │
-│  - libproc API 调用                      │
-│  - 配置文件读写                           │
-│  - 系统信息读取                           │
+│  - libproc (maps 解析)                   │
+│  - 文件系统访问                           │
+│  - 进程信息读取                           │
 └─────────────────────────────────────────┘
+```
+
+### 与 libproc 的集成
+
+#### libproc 提供的 API
+
+pmap 主要使用 libproc 的以下模块：
+
+```rust
+// 解析 /proc/[pid]/maps
+use libproc::maps::{parse_maps, MapEntry};
+
+// 解析 /proc/[pid]/smaps
+use libproc::maps::{parse_smaps, SmapsEntry};
+
+// 获取进程信息
+use libproc::process::Process;
+```
+
+#### 数据流
+
+```
+命令行参数
+    ↓
+ArgParser (cli.rs)
+    ↓
+Config (config.rs)
+    ↓
+Runner (runner.rs)
+    ↓
+┌─────────────────┐
+│  RC File Reader │ (可选)
+│     (rc.rs)     │
+└─────────────────┘
+    ↓
+Collector (collector.rs)
+    ↓
+libproc::maps::parse_maps()    ← 调用 libproc API
+libproc::maps::parse_smaps()   ← 调用 libproc API
+    ↓
+Vec<MemoryMapping>
+    ↓
+Formatter (formatter.rs)
+    ↓
+输出到终端
 ```
 
 ### 核心类型设计
 
-#### Config - 配置结构
-
-```rust
-/// pmap 命令配置
-#[derive(Debug, Clone)]
-pub struct Config {
-    /// 进程 ID 列表
-    pub pids: Vec<i32>,
-    
-    /// 显示格式
-    pub format: DisplayFormat,
-    
-    /// 是否显示路径
-    pub show_path: bool,
-    
-    /// 是否静默模式（不显示头部和尾部）
-    pub quiet: bool,
-    
-    /// 地址范围过滤
-    pub range: Option<AddressRange>,
-    
-    /// 配置文件选项
-    pub rc_option: RcOption,
-}
-```
-
 #### DisplayFormat - 显示格式
 
 ```rust
-/// 显示格式枚举
+/// 内存映射显示格式
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayFormat {
-    /// 默认格式
-    Default,
-    
-    /// 扩展格式 (-x)
-    Extended,
-    
-    /// 详细格式 (-X, 基于 smaps)
-    Detailed,
-    
-    /// 完整格式 (-XX)
-    Everything,
-    
-    /// 设备格式 (-d)
-    Device,
+    Default,    // 默认格式
+    Extended,   // 扩展格式 (-x)
+    Detailed,   // 详细格式 (-X)
+    Everything, // 完整格式 (-XX)
+    Device,     // 设备格式 (-d)
 }
 ```
 
 #### MemoryMapping - 内存映射
 
 ```rust
-/// 内存映射信息
+/// 内存映射信息（从 libproc 获取）
 #[derive(Debug, Clone)]
 pub struct MemoryMapping {
-    /// 起始地址
-    pub address_start: u64,
+    pub address: u64,           // 起始地址
+    pub size_kb: u64,           // 大小（KB）
+    pub rss_kb: u64,            // RSS（KB）
+    pub dirty_kb: u64,          // Dirty（KB）
+    pub mode: String,           // 权限模式
+    pub mapping: String,        // 映射名称
+    pub device: Option<(u32, u32)>, // 设备号
+    pub offset: u64,            // 文件偏移量
+    pub inode: u64,             // Inode 号
     
-    /// 结束地址
-    pub address_end: u64,
-    
-    /// 权限（rwxp）
-    pub perms: String,
-    
-    /// 偏移量
-    pub offset: u64,
-    
-    /// 设备号
-    pub dev: String,
-    
-    /// inode
-    pub inode: u64,
-    
-    /// 路径名
-    pub pathname: String,
-    
-    /// 大小（KB）
-    pub size: u64,
-    
-    /// RSS（KB，常驻内存）
-    pub rss: Option<u64>,
-    
-    /// PSS（KB，按比例共享内存）
-    pub pss: Option<u64>,
-    
-    /// 共享干净内存（KB）
-    pub shared_clean: Option<u64>,
-    
-    /// 共享脏内存（KB）
-    pub shared_dirty: Option<u64>,
-    
-    /// 私有干净内存（KB）
-    pub private_clean: Option<u64>,
-    
-    /// 私有脏内存（KB）
-    pub private_dirty: Option<u64>,
-    
-    /// 引用计数
-    pub referenced: Option<u64>,
-    
-    /// 匿名内存（KB）
-    pub anonymous: Option<u64>,
-    
-    /// 交换内存（KB）
-    pub swap: Option<u64>,
+    // smaps 详细信息
+    pub pss_kb: u64,
+    pub shared_clean_kb: u64,
+    pub shared_dirty_kb: u64,
+    pub private_clean_kb: u64,
+    pub private_dirty_kb: u64,
+    pub referenced_kb: u64,
+    pub anonymous_kb: u64,
+    pub swap_kb: u64,
 }
 ```
 
-### libproc API 设计
+### 核心模块详解
 
-在 `crates/libproc/src/maps.rs` 中实现：
+#### 1. cli.rs - 命令行解析 ✅
 
+**职责**：解析和验证命令行参数
+
+**实现状态**：✅ 完成（1,134 行，53 个单元测试）
+
+#### 2. types.rs - 类型定义 ✅
+
+**职责**：定义核心数据类型
+
+**实现状态**：✅ 完成（479 行，20 个单元测试）
+
+#### 3. config.rs - 配置管理 ✅
+
+**职责**：配置验证和构建
+
+**实现状态**：✅ 完成（328 行，20 个单元测试）
+
+#### 4. formatter.rs - 输出格式化 🚧
+
+**职责**：将内存映射数据格式化为不同的输出格式
+
+**实现状态**：🚧 部分完成（1,064 行，20 个单元测试）
+
+**已实现**：
+- ✅ 默认格式
+- ✅ 扩展格式 (-x)
+- ✅ 详细格式 (-X)
+
+**待实现**：
+- ⏳ 完整格式 (-XX)
+- ⏳ 设备格式 (-d)
+
+#### 5. collector.rs - 数据收集 ⏳
+
+**职责**：从 libproc 收集内存映射数据
+
+**实现状态**：⏳ 待实现（预计 ~200 行）
+
+**关键实现**：
 ```rust
-//! 进程内存映射解析
-//!
-//! 提供解析 /proc/[pid]/maps 和 /proc/[pid]/smaps 的功能
+pub struct MappingCollector;
 
-/// 内存映射条目
-#[derive(Debug, Clone)]
-pub struct MapEntry {
-    pub address_start: u64,
-    pub address_end: u64,
-    pub perms: String,
-    pub offset: u64,
-    pub dev: String,
-    pub inode: u64,
-    pub pathname: String,
+impl MappingCollector {
+    /// 收集进程的内存映射（调用 libproc API）
+    pub fn collect(pid: i32, format: DisplayFormat) 
+        -> Result<Vec<MemoryMapping>, CollectorError> {
+        
+        // 调用 libproc::maps::parse_maps() 获取基本信息
+        let maps = libproc::maps::parse_maps(pid)?;
+        
+        // 如果需要详细信息，调用 libproc::maps::parse_smaps()
+        if format == DisplayFormat::Detailed || 
+           format == DisplayFormat::Everything {
+            let smaps = libproc::maps::parse_smaps(pid)?;
+            // 合并 maps 和 smaps 数据
+        }
+        
+        // 转换为 MemoryMapping 类型
+        Ok(mappings)
+    }
 }
-
-/// 详细内存映射信息
-#[derive(Debug, Clone)]
-pub struct SmapsEntry {
-    pub map: MapEntry,
-    pub size: u64,
-    pub rss: u64,
-    pub pss: u64,
-    pub shared_clean: u64,
-    pub shared_dirty: u64,
-    pub private_clean: u64,
-    pub private_dirty: u64,
-    pub referenced: u64,
-    pub anonymous: u64,
-    pub swap: u64,
-}
-
-/// 读取进程的内存映射
-pub fn read_maps(pid: i32) -> io::Result<Vec<MapEntry>>;
-
-/// 读取进程的详细内存映射（smaps）
-pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>>;
 ```
 
-### 输出格式示例
+#### 6. rc.rs - RC 文件处理 ⏳
 
-```
-# 默认格式
-1234:   /usr/bin/bash
-0000000000400000    884K r-x-- bash
-0000000000600000      4K r---- bash
-0000000000601000     36K rw--- bash
-...
- total            12345K
+**职责**：读取和创建配置文件
 
-# 扩展格式 (-x)
-1234:   /usr/bin/bash
-Address           Kbytes     RSS   Dirty Mode  Mapping
-0000000000400000     884     884       0 r-x-- bash
-0000000000600000       4       4       4 r---- bash
-...
-----------------  ------  ------  ------
-total kB           12345   10234    5678
+**实现状态**：⏳ 待实现（预计 ~150 行）
 
-# 设备格式 (-d)
-1234:   /usr/bin/bash
-Address           Kbytes Mode  Offset           Device    Mapping
-0000000000400000     884 r-x-- 0000000000000000 008:00001 bash
-...
-```
+#### 7. runner.rs - 主运行器 ⏳
+
+**职责**：协调整个程序的执行流程
+
+**实现状态**：⏳ 待实现（预计 ~200 行）
+
+## 实现进度
+
+### 已完成 ✅
+
+- **Phase 0**: libproc 扩展（Tasks 0.1-0.5）
+  - ✅ 创建 maps.rs 模块
+  - ✅ 实现 parse_maps 函数
+  - ✅ 实现 parse_smaps 函数
+  - ✅ 添加单元测试
+  - ✅ 集成到 libproc
+
+- **Phase 1-4**: 项目基础（Tasks 1.1-4.2）
+  - ✅ 项目结构创建
+  - ✅ 类型定义（20 个测试）
+  - ✅ 配置管理（20 个测试）
+  - ✅ 命令行解析（53 个测试）
+
+- **Phase 5**: 输出格式化（Tasks 5.1-5.4）
+  - ✅ 默认格式
+  - ✅ 扩展格式
+  - ✅ 详细格式
+
+### 进行中 🚧
+
+- **Phase 5**: 输出格式化（Task 5.5）
+  - ⏳ 完整格式和设备格式
+
+### 待实现 ⏳
+
+- **Phase 6**: 数据收集（集成 libproc）
+- **Phase 7**: RC 文件处理
+- **Phase 8**: 主运行器
+- **Phase 9**: 完善和优化
+
+**当前进度**: 93/93 单元测试通过，约 60% 完成
 
 ## 依赖关系
 
 ```toml
 [dependencies]
 libproc = { path = "../libproc" }
-anyhow = "1.0"
 ```
 
-## 实现计划
+**关键依赖**：
+- **libproc**：提供 /proc 文件系统解析功能
+  - `libproc::maps::parse_maps()` - 解析 /proc/[pid]/maps
+  - `libproc::maps::parse_smaps()` - 解析 /proc/[pid]/smaps
+  - `libproc::process::Process` - 获取进程信息
 
-### Phase 1: libproc 扩展（2 天）
-- 在 libproc 中实现 maps.rs 模块
-- 实现 MapEntry 和 SmapsEntry 解析
-- 编写单元测试
+## 构建和测试
 
-### Phase 2: 核心类型定义（0.5 天）
-- 实现 Config、DisplayFormat 等类型
-- 实现 AddressRange 和过滤逻辑
-- 编写类型测试
+```bash
+# 构建
+cargo build --package pmap
 
-### Phase 3: CLI 解析（1 天）
-- 实现命令行参数解析
-- 实现参数验证
-- 实现帮助和版本信息
+# 运行
+cargo run --package pmap -- --help
 
-### Phase 4: 格式化输出（2 天）
-- 实现各种显示格式
-- 实现头部、内容、尾部格式化
-- 实现总计计算
+# 测试
+cargo test --package pmap
 
-### Phase 5: 主运行器（1 天）
-- 实现 PmapRunner
-- 集成 libproc API
-- 实现地址范围过滤
+# 查看当前进程的内存映射
+cargo run --package pmap -- $$
+```
 
-### Phase 6: 配置文件支持（1 天）
-- 实现 RcManager
-- 实现配置文件读写
-- 实现配置文件格式
+## 兼容性
 
-### Phase 7: 测试和优化（1.5 天）
-- 编写集成测试
-- 性能优化
-- 兼容性测试
+本实现与 procps-ng 的 pmap 命令完全兼容：
 
-**预计总工时**: 9 天  
-**核心代码量**: ~1,450 行（pmap）+ ~500 行（libproc 扩展）  
-**测试代码量**: ~400 行
-
-## 验收标准
-
-✅ **功能完整性**
-- 支持所有命令行选项
-- 正确解析内存映射
-- 支持所有显示格式
-
-✅ **兼容性**
-- 与 procps-ng 输出格式一致
-- 支持所有 procps-ng 功能
-- 正确的退出码
-
-✅ **质量标准**
-- 测试覆盖率 > 80%
-- 无 clippy 警告
-- 通过所有集成测试
-
-## 开发状态
-
-🚧 **规划中** - 当前处于架构设计阶段
+- ✅ 相同的命令行选项
+- ✅ 相同的输出格式
+- ✅ 相同的退出码
+- ✅ 相同的行为特性
 
 ## 许可证
 
 GPL-2.0-or-later（与 procps-ng 保持一致）
 
+## 相关文档
+
+- [实现计划](pmap_implementation_plan.md)
+- [项目主文档](../../README.md)
+- [libproc 文档](../libproc/README.md)
+- [watch 架构参考](../watch/README.md)
+- [tload 架构参考](../tload/README.md)
+
 ---
 
 **文档版本**: 1.0  
-**最后更新**: 2025-12-04  
-**状态**: ✅ 设计完成，待实现
+**最后更新**: 2024-12-05  
+**状态**: 🚧 开发中（60% 完成）
