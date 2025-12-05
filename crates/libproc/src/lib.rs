@@ -84,6 +84,23 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! ## 内核参数 (sysctl)
+//!
+//! ```rust
+//! use libproc::{read_sysctl, list_all_sysctls};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取单个内核参数
+//! let entry = read_sysctl("kernel.hostname")?;
+//! println!("{} = {}", entry.name, entry.value);
+//!
+//! // 列出所有内核参数
+//! let entries = list_all_sysctls()?;
+//! println!("Found {} kernel parameters", entries.len());
+//! # Ok(())
+//! # }
+//! ```
 
 mod cache;
 mod error;
@@ -95,7 +112,8 @@ mod process;
 mod process_data;
 mod process_tree;
 mod sysinfo;
-mod sysctl;
+// 公开 sysctl 模块
+pub mod sysctl;
 
 // 公开 items 模块
 pub mod items;
@@ -120,6 +138,12 @@ pub use sysinfo::{MemInfoData, SysInfo};
 
 // 公开内存映射模块
 pub use maps::{read_maps, read_smaps, MapEntry, SmapsEntry};
+
+// 公开 sysctl 模块的核心类型和函数
+pub use sysctl::{
+    is_deprecated, is_writable, list_all_sysctls, name_to_path, path_to_name, read_sysctl,
+    write_sysctl, SysctlEntry,
+};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
