@@ -9,6 +9,7 @@ members = [
     "crates/kill",
     "crates/watch",
     "crates/tload",
+    "crates/pmap",
 ]
 resolver = "2"
 
