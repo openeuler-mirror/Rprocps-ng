@@ -174,8 +174,59 @@ pub fn write_sysctl(name: &str, value: &str) -> Result<()> {
 /// # Ok::<(), libproc::Error>(())
 /// ```
 pub fn list_all_sysctls() -> Result<Vec<SysctlEntry>> {
-    // 将在 Task 0.5 中实现
-    unimplemented!("list_all_sysctls will be implemented in Task 0.5")
+    let mut entries = Vec::new();
+    let proc_sys_path = Path::new("/proc/sys");
+    
+    // 递归遍历 /proc/sys 目录
+    walk_sysctl_dir(proc_sys_path, &mut entries)?;
+    
+    Ok(entries)
+}
+
+/// 递归遍历 sysctl 目录
+///
+/// # 参数
+///
+/// * `dir` - 要遍历的目录
+/// * `entries` - 用于存储找到的参数条目的向量
+///
+/// # 返回
+///
+/// 成功返回 `Ok(())`，失败返回错误。
+fn walk_sysctl_dir(dir: &Path, entries: &mut Vec<SysctlEntry>) -> Result<()> {
+    // 检查目录是否存在且可读
+    if !dir.is_dir() {
+        return Ok(());
+    }
+    
+    // 读取目录内容
+    let read_dir = fs::read_dir(dir).map_err(|e| Error::Io(e))?;
+    
+    for entry in read_dir {
+        let entry = match entry {
+            Ok(e) => e,
+            Err(_) => continue, // 跳过无法读取的条目
+        };
+        
+        let path = entry.path();
+        
+        // 递归处理子目录
+        if path.is_dir() {
+            // 忽略递归遍历中的错误，继续处理其他目录
+            let _ = walk_sysctl_dir(&path, entries);
+        } else if path.is_file() {
+            // 尝试读取文件作为 sysctl 参数
+            let name = path_to_name(&path);
+            
+            // 尝试读取参数，忽略无法读取的参数
+            if let Ok(entry) = read_sysctl(&name) {
+                entries.push(entry);
+            }
+        }
+        // 跳过符号链接和其他特殊文件
+    }
+    
+    Ok(())
 }
 
 /// 将参数名转换为文件路径
