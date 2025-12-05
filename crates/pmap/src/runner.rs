@@ -155,10 +155,39 @@ impl PmapRunner {
         // 2. 应用地址范围过滤
         let filtered_mappings = self.filter_mappings(mappings);
 
-        // 3. 格式化输出（后续实现）
-        // TODO: 在 Task 7.4 中实现
+        // 3. 生成并输出格式化结果
+        self.generate_output(pid, &filtered_mappings);
 
         Ok(())
+    }
+
+    /// 生成并输出格式化结果
+    ///
+    /// 创建 OutputFormatter 实例，格式化内存映射数据并打印到标准输出。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    /// - `mappings`: 内存映射列表
+    ///
+    /// # 输出行为
+    ///
+    /// - 根据配置的格式类型（Default, Extended, Detailed, Everything, Device）生成相应的输出
+    /// - 如果配置了 quiet 模式，不显示头部和尾部
+    /// - 如果配置了 show_path，显示完整路径，否则只显示文件名
+    fn generate_output(&self, pid: i32, mappings: &[MemoryMapping]) {
+        // 创建格式化器
+        let formatter = OutputFormatter::new(
+            self.config.format.clone(),
+            self.config.show_path,
+            self.config.quiet,
+        );
+
+        // 生成格式化输出
+        let output = formatter.format(pid, mappings);
+
+        // 打印到标准输出
+        print!("{}", output);
     }
 
     /// 收集进程的内存映射数据
@@ -508,7 +537,7 @@ mod tests {
         
         let _ = std::fs::remove_file("/tmp/test2.rc");
     }
-}
+
     #[test]
     fn test_collect_mappings_self() {
         // 测试读取自身进程的内存映射
@@ -832,3 +861,125 @@ mod tests {
         // 没有映射在范围内
         assert_eq!(filtered.len(), 0);
     }
+
+    #[test]
+    fn test_generate_output_default_format() {
+        // 测试默认格式的输出生成
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_extended_format() {
+        // 测试扩展格式的输出生成
+        let mut config = Config::default();
+        config.format = DisplayFormat::Extended;
+        
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_quiet_mode() {
+        // 测试安静模式的输出生成
+        let mut config = Config::default();
+        config.quiet = true;
+        
+        let runner = PmapRunner::new(config);
+        
+        let mappings = vec![
+            MemoryMapping {
+                address_start: 0x400000,
+                address_end: 0x450000,
+                perms: "r-xp".to_string(),
+                offset: 0,
+                dev: "08:02".to_string(),
+                inode: 12345,
+                pathname: "/bin/test".to_string(),
+                size: 320,
+                rss: 320,
+                pss: 320,
+                shared_clean: 0,
+                shared_dirty: 0,
+                private_clean: 320,
+                private_dirty: 0,
+                referenced: 320,
+                anonymous: 0,
+                swap: 0,
+                kernel_page_size: 4,
+                mmu_page_size: 4,
+                locked: 0,
+            },
+        ];
+        
+        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_empty_mappings() {
+        // 测试空映射列表的输出生成
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+        
+        let mappings: Vec<MemoryMapping> = vec![];
+        
+        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+        runner.generate_output(1234, &mappings);
+    }
+}
