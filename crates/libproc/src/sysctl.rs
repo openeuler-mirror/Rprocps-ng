@@ -23,6 +23,7 @@
 //! ```
 
 use crate::{Error, Result};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// 内核参数条目
@@ -83,8 +84,29 @@ impl SysctlEntry {
 /// # Ok::<(), libproc::Error>(())
 /// ```
 pub fn read_sysctl(name: &str) -> Result<SysctlEntry> {
-    // 将在 Task 0.3 中实现
-    unimplemented!("read_sysctl will be implemented in Task 0.3")
+    // 转换参数名为文件路径
+    let path = name_to_path(name);
+    
+    // 读取文件内容
+    let value = fs::read_to_string(&path)
+        .map_err(|e| Error::Io(e))?
+        .trim()
+        .to_string();
+    
+    // 检查文件是否可写
+    let writable = is_writable(&path);
+    
+    // 检查是否已弃用
+    let deprecated = is_deprecated(name);
+    
+    // 构建 SysctlEntry 对象
+    Ok(SysctlEntry {
+        name: name.to_string(),
+        value,
+        deprecated,
+        writable,
+        path: path.to_string_lossy().to_string(),
+    })
 }
 
 /// 写入内核参数
@@ -212,8 +234,17 @@ pub fn path_to_name(path: &Path) -> String {
 ///
 /// 如果文件可写返回 `true`，否则返回 `false`。
 fn is_writable(path: &Path) -> bool {
-    // 将在 Task 0.6 中实现
-    unimplemented!("is_writable will be implemented in Task 0.6")
+    // 临时实现：检查文件是否可写
+    // 完整实现将在 Task 0.6 中完成
+    use std::os::unix::fs::PermissionsExt;
+    
+    if let Ok(metadata) = fs::metadata(path) {
+        let mode = metadata.permissions().mode();
+        // 检查所有者写权限（bit 7）
+        mode & 0o200 != 0
+    } else {
+        false
+    }
 }
 
 /// 检查参数是否已弃用
