@@ -503,3 +503,633 @@ impl ArgParser {
         builder.build().map_err(|e| e.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{DisplayFormat, RcOption};
+
+    // 基础功能测试
+    #[test]
+    fn test_parser_new() {
+        let args = vec!["pmap".to_string(), "1234".to_string()];
+        let parser = ArgParser::new(args);
+        assert_eq!(parser.current, 0);
+        assert!(parser.has_more());
+    }
+
+    #[test]
+    fn test_peek() {
+        let args = vec!["pmap".to_string(), "1234".to_string()];
+        let parser = ArgParser::new(args);
+        assert_eq!(parser.peek(), Some(&"pmap".to_string()));
+        assert_eq!(parser.peek(), Some(&"pmap".to_string())); // peek 不移动位置
+    }
+
+    #[test]
+    fn test_next_arg() {
+        let args = vec!["pmap".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        assert_eq!(parser.next_arg(), Some(&"pmap".to_string()));
+        assert_eq!(parser.next_arg(), Some(&"1234".to_string()));
+        assert_eq!(parser.next_arg(), None);
+    }
+
+    #[test]
+    fn test_has_more() {
+        let args = vec!["pmap".to_string()];
+        let mut parser = ArgParser::new(args);
+        assert!(parser.has_more());
+        parser.next_arg();
+        assert!(!parser.has_more());
+    }
+
+    // PID 解析测试
+    #[test]
+    fn test_parse_single_pid() {
+        let args = vec!["pmap".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.pids, vec![1234]);
+    }
+
+    #[test]
+    fn test_parse_multiple_pids() {
+        let args = vec![
+            "pmap".to_string(),
+            "1234".to_string(),
+            "5678".to_string(),
+            "9012".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.pids, vec![1234, 5678, 9012]);
+    }
+
+    #[test]
+    fn test_parse_invalid_pid() {
+        let args = vec!["pmap".to_string(), "abc".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid PID"));
+    }
+
+    #[test]
+    fn test_parse_negative_pid() {
+        // -1 会被解析为选项，所以使用 -- 分隔符
+        let args = vec!["pmap".to_string(), "--".to_string(), "-1".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        // 实际上 "-1" 会被当作选项处理，导致 "Unknown option" 错误
+        // 让我们测试一个明确的负数场景
+        let args2 = vec!["pmap".to_string()];
+        let mut parser2 = ArgParser::new(args2);
+        // 手动设置一个负数 PID 来测试验证逻辑
+        let mut builder = ConfigBuilder::new();
+        builder = builder.pids(vec![-1]);
+        let result2 = builder.build();
+        assert!(result2.is_err());
+        assert!(result2.unwrap_err().to_string().contains("正数"));
+    }
+
+    #[test]
+    fn test_parse_zero_pid() {
+        let args = vec!["pmap".to_string(), "0".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("positive"));
+    }
+
+    // 显示格式测试
+    #[test]
+    fn test_parse_extended() {
+        let args = vec!["pmap".to_string(), "-x".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert_eq!(config.pids, vec![1234]);
+    }
+
+    #[test]
+    fn test_parse_extended_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--extended".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Extended);
+    }
+
+    #[test]
+    fn test_parse_detailed() {
+        let args = vec!["pmap".to_string(), "-X".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Detailed);
+    }
+
+    #[test]
+    fn test_parse_everything() {
+        let args = vec!["pmap".to_string(), "-XX".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Everything);
+    }
+
+    #[test]
+    fn test_parse_device() {
+        let args = vec!["pmap".to_string(), "-d".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Device);
+    }
+
+    #[test]
+    fn test_parse_device_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--device".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Device);
+    }
+
+    // 其他选项测试
+    #[test]
+    fn test_parse_quiet() {
+        let args = vec!["pmap".to_string(), "-q".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.quiet);
+    }
+
+    #[test]
+    fn test_parse_quiet_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--quiet".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.quiet);
+    }
+
+    #[test]
+    fn test_parse_show_path() {
+        let args = vec!["pmap".to_string(), "-p".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.show_path);
+    }
+
+    #[test]
+    fn test_parse_show_path_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--show-path".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.show_path);
+    }
+
+    // 地址范围测试
+    #[test]
+    fn test_parse_range_both() {
+        let args = vec![
+            "pmap".to_string(),
+            "-A".to_string(),
+            "0x400000,0x500000".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x400000);
+        assert_eq!(range.high, Some(0x500000));
+    }
+
+    #[test]
+    fn test_parse_range_low_only() {
+        let args = vec![
+            "pmap".to_string(),
+            "-A".to_string(),
+            "0x400000".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x400000);
+        assert_eq!(range.high, None);
+    }
+
+    #[test]
+    fn test_parse_range_decimal() {
+        let args = vec![
+            "pmap".to_string(),
+            "-A".to_string(),
+            "1000,2000".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 1000);
+        assert_eq!(range.high, Some(2000));
+    }
+
+    #[test]
+    fn test_parse_range_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--range=0x400000,0x500000".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x400000);
+        assert_eq!(range.high, Some(0x500000));
+    }
+
+    #[test]
+    fn test_parse_range_invalid() {
+        let args = vec![
+            "pmap".to_string(),
+            "-A".to_string(),
+            "invalid".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid low address"));
+    }
+
+    // RC 文件选项测试
+    #[test]
+    fn test_parse_rc_read() {
+        let args = vec!["pmap".to_string(), "-c".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.rc_option, RcOption::Read);
+    }
+
+    #[test]
+    fn test_parse_rc_read_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--read-rc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.rc_option, RcOption::Read);
+    }
+
+    #[test]
+    fn test_parse_rc_read_from() {
+        let args = vec![
+            "pmap".to_string(),
+            "-C".to_string(),
+            "/tmp/pmaprc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(
+            config.rc_option,
+            RcOption::ReadFrom("/tmp/pmaprc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_parse_rc_read_from_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--read-rc-from=/tmp/pmaprc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(
+            config.rc_option,
+            RcOption::ReadFrom("/tmp/pmaprc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_parse_rc_create() {
+        let args = vec!["pmap".to_string(), "-n".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.rc_option, RcOption::Create);
+    }
+
+    #[test]
+    fn test_parse_rc_create_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--create-rc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.rc_option, RcOption::Create);
+    }
+
+    #[test]
+    fn test_parse_rc_create_to() {
+        let args = vec![
+            "pmap".to_string(),
+            "-N".to_string(),
+            "/tmp/pmaprc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(
+            config.rc_option,
+            RcOption::CreateTo("/tmp/pmaprc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_parse_rc_create_to_long() {
+        let args = vec![
+            "pmap".to_string(),
+            "--create-rc-to=/tmp/pmaprc".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(
+            config.rc_option,
+            RcOption::CreateTo("/tmp/pmaprc".to_string())
+        );
+    }
+
+    // 组合选项测试
+    #[test]
+    fn test_parse_combined() {
+        let args = vec![
+            "pmap".to_string(),
+            "-x".to_string(),
+            "-q".to_string(),
+            "-p".to_string(),
+            "-A".to_string(),
+            "0x400000".to_string(),
+            "1234".to_string(),
+            "5678".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(config.quiet);
+        assert!(config.show_path);
+        assert!(config.range.is_some());
+        assert_eq!(config.pids, vec![1234, 5678]);
+    }
+
+    #[test]
+    fn test_parse_combined_long_options() {
+        let args = vec![
+            "pmap".to_string(),
+            "--extended".to_string(),
+            "--quiet".to_string(),
+            "--show-path".to_string(),
+            "--range=0x400000,0x500000".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(config.quiet);
+        assert!(config.show_path);
+        assert!(config.range.is_some());
+    }
+
+    #[test]
+    fn test_parse_mixed_options() {
+        let args = vec![
+            "pmap".to_string(),
+            "-x".to_string(),
+            "--quiet".to_string(),
+            "-p".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(config.quiet);
+        assert!(config.show_path);
+    }
+
+    // 帮助和版本测试
+    #[test]
+    fn test_parse_help_short() {
+        let args = vec!["pmap".to_string(), "-h".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_help_long() {
+        let args = vec!["pmap".to_string(), "--help".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "help");
+    }
+
+    #[test]
+    fn test_parse_version_short() {
+        let args = vec!["pmap".to_string(), "-V".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    #[test]
+    fn test_parse_version_long() {
+        let args = vec!["pmap".to_string(), "--version".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "version");
+    }
+
+    // 错误处理测试
+    #[test]
+    fn test_parse_no_pid() {
+        let args = vec!["pmap".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("至少需要指定一个进程 ID"));
+    }
+
+    #[test]
+    fn test_parse_only_options() {
+        let args = vec!["pmap".to_string(), "-x".to_string(), "-q".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_unknown_short_option() {
+        let args = vec!["pmap".to_string(), "-z".to_string(), "1234".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    #[test]
+    fn test_parse_unknown_long_option() {
+        let args = vec![
+            "pmap".to_string(),
+            "--unknown".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Unknown option"));
+    }
+
+    #[test]
+    fn test_parse_missing_range_value() {
+        // -A 后面跟着 PID 会被当作 PID 解析，导致缺少 -A 的参数
+        let args = vec!["pmap".to_string(), "-A".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    #[test]
+    fn test_parse_missing_rc_file() {
+        // -C 需要一个文件参数，如果缺失会报错
+        let args = vec!["pmap".to_string(), "-C".to_string()];
+        let mut parser = ArgParser::new(args);
+        let result = parser.parse();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("requires an argument"));
+    }
+
+    // 辅助函数测试
+    #[test]
+    fn test_parse_range_helper() {
+        let range = ArgParser::parse_range("0x1000,0x2000").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(0x2000));
+
+        let range = ArgParser::parse_range("0x1000").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, None);
+
+        let range = ArgParser::parse_range("1000,2000").unwrap();
+        assert_eq!(range.low, 1000);
+        assert_eq!(range.high, Some(2000));
+    }
+
+    #[test]
+    fn test_parse_range_helper_invalid() {
+        assert!(ArgParser::parse_range("").is_err());
+        assert!(ArgParser::parse_range("abc").is_err());
+        assert!(ArgParser::parse_range("0x1000,abc").is_err());
+    }
+
+    #[test]
+    fn test_parse_rc_option_helper() {
+        let rc = ArgParser::parse_rc_option("-c", None).unwrap();
+        assert_eq!(rc, RcOption::Read);
+
+        let rc = ArgParser::parse_rc_option("-C", Some("/tmp/rc".to_string())).unwrap();
+        assert_eq!(rc, RcOption::ReadFrom("/tmp/rc".to_string()));
+
+        let rc = ArgParser::parse_rc_option("-n", None).unwrap();
+        assert_eq!(rc, RcOption::Create);
+
+        let rc = ArgParser::parse_rc_option("-N", Some("/tmp/rc".to_string())).unwrap();
+        assert_eq!(rc, RcOption::CreateTo("/tmp/rc".to_string()));
+    }
+
+    // print_help 和 print_version 测试
+    #[test]
+    fn test_print_help_no_panic() {
+        // 验证函数可以正常调用而不 panic
+        print_help();
+    }
+
+    #[test]
+    fn test_print_version_no_panic() {
+        // 验证函数可以正常调用而不 panic
+        print_version();
+    }
+
+    // 边界情况测试
+    #[test]
+    fn test_parse_very_large_pid() {
+        let args = vec!["pmap".to_string(), "2147483647".to_string()]; // i32::MAX
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.pids, vec![2147483647]);
+    }
+
+    #[test]
+    fn test_parse_many_pids() {
+        let mut args = vec!["pmap".to_string()];
+        for i in 1..=100 {
+            args.push(i.to_string());
+        }
+        let mut parser = ArgParser::new(args);
+        let config = parser.parse().unwrap();
+        assert_eq!(config.pids.len(), 100);
+    }
+
+    #[test]
+    fn test_parse_option_order_independence() {
+        // 选项顺序不应该影响结果
+        let args1 = vec![
+            "pmap".to_string(),
+            "-x".to_string(),
+            "-q".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser1 = ArgParser::new(args1);
+        let config1 = parser1.parse().unwrap();
+
+        let args2 = vec![
+            "pmap".to_string(),
+            "-q".to_string(),
+            "-x".to_string(),
+            "1234".to_string(),
+        ];
+        let mut parser2 = ArgParser::new(args2);
+        let config2 = parser2.parse().unwrap();
+
+        assert_eq!(config1.format, config2.format);
+        assert_eq!(config1.quiet, config2.quiet);
+        assert_eq!(config1.pids, config2.pids);
+    }
+}
