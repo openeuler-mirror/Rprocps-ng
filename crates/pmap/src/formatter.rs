@@ -517,6 +517,50 @@ impl OutputFormatter {
         // 如果解析失败，返回原始字符串
         format!("{:9}", dev)
     }
+    
+    /// 截断路径到指定长度
+    ///
+    /// 如果路径长度超过 max_len，则从中间截断并用 "..." 表示
+    ///
+    /// # 参数
+    ///
+    /// - `path`: 要截断的路径
+    /// - `max_len`: 最大长度
+    ///
+    /// # 返回值
+    ///
+    /// 截断后的路径字符串
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// # use pmap::formatter::OutputFormatter;
+    /// # use pmap::types::DisplayFormat;
+    /// let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+    /// // 注意：truncate_path 是私有方法，这里仅作示例
+    /// ```
+    fn truncate_path(&self, path: &str, max_len: usize) -> String {
+        if path.len() <= max_len {
+            return path.to_string();
+        }
+        
+        if max_len < 3 {
+            // 如果最大长度小于3，无法显示 "..."
+            return path.chars().take(max_len).collect();
+        }
+        
+        // 计算前后各保留多少字符
+        let ellipsis = "...";
+        let available = max_len - ellipsis.len();
+        let prefix_len = (available + 1) / 2;
+        let suffix_len = available / 2;
+        
+        let prefix: String = path.chars().take(prefix_len).collect();
+        let suffix: String = path.chars().rev().take(suffix_len).collect::<String>()
+            .chars().rev().collect();
+        
+        format!("{}{}{}", prefix, ellipsis, suffix)
+    }
 }
 
 #[cfg(test)]
@@ -1584,5 +1628,66 @@ mod tests {
         assert_eq!(formatter.format_device_number("08:01"), "008:00001");
         assert_eq!(formatter.format_device_number("00:00"), "000:00000");
         assert_eq!(formatter.format_device_number("253:01"), "253:00001");
+    }
+
+    #[test]
+    fn test_truncate_path_no_truncation() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 路径长度小于最大长度，不需要截断
+        assert_eq!(formatter.truncate_path("/usr/bin/bash", 20), "/usr/bin/bash");
+        assert_eq!(formatter.truncate_path("/usr/bin/bash", 13), "/usr/bin/bash");
+    }
+
+    #[test]
+    fn test_truncate_path_with_truncation() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 路径长度超过最大长度，需要截断
+        let long_path = "/usr/lib/x86_64-linux-gnu/libc.so.6";
+        let truncated = formatter.truncate_path(long_path, 20);
+        assert_eq!(truncated.len(), 20);
+        assert!(truncated.contains("..."));
+        assert!(truncated.starts_with("/usr/lib"));
+        assert!(truncated.ends_with(".so.6"));
+    }
+
+    #[test]
+    fn test_truncate_path_very_short() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 最大长度非常小
+        let path = "/usr/bin/bash";
+        let truncated = formatter.truncate_path(path, 5);
+        assert_eq!(truncated.len(), 5);
+        assert!(truncated.contains("..."));
+    }
+
+    #[test]
+    fn test_truncate_path_exact_length() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 路径长度正好等于最大长度
+        let path = "/usr/bin";
+        assert_eq!(formatter.truncate_path(path, 8), "/usr/bin");
+    }
+
+    #[test]
+    fn test_truncate_path_min_length() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 最大长度小于3，无法显示 "..."
+        let path = "/usr/bin/bash";
+        let truncated = formatter.truncate_path(path, 2);
+        assert_eq!(truncated.len(), 2);
+        assert_eq!(truncated, "/u");
+    }
+
+    #[test]
+    fn test_truncate_path_balanced() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // 验证前后平衡截断
+        let path = "/very/long/path/to/some/file.txt";
+        let truncated = formatter.truncate_path(path, 15);
+        assert_eq!(truncated.len(), 15);
+        // 应该保留前缀和后缀
+        assert!(truncated.starts_with("/very"));
+        assert!(truncated.ends_with(".txt"));
+        assert!(truncated.contains("..."));
     }
 }
