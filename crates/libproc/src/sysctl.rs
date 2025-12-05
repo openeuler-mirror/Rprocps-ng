@@ -291,6 +291,12 @@ pub fn path_to_name(path: &Path) -> String {
 
 /// 检查文件是否可写
 ///
+/// 使用 Unix 权限检查来判断文件是否可写。检查逻辑：
+/// 1. 如果当前用户是 root (uid=0)，检查文件是否有任何写权限
+/// 2. 如果当前用户是文件所有者，检查所有者写权限
+/// 3. 如果当前用户属于文件所属组，检查组写权限
+/// 4. 否则检查其他用户写权限
+///
 /// # 参数
 ///
 /// * `path` - 文件路径
@@ -298,33 +304,129 @@ pub fn path_to_name(path: &Path) -> String {
 /// # 返回
 ///
 /// 如果文件可写返回 `true`，否则返回 `false`。
-fn is_writable(path: &Path) -> bool {
-    // 临时实现：检查文件是否可写
-    // 完整实现将在 Task 0.6 中完成
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use std::path::Path;
+/// use libproc::sysctl::is_writable;
+///
+/// let path = Path::new("/proc/sys/kernel/hostname");
+/// if is_writable(path) {
+///     println!("File is writable");
+/// }
+/// ```
+pub fn is_writable(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
     use std::os::unix::fs::PermissionsExt;
     
-    if let Ok(metadata) = fs::metadata(path) {
-        let mode = metadata.permissions().mode();
-        // 检查所有者写权限（bit 7）
-        mode & 0o200 != 0
-    } else {
-        false
+    let metadata = match fs::metadata(path) {
+        Ok(m) => m,
+        Err(_) => return false,
+    };
+    
+    let mode = metadata.permissions().mode();
+    let file_uid = metadata.uid();
+    let file_gid = metadata.gid();
+    
+    // 获取当前用户的 uid 和 gid
+    let current_uid = unsafe { libc::getuid() };
+    let current_gid = unsafe { libc::getgid() };
+    
+    // root 用户可以写入任何有写权限的文件
+    if current_uid == 0 {
+        // 检查是否有任何写权限（所有者、组或其他）
+        return mode & 0o222 != 0;
     }
+    
+    // 检查所有者写权限
+    if current_uid == file_uid {
+        return mode & 0o200 != 0;
+    }
+    
+    // 检查组写权限
+    if current_gid == file_gid || is_user_in_group(current_uid, file_gid) {
+        return mode & 0o020 != 0;
+    }
+    
+    // 检查其他用户写权限
+    mode & 0o002 != 0
 }
 
-/// 检查参数是否已弃用
+/// 检查用户是否属于指定组
 ///
 /// # 参数
 ///
-/// * `name` - 参数名
+/// * `uid` - 用户 ID
+/// * `gid` - 组 ID
+///
+/// # 返回
+///
+/// 如果用户属于该组返回 `true`，否则返回 `false`。
+fn is_user_in_group(_uid: u32, target_gid: u32) -> bool {
+    // 获取当前进程的所有附加组
+    let mut groups: Vec<libc::gid_t> = vec![0; 64];
+    let ngroups = unsafe {
+        libc::getgroups(groups.len() as i32, groups.as_mut_ptr())
+    };
+    
+    if ngroups < 0 {
+        return false;
+    }
+    
+    groups.truncate(ngroups as usize);
+    groups.contains(&target_gid)
+}
+
+/// 已弃用的内核参数列表
+///
+/// 这些参数在较新的内核版本中已被弃用或移除。
+const DEPRECATED_PARAMS: &[&str] = &[
+    // 网络相关已弃用参数
+    "net.ipv4.tcp_tw_recycle",
+    "net.ipv4.ip_conntrack_max",
+    "net.ipv4.netfilter.ip_conntrack_max",
+    "net.ipv4.netfilter.ip_conntrack_tcp_timeout_established",
+    "net.ipv4.netfilter.ip_conntrack_tcp_timeout_time_wait",
+    
+    // 内核相关已弃用参数
+    "kernel.sched_compat_yield",
+    "kernel.sched_child_runs_first",
+    
+    // 虚拟内存相关已弃用参数
+    "vm.nr_pdflush_threads",
+    "vm.legacy_va_layout",
+    
+    // 文件系统相关已弃用参数
+    "fs.dir-notify-enable",
+    
+    // 安全相关已弃用参数
+    "kernel.exec-shield",
+    "kernel.exec-shield-randomize",
+];
+
+/// 检查参数是否已弃用
+///
+/// 检查给定的内核参数名是否在已弃用参数列表中。
+///
+/// # 参数
+///
+/// * `name` - 参数名（点分格式，如 `kernel.hostname`）
 ///
 /// # 返回
 ///
 /// 如果参数已弃用返回 `true`，否则返回 `false`。
-fn is_deprecated(name: &str) -> bool {
-    // 将在 Task 0.6 中实现
-    // 目前返回 false，后续可以添加已弃用参数列表
-    false
+///
+/// # 示例
+///
+/// ```rust
+/// use libproc::sysctl::is_deprecated;
+///
+/// assert!(is_deprecated("net.ipv4.tcp_tw_recycle"));
+/// assert!(!is_deprecated("kernel.hostname"));
+/// ```
+pub fn is_deprecated(name: &str) -> bool {
+    DEPRECATED_PARAMS.contains(&name)
 }
 
 #[cfg(test)]
