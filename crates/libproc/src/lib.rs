@@ -95,6 +95,7 @@ mod process;
 mod process_data;
 mod process_tree;
 mod sysinfo;
+mod sysctl;
 
 // 公开 items 模块
 pub mod items;
