@@ -4,9 +4,11 @@
 
 pub mod cli;
 pub mod config;
+pub mod formatter;
 pub mod types;
 
 // 重新导出常用类型
 pub use cli::{print_help, print_version, ArgParser};
 pub use config::{ConfigBuilder, ConfigExt};
+pub use formatter::OutputFormatter;
 pub use types::{AddressRange, Config, DisplayFormat, MemoryMapping, MappingTotals, RcOption};
