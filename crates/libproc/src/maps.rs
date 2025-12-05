@@ -732,4 +732,212 @@ mod tests {
         assert_eq!(entry.mmu_page_size, 4);
         assert_eq!(entry.locked, 0);
     }
+
+    #[test]
+    fn test_parse_smaps_entry() {
+        // 模拟一个完整的 smaps 条目（map 行 + 统计信息行）
+        let smaps_content = r#"00400000-00452000 r-xp 00000000 08:02 173521 /usr/bin/bash
+Size:                328 kB
+Rss:                 296 kB
+Pss:                 296 kB
+Shared_Clean:          0 kB
+Shared_Dirty:          0 kB
+Private_Clean:       296 kB
+Private_Dirty:         0 kB
+Referenced:          296 kB
+Anonymous:             0 kB
+Swap:                  0 kB
+KernelPageSize:        4 kB
+MMUPageSize:           4 kB
+Locked:                0 kB
+00452000-00473000 rw-p 00051000 08:02 173521 /usr/bin/bash
+Size:                132 kB
+Rss:                  28 kB
+"#;
+        
+        // 写入临时文件
+        use std::io::Write;
+        let temp_path = "/tmp/test_smaps_entry.txt";
+        let mut file = std::fs::File::create(temp_path).unwrap();
+        file.write_all(smaps_content.as_bytes()).unwrap();
+        drop(file);
+        
+        // 手动解析（模拟 read_smaps 的逻辑）
+        let content = std::fs::read_to_string(temp_path).unwrap();
+        let mut entries = Vec::new();
+        let mut lines = content.lines().peekable();
+        
+        while let Some(line) = lines.next() {
+            if let Some(map) = parse_map_line(line) {
+                let mut entry = SmapsEntry {
+                    map,
+                    size: 0,
+                    rss: 0,
+                    pss: 0,
+                    shared_clean: 0,
+                    shared_dirty: 0,
+                    private_clean: 0,
+                    private_dirty: 0,
+                    referenced: 0,
+                    anonymous: 0,
+                    swap: 0,
+                    kernel_page_size: 0,
+                    mmu_page_size: 0,
+                    locked: 0,
+                };
+                
+                while let Some(&next_line) = lines.peek() {
+                    if next_line.contains('-') && next_line.split_whitespace().next()
+                        .map(|s| s.contains('-')).unwrap_or(false) {
+                        break;
+                    }
+                    
+                    if let Some((key, value)) = parse_smaps_field(next_line) {
+                        match key {
+                            "Size" => entry.size = value,
+                            "Rss" => entry.rss = value,
+                            "Pss" => entry.pss = value,
+                            "Shared_Clean" => entry.shared_clean = value,
+                            "Shared_Dirty" => entry.shared_dirty = value,
+                            "Private_Clean" => entry.private_clean = value,
+                            "Private_Dirty" => entry.private_dirty = value,
+                            "Referenced" => entry.referenced = value,
+                            "Anonymous" => entry.anonymous = value,
+                            "Swap" => entry.swap = value,
+                            "KernelPageSize" => entry.kernel_page_size = value,
+                            "MMUPageSize" => entry.mmu_page_size = value,
+                            "Locked" => entry.locked = value,
+                            _ => {}
+                        }
+                    }
+                    
+                    lines.next();
+                }
+                
+                entries.push(entry);
+            }
+        }
+        
+        // 验证解析结果
+        assert_eq!(entries.len(), 2);
+        
+        // 验证第一个条目
+        let entry1 = &entries[0];
+        assert_eq!(entry1.map.address_start, 0x00400000);
+        assert_eq!(entry1.map.address_end, 0x00452000);
+        assert_eq!(entry1.map.perms, "r-xp");
+        assert_eq!(entry1.map.pathname, "/usr/bin/bash");
+        assert_eq!(entry1.size, 328);
+        assert_eq!(entry1.rss, 296);
+        assert_eq!(entry1.pss, 296);
+        assert_eq!(entry1.private_clean, 296);
+        assert_eq!(entry1.kernel_page_size, 4);
+        
+        // 验证第二个条目
+        let entry2 = &entries[1];
+        assert_eq!(entry2.map.address_start, 0x00452000);
+        assert_eq!(entry2.size, 132);
+        assert_eq!(entry2.rss, 28);
+        
+        // 清理临时文件
+        std::fs::remove_file(temp_path).ok();
+    }
+
+    #[test]
+    fn test_smaps_missing_fields() {
+        // 测试缺失某些字段的 smaps 条目
+        let smaps_content = r#"00400000-00452000 r-xp 00000000 08:02 173521 /usr/bin/bash
+Size:                328 kB
+Rss:                 296 kB
+Private_Clean:       296 kB
+"#;
+        
+        // 写入临时文件
+        use std::io::Write;
+        let temp_path = "/tmp/test_smaps_missing.txt";
+        let mut file = std::fs::File::create(temp_path).unwrap();
+        file.write_all(smaps_content.as_bytes()).unwrap();
+        drop(file);
+        
+        // 手动解析
+        let content = std::fs::read_to_string(temp_path).unwrap();
+        let mut lines = content.lines().peekable();
+        
+        let mut entry: Option<SmapsEntry> = None;
+        
+        while let Some(line) = lines.next() {
+            if let Some(map) = parse_map_line(line) {
+                let mut smaps_entry = SmapsEntry {
+                    map,
+                    size: 0,
+                    rss: 0,
+                    pss: 0,
+                    shared_clean: 0,
+                    shared_dirty: 0,
+                    private_clean: 0,
+                    private_dirty: 0,
+                    referenced: 0,
+                    anonymous: 0,
+                    swap: 0,
+                    kernel_page_size: 0,
+                    mmu_page_size: 0,
+                    locked: 0,
+                };
+                
+                while let Some(&next_line) = lines.peek() {
+                    if next_line.contains('-') && next_line.split_whitespace().next()
+                        .map(|s| s.contains('-')).unwrap_or(false) {
+                        break;
+                    }
+                    
+                    if let Some((key, value)) = parse_smaps_field(next_line) {
+                        match key {
+                            "Size" => smaps_entry.size = value,
+                            "Rss" => smaps_entry.rss = value,
+                            "Pss" => smaps_entry.pss = value,
+                            "Shared_Clean" => smaps_entry.shared_clean = value,
+                            "Shared_Dirty" => smaps_entry.shared_dirty = value,
+                            "Private_Clean" => smaps_entry.private_clean = value,
+                            "Private_Dirty" => smaps_entry.private_dirty = value,
+                            "Referenced" => smaps_entry.referenced = value,
+                            "Anonymous" => smaps_entry.anonymous = value,
+                            "Swap" => smaps_entry.swap = value,
+                            "KernelPageSize" => smaps_entry.kernel_page_size = value,
+                            "MMUPageSize" => smaps_entry.mmu_page_size = value,
+                            "Locked" => smaps_entry.locked = value,
+                            _ => {}
+                        }
+                    }
+                    
+                    lines.next();
+                }
+                
+                entry = Some(smaps_entry);
+                break;
+            }
+        }
+        
+        // 验证解析结果
+        let entry = entry.expect("Should parse entry");
+        
+        // 验证已提供的字段
+        assert_eq!(entry.size, 328);
+        assert_eq!(entry.rss, 296);
+        assert_eq!(entry.private_clean, 296);
+        
+        // 验证缺失的字段默认为 0
+        assert_eq!(entry.pss, 0);
+        assert_eq!(entry.shared_clean, 0);
+        assert_eq!(entry.shared_dirty, 0);
+        assert_eq!(entry.private_dirty, 0);
+        assert_eq!(entry.referenced, 0);
+        assert_eq!(entry.anonymous, 0);
+        assert_eq!(entry.swap, 0);
+        assert_eq!(entry.kernel_page_size, 0);
+        assert_eq!(entry.mmu_page_size, 0);
+        assert_eq!(entry.locked, 0);
+        
+        // 清理临时文件
+        std::fs::remove_file(temp_path).ok();
+    }
 }
