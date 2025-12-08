@@ -344,6 +344,30 @@ impl Cli {
     pub fn get_system_default_conf() -> &'static str {
         DEFAULT_SYSCTL_CONF
     }
+
+    /// 检查是否为模拟运行模式
+    ///
+    /// 当 `--dry-run` 选项被指定时返回 true。
+    /// 在模拟运行模式下，显示将要执行的操作但不实际执行写入。
+    ///
+    /// # 返回值
+    ///
+    /// 如果指定了 `--dry-run` 选项，返回 `true`；否则返回 `false`。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::cli::Cli;
+    ///
+    /// let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=test"]).unwrap();
+    /// assert!(cli.is_dry_run());
+    ///
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=test"]).unwrap();
+    /// assert!(!cli.is_dry_run());
+    /// ```
+    pub fn is_dry_run(&self) -> bool {
+        self.dry_run
+    }
 }
 
 /// 解析 `name=value` 格式的字符串
@@ -411,6 +435,7 @@ pub fn print_help() {
         "      --system         read values from all system directories",
         "  -r, --pattern <expression>",
         "                       select setting that match expression",
+        "      --dry-run        print the key and values but do not write",
         "  -q, --quiet          do not echo variable set",
         "  -w, --write          enable writing a value to variable",
         "  -o                   does nothing",
@@ -897,6 +922,44 @@ mod tests {
     fn test_cli_dry_run() {
         let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
         assert!(cli.dry_run);
+    }
+
+    // ==================== is_dry_run 测试 ====================
+
+    #[test]
+    fn test_is_dry_run_true() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(cli.is_dry_run());
+    }
+
+    #[test]
+    fn test_is_dry_run_false() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(!cli.is_dry_run());
+    }
+
+    #[test]
+    fn test_dry_run_with_load() {
+        // --dry-run 可以与 -p 组合使用
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-p"]).unwrap();
+        assert!(cli.is_dry_run());
+        assert!(cli.is_load_file());
+    }
+
+    #[test]
+    fn test_dry_run_with_system() {
+        // --dry-run 可以与 --system 组合使用
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "--system"]).unwrap();
+        assert!(cli.is_dry_run());
+        assert!(cli.is_load_system());
+    }
+
+    #[test]
+    fn test_dry_run_with_quiet() {
+        // --dry-run 可以与 -q 组合使用
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(cli.is_dry_run());
+        assert!(cli.quiet);
     }
 
     #[test]
