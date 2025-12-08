@@ -176,7 +176,26 @@ impl Runner {
     ///
     /// 列出 /proc/sys 下所有可读的内核参数。
     fn run_display_all(&self) -> crate::error::Result<()> {
-        // TODO: 在任务 5.3 中实现
+        // 获取所有参数
+        let params = self.collector.list_all_params()?;
+
+        // 格式化参数
+        let output = self.formatter.format_params(&params);
+
+        // 输出到 stdout
+        if !output.is_empty() {
+            let stdout = io::stdout();
+            let mut handle = stdout.lock();
+
+            if self.config.output_mode.is_binary() {
+                // Binary 模式不添加换行符
+                let _ = write!(handle, "{}", output);
+            } else {
+                // 其他模式添加换行符
+                let _ = writeln!(handle, "{}", output);
+            }
+        }
+
         Ok(())
     }
 
