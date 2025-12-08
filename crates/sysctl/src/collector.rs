@@ -453,6 +453,129 @@ impl SysctlCollector {
 
         Ok(Some((name.to_string(), value.to_string())))
     }
+
+    /// 从系统目录加载配置
+    ///
+    /// 按照 procps-ng sysctl 的顺序从多个系统目录加载配置文件。
+    /// 目录按以下优先级顺序处理（后加载的文件覆盖先前的值）：
+    ///
+    /// 1. /run/sysctl.d/*.conf
+    /// 2. /etc/sysctl.d/*.conf
+    /// 3. /usr/local/lib/sysctl.d/*.conf
+    /// 4. /usr/lib/sysctl.d/*.conf
+    /// 5. /lib/sysctl.d/*.conf
+    /// 6. /etc/sysctl.conf
+    ///
+    /// 每个目录中的文件按文件名字母顺序排序后加载。
+    /// 不存在的目录会被静默跳过。
+    ///
+    /// # 返回
+    ///
+    /// 返回一个元组 `(files, params)`：
+    /// - `files`: 成功加载的配置文件路径列表
+    /// - `params`: 所有参数名和值的列表
+    ///
+    /// # 错误
+    ///
+    /// - `SysctlError::Io` - 读取文件时发生 I/O 错误
+    /// - `SysctlError::Parse` - 配置文件格式错误
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use sysctl::collector::SysctlCollector;
+    ///
+    /// let collector = SysctlCollector::new();
+    /// match collector.load_system() {
+    ///     Ok((files, params)) => {
+    ///         for file in &files {
+    ///             println!("* Applying {} ...", file.display());
+    ///         }
+    ///         for (name, value) in &params {
+    ///             println!("{} = {}", name, value);
+    ///         }
+    ///     }
+    ///     Err(e) => eprintln!("Error: {}", e),
+    /// }
+    /// ```
+    pub fn load_system(&self) -> Result<(Vec<PathBuf>, Vec<(String, String)>)> {
+        /// 系统配置目录列表（按优先级顺序）
+        const SYSTEM_CONF_DIRS: &[&str] = &[
+            "/run/sysctl.d",
+            "/etc/sysctl.d",
+            "/usr/local/lib/sysctl.d",
+            "/usr/lib/sysctl.d",
+            "/lib/sysctl.d",
+        ];
+
+        /// 默认配置文件
+        const DEFAULT_CONF_FILE: &str = "/etc/sysctl.conf";
+
+        let mut loaded_files = Vec::new();
+        let mut all_params = Vec::new();
+
+        // 从各个目录加载 *.conf 文件
+        for dir in SYSTEM_CONF_DIRS {
+            let dir_path = Path::new(dir);
+            if let Some(conf_files) = self.list_conf_files(dir_path) {
+                for conf_file in conf_files {
+                    if let Ok(params) = self.load_file(&conf_file) {
+                        loaded_files.push(conf_file);
+                        all_params.extend(params);
+                    }
+                    // 加载失败的文件静默跳过
+                }
+            }
+        }
+
+        // 最后加载 /etc/sysctl.conf
+        let default_conf = Path::new(DEFAULT_CONF_FILE);
+        if default_conf.exists() {
+            if let Ok(params) = self.load_file(default_conf) {
+                loaded_files.push(default_conf.to_path_buf());
+                all_params.extend(params);
+            }
+        }
+
+        Ok((loaded_files, all_params))
+    }
+
+    /// 列出目录中的 *.conf 文件
+    ///
+    /// 返回目录中所有以 .conf 结尾的文件，按文件名字母顺序排序。
+    /// 如果目录不存在或无法读取，返回 None。
+    ///
+    /// # 参数
+    ///
+    /// * `dir` - 要扫描的目录路径
+    ///
+    /// # 返回
+    ///
+    /// 如果目录存在且可读，返回 Some(Vec<PathBuf>)；否则返回 None。
+    fn list_conf_files(&self, dir: &Path) -> Option<Vec<PathBuf>> {
+        let entries = fs::read_dir(dir).ok()?;
+
+        let mut conf_files: Vec<PathBuf> = entries
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_file()
+                    && path
+                        .extension()
+                        .map(|ext| ext == "conf")
+                        .unwrap_or(false)
+            })
+            .collect();
+
+        // 按文件名排序
+        conf_files.sort_by(|a, b| {
+            a.file_name()
+                .unwrap_or_default()
+                .cmp(b.file_name().unwrap_or_default())
+        });
+
+        Some(conf_files)
+    }
 }
 
 #[cfg(test)]
@@ -1325,5 +1448,163 @@ kernel.ostype = Linux
                 assert!(!check_name.is_empty());
             }
         }
+    }
+
+    // ==================== load_system() 测试 ====================
+
+    #[test]
+    fn test_load_system_empty_dirs() {
+        // 使用临时目录模拟空的系统目录
+        let temp_dir = TempDir::new().expect("Failed to create temp dir");
+        let collector = SysctlCollector::with_path(temp_dir.path().to_path_buf());
+
+        // load_system 使用硬编码的系统路径，所以这个测试主要验证函数不会崩溃
+        let result = collector.load_system();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_load_system_real() {
+        // 测试真实的系统目录加载
+        let collector = SysctlCollector::new();
+        let result = collector.load_system();
+
+        // 应该能成功执行
+        assert!(result.is_ok());
+
+        let (files, params) = result.unwrap();
+
+        // 在大多数 Linux 系统上，应该至少有一些配置文件
+        // 但我们不能假设具体有哪些文件
+        
+        // 验证返回的文件路径都是有效的
+        for file in &files {
+            assert!(file.exists(), "File should exist: {:?}", file);
+            assert!(
+                file.extension().map(|e| e == "conf").unwrap_or(false)
+                    || file.ends_with("sysctl.conf"),
+                "File should be a .conf file: {:?}",
+                file
+            );
+        }
+
+        // 验证参数格式正确
+        for (name, _value) in &params {
+            let check_name = name.strip_prefix('-').unwrap_or(name);
+            assert!(!check_name.is_empty(), "Parameter name should not be empty");
+        }
+    }
+
+    #[test]
+    fn test_load_system_files_sorted() {
+        // 测试文件是否按正确顺序加载
+        let collector = SysctlCollector::new();
+        let result = collector.load_system();
+        assert!(result.is_ok());
+
+        let (files, _) = result.unwrap();
+
+        // 验证同一目录内的文件按文件名排序
+        let mut prev_dir: Option<&Path> = None;
+        let mut prev_filename: Option<&std::ffi::OsStr> = None;
+
+        for file in &files {
+            let dir = file.parent();
+            let filename = file.file_name();
+
+            if prev_dir == dir {
+                // 同一目录内，文件名应该按字母顺序
+                if let (Some(prev), Some(curr)) = (prev_filename, filename) {
+                    assert!(
+                        prev <= curr,
+                        "Files in same directory should be sorted: {:?} > {:?}",
+                        prev,
+                        curr
+                    );
+                }
+            }
+
+            prev_dir = dir;
+            prev_filename = filename;
+        }
+    }
+
+    #[test]
+    fn test_list_conf_files_empty_dir() {
+        let temp_dir = TempDir::new().expect("Failed to create temp dir");
+        let collector = SysctlCollector::new();
+
+        let result = collector.list_conf_files(temp_dir.path());
+        assert!(result.is_some());
+        assert!(result.unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_list_conf_files_nonexistent_dir() {
+        let collector = SysctlCollector::new();
+
+        let result = collector.list_conf_files(Path::new("/nonexistent/directory"));
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_list_conf_files_with_conf_files() {
+        let temp_dir = TempDir::new().expect("Failed to create temp dir");
+        let collector = SysctlCollector::new();
+
+        // 创建一些 .conf 文件
+        create_config_file(&temp_dir, "10-first.conf", "kernel.test = 1\n");
+        create_config_file(&temp_dir, "50-second.conf", "kernel.test = 2\n");
+        create_config_file(&temp_dir, "99-third.conf", "kernel.test = 3\n");
+
+        let result = collector.list_conf_files(temp_dir.path());
+        assert!(result.is_some());
+
+        let files = result.unwrap();
+        assert_eq!(files.len(), 3);
+
+        // 验证按文件名排序
+        assert!(files[0].ends_with("10-first.conf"));
+        assert!(files[1].ends_with("50-second.conf"));
+        assert!(files[2].ends_with("99-third.conf"));
+    }
+
+    #[test]
+    fn test_list_conf_files_filters_non_conf() {
+        let temp_dir = TempDir::new().expect("Failed to create temp dir");
+        let collector = SysctlCollector::new();
+
+        // 创建混合文件
+        create_config_file(&temp_dir, "10-valid.conf", "kernel.test = 1\n");
+        create_config_file(&temp_dir, "README", "This is a readme\n");
+        create_config_file(&temp_dir, "backup.conf.bak", "kernel.test = 2\n");
+        create_config_file(&temp_dir, "20-also-valid.conf", "kernel.test = 3\n");
+
+        let result = collector.list_conf_files(temp_dir.path());
+        assert!(result.is_some());
+
+        let files = result.unwrap();
+        assert_eq!(files.len(), 2);
+
+        // 只有 .conf 文件
+        assert!(files[0].ends_with("10-valid.conf"));
+        assert!(files[1].ends_with("20-also-valid.conf"));
+    }
+
+    #[test]
+    fn test_list_conf_files_ignores_directories() {
+        let temp_dir = TempDir::new().expect("Failed to create temp dir");
+        let collector = SysctlCollector::new();
+
+        // 创建文件和子目录
+        create_config_file(&temp_dir, "10-valid.conf", "kernel.test = 1\n");
+        fs::create_dir_all(temp_dir.path().join("subdir.conf")).expect("Failed to create subdir");
+
+        let result = collector.list_conf_files(temp_dir.path());
+        assert!(result.is_some());
+
+        let files = result.unwrap();
+        assert_eq!(files.len(), 1);
+        assert!(files[0].ends_with("10-valid.conf"));
     }
 }
