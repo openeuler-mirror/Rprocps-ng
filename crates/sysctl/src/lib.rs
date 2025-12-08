@@ -7,4 +7,5 @@ pub mod collector;
 pub mod config;
 pub mod error;
 pub mod formatter;
+pub mod runner;
 pub mod types;
