@@ -1203,4 +1203,254 @@ mod tests {
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
+
+    // ==================== run_load_system() 测试 ====================
+
+    #[test]
+    fn test_run_load_system_with_dry_run() {
+        // dry_run 模式加载系统配置
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // dry_run 模式应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_system_with_dry_run_and_quiet() {
+        // dry_run + quiet 模式加载系统配置
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_dry_run(true)
+            .with_quiet(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_system_with_ignore_errors() {
+        // 使用 ignore_errors 加载系统配置
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_ignore_errors(true)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_system_with_values_only_mode() {
+        // ValuesOnly 模式加载系统配置（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_output_mode(OutputMode::ValuesOnly)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_system_with_names_only_mode() {
+        // NamesOnly 模式加载系统配置（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_output_mode(OutputMode::NamesOnly)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_system_with_binary_mode() {
+        // Binary 模式加载系统配置（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem)
+            .with_output_mode(OutputMode::Binary)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    // ==================== 错误处理测试 ====================
+
+    #[test]
+    fn test_run_returns_correct_exit_code_for_not_found() {
+        // 测试参数不存在时的退出码
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.nonexistent_param_xyz".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // NotFound 错误应该返回 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_returns_correct_exit_code_for_permission_denied() {
+        // 测试权限拒绝时的退出码（非 root 用户）
+        if unsafe { libc::geteuid() == 0 } {
+            // 如果是 root 用户，跳过此测试
+            return;
+        }
+        
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // PermissionDenied 错误应该返回 255
+        assert_eq!(exit_code, 255);
+    }
+
+    #[test]
+    fn test_run_with_mixed_valid_invalid_params_ignore_errors() {
+        // 测试混合有效和无效参数时的行为（使用 ignore_errors）
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![
+                "kernel.ostype".to_string(),
+                "kernel.nonexistent_param_abc".to_string(),
+                "kernel.hostname".to_string(),
+            ]))
+            .with_ignore_errors(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 即使有错误，也应该继续执行所有参数，最终返回错误码
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_with_mixed_valid_invalid_params_no_ignore() {
+        // 测试混合有效和无效参数时的行为（不使用 ignore_errors）
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![
+                "kernel.nonexistent_param_first".to_string(),
+                "kernel.ostype".to_string(),
+            ]))
+            .with_ignore_errors(false);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该在第一个错误时停止
+        assert_eq!(exit_code, 1);
+    }
+
+    // ==================== 边界情况测试 ====================
+
+    #[test]
+    fn test_run_read_deeply_nested_param() {
+        // 读取深层嵌套的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["net.ipv4.conf.all.forwarding".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_with_all_output_modes() {
+        // 测试所有输出模式
+        let modes = vec![
+            OutputMode::Standard,
+            OutputMode::NamesOnly,
+            OutputMode::ValuesOnly,
+            OutputMode::Binary,
+        ];
+        
+        for mode in modes {
+            let config = Config::default()
+                .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]))
+                .with_output_mode(mode);
+            let runner = Runner::new(config);
+            let exit_code = runner.run();
+            
+            assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
+        }
+    }
+
+    #[test]
+    fn test_run_write_with_all_output_modes_dry_run() {
+        // 测试所有输出模式的写入操作（dry_run）
+        let modes = vec![
+            OutputMode::Standard,
+            OutputMode::NamesOnly,
+            OutputMode::ValuesOnly,
+            OutputMode::Binary,
+        ];
+        
+        for mode in modes {
+            let config = Config::default()
+                .with_operation(Operation::Write(vec![
+                    ("kernel.hostname".to_string(), "testhost".to_string()),
+                ]))
+                .with_output_mode(mode)
+                .with_dry_run(true);
+            let runner = Runner::new(config);
+            let exit_code = runner.run();
+            
+            assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
+        }
+    }
+
+    // ==================== 配置组合测试 ====================
+
+    #[test]
+    fn test_run_with_all_flags_enabled() {
+        // 测试所有标志都启用的情况
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_output_mode(OutputMode::ValuesOnly)
+            .with_ignore_errors(true)
+            .with_quiet(true)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_display_all_with_various_modes() {
+        // 测试 DisplayAll 操作与各种输出模式
+        let modes = vec![
+            OutputMode::Standard,
+            OutputMode::NamesOnly,
+            OutputMode::ValuesOnly,
+        ];
+        
+        for mode in modes {
+            let config = Config::default()
+                .with_operation(Operation::DisplayAll)
+                .with_output_mode(mode);
+            let runner = Runner::new(config);
+            let exit_code = runner.run();
+            
+            assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
+        }
+    }
 }
