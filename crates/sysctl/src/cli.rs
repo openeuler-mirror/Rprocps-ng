@@ -179,6 +179,107 @@ impl Cli {
     pub fn is_display_all(&self) -> bool {
         self.all || self.all_alias
     }
+
+    /// 检查是否为写入操作
+    ///
+    /// 当 `-w` 选项被指定或参数中包含 `=` 时返回 true
+    pub fn is_write_operation(&self) -> bool {
+        self.write || self.params.iter().any(|p| p.contains('='))
+    }
+
+    /// 解析写入参数
+    ///
+    /// 从参数列表中解析 `name=value` 格式的写入参数。
+    /// 支持多个参数同时写入。
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `Ok(Vec<(String, String)>)` 包含解析后的参数名和值对，
+    /// 如果解析失败返回 `Err(String)` 包含错误消息。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::cli::Cli;
+    ///
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+    /// let params = cli.parse_write_params().unwrap();
+    /// assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+    /// ```
+    pub fn parse_write_params(&self) -> Result<Vec<(String, String)>, String> {
+        let mut result = Vec::new();
+
+        for param in &self.params {
+            if let Some((name, value)) = parse_key_value(param) {
+                result.push((name, value));
+            } else if self.write {
+                // 如果使用了 -w 选项但参数不包含 =，返回错误
+                return Err(format!(
+                    "error: '{}' must be of the form name=value",
+                    param
+                ));
+            }
+            // 如果没有使用 -w 选项且参数不包含 =，则忽略（可能是读取操作）
+        }
+
+        Ok(result)
+    }
+
+    /// 获取读取参数列表
+    ///
+    /// 从参数列表中获取不包含 `=` 的参数名，用于读取操作。
+    ///
+    /// # 返回值
+    ///
+    /// 返回参数名列表
+    pub fn get_read_params(&self) -> Vec<String> {
+        self.params
+            .iter()
+            .filter(|p| !p.contains('='))
+            .cloned()
+            .collect()
+    }
+}
+
+/// 解析 `name=value` 格式的字符串
+///
+/// # 参数
+///
+/// * `s` - 要解析的字符串
+///
+/// # 返回值
+///
+/// 如果字符串包含 `=`，返回 `Some((name, value))`；否则返回 `None`。
+/// 参数名会被规范化（斜杠转换为点号）。
+///
+/// # 示例
+///
+/// ```rust
+/// use sysctl::cli::parse_key_value;
+///
+/// assert_eq!(
+///     parse_key_value("kernel.hostname=myhost"),
+///     Some(("kernel.hostname".to_string(), "myhost".to_string()))
+/// );
+/// assert_eq!(
+///     parse_key_value("kernel/hostname=myhost"),
+///     Some(("kernel.hostname".to_string(), "myhost".to_string()))
+/// );
+/// assert_eq!(parse_key_value("kernel.hostname"), None);
+/// ```
+pub fn parse_key_value(s: &str) -> Option<(String, String)> {
+    let pos = s.find('=')?;
+    let name = s[..pos].trim();
+    let value = s[pos + 1..].to_string();
+    
+    if name.is_empty() {
+        return None;
+    }
+
+    // 规范化参数名：将斜杠转换为点号
+    let normalized_name = name.replace('/', ".");
+    
+    Some((normalized_name, value))
 }
 
 /// 打印帮助信息
@@ -231,6 +332,197 @@ pub fn print_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ==================== parse_key_value 测试 ====================
+
+    #[test]
+    fn test_parse_key_value_simple() {
+        let result = parse_key_value("kernel.hostname=myhost");
+        assert_eq!(
+            result,
+            Some(("kernel.hostname".to_string(), "myhost".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_parse_key_value_with_slash() {
+        let result = parse_key_value("kernel/hostname=myhost");
+        assert_eq!(
+            result,
+            Some(("kernel.hostname".to_string(), "myhost".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_parse_key_value_nested() {
+        let result = parse_key_value("net.ipv4.ip_forward=1");
+        assert_eq!(
+            result,
+            Some(("net.ipv4.ip_forward".to_string(), "1".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_parse_key_value_empty_value() {
+        let result = parse_key_value("kernel.hostname=");
+        assert_eq!(
+            result,
+            Some(("kernel.hostname".to_string(), "".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_parse_key_value_value_with_equals() {
+        // 值中包含等号的情况
+        let result = parse_key_value("kernel.param=value=with=equals");
+        assert_eq!(
+            result,
+            Some(("kernel.param".to_string(), "value=with=equals".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_parse_key_value_no_equals() {
+        let result = parse_key_value("kernel.hostname");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_parse_key_value_empty_name() {
+        let result = parse_key_value("=value");
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_parse_key_value_whitespace_name() {
+        let result = parse_key_value("  kernel.hostname  =myhost");
+        assert_eq!(
+            result,
+            Some(("kernel.hostname".to_string(), "myhost".to_string()))
+        );
+    }
+
+    // ==================== is_write_operation 测试 ====================
+
+    #[test]
+    fn test_is_write_operation_with_flag() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(cli.is_write_operation());
+    }
+
+    #[test]
+    fn test_is_write_operation_without_flag_with_equals() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname=myhost"]).unwrap();
+        assert!(cli.is_write_operation());
+    }
+
+    #[test]
+    fn test_is_write_operation_read_only() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname"]).unwrap();
+        assert!(!cli.is_write_operation());
+    }
+
+    // ==================== parse_write_params 测试 ====================
+
+    #[test]
+    fn test_parse_write_params_single() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+        let params = cli.parse_write_params().unwrap();
+        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+    }
+
+    #[test]
+    fn test_parse_write_params_multiple() {
+        let cli = Cli::try_parse_from_args([
+            "sysctl",
+            "-w",
+            "kernel.hostname=myhost",
+            "net.ipv4.ip_forward=1",
+        ])
+        .unwrap();
+        let params = cli.parse_write_params().unwrap();
+        assert_eq!(
+            params,
+            vec![
+                ("kernel.hostname".to_string(), "myhost".to_string()),
+                ("net.ipv4.ip_forward".to_string(), "1".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn test_parse_write_params_without_flag() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname=myhost"]).unwrap();
+        let params = cli.parse_write_params().unwrap();
+        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+    }
+
+    #[test]
+    fn test_parse_write_params_with_flag_missing_equals() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname"]).unwrap();
+        let result = cli.parse_write_params();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be of the form name=value"));
+    }
+
+    #[test]
+    fn test_parse_write_params_mixed_with_flag() {
+        // 使用 -w 时，所有参数都必须是 name=value 格式
+        let cli = Cli::try_parse_from_args([
+            "sysctl",
+            "-w",
+            "kernel.hostname=myhost",
+            "kernel.ostype",
+        ])
+        .unwrap();
+        let result = cli.parse_write_params();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_write_params_slash_separator() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel/hostname=myhost"]).unwrap();
+        let params = cli.parse_write_params().unwrap();
+        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+    }
+
+    // ==================== get_read_params 测试 ====================
+
+    #[test]
+    fn test_get_read_params_single() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname"]).unwrap();
+        let params = cli.get_read_params();
+        assert_eq!(params, vec!["kernel.hostname".to_string()]);
+    }
+
+    #[test]
+    fn test_get_read_params_multiple() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname", "kernel.ostype"]).unwrap();
+        let params = cli.get_read_params();
+        assert_eq!(
+            params,
+            vec!["kernel.hostname".to_string(), "kernel.ostype".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_get_read_params_filters_write_params() {
+        let cli = Cli::try_parse_from_args([
+            "sysctl",
+            "kernel.hostname",
+            "kernel.ostype=Linux",
+        ])
+        .unwrap();
+        let params = cli.get_read_params();
+        assert_eq!(params, vec!["kernel.hostname".to_string()]);
+    }
+
+    #[test]
+    fn test_get_read_params_empty() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        let params = cli.get_read_params();
+        assert!(params.is_empty());
+    }
 
     // ==================== Cli 解析测试 ====================
 
