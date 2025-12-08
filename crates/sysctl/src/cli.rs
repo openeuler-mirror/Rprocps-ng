@@ -32,6 +32,25 @@ use clap::{ArgGroup, Parser};
 /// 默认的 sysctl 配置文件路径
 pub const DEFAULT_SYSCTL_CONF: &str = "/etc/sysctl.conf";
 
+/// 系统配置目录列表（按优先级顺序）
+///
+/// 根据 procps-ng 的实现，--system 选项会按以下顺序加载配置：
+/// 1. /run/sysctl.d/*.conf
+/// 2. /etc/sysctl.d/*.conf
+/// 3. /usr/local/lib/sysctl.d/*.conf
+/// 4. /usr/lib/sysctl.d/*.conf
+/// 5. /lib/sysctl.d/*.conf
+/// 6. /etc/sysctl.conf
+///
+/// 后加载的文件会覆盖先前的值。
+pub const SYSTEM_SYSCTL_DIRS: &[&str] = &[
+    "/run/sysctl.d",
+    "/etc/sysctl.d",
+    "/usr/local/lib/sysctl.d",
+    "/usr/lib/sysctl.d",
+    "/lib/sysctl.d",
+];
+
 /// sysctl 命令行参数结构
 ///
 /// 使用 clap derive 宏定义命令行参数。
@@ -284,6 +303,46 @@ impl Cli {
                 path.clone()
             }
         })
+    }
+
+    /// 检查是否为系统加载操作
+    ///
+    /// 当 `--system` 选项被指定时返回 true
+    pub fn is_load_system(&self) -> bool {
+        self.system
+    }
+
+    /// 获取系统配置目录列表
+    ///
+    /// 返回 --system 选项需要加载的配置目录列表。
+    /// 目录按优先级顺序排列，后加载的文件会覆盖先前的值。
+    ///
+    /// # 返回值
+    ///
+    /// 返回系统配置目录的字符串切片数组
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::cli::Cli;
+    ///
+    /// let dirs = Cli::get_system_config_dirs();
+    /// assert!(dirs.contains(&"/etc/sysctl.d"));
+    /// assert!(dirs.contains(&"/run/sysctl.d"));
+    /// ```
+    pub fn get_system_config_dirs() -> &'static [&'static str] {
+        SYSTEM_SYSCTL_DIRS
+    }
+
+    /// 获取系统配置的默认文件路径
+    ///
+    /// 返回 /etc/sysctl.conf 路径，这是 --system 选项最后加载的文件。
+    ///
+    /// # 返回值
+    ///
+    /// 返回默认配置文件路径
+    pub fn get_system_default_conf() -> &'static str {
+        DEFAULT_SYSCTL_CONF
     }
 }
 
@@ -760,6 +819,54 @@ mod tests {
     fn test_cli_system() {
         let cli = Cli::try_parse_from_args(["sysctl", "--system"]).unwrap();
         assert!(cli.system);
+    }
+
+    #[test]
+    fn test_is_load_system_true() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--system"]).unwrap();
+        assert!(cli.is_load_system());
+    }
+
+    #[test]
+    fn test_is_load_system_false() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        assert!(!cli.is_load_system());
+    }
+
+    #[test]
+    fn test_get_system_config_dirs() {
+        let dirs = Cli::get_system_config_dirs();
+        assert!(!dirs.is_empty());
+        assert!(dirs.contains(&"/run/sysctl.d"));
+        assert!(dirs.contains(&"/etc/sysctl.d"));
+        assert!(dirs.contains(&"/usr/local/lib/sysctl.d"));
+        assert!(dirs.contains(&"/usr/lib/sysctl.d"));
+        assert!(dirs.contains(&"/lib/sysctl.d"));
+    }
+
+    #[test]
+    fn test_get_system_config_dirs_order() {
+        let dirs = Cli::get_system_config_dirs();
+        // 验证目录顺序（按 procps-ng 的优先级）
+        assert_eq!(dirs[0], "/run/sysctl.d");
+        assert_eq!(dirs[1], "/etc/sysctl.d");
+        assert_eq!(dirs[2], "/usr/local/lib/sysctl.d");
+        assert_eq!(dirs[3], "/usr/lib/sysctl.d");
+        assert_eq!(dirs[4], "/lib/sysctl.d");
+    }
+
+    #[test]
+    fn test_get_system_default_conf() {
+        let conf = Cli::get_system_default_conf();
+        assert_eq!(conf, "/etc/sysctl.conf");
+    }
+
+    #[test]
+    fn test_system_with_other_options() {
+        // --system 可以与其他选项组合使用
+        let cli = Cli::try_parse_from_args(["sysctl", "--system", "-q"]).unwrap();
+        assert!(cli.system);
+        assert!(cli.quiet);
     }
 
     #[test]
