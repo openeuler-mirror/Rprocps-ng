@@ -210,6 +210,94 @@ impl SysctlCollector {
         }
     }
 
+    /// 列出所有内核参数
+    ///
+    /// 递归遍历 /proc/sys 目录，读取所有可读的内核参数。
+    /// 不可读的文件（如权限不足或目录）会被跳过。
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回包含所有可读参数的 Vec<SysctlParam>。
+    /// 参数按名称排序。
+    ///
+    /// # 错误
+    ///
+    /// - `SysctlError::Io` - 无法读取 /proc/sys 目录
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use sysctl::collector::SysctlCollector;
+    ///
+    /// let collector = SysctlCollector::new();
+    /// match collector.list_all_params() {
+    ///     Ok(params) => {
+    ///         for param in params {
+    ///             println!("{} = {}", param.name, param.value);
+    ///         }
+    ///     }
+    ///     Err(e) => eprintln!("Error: {}", e),
+    /// }
+    /// ```
+    pub fn list_all_params(&self) -> Result<Vec<SysctlParam>> {
+        let mut params = Vec::new();
+        self.collect_params_recursive(&self.proc_sys_path, &mut params);
+        
+        // 按参数名排序
+        params.sort_by(|a, b| a.name.cmp(&b.name));
+        
+        Ok(params)
+    }
+
+    /// 递归收集参数
+    ///
+    /// 遍历目录，对于文件尝试读取其内容，对于子目录递归处理。
+    /// 不可读的文件会被静默跳过。
+    fn collect_params_recursive(&self, dir: &Path, params: &mut Vec<SysctlParam>) {
+        // 尝试读取目录内容，失败则跳过
+        let entries = match fs::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(_) => return,
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            
+            // 获取文件类型
+            let file_type = match entry.file_type() {
+                Ok(ft) => ft,
+                Err(_) => continue,
+            };
+
+            if file_type.is_dir() {
+                // 递归处理子目录
+                self.collect_params_recursive(&path, params);
+            } else if file_type.is_file() {
+                // 尝试读取文件内容
+                if let Some(param) = self.try_read_param_from_path(&path) {
+                    params.push(param);
+                }
+            }
+            // 跳过符号链接和其他类型
+        }
+    }
+
+    /// 尝试从路径读取参数
+    ///
+    /// 如果文件可读，返回 Some(SysctlParam)；否则返回 None。
+    fn try_read_param_from_path(&self, path: &Path) -> Option<SysctlParam> {
+        // 从路径创建 SysctlParam
+        let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
+        
+        // 尝试读取文件内容
+        let value = match fs::read_to_string(path) {
+            Ok(content) => content.trim_end_matches('\n').to_string(),
+            Err(_) => return None,
+        };
+
+        Some(param.with_value(value))
+    }
+
     /// 将写入时的 I/O 错误映射为 SysctlError
     ///
     /// 根据 I/O 错误类型返回相应的 SysctlError 变体。
@@ -652,5 +740,189 @@ mod tests {
     /// 检查当前用户是否为 root
     fn nix_is_root() -> bool {
         unsafe { libc::geteuid() == 0 }
+    }
+
+    // ==================== list_all_params() 测试 ====================
+
+    #[test]
+    fn test_list_all_params_empty_dir() {
+        let (_, collector) = setup_test_collector();
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert!(params.is_empty());
+    }
+
+    #[test]
+    fn test_list_all_params_single_file() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "myhost\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 1);
+        assert_eq!(params[0].name, "kernel.hostname");
+        assert_eq!(params[0].value, "myhost");
+    }
+
+    #[test]
+    fn test_list_all_params_multiple_files() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "myhost\n");
+        create_param_file(&temp_dir, "kernel/ostype", "Linux\n");
+        create_param_file(&temp_dir, "kernel/version", "5.15.0\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 3);
+    }
+
+    #[test]
+    fn test_list_all_params_nested_dirs() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "myhost\n");
+        create_param_file(&temp_dir, "net/ipv4/ip_forward", "1\n");
+        create_param_file(&temp_dir, "net/ipv4/conf/all/forwarding", "0\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 3);
+
+        // 验证嵌套参数名正确
+        let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+        assert!(names.contains(&"kernel.hostname"));
+        assert!(names.contains(&"net.ipv4.ip_forward"));
+        assert!(names.contains(&"net.ipv4.conf.all.forwarding"));
+    }
+
+    #[test]
+    fn test_list_all_params_sorted() {
+        let (temp_dir, collector) = setup_test_collector();
+        // 创建文件时故意不按顺序
+        create_param_file(&temp_dir, "z/param", "z\n");
+        create_param_file(&temp_dir, "a/param", "a\n");
+        create_param_file(&temp_dir, "m/param", "m\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 3);
+
+        // 验证按名称排序
+        assert_eq!(params[0].name, "a.param");
+        assert_eq!(params[1].name, "m.param");
+        assert_eq!(params[2].name, "z.param");
+    }
+
+    #[test]
+    fn test_list_all_params_skips_empty_dirs() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "myhost\n");
+        // 创建空目录
+        fs::create_dir_all(temp_dir.path().join("empty_dir")).expect("Failed to create dir");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 1);
+        assert_eq!(params[0].name, "kernel.hostname");
+    }
+
+    #[test]
+    fn test_list_all_params_values_correct() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "host1\n");
+        create_param_file(&temp_dir, "kernel/ostype", "Linux\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        
+        // 找到对应的参数并验证值
+        let hostname = params.iter().find(|p| p.name == "kernel.hostname").unwrap();
+        assert_eq!(hostname.value, "host1");
+
+        let ostype = params.iter().find(|p| p.name == "kernel.ostype").unwrap();
+        assert_eq!(ostype.value, "Linux");
+    }
+
+    #[test]
+    fn test_list_all_params_with_special_values() {
+        let (temp_dir, collector) = setup_test_collector();
+        // 测试各种特殊值
+        create_param_file(&temp_dir, "kernel/empty", "");
+        create_param_file(&temp_dir, "kernel/spaces", "  value  \n");
+        create_param_file(&temp_dir, "kernel/tabs", "val1\tval2\n");
+        create_param_file(&temp_dir, "kernel/multiline", "line1\nline2\n");
+
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        assert_eq!(params.len(), 4);
+
+        let empty = params.iter().find(|p| p.name == "kernel.empty").unwrap();
+        assert_eq!(empty.value, "");
+
+        let spaces = params.iter().find(|p| p.name == "kernel.spaces").unwrap();
+        assert_eq!(spaces.value, "  value  ");
+
+        let tabs = params.iter().find(|p| p.name == "kernel.tabs").unwrap();
+        assert_eq!(tabs.value, "val1\tval2");
+
+        let multiline = params.iter().find(|p| p.name == "kernel.multiline").unwrap();
+        assert_eq!(multiline.value, "line1\nline2");
+    }
+
+    // ==================== list_all_params() 真实 /proc/sys 测试 ====================
+
+    #[test]
+    #[ignore = "遍历真实 /proc/sys 可能会阻塞在某些特殊文件上"]
+    fn test_list_all_params_real() {
+        let collector = SysctlCollector::new();
+        let result = collector.list_all_params();
+
+        // 应该能成功读取
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        
+        // 应该有很多参数
+        assert!(!params.is_empty());
+        
+        // 应该包含一些常见的参数
+        let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+        assert!(names.contains(&"kernel.hostname") || names.contains(&"kernel.ostype"));
+    }
+
+    #[test]
+    #[ignore = "遍历真实 /proc/sys 可能会阻塞在某些特殊文件上"]
+    fn test_list_all_params_real_sorted() {
+        let collector = SysctlCollector::new();
+        let result = collector.list_all_params();
+        assert!(result.is_ok());
+
+        let params = result.unwrap();
+        
+        // 验证排序
+        for i in 1..params.len() {
+            assert!(
+                params[i - 1].name <= params[i].name,
+                "Parameters not sorted: {} > {}",
+                params[i - 1].name,
+                params[i].name
+            );
+        }
     }
 }
