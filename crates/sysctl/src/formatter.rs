@@ -99,6 +99,55 @@ impl SysctlFormatter {
             OutputMode::Binary => param.value.clone(),
         }
     }
+
+    /// 格式化多个参数
+    ///
+    /// 按参数名排序后逐个格式化，每个参数占一行。
+    /// Binary 模式下不添加换行符。
+    ///
+    /// # 参数
+    ///
+    /// * `params` - 要格式化的内核参数切片
+    ///
+    /// # 返回
+    ///
+    /// 格式化后的字符串，每个参数占一行（Binary 模式除外）
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::formatter::SysctlFormatter;
+    /// use sysctl::types::{OutputMode, SysctlParam};
+    ///
+    /// let params = vec![
+    ///     SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+    ///     SysctlParam::from_name("kernel.hostname").with_value("myhost"),
+    /// ];
+    ///
+    /// let formatter = SysctlFormatter::new(OutputMode::Standard);
+    /// let output = formatter.format_params(&params);
+    /// // 输出按参数名排序：
+    /// // kernel.hostname = myhost
+    /// // net.ipv4.ip_forward = 1
+    /// ```
+    pub fn format_params(&self, params: &[SysctlParam]) -> String {
+        if params.is_empty() {
+            return String::new();
+        }
+
+        // 按参数名排序
+        let mut sorted_params: Vec<&SysctlParam> = params.iter().collect();
+        sorted_params.sort_by(|a, b| a.name.cmp(&b.name));
+
+        // 根据输出模式决定分隔符
+        let separator = if self.output_mode.is_binary() { "" } else { "\n" };
+
+        sorted_params
+            .iter()
+            .map(|param| self.format_param(param))
+            .collect::<Vec<_>>()
+            .join(separator)
+    }
 }
 
 impl Default for SysctlFormatter {
@@ -233,5 +282,115 @@ mod tests {
         let formatter = SysctlFormatter::new(OutputMode::ValuesOnly);
         let param = SysctlParam::from_name("kernel.test").with_value("  value with spaces  ");
         assert_eq!(formatter.format_param(&param), "  value with spaces  ");
+    }
+
+    // ==================== format_params 测试 ====================
+
+    #[test]
+    fn test_format_params_empty() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let params: Vec<SysctlParam> = vec![];
+        assert_eq!(formatter.format_params(&params), "");
+    }
+
+    #[test]
+    fn test_format_params_single() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let params = vec![SysctlParam::from_name("kernel.hostname").with_value("myhost")];
+        assert_eq!(formatter.format_params(&params), "kernel.hostname = myhost");
+    }
+
+    #[test]
+    fn test_format_params_sorted_by_name() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let params = vec![
+            SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+            SysctlParam::from_name("kernel.hostname").with_value("myhost"),
+            SysctlParam::from_name("fs.file-max").with_value("100000"),
+        ];
+        let output = formatter.format_params(&params);
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0], "fs.file-max = 100000");
+        assert_eq!(lines[1], "kernel.hostname = myhost");
+        assert_eq!(lines[2], "net.ipv4.ip_forward = 1");
+    }
+
+    #[test]
+    fn test_format_params_names_only_mode() {
+        let formatter = SysctlFormatter::new(OutputMode::NamesOnly);
+        let params = vec![
+            SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+            SysctlParam::from_name("kernel.hostname").with_value("myhost"),
+        ];
+        let output = formatter.format_params(&params);
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0], "kernel.hostname");
+        assert_eq!(lines[1], "net.ipv4.ip_forward");
+    }
+
+    #[test]
+    fn test_format_params_values_only_mode() {
+        let formatter = SysctlFormatter::new(OutputMode::ValuesOnly);
+        let params = vec![
+            SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+            SysctlParam::from_name("kernel.hostname").with_value("myhost"),
+        ];
+        let output = formatter.format_params(&params);
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 2);
+        // 按名称排序后：kernel.hostname 在前，net.ipv4.ip_forward 在后
+        assert_eq!(lines[0], "myhost");
+        assert_eq!(lines[1], "1");
+    }
+
+    #[test]
+    fn test_format_params_binary_mode_no_newlines() {
+        let formatter = SysctlFormatter::new(OutputMode::Binary);
+        let params = vec![
+            SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+            SysctlParam::from_name("kernel.hostname").with_value("myhost"),
+        ];
+        let output = formatter.format_params(&params);
+        // Binary 模式不添加换行符
+        assert!(!output.contains('\n'));
+        // 按名称排序后：kernel.hostname (myhost) 在前，net.ipv4.ip_forward (1) 在后
+        assert_eq!(output, "myhost1");
+    }
+
+    #[test]
+    fn test_format_params_preserves_original_order() {
+        // 验证原始切片不被修改（通过引用排序）
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let params = vec![
+            SysctlParam::from_name("z.param").with_value("z"),
+            SysctlParam::from_name("a.param").with_value("a"),
+        ];
+        let output = formatter.format_params(&params);
+        let lines: Vec<&str> = output.lines().collect();
+        // 输出应该是排序后的
+        assert_eq!(lines[0], "a.param = a");
+        assert_eq!(lines[1], "z.param = z");
+        // 原始 params 顺序不变（这里只是验证函数不会 panic）
+        assert_eq!(params[0].name, "z.param");
+        assert_eq!(params[1].name, "a.param");
+    }
+
+    #[test]
+    fn test_format_params_nested_names() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let params = vec![
+            SysctlParam::from_name("net.ipv4.conf.all.forwarding").with_value("1"),
+            SysctlParam::from_name("net.ipv4.conf.default.forwarding").with_value("0"),
+            SysctlParam::from_name("net.ipv4.ip_forward").with_value("1"),
+        ];
+        let output = formatter.format_params(&params);
+        let lines: Vec<&str> = output.lines().collect();
+        assert_eq!(lines.len(), 3);
+        // 按字典序排序
+        assert_eq!(lines[0], "net.ipv4.conf.all.forwarding = 1");
+        assert_eq!(lines[1], "net.ipv4.conf.default.forwarding = 0");
+        assert_eq!(lines[2], "net.ipv4.ip_forward = 1");
     }
 }
