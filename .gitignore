@@ -13,13 +13,4 @@
 target/
 .vscode/
 test-results/
-*plan*.md
-*PLAN*.md
-*step*.md
-*TEST*.md
-*test*.md
-*IMPLEMENTATION*.md
-*SUMMARY*.md
-*IMPROVE*.md
-*implementation*.md
-*report*.md
+.kiro
