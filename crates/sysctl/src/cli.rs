@@ -29,6 +29,9 @@
 
 use clap::{ArgGroup, Parser};
 
+/// 默认的 sysctl 配置文件路径
+pub const DEFAULT_SYSCTL_CONF: &str = "/etc/sysctl.conf";
+
 /// sysctl 命令行参数结构
 ///
 /// 使用 clap derive 宏定义命令行参数。
@@ -238,6 +241,49 @@ impl Cli {
             .filter(|p| !p.contains('='))
             .cloned()
             .collect()
+    }
+
+    /// 检查是否为加载文件操作
+    ///
+    /// 当 `-p/--load` 选项被指定时返回 true
+    pub fn is_load_file(&self) -> bool {
+        self.load.is_some()
+    }
+
+    /// 获取加载文件路径
+    ///
+    /// 返回要加载的配置文件路径。如果使用 `-p` 但未指定文件，
+    /// 返回默认路径 `/etc/sysctl.conf`。
+    ///
+    /// # 返回值
+    ///
+    /// 如果指定了 `-p/--load` 选项，返回 `Some(path)`；否则返回 `None`。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::cli::Cli;
+    ///
+    /// // 使用 -p 不带参数
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
+    /// assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+    ///
+    /// // 使用 -p 带参数
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
+    /// assert_eq!(cli.get_load_file_path(), Some("/custom/sysctl.conf".to_string()));
+    ///
+    /// // 不使用 -p
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+    /// assert_eq!(cli.get_load_file_path(), None);
+    /// ```
+    pub fn get_load_file_path(&self) -> Option<String> {
+        self.load.as_ref().map(|path| {
+            if path.is_empty() {
+                DEFAULT_SYSCTL_CONF.to_string()
+            } else {
+                path.clone()
+            }
+        })
     }
 }
 
@@ -656,6 +702,58 @@ mod tests {
         let cli = Cli::try_parse_from_args(["sysctl", "--load=/etc/sysctl.conf"]).unwrap();
         assert!(cli.load.is_some());
         assert_eq!(cli.load.as_deref(), Some("/etc/sysctl.conf"));
+    }
+
+    // ==================== is_load_file 测试 ====================
+
+    #[test]
+    fn test_is_load_file_true() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
+        assert!(cli.is_load_file());
+    }
+
+    #[test]
+    fn test_is_load_file_true_with_path() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/path.conf"]).unwrap();
+        assert!(cli.is_load_file());
+    }
+
+    #[test]
+    fn test_is_load_file_false() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        assert!(!cli.is_load_file());
+    }
+
+    // ==================== get_load_file_path 测试 ====================
+
+    #[test]
+    fn test_get_load_file_path_default() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
+        assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+    }
+
+    #[test]
+    fn test_get_load_file_path_custom() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
+        assert_eq!(cli.get_load_file_path(), Some("/custom/sysctl.conf".to_string()));
+    }
+
+    #[test]
+    fn test_get_load_file_path_long_option() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--load"]).unwrap();
+        assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+    }
+
+    #[test]
+    fn test_get_load_file_path_long_option_with_equals() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--load=/custom/path.conf"]).unwrap();
+        assert_eq!(cli.get_load_file_path(), Some("/custom/path.conf".to_string()));
+    }
+
+    #[test]
+    fn test_get_load_file_path_none() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        assert_eq!(cli.get_load_file_path(), None);
     }
 
     #[test]
