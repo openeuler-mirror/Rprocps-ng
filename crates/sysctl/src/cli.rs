@@ -133,7 +133,7 @@ pub struct Cli {
     /// 显示帮助信息
     ///
     /// 对应 `-h, --help` 选项
-    #[arg(long = "help")]
+    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
@@ -419,13 +419,13 @@ pub fn print_help() {
         "",
         "Usage:",
         " sysctl [options] [variable[=value] ...]",
-        " sysctl [options] -p [file or regexp] ...",
         "",
         "Options:",
         "  -a, --all            display all variables",
         "  -A                   alias of -a",
         "  -X                   alias of -a",
         "      --deprecated     include deprecated parameters to listing",
+        "      --dry-run        Print the key and values but do not write",
         "  -b, --binary         print value without new line",
         "  -e, --ignore         ignore unknown variables errors",
         "  -N, --names          print variable names without values",
@@ -435,15 +435,14 @@ pub fn print_help() {
         "      --system         read values from all system directories",
         "  -r, --pattern <expression>",
         "                       select setting that match expression",
-        "      --dry-run        print the key and values but do not write",
         "  -q, --quiet          do not echo variable set",
         "  -w, --write          enable writing a value to variable",
         "  -o                   does nothing",
         "  -x                   does nothing",
         "  -d                   alias of -h",
         "",
-        "  -h, --help           display this help and exit",
-        "  -V, --version        output version information and exit",
+        " -h, --help     display this help and exit",
+        " -V, --version  output version information and exit",
         "",
         "For more details see sysctl(8).",
     ];
@@ -963,8 +962,14 @@ mod tests {
     }
 
     #[test]
-    fn test_cli_help() {
+    fn test_cli_help_long() {
         let cli = Cli::try_parse_from_args(["sysctl", "--help"]).unwrap();
+        assert!(cli.help);
+    }
+
+    #[test]
+    fn test_cli_help_short() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-h"]).unwrap();
         assert!(cli.help);
     }
 
