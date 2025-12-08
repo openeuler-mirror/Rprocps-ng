@@ -152,10 +152,90 @@ impl SysctlCollector {
         Ok(param.with_value(value))
     }
 
+    /// 写入单个内核参数
+    ///
+    /// 将参数名转换为对应的 /proc/sys 文件路径，写入指定的值。
+    ///
+    /// # 参数
+    ///
+    /// * `name` - 参数名（支持点号分隔如 kernel.hostname 或斜杠分隔如 kernel/hostname）
+    /// * `value` - 要写入的值
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回 Ok(())。
+    ///
+    /// # 错误
+    ///
+    /// - `SysctlError::NotFound` - 参数不存在
+    /// - `SysctlError::PermissionDenied` - 权限不足
+    /// - `SysctlError::ReadOnly` - 参数只读
+    /// - `SysctlError::InvalidValue` - 值无效
+    /// - `SysctlError::Io` - 其他 I/O 错误
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use sysctl::collector::SysctlCollector;
+    ///
+    /// let collector = SysctlCollector::new();
+    /// match collector.write_param("kernel.hostname", "newhost") {
+    ///     Ok(()) => println!("Parameter set successfully"),
+    ///     Err(e) => eprintln!("Error: {}", e),
+    /// }
+    /// ```
+    pub fn write_param(&self, name: &str, value: &str) -> Result<()> {
+        // 创建 SysctlParam，自动处理参数名规范化和路径转换
+        let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
+
+        // 写入文件内容
+        match fs::write(&param.path, value) {
+            Ok(()) => Ok(()),
+            Err(e) => Err(self.map_write_error(e, &param.name)),
+        }
+    }
+
     /// 将 I/O 错误映射为 SysctlError
     ///
     /// 根据 I/O 错误类型返回相应的 SysctlError 变体。
     fn map_io_error(&self, error: std::io::Error, key: &str) -> SysctlError {
+        match error.kind() {
+            ErrorKind::NotFound => SysctlError::NotFound {
+                key: key.to_string(),
+            },
+            ErrorKind::PermissionDenied => SysctlError::PermissionDenied {
+                key: key.to_string(),
+            },
+            _ => SysctlError::Io(error),
+        }
+    }
+
+    /// 将写入时的 I/O 错误映射为 SysctlError
+    ///
+    /// 根据 I/O 错误类型返回相应的 SysctlError 变体。
+    /// 写入错误需要特殊处理只读文件系统和无效参数的情况。
+    fn map_write_error(&self, error: std::io::Error, key: &str) -> SysctlError {
+        // 检查原始 OS 错误码
+        // EROFS (30) - Read-only file system
+        // EINVAL (22) - Invalid argument
+        if let Some(os_error) = error.raw_os_error() {
+            match os_error {
+                libc::EROFS => {
+                    return SysctlError::ReadOnly {
+                        key: key.to_string(),
+                    };
+                }
+                libc::EINVAL => {
+                    return SysctlError::InvalidValue {
+                        key: key.to_string(),
+                        message: "Invalid argument".to_string(),
+                    };
+                }
+                _ => {}
+            }
+        }
+
+        // 回退到标准错误类型处理
         match error.kind() {
             ErrorKind::NotFound => SysctlError::NotFound {
                 key: key.to_string(),
@@ -407,5 +487,170 @@ mod tests {
 
         assert!(result.is_err());
         assert!(result.unwrap_err().is_not_found());
+    }
+
+    // ==================== write_param() 测试 ====================
+
+    #[test]
+    fn test_write_param_simple() {
+        let (temp_dir, collector) = setup_test_collector();
+        // 先创建文件
+        create_param_file(&temp_dir, "kernel/hostname", "oldhost\n");
+
+        // 写入新值
+        let result = collector.write_param("kernel.hostname", "newhost");
+        assert!(result.is_ok());
+
+        // 验证写入成功
+        let read_result = collector.read_param("kernel.hostname");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "newhost");
+    }
+
+    #[test]
+    fn test_write_param_slash_separated_name() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/hostname", "oldhost\n");
+
+        // 使用斜杠分隔的参数名写入
+        let result = collector.write_param("kernel/hostname", "newhost");
+        assert!(result.is_ok());
+
+        // 验证写入成功
+        let read_result = collector.read_param("kernel.hostname");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "newhost");
+    }
+
+    #[test]
+    fn test_write_param_nested() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "net/ipv4/ip_forward", "0\n");
+
+        let result = collector.write_param("net.ipv4.ip_forward", "1");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("net.ipv4.ip_forward");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "1");
+    }
+
+    #[test]
+    fn test_write_param_empty_value() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/test", "oldvalue\n");
+
+        let result = collector.write_param("kernel.test", "");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("kernel.test");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "");
+    }
+
+    #[test]
+    fn test_write_param_with_newline() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/test", "oldvalue\n");
+
+        // 写入带换行符的值
+        let result = collector.write_param("kernel.test", "newvalue\n");
+        assert!(result.is_ok());
+
+        // read_param 会去掉尾部换行符
+        let read_result = collector.read_param("kernel.test");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "newvalue");
+    }
+
+    #[test]
+    fn test_write_param_not_found() {
+        let (_temp_dir, collector) = setup_test_collector();
+
+        // 尝试写入不存在的参数
+        let result = collector.write_param("kernel.nonexistent", "value");
+        assert!(result.is_err());
+
+        let err = result.unwrap_err();
+        assert!(err.is_not_found());
+    }
+
+    #[test]
+    fn test_write_param_multiline_value() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/test", "old\n");
+
+        // 写入多行值
+        let result = collector.write_param("kernel.test", "line1\nline2\nline3");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("kernel.test");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "line1\nline2\nline3");
+    }
+
+    #[test]
+    fn test_write_param_whitespace_value() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/test", "old\n");
+
+        let result = collector.write_param("kernel.test", "  value with spaces  ");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("kernel.test");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "  value with spaces  ");
+    }
+
+    #[test]
+    fn test_write_param_tab_separated_values() {
+        let (temp_dir, collector) = setup_test_collector();
+        create_param_file(&temp_dir, "kernel/test", "old\n");
+
+        let result = collector.write_param("kernel.test", "val1\tval2\tval3");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("kernel.test");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "val1\tval2\tval3");
+    }
+
+    #[test]
+    fn test_write_param_creates_file_in_existing_dir() {
+        let (temp_dir, collector) = setup_test_collector();
+        // 创建目录但不创建文件
+        fs::create_dir_all(temp_dir.path().join("kernel")).expect("Failed to create dir");
+
+        // 写入会创建新文件
+        let result = collector.write_param("kernel.newparam", "value");
+        assert!(result.is_ok());
+
+        let read_result = collector.read_param("kernel.newparam");
+        assert!(read_result.is_ok());
+        assert_eq!(read_result.unwrap().value, "value");
+    }
+
+    // ==================== write_param() 真实 /proc/sys 测试 ====================
+    // 注意：这些测试需要 root 权限才能成功写入
+
+    #[test]
+    fn test_write_param_real_permission_denied() {
+        // 非 root 用户尝试写入应该返回权限错误
+        let collector = SysctlCollector::new();
+        
+        // 尝试写入一个通常需要 root 权限的参数
+        let result = collector.write_param("kernel.hostname", "testhost");
+        
+        // 如果不是 root，应该返回权限错误
+        if !nix_is_root() {
+            assert!(result.is_err());
+            let err = result.unwrap_err();
+            assert!(err.is_permission_denied());
+        }
+    }
+
+    /// 检查当前用户是否为 root
+    fn nix_is_root() -> bool {
+        unsafe { libc::geteuid() == 0 }
     }
 }
