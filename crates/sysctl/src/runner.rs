@@ -433,8 +433,101 @@ impl Runner {
     }
 
     /// 从系统目录加载配置
+    ///
+    /// 从系统配置目录加载所有 sysctl 配置文件并逐个写入参数。
+    /// 按照 procps-ng sysctl 的顺序从多个系统目录加载配置文件：
+    ///
+    /// 1. /run/sysctl.d/*.conf
+    /// 2. /etc/sysctl.d/*.conf
+    /// 3. /usr/local/lib/sysctl.d/*.conf
+    /// 4. /usr/lib/sysctl.d/*.conf
+    /// 5. /lib/sysctl.d/*.conf
+    /// 6. /etc/sysctl.conf
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(())` - 所有参数加载并写入成功，或 `ignore_errors` 为 true 时忽略错误
+    /// - `Err(SysctlError)` - 加载或写入失败且 `ignore_errors` 为 false
     fn run_load_system(&self) -> crate::error::Result<()> {
-        // TODO: 在任务 5.7 中实现
+        use crate::error::SysctlError;
+        use crate::types::SysctlParam;
+
+        let stdout = io::stdout();
+        let mut handle = stdout.lock();
+
+        // 从系统目录加载配置
+        let (files, params) = self.collector.load_system()?;
+
+        // 输出正在应用的配置文件（与上游 sysctl --system 行为一致）
+        for file in &files {
+            let _ = writeln!(handle, "* Applying {} ...", file.display());
+        }
+
+        // 如果参数列表为空，直接返回成功
+        if params.is_empty() {
+            return Ok(());
+        }
+
+        let mut last_error: Option<SysctlError> = None;
+
+        // 逐个写入参数
+        for (name, value) in params {
+            // 检查参数名是否以 '-' 开头（表示忽略该参数的错误）
+            let (actual_name, ignore_this_error) = if let Some(stripped) = name.strip_prefix('-') {
+                (stripped.to_string(), true)
+            } else {
+                (name.clone(), false)
+            };
+
+            // dry_run 模式：显示将要执行的操作但不实际执行
+            if self.config.dry_run {
+                if !self.config.quiet {
+                    let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                    let output = self.formatter.format_param(&param);
+                    if self.config.output_mode.is_binary() {
+                        let _ = write!(handle, "{}", output);
+                    } else {
+                        let _ = writeln!(handle, "{}", output);
+                    }
+                }
+                continue;
+            }
+
+            // 实际写入参数
+            match self.collector.write_param(&actual_name, &value) {
+                Ok(()) => {
+                    // 写入成功，如果不是 quiet 模式，显示设置的值
+                    if !self.config.quiet {
+                        let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                        let output = self.formatter.format_param(&param);
+                        if self.config.output_mode.is_binary() {
+                            let _ = write!(handle, "{}", output);
+                        } else {
+                            let _ = writeln!(handle, "{}", output);
+                        }
+                    }
+                }
+                Err(e) => {
+                    if self.config.ignore_errors || ignore_this_error {
+                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        self.print_error(&self.formatter.format_error(&e));
+                        if !ignore_this_error {
+                            // 只有全局 ignore_errors 时才记录错误
+                            last_error = Some(e);
+                        }
+                    } else {
+                        // 非忽略错误模式：立即返回错误
+                        return Err(e);
+                    }
+                }
+            }
+        }
+
+        // 如果有错误发生（即使被忽略），返回最后一个错误
+        if let Some(e) = last_error {
+            return Err(e);
+        }
+
         Ok(())
     }
 
@@ -591,12 +684,14 @@ mod tests {
 
     #[test]
     fn test_runner_run_load_system_returns_zero() {
+        // 使用 dry_run 模式避免实际写入，这样可以避免权限错误和无效参数错误
         let config = Config::default()
-            .with_operation(Operation::LoadSystem);
+            .with_operation(Operation::LoadSystem)
+            .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // LoadSystem 操作应该返回 0
+        // LoadSystem 操作在 dry_run 模式下应该返回 0
         assert_eq!(exit_code, 0);
     }
 
