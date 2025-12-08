@@ -201,11 +201,61 @@ impl Runner {
 
     /// 读取指定的内核参数
     ///
+    /// 遍历参数列表，读取每个参数的值并格式化输出。
+    /// 根据 `ignore_errors` 配置决定遇到错误时是否继续。
+    ///
     /// # 参数
     ///
     /// * `params` - 要读取的参数名列表
-    fn run_read(&self, _params: &[String]) -> crate::error::Result<()> {
-        // TODO: 在任务 5.4 中实现
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(())` - 所有参数读取成功，或 `ignore_errors` 为 true 时忽略错误
+    /// - `Err(SysctlError)` - 读取失败且 `ignore_errors` 为 false
+    fn run_read(&self, params: &[String]) -> crate::error::Result<()> {
+        use crate::error::SysctlError;
+
+        // 如果参数列表为空，直接返回成功
+        if params.is_empty() {
+            return Ok(());
+        }
+
+        let stdout = io::stdout();
+        let mut handle = stdout.lock();
+        let mut last_error: Option<SysctlError> = None;
+
+        for param_name in params {
+            match self.collector.read_param(param_name) {
+                Ok(param) => {
+                    // 格式化并输出参数
+                    let output = self.formatter.format_param(&param);
+                    if self.config.output_mode.is_binary() {
+                        // Binary 模式不添加换行符
+                        let _ = write!(handle, "{}", output);
+                    } else {
+                        // 其他模式添加换行符
+                        let _ = writeln!(handle, "{}", output);
+                    }
+                }
+                Err(e) => {
+                    if self.config.ignore_errors {
+                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        self.print_error(&self.formatter.format_error(&e));
+                        last_error = Some(e);
+                    } else {
+                        // 非忽略错误模式：立即返回错误
+                        return Err(e);
+                    }
+                }
+            }
+        }
+
+        // 如果有错误发生（即使被忽略），返回最后一个错误
+        // 这样调用者可以知道有错误发生，但不会中断执行
+        if let Some(e) = last_error {
+            return Err(e);
+        }
+
         Ok(())
     }
 
@@ -492,5 +542,142 @@ mod tests {
         let runner = Runner::new(config);
         
         assert!(runner.config().operation.is_load_system());
+    }
+
+    // ==================== run_read() 测试 ====================
+
+    #[test]
+    fn test_run_read_single_param() {
+        // 读取一个真实存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_multiple_params() {
+        // 读取多个真实存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![
+                "kernel.ostype".to_string(),
+                "kernel.hostname".to_string(),
+            ]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_nonexistent_param() {
+        // 读取不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.nonexistent_param_12345".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回错误码 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_read_with_ignore_errors() {
+        // 使用 ignore_errors 读取不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![
+                "kernel.ostype".to_string(),
+                "kernel.nonexistent_param_12345".to_string(),
+                "kernel.hostname".to_string(),
+            ]))
+            .with_ignore_errors(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 即使有错误，也应该继续执行，但最终返回错误码
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_read_without_ignore_errors() {
+        // 不使用 ignore_errors 读取不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![
+                "kernel.nonexistent_param_12345".to_string(),
+                "kernel.ostype".to_string(),
+            ]))
+            .with_ignore_errors(false);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该在第一个错误时停止，返回错误码 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_read_with_values_only_mode() {
+        // 使用 ValuesOnly 模式读取参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]))
+            .with_output_mode(OutputMode::ValuesOnly);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_with_names_only_mode() {
+        // 使用 NamesOnly 模式读取参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]))
+            .with_output_mode(OutputMode::NamesOnly);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_with_binary_mode() {
+        // 使用 Binary 模式读取参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]))
+            .with_output_mode(OutputMode::Binary);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_slash_separated_name() {
+        // 使用斜杠分隔的参数名
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["kernel/ostype".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_read_nested_param() {
+        // 读取嵌套的参数
+        let config = Config::default()
+            .with_operation(Operation::Read(vec!["net.ipv4.ip_forward".to_string()]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该成功返回 0
+        assert_eq!(exit_code, 0);
     }
 }
