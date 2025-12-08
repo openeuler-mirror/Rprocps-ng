@@ -3,6 +3,7 @@
 //! 本模块负责将内核参数格式化为用户可读的输出。
 //! 支持多种输出模式：标准模式、仅名称、仅值和二进制模式。
 
+use crate::error::SysctlError;
 use crate::types::{OutputMode, SysctlParam};
 
 /// Sysctl 输出格式化器
@@ -148,6 +149,45 @@ impl SysctlFormatter {
             .collect::<Vec<_>>()
             .join(separator)
     }
+
+    /// 格式化错误消息
+    ///
+    /// 将 `SysctlError` 格式化为与上游 procps-ng sysctl 一致的错误消息。
+    ///
+    /// # 参数
+    ///
+    /// * `error` - 要格式化的错误
+    ///
+    /// # 返回
+    ///
+    /// 格式化后的错误消息字符串
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::formatter::SysctlFormatter;
+    /// use sysctl::error::SysctlError;
+    /// use sysctl::types::OutputMode;
+    ///
+    /// let formatter = SysctlFormatter::new(OutputMode::Standard);
+    ///
+    /// // NotFound 错误
+    /// let err = SysctlError::NotFound { key: "kernel.nonexistent".to_string() };
+    /// assert_eq!(
+    ///     formatter.format_error(&err),
+    ///     "sysctl: cannot stat /proc/sys/kernel/nonexistent: No such file or directory"
+    /// );
+    ///
+    /// // PermissionDenied 错误
+    /// let err = SysctlError::PermissionDenied { key: "kernel.hostname".to_string() };
+    /// assert_eq!(
+    ///     formatter.format_error(&err),
+    ///     "sysctl: permission denied on key 'kernel.hostname'"
+    /// );
+    /// ```
+    pub fn format_error(&self, error: &SysctlError) -> String {
+        error.to_string()
+    }
 }
 
 impl Default for SysctlFormatter {
@@ -159,6 +199,8 @@ impl Default for SysctlFormatter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::SysctlError;
+    use std::io;
 
     #[test]
     fn test_formatter_new_standard() {
@@ -392,5 +434,106 @@ mod tests {
         assert_eq!(lines[0], "net.ipv4.conf.all.forwarding = 1");
         assert_eq!(lines[1], "net.ipv4.conf.default.forwarding = 0");
         assert_eq!(lines[2], "net.ipv4.ip_forward = 1");
+    }
+
+    // ==================== format_error 测试 ====================
+
+    #[test]
+    fn test_format_error_not_found() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::NotFound {
+            key: "kernel.nonexistent".to_string(),
+        };
+        assert_eq!(
+            formatter.format_error(&err),
+            "sysctl: cannot stat /proc/sys/kernel/nonexistent: No such file or directory"
+        );
+    }
+
+    #[test]
+    fn test_format_error_not_found_nested() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::NotFound {
+            key: "net.ipv4.nonexistent".to_string(),
+        };
+        assert_eq!(
+            formatter.format_error(&err),
+            "sysctl: cannot stat /proc/sys/net/ipv4/nonexistent: No such file or directory"
+        );
+    }
+
+    #[test]
+    fn test_format_error_permission_denied() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::PermissionDenied {
+            key: "kernel.hostname".to_string(),
+        };
+        assert_eq!(
+            formatter.format_error(&err),
+            "sysctl: permission denied on key 'kernel.hostname'"
+        );
+    }
+
+    #[test]
+    fn test_format_error_read_only() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::ReadOnly {
+            key: "kernel.ostype".to_string(),
+        };
+        assert_eq!(
+            formatter.format_error(&err),
+            "sysctl: setting key \"kernel.ostype\": Read-only file system"
+        );
+    }
+
+    #[test]
+    fn test_format_error_invalid_value() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::InvalidValue {
+            key: "net.ipv4.ip_forward".to_string(),
+            message: "Invalid argument".to_string(),
+        };
+        assert_eq!(
+            formatter.format_error(&err),
+            "sysctl: setting key \"net.ipv4.ip_forward\": Invalid argument"
+        );
+    }
+
+    #[test]
+    fn test_format_error_parse() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let err = SysctlError::Parse {
+            message: "invalid format".to_string(),
+        };
+        assert_eq!(formatter.format_error(&err), "sysctl: invalid format");
+    }
+
+    #[test]
+    fn test_format_error_io() {
+        let formatter = SysctlFormatter::new(OutputMode::Standard);
+        let io_err = io::Error::new(io::ErrorKind::NotFound, "file not found");
+        let err = SysctlError::Io(io_err);
+        let output = formatter.format_error(&err);
+        assert!(output.starts_with("sysctl:"));
+        assert!(output.contains("file not found"));
+    }
+
+    #[test]
+    fn test_format_error_independent_of_output_mode() {
+        // 错误格式化不受输出模式影响
+        let err = SysctlError::NotFound {
+            key: "kernel.test".to_string(),
+        };
+        let expected = "sysctl: cannot stat /proc/sys/kernel/test: No such file or directory";
+
+        let formatter_standard = SysctlFormatter::new(OutputMode::Standard);
+        let formatter_names = SysctlFormatter::new(OutputMode::NamesOnly);
+        let formatter_values = SysctlFormatter::new(OutputMode::ValuesOnly);
+        let formatter_binary = SysctlFormatter::new(OutputMode::Binary);
+
+        assert_eq!(formatter_standard.format_error(&err), expected);
+        assert_eq!(formatter_names.format_error(&err), expected);
+        assert_eq!(formatter_values.format_error(&err), expected);
+        assert_eq!(formatter_binary.format_error(&err), expected);
     }
 }
