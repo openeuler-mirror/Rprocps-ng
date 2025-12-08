@@ -152,9 +152,68 @@ impl Runner {
     /// std::process::exit(exit_code);
     /// ```
     pub fn run(&self) -> i32 {
-        // TODO: 在后续任务中实现具体的操作分发逻辑
-        // 目前返回 0 表示成功
-        0
+        use crate::types::Operation;
+
+        let result = match &self.config.operation {
+            Operation::DisplayAll => self.run_display_all(),
+            Operation::Read(params) => self.run_read(params),
+            Operation::Write(params) => self.run_write(params),
+            Operation::LoadFile(path) => self.run_load_file(path.as_deref()),
+            Operation::LoadSystem => self.run_load_system(),
+        };
+
+        match result {
+            Ok(()) => 0,
+            Err(e) => {
+                // 输出错误消息到 stderr
+                self.print_error(&self.formatter.format_error(&e));
+                e.exit_code()
+            }
+        }
+    }
+
+    /// 显示所有内核参数
+    ///
+    /// 列出 /proc/sys 下所有可读的内核参数。
+    fn run_display_all(&self) -> crate::error::Result<()> {
+        // TODO: 在任务 5.3 中实现
+        Ok(())
+    }
+
+    /// 读取指定的内核参数
+    ///
+    /// # 参数
+    ///
+    /// * `params` - 要读取的参数名列表
+    fn run_read(&self, _params: &[String]) -> crate::error::Result<()> {
+        // TODO: 在任务 5.4 中实现
+        Ok(())
+    }
+
+    /// 写入内核参数
+    ///
+    /// # 参数
+    ///
+    /// * `params` - 要写入的参数名和值列表
+    fn run_write(&self, _params: &[(String, String)]) -> crate::error::Result<()> {
+        // TODO: 在任务 5.5 中实现
+        Ok(())
+    }
+
+    /// 从配置文件加载参数
+    ///
+    /// # 参数
+    ///
+    /// * `path` - 配置文件路径，None 表示使用默认路径 /etc/sysctl.conf
+    fn run_load_file(&self, _path: Option<&str>) -> crate::error::Result<()> {
+        // TODO: 在任务 5.6 中实现
+        Ok(())
+    }
+
+    /// 从系统目录加载配置
+    fn run_load_system(&self) -> crate::error::Result<()> {
+        // TODO: 在任务 5.7 中实现
+        Ok(())
     }
 
     /// 输出到 stdout
@@ -266,11 +325,56 @@ mod tests {
     // ==================== run() 测试 ====================
 
     #[test]
-    fn test_runner_run_returns_zero() {
-        let runner = Runner::new(Config::default());
+    fn test_runner_run_display_all_returns_zero() {
+        let config = Config::default().with_operation(Operation::DisplayAll);
+        let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // 目前 run() 返回 0
+        // DisplayAll 操作应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_runner_run_read_returns_zero() {
+        let config = Config::default()
+            .with_operation(Operation::Read(vec![]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // Read 操作（空列表）应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_runner_run_write_returns_zero() {
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // Write 操作（空列表）应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_runner_run_load_file_returns_zero() {
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // LoadFile 操作应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_runner_run_load_system_returns_zero() {
+        let config = Config::default()
+            .with_operation(Operation::LoadSystem);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // LoadSystem 操作应该返回 0
         assert_eq!(exit_code, 0);
     }
 
