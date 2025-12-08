@@ -411,6 +411,157 @@ pub fn parse_key_value(s: &str) -> Option<(String, String)> {
     Some((normalized_name, value))
 }
 
+/// 解析命令行参数并构建 Config
+///
+/// 从命令行参数解析并构建运行时配置。
+/// 处理参数冲突和验证。
+///
+/// # 返回值
+///
+/// 成功返回 `Ok(Config)`，失败返回 `Err(SysctlError)`
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use sysctl::cli;
+///
+/// // 解析命令行参数并获取配置
+/// let config = cli::parse().expect("Failed to parse arguments");
+/// ```
+pub fn parse() -> Result<crate::config::Config, crate::error::SysctlError> {
+    let args: Vec<String> = std::env::args().collect();
+    parse_from(&args)
+}
+
+/// 从参数迭代器解析并构建 Config
+///
+/// # 参数
+///
+/// * `args` - 参数迭代器
+///
+/// # 返回值
+///
+/// 成功返回 `Ok(Config)`，失败返回 `Err(SysctlError)`
+///
+/// # 示例
+///
+/// ```rust
+/// use sysctl::cli;
+///
+/// let config = cli::parse_from(&["sysctl", "-a"]).expect("Failed to parse");
+/// ```
+pub fn parse_from<I, T>(args: I) -> Result<crate::config::Config, crate::error::SysctlError>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    use crate::config::Config;
+    use crate::error::SysctlError;
+    use crate::types::OutputMode;
+
+    let cli = match Cli::try_parse_from(args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            return Err(SysctlError::Parse {
+                message: e.to_string(),
+            });
+        }
+    };
+
+    // 处理帮助和版本选项（这些会提前退出，不返回 Config）
+    if cli.help {
+        print_help();
+        std::process::exit(0);
+    }
+
+    if cli.version {
+        print_version();
+        std::process::exit(0);
+    }
+
+    // 确定输出模式
+    let output_mode = if cli.values {
+        OutputMode::ValuesOnly
+    } else if cli.names {
+        OutputMode::NamesOnly
+    } else if cli.binary {
+        OutputMode::Binary
+    } else {
+        OutputMode::Standard
+    };
+
+    // 确定操作类型
+    let operation = determine_operation(&cli)?;
+
+    // 构建配置
+    let config = Config::new(
+        operation,
+        output_mode,
+        cli.ignore,
+        cli.quiet,
+        cli.dry_run,
+    );
+
+    Ok(config)
+}
+
+/// 确定操作类型
+///
+/// 根据 CLI 参数确定要执行的操作类型。
+/// 处理操作之间的优先级和冲突。
+///
+/// 优先级顺序：
+/// 1. --system（从系统目录加载）
+/// 2. -p/--load（从文件加载）
+/// 3. -a/-A（显示所有参数）
+/// 4. 写入操作（参数包含 = 或使用 -w）
+/// 5. 读取操作（指定参数名）
+/// 6. 默认显示所有参数
+fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::error::SysctlError> {
+    use crate::error::SysctlError;
+    use crate::types::Operation;
+
+    // 优先级 1: --system
+    if cli.system {
+        return Ok(Operation::LoadSystem);
+    }
+
+    // 优先级 2: -p/--load
+    if cli.is_load_file() {
+        let path = cli.get_load_file_path();
+        return Ok(Operation::LoadFile(path));
+    }
+
+    // 优先级 3: -a/-A（显示所有参数）
+    if cli.is_display_all() {
+        return Ok(Operation::DisplayAll);
+    }
+
+    // 优先级 4: 写入操作
+    if cli.is_write_operation() {
+        let write_params = cli.parse_write_params().map_err(|e| SysctlError::Parse {
+            message: e,
+        })?;
+
+        if write_params.is_empty() {
+            return Err(SysctlError::Parse {
+                message: "no variables specified for write operation".to_string(),
+            });
+        }
+
+        return Ok(Operation::Write(write_params));
+    }
+
+    // 优先级 5: 读取操作
+    let read_params = cli.get_read_params();
+    if !read_params.is_empty() {
+        return Ok(Operation::Read(read_params));
+    }
+
+    // 默认: 显示所有参数
+    Ok(Operation::DisplayAll)
+}
+
 /// 打印帮助信息
 ///
 /// 输出与上游 procps-ng sysctl 一致的帮助信息格式。
@@ -1047,5 +1198,255 @@ mod tests {
     fn test_is_display_all_with_big_a() {
         let cli = Cli::try_parse_from_args(["sysctl", "-A"]).unwrap();
         assert!(cli.is_display_all());
+    }
+
+    // ==================== parse_from 测试 ====================
+
+    #[test]
+    fn test_parse_from_display_all_default() {
+        use crate::types::{Operation, OutputMode};
+        
+        let config = parse_from(["sysctl"]).unwrap();
+        assert!(matches!(config.operation, Operation::DisplayAll));
+        assert!(matches!(config.output_mode, OutputMode::Standard));
+        assert!(!config.ignore_errors);
+        assert!(!config.quiet);
+        assert!(!config.dry_run);
+    }
+
+    #[test]
+    fn test_parse_from_display_all_explicit() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-a"]).unwrap();
+        assert!(matches!(config.operation, Operation::DisplayAll));
+    }
+
+    #[test]
+    fn test_parse_from_display_all_alias() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-A"]).unwrap();
+        assert!(matches!(config.operation, Operation::DisplayAll));
+    }
+
+    #[test]
+    fn test_parse_from_read_single() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "kernel.hostname"]).unwrap();
+        match config.operation {
+            Operation::Read(params) => {
+                assert_eq!(params, vec!["kernel.hostname".to_string()]);
+            }
+            _ => panic!("Expected Read operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_read_multiple() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "kernel.hostname", "kernel.ostype"]).unwrap();
+        match config.operation {
+            Operation::Read(params) => {
+                assert_eq!(params, vec!["kernel.hostname".to_string(), "kernel.ostype".to_string()]);
+            }
+            _ => panic!("Expected Read operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_write_with_flag() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_write_without_flag() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "kernel.hostname=myhost"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_write_multiple() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-w", "kernel.hostname=myhost", "net.ipv4.ip_forward=1"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params.len(), 2);
+                assert_eq!(params[0], ("kernel.hostname".to_string(), "myhost".to_string()));
+                assert_eq!(params[1], ("net.ipv4.ip_forward".to_string(), "1".to_string()));
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_load_file_default() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-p"]).unwrap();
+        match config.operation {
+            Operation::LoadFile(path) => {
+                assert_eq!(path, Some("/etc/sysctl.conf".to_string()));
+            }
+            _ => panic!("Expected LoadFile operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_load_file_custom() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
+        match config.operation {
+            Operation::LoadFile(path) => {
+                assert_eq!(path, Some("/custom/sysctl.conf".to_string()));
+            }
+            _ => panic!("Expected LoadFile operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_load_system() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "--system"]).unwrap();
+        assert!(matches!(config.operation, Operation::LoadSystem));
+    }
+
+    #[test]
+    fn test_parse_from_output_mode_values() {
+        use crate::types::OutputMode;
+        
+        let config = parse_from(["sysctl", "-n", "kernel.hostname"]).unwrap();
+        assert!(matches!(config.output_mode, OutputMode::ValuesOnly));
+    }
+
+    #[test]
+    fn test_parse_from_output_mode_names() {
+        use crate::types::OutputMode;
+        
+        let config = parse_from(["sysctl", "-N", "kernel.hostname"]).unwrap();
+        assert!(matches!(config.output_mode, OutputMode::NamesOnly));
+    }
+
+    #[test]
+    fn test_parse_from_output_mode_binary() {
+        use crate::types::OutputMode;
+        
+        let config = parse_from(["sysctl", "-b", "kernel.hostname"]).unwrap();
+        assert!(matches!(config.output_mode, OutputMode::Binary));
+    }
+
+    #[test]
+    fn test_parse_from_ignore_errors() {
+        let config = parse_from(["sysctl", "-e", "kernel.hostname"]).unwrap();
+        assert!(config.ignore_errors);
+    }
+
+    #[test]
+    fn test_parse_from_quiet() {
+        let config = parse_from(["sysctl", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(config.quiet);
+    }
+
+    #[test]
+    fn test_parse_from_dry_run() {
+        let config = parse_from(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+        assert!(config.dry_run);
+    }
+
+    #[test]
+    fn test_parse_from_combined_options() {
+        use crate::types::OutputMode;
+        
+        let config = parse_from(["sysctl", "-a", "-n", "-e"]).unwrap();
+        assert!(config.operation.is_display_all());
+        assert!(matches!(config.output_mode, OutputMode::ValuesOnly));
+        assert!(config.ignore_errors);
+    }
+
+    #[test]
+    fn test_parse_from_write_with_quiet_and_dry_run() {
+        use crate::types::Operation;
+        
+        let config = parse_from(["sysctl", "-q", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+        match config.operation {
+            Operation::Write(_) => {}
+            _ => panic!("Expected Write operation"),
+        }
+        assert!(config.quiet);
+        assert!(config.dry_run);
+    }
+
+    #[test]
+    fn test_parse_from_invalid_option() {
+        let result = parse_from(["sysctl", "--invalid-option"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_from_write_missing_value() {
+        // 使用 -w 但参数不包含 =
+        let result = parse_from(["sysctl", "-w", "kernel.hostname"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_from_priority_system_over_load() {
+        use crate::types::Operation;
+        
+        // --system 优先级高于 -p
+        let config = parse_from(["sysctl", "--system", "-p"]).unwrap();
+        assert!(matches!(config.operation, Operation::LoadSystem));
+    }
+
+    #[test]
+    fn test_parse_from_priority_load_over_all() {
+        use crate::types::Operation;
+        
+        // -p 优先级高于 -a
+        let config = parse_from(["sysctl", "-p", "-a"]).unwrap();
+        assert!(matches!(config.operation, Operation::LoadFile(_)));
+    }
+
+    #[test]
+    fn test_parse_from_priority_all_over_read() {
+        use crate::types::Operation;
+        
+        // -a 优先级高于读取参数
+        let config = parse_from(["sysctl", "-a", "kernel.hostname"]).unwrap();
+        assert!(matches!(config.operation, Operation::DisplayAll));
+    }
+
+    #[test]
+    fn test_parse_from_slash_separator_in_write() {
+        use crate::types::Operation;
+        
+        // 斜杠分隔的参数名应被规范化为点号
+        let config = parse_from(["sysctl", "-w", "kernel/hostname=myhost"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params[0].0, "kernel.hostname");
+            }
+            _ => panic!("Expected Write operation"),
+        }
     }
 }
