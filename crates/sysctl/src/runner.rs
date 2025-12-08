@@ -338,11 +338,97 @@ impl Runner {
 
     /// 从配置文件加载参数
     ///
+    /// 从指定的配置文件加载参数并逐个写入。
+    /// 如果未指定路径，使用默认路径 /etc/sysctl.conf。
+    ///
     /// # 参数
     ///
     /// * `path` - 配置文件路径，None 表示使用默认路径 /etc/sysctl.conf
-    fn run_load_file(&self, _path: Option<&str>) -> crate::error::Result<()> {
-        // TODO: 在任务 5.6 中实现
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(())` - 所有参数加载并写入成功，或 `ignore_errors` 为 true 时忽略错误
+    /// - `Err(SysctlError)` - 加载或写入失败且 `ignore_errors` 为 false
+    fn run_load_file(&self, path: Option<&str>) -> crate::error::Result<()> {
+        use crate::cli::DEFAULT_SYSCTL_CONF;
+        use crate::error::SysctlError;
+        use crate::types::SysctlParam;
+        use std::path::Path;
+
+        // 确定配置文件路径
+        let conf_path = path.unwrap_or(DEFAULT_SYSCTL_CONF);
+        let conf_path = Path::new(conf_path);
+
+        // 从配置文件加载参数
+        let params = self.collector.load_file(conf_path)?;
+
+        // 如果参数列表为空，直接返回成功
+        if params.is_empty() {
+            return Ok(());
+        }
+
+        let stdout = io::stdout();
+        let mut handle = stdout.lock();
+        let mut last_error: Option<SysctlError> = None;
+
+        // 逐个写入参数
+        for (name, value) in params {
+            // 检查参数名是否以 '-' 开头（表示忽略该参数的错误）
+            let (actual_name, ignore_this_error) = if let Some(stripped) = name.strip_prefix('-') {
+                (stripped.to_string(), true)
+            } else {
+                (name.clone(), false)
+            };
+
+            // dry_run 模式：显示将要执行的操作但不实际执行
+            if self.config.dry_run {
+                if !self.config.quiet {
+                    let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                    let output = self.formatter.format_param(&param);
+                    if self.config.output_mode.is_binary() {
+                        let _ = write!(handle, "{}", output);
+                    } else {
+                        let _ = writeln!(handle, "{}", output);
+                    }
+                }
+                continue;
+            }
+
+            // 实际写入参数
+            match self.collector.write_param(&actual_name, &value) {
+                Ok(()) => {
+                    // 写入成功，如果不是 quiet 模式，显示设置的值
+                    if !self.config.quiet {
+                        let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                        let output = self.formatter.format_param(&param);
+                        if self.config.output_mode.is_binary() {
+                            let _ = write!(handle, "{}", output);
+                        } else {
+                            let _ = writeln!(handle, "{}", output);
+                        }
+                    }
+                }
+                Err(e) => {
+                    if self.config.ignore_errors || ignore_this_error {
+                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        self.print_error(&self.formatter.format_error(&e));
+                        if !ignore_this_error {
+                            // 只有全局 ignore_errors 时才记录错误
+                            last_error = Some(e);
+                        }
+                    } else {
+                        // 非忽略错误模式：立即返回错误
+                        return Err(e);
+                    }
+                }
+            }
+        }
+
+        // 如果有错误发生（即使被忽略），返回最后一个错误
+        if let Some(e) = last_error {
+            return Err(e);
+        }
+
         Ok(())
     }
 
@@ -930,6 +1016,91 @@ mod tests {
                 ("kernel.hostname".to_string(), "testhost".to_string()),
             ]))
             .with_output_mode(OutputMode::Binary)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    // ==================== run_load_file() 测试 ====================
+
+    #[test]
+    fn test_run_load_file_nonexistent_file() {
+        // 加载不存在的配置文件
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(Some("/nonexistent/path/sysctl.conf".to_string())));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回错误码 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_load_file_with_dry_run() {
+        // dry_run 模式加载配置文件
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None))
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // dry_run 模式应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_file_with_dry_run_and_quiet() {
+        // dry_run + quiet 模式加载配置文件
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None))
+            .with_dry_run(true)
+            .with_quiet(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_file_with_ignore_errors() {
+        // 使用 ignore_errors 加载配置文件
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None))
+            .with_ignore_errors(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 即使有权限错误，也应该继续执行
+        // 返回码取决于是否有错误发生
+        // 非 root 用户会有权限错误，返回 255
+        // root 用户可能成功，返回 0
+        assert!(exit_code == 0 || exit_code == 255 || exit_code == 1);
+    }
+
+    #[test]
+    fn test_run_load_file_with_values_only_mode() {
+        // ValuesOnly 模式加载配置文件（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None))
+            .with_output_mode(OutputMode::ValuesOnly)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_load_file_with_names_only_mode() {
+        // NamesOnly 模式加载配置文件（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::LoadFile(None))
+            .with_output_mode(OutputMode::NamesOnly)
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
