@@ -261,11 +261,78 @@ impl Runner {
 
     /// 写入内核参数
     ///
+    /// 遍历参数列表，将每个参数写入对应的 /proc/sys 文件。
+    /// 根据配置处理 dry_run 和 quiet 模式。
+    ///
     /// # 参数
     ///
     /// * `params` - 要写入的参数名和值列表
-    fn run_write(&self, _params: &[(String, String)]) -> crate::error::Result<()> {
-        // TODO: 在任务 5.5 中实现
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(())` - 所有参数写入成功，或 `ignore_errors` 为 true 时忽略错误
+    /// - `Err(SysctlError)` - 写入失败且 `ignore_errors` 为 false
+    fn run_write(&self, params: &[(String, String)]) -> crate::error::Result<()> {
+        use crate::error::SysctlError;
+        use crate::types::SysctlParam;
+
+        // 如果参数列表为空，直接返回成功
+        if params.is_empty() {
+            return Ok(());
+        }
+
+        let stdout = io::stdout();
+        let mut handle = stdout.lock();
+        let mut last_error: Option<SysctlError> = None;
+
+        for (name, value) in params {
+            // dry_run 模式：显示将要执行的操作但不实际执行
+            if self.config.dry_run {
+                // 在 dry_run 模式下，显示将要设置的值（除非 quiet 模式）
+                if !self.config.quiet {
+                    let param = SysctlParam::from_name(name).with_value(value.clone());
+                    let output = self.formatter.format_param(&param);
+                    if self.config.output_mode.is_binary() {
+                        let _ = write!(handle, "{}", output);
+                    } else {
+                        let _ = writeln!(handle, "{}", output);
+                    }
+                }
+                continue;
+            }
+
+            // 实际写入参数
+            match self.collector.write_param(name, value) {
+                Ok(()) => {
+                    // 写入成功，如果不是 quiet 模式，显示设置的值
+                    if !self.config.quiet {
+                        let param = SysctlParam::from_name(name).with_value(value.clone());
+                        let output = self.formatter.format_param(&param);
+                        if self.config.output_mode.is_binary() {
+                            let _ = write!(handle, "{}", output);
+                        } else {
+                            let _ = writeln!(handle, "{}", output);
+                        }
+                    }
+                }
+                Err(e) => {
+                    if self.config.ignore_errors {
+                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        self.print_error(&self.formatter.format_error(&e));
+                        last_error = Some(e);
+                    } else {
+                        // 非忽略错误模式：立即返回错误
+                        return Err(e);
+                    }
+                }
+            }
+        }
+
+        // 如果有错误发生（即使被忽略），返回最后一个错误
+        if let Some(e) = last_error {
+            return Err(e);
+        }
+
         Ok(())
     }
 
@@ -678,6 +745,196 @@ mod tests {
         let exit_code = runner.run();
         
         // 应该成功返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    // ==================== run_write() 测试 ====================
+
+    #[test]
+    fn test_run_write_empty_params() {
+        // 写入空参数列表
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 空列表应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_nonexistent_param() {
+        // 写入不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.nonexistent_param_12345".to_string(), "value".to_string()),
+            ]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回错误码 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_write_permission_denied() {
+        // 非 root 用户写入需要权限的参数
+        if unsafe { libc::geteuid() == 0 } {
+            // 如果是 root 用户，跳过此测试
+            return;
+        }
+        
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]));
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回权限错误码
+        assert_eq!(exit_code, 255);
+    }
+
+    #[test]
+    fn test_run_write_with_dry_run() {
+        // dry_run 模式不实际写入
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // dry_run 模式应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_dry_run_and_quiet() {
+        // dry_run + quiet 模式
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_dry_run(true)
+            .with_quiet(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_ignore_errors() {
+        // 使用 ignore_errors 写入不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.nonexistent_param_12345".to_string(), "value1".to_string()),
+                ("kernel.nonexistent_param_67890".to_string(), "value2".to_string()),
+            ]))
+            .with_ignore_errors(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 即使有错误，也应该继续执行，但最终返回错误码
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_write_without_ignore_errors() {
+        // 不使用 ignore_errors 写入不存在的参数
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.nonexistent_param_12345".to_string(), "value1".to_string()),
+                ("kernel.nonexistent_param_67890".to_string(), "value2".to_string()),
+            ]))
+            .with_ignore_errors(false);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该在第一个错误时停止，返回错误码 1
+        assert_eq!(exit_code, 1);
+    }
+
+    #[test]
+    fn test_run_write_multiple_params_dry_run() {
+        // dry_run 模式写入多个参数
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "host1".to_string()),
+                ("net.ipv4.ip_forward".to_string(), "1".to_string()),
+            ]))
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // dry_run 模式应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_quiet_mode() {
+        // quiet 模式写入（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_dry_run(true)
+            .with_quiet(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_values_only_mode() {
+        // ValuesOnly 模式写入（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_output_mode(OutputMode::ValuesOnly)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_names_only_mode() {
+        // NamesOnly 模式写入（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_output_mode(OutputMode::NamesOnly)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
+        assert_eq!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_run_write_with_binary_mode() {
+        // Binary 模式写入（使用 dry_run 避免实际写入）
+        let config = Config::default()
+            .with_operation(Operation::Write(vec![
+                ("kernel.hostname".to_string(), "testhost".to_string()),
+            ]))
+            .with_output_mode(OutputMode::Binary)
+            .with_dry_run(true);
+        let runner = Runner::new(config);
+        let exit_code = runner.run();
+        
+        // 应该返回 0
         assert_eq!(exit_code, 0);
     }
 }
