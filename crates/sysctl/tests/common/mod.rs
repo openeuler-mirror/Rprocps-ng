@@ -241,4 +241,58 @@ mod tests {
             "stdout content\nstderr content\n"
         );
     }
+
+    #[test]
+    fn test_run_system_sysctl_command_returns_result() {
+        // 测试 run_system_sysctl_command 能够执行系统 sysctl 命令
+        // 如果系统没有 sysctl 命令，则跳过测试
+        if !has_system_sysctl() {
+            eprintln!("Skipping test: system sysctl not available");
+            return;
+        }
+
+        // 读取 kernel.hostname 参数（几乎所有 Linux 系统都有）
+        let result = run_system_sysctl_command(&["kernel.hostname"]);
+        assert!(result.is_some(), "run_system_sysctl_command should return Some when system sysctl is available");
+
+        let result = result.unwrap();
+        assert!(result.is_success(), "Reading kernel.hostname should succeed");
+        assert!(
+            result.stdout.contains("kernel.hostname"),
+            "Output should contain 'kernel.hostname'"
+        );
+    }
+
+    #[test]
+    fn test_run_system_sysctl_command_with_invalid_param() {
+        // 测试读取不存在的参数
+        if !has_system_sysctl() {
+            eprintln!("Skipping test: system sysctl not available");
+            return;
+        }
+
+        let result = run_system_sysctl_command(&["nonexistent.parameter.xyz"]);
+        assert!(result.is_some(), "run_system_sysctl_command should return Some even for invalid params");
+
+        let result = result.unwrap();
+        assert!(result.is_failure(), "Reading nonexistent parameter should fail");
+    }
+
+    #[test]
+    fn test_has_system_sysctl() {
+        // 测试 has_system_sysctl 函数
+        // 这个测试只验证函数能正常执行，不验证具体返回值
+        // 因为不同系统可能有或没有 sysctl 命令
+        let has_sysctl = has_system_sysctl();
+        eprintln!("System sysctl available: {}", has_sysctl);
+
+        // 如果 has_system_sysctl 返回 true，则 run_system_sysctl_command 也应该能工作
+        if has_sysctl {
+            let result = run_system_sysctl_command(&["--version"]);
+            assert!(
+                result.is_some(),
+                "If has_system_sysctl returns true, run_system_sysctl_command should work"
+            );
+        }
+    }
 }
