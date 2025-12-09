@@ -950,4 +950,118 @@ mod tests {
         assert!(!diffs.is_empty());
         assert!(diffs.iter().any(|d| d.contains("行数不同")));
     }
+
+    // log_test_comparison 测试
+
+    #[test]
+    fn test_log_test_comparison_records_all_info() {
+        // 创建测试数据
+        let test_name = "test_log_comparison_example";
+        let args = &["-a", "--values"];
+        let our_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 调用 log_test_comparison
+        log_test_comparison(test_name, args, &our_result, &system_result);
+
+        // 由于使用全局日志管理器，我们无法直接验证日志内容
+        // 但我们可以验证函数不会 panic
+        // 实际的日志内容验证需要通过集成测试或手动检查日志文件
+    }
+
+    #[test]
+    fn test_log_test_comparison_with_differences() {
+        // 创建有差异的测试数据
+        let test_name = "test_log_comparison_with_diff";
+        let args = &["kernel.hostname"];
+        let our_result = CommandResult {
+            stdout: "kernel.hostname = host1\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "kernel.hostname = host2\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 调用 log_test_comparison - 应该记录差异信息
+        log_test_comparison(test_name, args, &our_result, &system_result);
+
+        // 验证函数不会 panic
+    }
+
+    #[test]
+    fn test_log_test_comparison_with_exit_code_diff() {
+        // 创建退出码不同的测试数据
+        let test_name = "test_log_comparison_exit_code_diff";
+        let args = &["nonexistent.param"];
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n".to_string(),
+            exit_code: 1,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n".to_string(),
+            exit_code: 255,
+        };
+
+        // 调用 log_test_comparison - 应该记录退出码差异
+        log_test_comparison(test_name, args, &our_result, &system_result);
+
+        // 验证函数不会 panic
+    }
+
+    #[test]
+    fn test_log_test_comparison_with_empty_output() {
+        // 创建空输出的测试数据
+        let test_name = "test_log_comparison_empty_output";
+        let args = &["-q", "-w", "kernel.hostname=test"];
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 调用 log_test_comparison - 应该正确处理空输出
+        log_test_comparison(test_name, args, &our_result, &system_result);
+
+        // 验证函数不会 panic
+    }
+
+    #[test]
+    fn test_log_test_comparison_with_stderr() {
+        // 创建有 stderr 输出的测试数据
+        let test_name = "test_log_comparison_with_stderr";
+        let args = &["invalid.param"];
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "sysctl: error reading key 'invalid.param'\n".to_string(),
+            exit_code: 1,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "sysctl: error reading key 'invalid.param'\n".to_string(),
+            exit_code: 1,
+        };
+
+        // 调用 log_test_comparison - 应该记录 stderr 内容
+        log_test_comparison(test_name, args, &our_result, &system_result);
+
+        // 验证函数不会 panic
+    }
 }
