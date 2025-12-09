@@ -80,6 +80,80 @@ compat_test!(test_display_all_a_option_param_names, {
     );
 });
 
+// 测试 -a 选项完整输出与系统命令一致
+// 注意：某些参数值是动态变化的（如 kernel.random.uuid, kernel.random.boot_id），
+// 这些参数需要特殊处理
+// _需求: 18.2_
+compat_test!(test_display_all_a_option_full_output, {
+    let args = &["-a"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 定义动态变化的参数（这些参数的值会在两次调用之间变化）
+    let dynamic_params = [
+        "kernel.random.uuid",
+        "kernel.random.boot_id",
+        "kernel.random.entropy_avail",
+        "kernel.ns_last_pid",
+        "kernel.sched_domain",
+        // 文件系统统计信息会动态变化
+        "fs.dentry-state",
+        "fs.inode-nr",
+        "fs.inode-state",
+        "fs.file-nr",
+        // 内存相关统计会动态变化
+        "vm.stat_refresh",
+    ];
+
+    // 直接逐行比较输出（因为多行值参数会产生多行输出）
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    // 比较行数
+    if our_lines.len() != system_lines.len() {
+        eprintln!("输出行数不一致:");
+        eprintln!("  重构版本: {} 行", our_lines.len());
+        eprintln!("  原生版本: {} 行", system_lines.len());
+    }
+
+    // 逐行比较
+    let mut differences = Vec::new();
+    let max_lines = our_lines.len().max(system_lines.len());
+
+    for i in 0..max_lines {
+        let our_line = our_lines.get(i).unwrap_or(&"<缺失>");
+        let system_line = system_lines.get(i).unwrap_or(&"<缺失>");
+
+        if our_line != system_line {
+            // 检查是否是动态参数
+            let is_dynamic = dynamic_params.iter().any(|p| {
+                our_line.starts_with(p) || system_line.starts_with(p)
+            });
+
+            if !is_dynamic {
+                differences.push((i + 1, *our_line, *system_line));
+            }
+        }
+    }
+
+    // 如果有差异，输出详细信息
+    if !differences.is_empty() {
+        eprintln!("发现 {} 行不一致:", differences.len());
+        for (line_num, our_line, system_line) in &differences {
+            eprintln!("  第 {} 行:", line_num);
+            eprintln!("    重构版本: {:?}", our_line);
+            eprintln!("    原生版本: {:?}", system_line);
+        }
+    }
+
+    // 断言没有差异
+    assert!(
+        differences.is_empty(),
+        "发现 {} 行输出与系统命令不一致",
+        differences.len()
+    );
+});
+
 // 测试 -a 选项输出格式正确（每行都是 name = value 格式）
 // _需求: 18.2_
 basic_test!(test_display_all_a_option_format, {
