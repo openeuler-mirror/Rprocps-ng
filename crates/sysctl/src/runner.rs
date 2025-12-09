@@ -180,9 +180,17 @@ impl Runner {
     /// 显示所有内核参数
     ///
     /// 列出 /proc/sys 下所有可读的内核参数。
+    /// 在 NamesOnly 模式下，只列出参数名（不读取值），
+    /// 这与 procps-ng sysctl -a -N 的行为一致。
     fn run_display_all(&self) -> crate::error::Result<()> {
-        // 获取所有参数
-        let params = self.collector.list_all_params()?;
+        // 根据输出模式选择获取参数的方式
+        // NamesOnly 模式下只获取参数名，不读取值
+        // 这样即使某些文件无法读取也会列出其参数名
+        let params = if self.config.output_mode.is_names_only() {
+            self.collector.list_all_param_names()?
+        } else {
+            self.collector.list_all_params()?
+        };
 
         // 格式化参数
         let output = self.formatter.format_params(&params);

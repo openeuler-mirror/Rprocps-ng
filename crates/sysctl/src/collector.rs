@@ -274,6 +274,91 @@ impl SysctlCollector {
         Ok(params)
     }
 
+    /// 列出所有内核参数名（不读取值）
+    ///
+    /// 递归遍历 /proc/sys 目录，列出所有参数名。
+    /// 与 `list_all_params` 不同，此方法不读取文件内容，
+    /// 因此即使某些文件无法读取也会列出其参数名。
+    /// 这与 procps-ng sysctl -a -N 的行为一致。
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回包含所有参数的 Vec<SysctlParam>（值为空字符串）。
+    /// 参数按名称排序。
+    ///
+    /// # 错误
+    ///
+    /// - `SysctlError::Io` - 无法读取 /proc/sys 目录
+    pub fn list_all_param_names(&self) -> Result<Vec<SysctlParam>> {
+        let mut params = Vec::new();
+        self.collect_param_names_recursive(&self.proc_sys_path, &mut params);
+        
+        // 按参数名排序
+        params.sort_by(|a, b| a.name.cmp(&b.name));
+        
+        Ok(params)
+    }
+
+    /// 递归收集参数名（不读取值）
+    ///
+    /// 遍历目录，对于文件只记录其参数名，对于子目录递归处理。
+    fn collect_param_names_recursive(&self, dir: &Path, params: &mut Vec<SysctlParam>) {
+        // 尝试读取目录内容，失败则跳过
+        let entries = match fs::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(_) => return,
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            
+            // 获取文件类型
+            let file_type = match entry.file_type() {
+                Ok(ft) => ft,
+                Err(_) => continue,
+            };
+
+            if file_type.is_dir() {
+                // 递归处理子目录
+                self.collect_param_names_recursive(&path, params);
+            } else if file_type.is_file() {
+                // 只记录参数名，不读取值
+                if let Some(param) = self.try_get_param_name_from_path(&path) {
+                    params.push(param);
+                }
+            }
+            // 跳过符号链接和其他类型
+        }
+    }
+
+    /// 尝试从路径获取参数名（不读取值）
+    ///
+    /// 如果路径有效，返回 Some(SysctlParam)（值为空字符串）；否则返回 None。
+    /// 会跳过废弃的参数和只写参数（与 procps-ng sysctl 行为一致）。
+    fn try_get_param_name_from_path(&self, path: &Path) -> Option<SysctlParam> {
+        // 检查文件是否可读（跳过只写文件）
+        // 与 procps-ng sysctl -a -N 行为一致
+        if let Ok(metadata) = fs::metadata(path) {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = metadata.permissions().mode();
+            // 检查是否有任何读权限（owner, group, or other）
+            if mode & 0o444 == 0 {
+                return None;
+            }
+        }
+        
+        // 从路径创建 SysctlParam
+        let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
+        
+        // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
+        if self.is_deprecated_param(&param.name) {
+            return None;
+        }
+        
+        // 返回参数（值为空字符串）
+        Some(param)
+    }
+
     /// 递归收集参数
     ///
     /// 遍历目录，对于文件尝试读取其内容，对于子目录递归处理。
@@ -310,13 +395,18 @@ impl SysctlCollector {
     /// 尝试从路径读取参数
     ///
     /// 如果文件可读，返回 Some(SysctlParam)；否则返回 None。
-    /// 会跳过废弃的参数（与 procps-ng sysctl 行为一致）。
+    /// 会跳过废弃的参数和触发器参数（与 procps-ng sysctl 行为一致）。
     fn try_read_param_from_path(&self, path: &Path) -> Option<SysctlParam> {
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
         
         // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
         if self.is_deprecated_param(&param.name) {
+            return None;
+        }
+        
+        // 跳过触发器参数（与 procps-ng sysctl -a 行为一致）
+        if self.is_trigger_param(&param.name) {
             return None;
         }
         
@@ -342,11 +432,6 @@ impl SysctlCollector {
             ".retrans_time",
         ];
         
-        // 特殊的废弃参数
-        const DEPRECATED_PARAMS: &[&str] = &[
-            "vm.stat_refresh",
-        ];
-        
         // 检查是否匹配废弃后缀
         for suffix in DEPRECATED_SUFFIXES {
             if name.ends_with(suffix) {
@@ -357,8 +442,20 @@ impl SysctlCollector {
             }
         }
         
-        // 检查是否匹配特殊废弃参数
-        DEPRECATED_PARAMS.contains(&name)
+        false
+    }
+
+    /// 检查参数是否为触发器参数（只在 -a 模式下跳过，-a -N 模式下不跳过）
+    ///
+    /// 触发器参数是一些特殊的内核参数，读取它们会触发某些操作，
+    /// 但不返回有意义的值。procps-ng sysctl 在 -a 模式下跳过这些参数。
+    fn is_trigger_param(&self, name: &str) -> bool {
+        // 触发器参数列表
+        const TRIGGER_PARAMS: &[&str] = &[
+            "vm.stat_refresh",
+        ];
+        
+        TRIGGER_PARAMS.contains(&name)
     }
 
     /// 将写入时的 I/O 错误映射为 SysctlError
