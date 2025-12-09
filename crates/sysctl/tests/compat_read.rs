@@ -153,3 +153,72 @@ compat_test!(test_read_multiple_kernel_params, {
         &system_result,
     );
 });
+
+// ============================================================================
+// 任务 9.4: 测试读取不存在的参数
+// _需求: 18.1, 3.2_
+// ============================================================================
+
+// 测试读取不存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_nonexistent_param, {
+    let args = &["nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取另一个不存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_nonexistent_param_deep_path, {
+    let args = &["this.does.not.exist.at.all"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_nonexistent_param_deep_path",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取不存在的顶级参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_nonexistent_toplevel_param, {
+    let args = &["nonexistent"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_nonexistent_toplevel_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合读取存在和不存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_mixed_existent_nonexistent_params, {
+    let args = &["kernel.hostname", "nonexistent.param", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_mixed_existent_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});

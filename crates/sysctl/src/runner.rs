@@ -154,6 +154,9 @@ impl Runner {
     pub fn run(&self) -> i32 {
         use crate::types::Operation;
 
+        // 记录是否是 Read 操作（Read 操作在 run_read 中已经输出了错误消息）
+        let is_read_operation = matches!(&self.config.operation, Operation::Read(_));
+
         let result = match &self.config.operation {
             Operation::DisplayAll => self.run_display_all(),
             Operation::Read(params) => self.run_read(params),
@@ -165,8 +168,10 @@ impl Runner {
         match result {
             Ok(()) => 0,
             Err(e) => {
-                // 输出错误消息到 stderr
-                self.print_error(&self.formatter.format_error(&e));
+                // Read 操作的错误消息已经在 run_read 中输出过了，不需要再输出
+                if !is_read_operation {
+                    self.print_error(&self.formatter.format_error(&e));
+                }
                 e.exit_code()
             }
         }
@@ -202,7 +207,10 @@ impl Runner {
     /// 读取指定的内核参数
     ///
     /// 遍历参数列表，读取每个参数的值并格式化输出。
-    /// 根据 `ignore_errors` 配置决定遇到错误时是否继续。
+    /// 无论是否设置 `ignore_errors`，都会继续处理后续参数。
+    /// `ignore_errors` 控制是否输出错误消息和最终退出码：
+    /// - `ignore_errors = false`：输出错误消息，返回非零退出码
+    /// - `ignore_errors = true`：不输出错误消息，返回零退出码
     ///
     /// # 参数
     ///
@@ -238,20 +246,20 @@ impl Runner {
                     }
                 }
                 Err(e) => {
+                    // 无论 ignore_errors 是否设置，都继续处理后续参数
                     if self.config.ignore_errors {
-                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        // 忽略错误模式：不输出错误消息，不记录错误，继续处理下一个参数
+                        // 最终返回 Ok(())，退出码为 0
+                    } else {
+                        // 非忽略错误模式：输出错误消息到 stderr，记录错误
                         self.print_error(&self.formatter.format_error(&e));
                         last_error = Some(e);
-                    } else {
-                        // 非忽略错误模式：立即返回错误
-                        return Err(e);
                     }
                 }
             }
         }
 
-        // 如果有错误发生（即使被忽略），返回最后一个错误
-        // 这样调用者可以知道有错误发生，但不会中断执行
+        // 只有在非忽略错误模式下有错误发生时才返回错误
         if let Some(e) = last_error {
             return Err(e);
         }
@@ -846,8 +854,8 @@ mod tests {
         let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // 即使有错误，也应该继续执行，但最终返回错误码
-        assert_eq!(exit_code, 1);
+        // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -1335,8 +1343,8 @@ mod tests {
         let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // 即使有错误，也应该继续执行所有参数，最终返回错误码
-        assert_eq!(exit_code, 1);
+        // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
