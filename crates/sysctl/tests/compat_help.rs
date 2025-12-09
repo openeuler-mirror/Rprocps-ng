@@ -41,3 +41,20 @@ compat_test!(test_help_output_format, {
         &system_result,
     );
 });
+
+// 测试 -h 短选项
+// 验证 -h 与 --help 输出一致，且与系统命令一致
+// _需求: 1.1_
+compat_test!(test_short_help_option, {
+    let args = &["-h"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证 -h 输出与系统命令完全一致
+    assert_results_compatible_with_log(
+        "test_short_help_option",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
