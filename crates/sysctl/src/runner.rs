@@ -154,8 +154,11 @@ impl Runner {
     pub fn run(&self) -> i32 {
         use crate::types::Operation;
 
-        // 记录是否是 Read 操作（Read 操作在 run_read 中已经输出了错误消息）
-        let is_read_operation = matches!(&self.config.operation, Operation::Read(_));
+        // 记录是否是 Read 或 Write 操作（这些操作在各自的函数中已经输出了错误消息）
+        let is_read_or_write_operation = matches!(
+            &self.config.operation,
+            Operation::Read(_) | Operation::Write(_)
+        );
 
         let result = match &self.config.operation {
             Operation::DisplayAll => self.run_display_all(),
@@ -168,8 +171,8 @@ impl Runner {
         match result {
             Ok(()) => 0,
             Err(e) => {
-                // Read 操作的错误消息已经在 run_read 中输出过了，不需要再输出
-                if !is_read_operation {
+                // Read 和 Write 操作的错误消息已经在各自的函数中输出过了，不需要再输出
+                if !is_read_or_write_operation {
                     self.print_error(&self.formatter.format_error(&e));
                 }
                 e.exit_code()
@@ -332,19 +335,21 @@ impl Runner {
                     }
                 }
                 Err(e) => {
+                    // 无论 ignore_errors 是否设置，都继续处理后续参数
+                    // 这与上游 sysctl 的行为一致
                     if self.config.ignore_errors {
-                        // 忽略错误模式：输出错误消息到 stderr，继续处理下一个参数
+                        // 忽略错误模式：不输出错误消息，不记录错误
+                        // 最终返回 Ok(())，退出码为 0
+                    } else {
+                        // 非忽略错误模式：输出错误消息到 stderr，记录错误
                         self.print_error(&self.formatter.format_error(&e));
                         last_error = Some(e);
-                    } else {
-                        // 非忽略错误模式：立即返回错误
-                        return Err(e);
                     }
                 }
             }
         }
 
-        // 如果有错误发生（即使被忽略），返回最后一个错误
+        // 只有在非忽略错误模式下有错误发生时才返回错误
         if let Some(e) = last_error {
             return Err(e);
         }
@@ -1035,8 +1040,8 @@ mod tests {
         let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // 即使有错误，也应该继续执行，但最终返回错误码
-        assert_eq!(exit_code, 1);
+        // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
