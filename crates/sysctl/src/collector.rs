@@ -142,14 +142,39 @@ impl SysctlCollector {
         let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
 
         // 读取文件内容
-        let value = match fs::read_to_string(&param.path) {
-            Ok(content) => content.trim_end_matches('\n').to_string(),
+        // 使用 BufReader 逐行读取，因为 /proc 文件系统的某些文件
+        // 使用 fs::read_to_string 无法正确读取全部内容
+        let value = match self.read_file_content(&param.path) {
+            Ok(content) => content,
             Err(e) => {
                 return Err(self.map_io_error(e, &param.name));
             }
         };
 
         Ok(param.with_value(value))
+    }
+
+    /// 读取文件内容
+    ///
+    /// 使用 BufReader 逐行读取文件内容，以正确处理 /proc 文件系统的特殊文件。
+    fn read_file_content(&self, path: &Path) -> std::io::Result<String> {
+        use std::fs::File;
+
+        let file = File::open(path)?;
+        let reader = BufReader::new(file);
+        let mut lines = Vec::new();
+
+        for line in reader.lines() {
+            lines.push(line?);
+        }
+
+        // 将所有行连接起来，保留换行符
+        // 注意：不移除尾部空行，以与原生 sysctl 行为一致
+        if lines.is_empty() {
+            Ok(String::new())
+        } else {
+            Ok(lines.join("\n"))
+        }
     }
 
     /// 写入单个内核参数
@@ -285,17 +310,55 @@ impl SysctlCollector {
     /// 尝试从路径读取参数
     ///
     /// 如果文件可读，返回 Some(SysctlParam)；否则返回 None。
+    /// 会跳过废弃的参数（与 procps-ng sysctl 行为一致）。
     fn try_read_param_from_path(&self, path: &Path) -> Option<SysctlParam> {
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
         
+        // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
+        if self.is_deprecated_param(&param.name) {
+            return None;
+        }
+        
         // 尝试读取文件内容
-        let value = match fs::read_to_string(path) {
-            Ok(content) => content.trim_end_matches('\n').to_string(),
+        // 使用 read_file_content 以正确处理 /proc 文件系统的特殊文件
+        let value = match self.read_file_content(path) {
+            Ok(content) => content,
             Err(_) => return None,
         };
 
         Some(param.with_value(value))
+    }
+
+    /// 检查参数是否为废弃参数
+    ///
+    /// procps-ng sysctl 在 -a 模式下会跳过某些废弃的参数。
+    /// 这些参数通常有对应的 _ms 版本（毫秒单位）。
+    fn is_deprecated_param(&self, name: &str) -> bool {
+        // 废弃的参数列表（与 procps-ng sysctl 行为一致）
+        // 这些参数通常有对应的 _ms 版本
+        const DEPRECATED_SUFFIXES: &[&str] = &[
+            ".base_reachable_time",
+            ".retrans_time",
+        ];
+        
+        // 特殊的废弃参数
+        const DEPRECATED_PARAMS: &[&str] = &[
+            "vm.stat_refresh",
+        ];
+        
+        // 检查是否匹配废弃后缀
+        for suffix in DEPRECATED_SUFFIXES {
+            if name.ends_with(suffix) {
+                // 确保不是 _ms 版本
+                if !name.ends_with("_ms") {
+                    return true;
+                }
+            }
+        }
+        
+        // 检查是否匹配特殊废弃参数
+        DEPRECATED_PARAMS.contains(&name)
     }
 
     /// 将写入时的 I/O 错误映射为 SysctlError
@@ -702,8 +765,8 @@ mod tests {
         assert!(result.is_ok());
 
         let param = result.unwrap();
-        // 移除所有尾部换行符
-        assert_eq!(param.value, "5.15.0");
+        // 保留尾部空行（与原生 sysctl 行为一致）
+        assert_eq!(param.value, "5.15.0\n");
     }
 
     #[test]

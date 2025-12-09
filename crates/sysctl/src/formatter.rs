@@ -101,9 +101,55 @@ impl SysctlFormatter {
         }
     }
 
+    /// 格式化单个参数（处理多行值）
+    ///
+    /// 对于多行值的参数，为每一行输出一个 `name = value` 条目。
+    /// 这与 procps-ng sysctl 的行为一致。
+    ///
+    /// # 参数
+    ///
+    /// * `param` - 要格式化的内核参数
+    ///
+    /// # 返回
+    ///
+    /// 格式化后的字符串，多行值会产生多行输出
+    pub fn format_param_multiline(&self, param: &SysctlParam) -> String {
+        // 检查值是否包含换行符
+        if !param.value.contains('\n') {
+            return self.format_param(param);
+        }
+
+        // 对于多行值，为每一行生成一个条目
+        match self.output_mode {
+            OutputMode::Standard => {
+                param
+                    .value
+                    .split('\n')
+                    .map(|line| format!("{} = {}", param.name, line))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+            OutputMode::NamesOnly => {
+                // 每行都输出参数名
+                param
+                    .value
+                    .split('\n')
+                    .map(|_| param.name.clone())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            }
+            OutputMode::ValuesOnly => {
+                // 每行输出值
+                param.value.clone()
+            }
+            OutputMode::Binary => param.value.clone(),
+        }
+    }
+
     /// 格式化多个参数
     ///
     /// 按参数名排序后逐个格式化，每个参数占一行。
+    /// 对于多行值的参数，为每一行输出一个条目（与 procps-ng sysctl 行为一致）。
     /// Binary 模式下不添加换行符。
     ///
     /// # 参数
@@ -145,7 +191,7 @@ impl SysctlFormatter {
 
         sorted_params
             .iter()
-            .map(|param| self.format_param(param))
+            .map(|param| self.format_param_multiline(param))
             .collect::<Vec<_>>()
             .join(separator)
     }
