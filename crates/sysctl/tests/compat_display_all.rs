@@ -316,10 +316,176 @@ compat_test!(test_display_all_upper_a_option_full_output, {
 // _需求: 18.2_
 // ============================================================================
 
-// 占位：测试 -a -n 组合（显示所有参数的值）
-// 验证输出与系统命令一致
+// 测试 -a -n 组合退出码与系统命令一致
 // _需求: 18.2_
-// TODO: 在任务 10.4 中实现
+compat_test!(test_display_all_a_n_option_exit_code, {
+    let args = &["-a", "-n"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_display_all_a_n_option_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -a -n 组合输出行数与系统命令一致
+// -n 选项仅显示参数值，每行一个值
+// _需求: 18.2_
+compat_test!(test_display_all_a_n_option_line_count, {
+    let args = &["-a", "-n"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    assert_eq!(
+        our_lines.len(),
+        system_lines.len(),
+        "-a -n 输出行数不一致\n重构版本: {} 行\n原生版本: {} 行",
+        our_lines.len(),
+        system_lines.len()
+    );
+});
+
+// 测试 -a -n 组合完整输出与系统命令一致
+// 注意：某些参数值是动态变化的（如 kernel.random.uuid），需要特殊处理
+// _需求: 18.2_
+compat_test!(test_display_all_a_n_option_full_output, {
+    let args = &["-a", "-n"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 同时获取 -a 的输出以获取参数名列表（用于识别动态参数）
+    let _our_result_with_names = run_sysctl_command(&["-a"]);
+    let system_result_with_names = run_system_sysctl_command(&["-a"]).expect("系统 sysctl 命令执行失败");
+
+    // 定义动态变化的参数（这些参数的值会在两次调用之间变化）
+    let dynamic_params = [
+        "kernel.random.uuid",
+        "kernel.random.boot_id",
+        "kernel.random.entropy_avail",
+        "kernel.ns_last_pid",
+        "kernel.sched_domain",
+        // 文件系统统计信息会动态变化
+        "fs.dentry-state",
+        "fs.inode-nr",
+        "fs.inode-state",
+        "fs.file-nr",
+        // 内存相关统计会动态变化
+        "vm.stat_refresh",
+    ];
+
+    // 从 -a 输出中提取参数名列表
+    let param_names: Vec<&str> = system_result_with_names
+        .stdout
+        .lines()
+        .filter(|line| line.contains(" = "))
+        .map(|line| line.split(" = ").next().unwrap_or(""))
+        .collect();
+
+    // 直接逐行比较输出
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    // 逐行比较
+    let mut differences = Vec::new();
+    let max_lines = our_lines.len().max(system_lines.len());
+
+    for i in 0..max_lines {
+        let our_line = our_lines.get(i).unwrap_or(&"<缺失>");
+        let system_line = system_lines.get(i).unwrap_or(&"<缺失>");
+
+        if our_line != system_line {
+            // 检查是否是动态参数（通过索引查找对应的参数名）
+            let is_dynamic = if i < param_names.len() {
+                dynamic_params.iter().any(|p| param_names[i].starts_with(p))
+            } else {
+                false
+            };
+
+            if !is_dynamic {
+                differences.push((i + 1, *our_line, *system_line));
+            }
+        }
+    }
+
+    // 如果有差异，输出详细信息
+    if !differences.is_empty() {
+        eprintln!("发现 {} 行不一致:", differences.len());
+        for (line_num, our_line, system_line) in &differences {
+            // 尝试获取对应的参数名
+            let param_name = if *line_num <= param_names.len() {
+                param_names[*line_num - 1]
+            } else {
+                "<未知>"
+            };
+            eprintln!("  第 {} 行 ({}):", line_num, param_name);
+            eprintln!("    重构版本: {:?}", our_line);
+            eprintln!("    原生版本: {:?}", system_line);
+        }
+    }
+
+    // 断言没有差异
+    assert!(
+        differences.is_empty(),
+        "发现 {} 行输出与系统命令不一致",
+        differences.len()
+    );
+});
+
+// 测试 -a -n 组合输出格式正确（每行只有值，没有参数名）
+// _需求: 18.2_
+basic_test!(test_display_all_a_n_option_format, {
+    let result = run_sysctl_command(&["-a", "-n"]);
+
+    // 验证命令成功执行
+    assert!(result.is_success(), "sysctl -a -n 应该成功执行");
+
+    // 验证输出不为空
+    assert!(!result.stdout.is_empty(), "sysctl -a -n 输出不应为空");
+
+    // 验证每行都不包含 " = " 分隔符（因为 -n 只显示值）
+    for line in result.stdout.lines() {
+        // 跳过空行
+        if line.is_empty() {
+            continue;
+        }
+
+        // 每行不应该包含 " = " 分隔符
+        assert!(
+            !line.contains(" = "),
+            "-n 选项输出不应包含 ' = ' 分隔符: {:?}",
+            line
+        );
+    }
+});
+
+// 测试 -a -n 与 -an 组合形式一致
+// _需求: 18.2_
+basic_test!(test_display_all_an_combined_option, {
+    let result_separate = run_sysctl_command(&["-a", "-n"]);
+    let result_combined = run_sysctl_command(&["-an"]);
+
+    // 退出码应该一致
+    assert_eq!(
+        result_separate.exit_code, result_combined.exit_code,
+        "-a -n 和 -an 的退出码应该一致"
+    );
+
+    // 输出行数应该一致
+    let lines_separate: Vec<&str> = result_separate.stdout.lines().collect();
+    let lines_combined: Vec<&str> = result_combined.stdout.lines().collect();
+
+    assert_eq!(
+        lines_separate.len(),
+        lines_combined.len(),
+        "-a -n 和 -an 输出行数应该一致"
+    );
+});
 
 // ============================================================================
 // 任务 10.5: 测试 -a -N 组合
