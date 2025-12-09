@@ -1097,6 +1097,7 @@ mod tests {
     #[test]
     fn test_log_config_list_log_files_empty_dir() {
         let temp_dir = std::env::temp_dir().join("test_log_list_empty");
+        #[allow(clippy::let_and_return)]
         let config = LogConfig {
             log_dir: temp_dir.clone(),
             tool_name: "empty_test".to_string(),
@@ -1767,4 +1768,68 @@ mod tests {
             &system_result,
         );
     }
+}
+
+/// 兼容性测试宏
+///
+/// 自动检查系统 sysctl 命令可用性，如果不可用则跳过测试。
+///
+/// # 用法
+///
+/// ```ignore
+/// compat_test!(test_help_option, {
+///     let our_result = run_sysctl_command(&["--help"]);
+///     let system_result = run_system_sysctl_command(&["--help"]).unwrap();
+///     assert_results_compatible_with_log(
+///         "test_help_option",
+///         &["--help"],
+///         &our_result,
+///         &system_result,
+///     );
+/// });
+/// ```
+///
+/// # 参数
+///
+/// * `$test_name` - 测试函数名称
+/// * `$test_fn` - 测试函数体
+#[macro_export]
+macro_rules! compat_test {
+    ($test_name:ident, $test_fn:expr) => {
+        #[test]
+        fn $test_name() {
+            if !$crate::common::has_system_sysctl() {
+                eprintln!("跳过兼容性测试：系统没有 sysctl 命令");
+                return;
+            }
+            $test_fn();
+        }
+    };
+}
+
+/// 基础测试宏
+///
+/// 用于不需要系统命令的基础功能测试。
+///
+/// # 用法
+///
+/// ```ignore
+/// basic_test!(test_our_help_output, {
+///     let result = run_sysctl_command(&["--help"]);
+///     assert!(result.is_success());
+/// });
+/// ```
+///
+/// # 参数
+///
+/// * `$test_name` - 测试函数名称
+/// * `$test_fn` - 测试函数体
+#[macro_export]
+macro_rules! basic_test {
+    ($test_name:ident, $test_fn:expr) => {
+        #[test]
+        fn $test_name() {
+            $test_fn();
+        }
+    };
 }
