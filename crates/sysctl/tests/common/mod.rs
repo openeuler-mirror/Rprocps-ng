@@ -1570,6 +1570,110 @@ mod tests {
         );
     }
 
+    // assert_output_contains 测试
+
+    #[test]
+    fn test_assert_output_contains_success() {
+        let output = "kernel.hostname = myhost\nkernel.ostype = Linux\n";
+        // 应该不会 panic
+        assert_output_contains(output, "kernel.hostname", "Should contain kernel.hostname");
+        assert_output_contains(output, "myhost", "Should contain myhost");
+        assert_output_contains(output, "Linux", "Should contain Linux");
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected output to contain")]
+    fn test_assert_output_contains_failure() {
+        let output = "kernel.hostname = myhost\n";
+        // 应该 panic
+        assert_output_contains(output, "nonexistent", "Should fail");
+    }
+
+    // assert_output_not_contains 测试
+
+    #[test]
+    fn test_assert_output_not_contains_success() {
+        let output = "kernel.hostname = myhost\n";
+        // 应该不会 panic
+        assert_output_not_contains(output, "nonexistent", "Should not contain nonexistent");
+        assert_output_not_contains(output, "error", "Should not contain error");
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected output NOT to contain")]
+    fn test_assert_output_not_contains_failure() {
+        let output = "kernel.hostname = myhost\n";
+        // 应该 panic
+        assert_output_not_contains(output, "hostname", "Should fail");
+    }
+
+    // assert_exit_code 测试
+
+    #[test]
+    fn test_assert_exit_code_success() {
+        // 应该不会 panic
+        assert_exit_code(0, 0, "Exit code should be 0");
+        assert_exit_code(1, 1, "Exit code should be 1");
+        assert_exit_code(255, 255, "Exit code should be 255");
+    }
+
+    #[test]
+    #[should_panic(expected = "Expected exit code")]
+    fn test_assert_exit_code_failure() {
+        // 应该 panic
+        assert_exit_code(0, 1, "Exit codes should match");
+    }
+
+    // assert_success 测试
+
+    #[test]
+    fn test_assert_success_success() {
+        let result = CommandResult {
+            stdout: "output\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        // 应该不会 panic
+        assert_success(&result, "Command should succeed");
+    }
+
+    #[test]
+    #[should_panic(expected = "Command failed with exit code")]
+    fn test_assert_success_failure() {
+        let result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error\n".to_string(),
+            exit_code: 1,
+        };
+        // 应该 panic
+        assert_success(&result, "Command should succeed");
+    }
+
+    // assert_failure 测试
+
+    #[test]
+    fn test_assert_failure_success() {
+        let result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error\n".to_string(),
+            exit_code: 1,
+        };
+        // 应该不会 panic
+        assert_failure(&result, "Command should fail");
+    }
+
+    #[test]
+    #[should_panic(expected = "Command succeeded unexpectedly")]
+    fn test_assert_failure_failure() {
+        let result = CommandResult {
+            stdout: "output\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        // 应该 panic
+        assert_failure(&result, "Command should fail");
+    }
+
     // assert_results_compatible_stdout_only_with_log 测试
 
     #[test]
