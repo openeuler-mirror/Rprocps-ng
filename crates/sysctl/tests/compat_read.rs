@@ -323,3 +323,104 @@ compat_test!(test_read_values_only_nonexistent_param, {
         &system_result,
     );
 });
+
+// ============================================================================
+// 任务 9.6: 测试 -N/--names 仅显示名称
+// _需求: 18.1_
+// ============================================================================
+
+// 测试 -N 选项读取单个参数（仅显示名称）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_names_only_short_option, {
+    let args = &["-N", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_short_option",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --names 长选项读取单个参数（仅显示名称）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_names_only_long_option, {
+    let args = &["--names", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_long_option",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -N 选项读取多个参数（仅显示名称）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_names_only_multiple_params, {
+    let args = &["-N", "kernel.hostname", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_multiple_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -N 选项读取 kernel.osrelease 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_names_only_osrelease, {
+    let args = &["-N", "kernel.osrelease"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_osrelease",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -N 选项读取 kernel.version 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_names_only_version, {
+    let args = &["-N", "kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_version",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -N 选项读取不存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_names_only_nonexistent_param, {
+    let args = &["-N", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_names_only_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
