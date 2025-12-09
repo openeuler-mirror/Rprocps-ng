@@ -190,10 +190,126 @@ basic_test!(test_display_all_a_option_format, {
 // _需求: 18.2_
 // ============================================================================
 
-// 占位：测试 -A 选项显示所有参数
-// 验证输出与系统命令一致
+// 测试 -A 选项退出码与系统命令一致
 // _需求: 18.2_
-// TODO: 在任务 10.3 中实现
+compat_test!(test_display_all_upper_a_option_exit_code, {
+    let args = &["-A"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_display_all_upper_a_option_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -A 选项输出与 -a 选项一致
+// 根据需求 18.2，-A 选项应与 -a 行为一致
+// _需求: 18.2_
+basic_test!(test_display_all_upper_a_option_same_as_lower_a, {
+    let result_lower_a = run_sysctl_command(&["-a"]);
+    let result_upper_a = run_sysctl_command(&["-A"]);
+
+    // 退出码应该一致
+    assert_eq!(
+        result_lower_a.exit_code, result_upper_a.exit_code,
+        "-A 和 -a 的退出码应该一致"
+    );
+
+    // 提取参数名列表进行比较（因为某些值可能在两次调用之间变化）
+    let names_lower_a: Vec<&str> = result_lower_a
+        .stdout
+        .lines()
+        .filter(|line| line.contains(" = "))
+        .map(|line| line.split(" = ").next().unwrap_or(""))
+        .collect();
+
+    let names_upper_a: Vec<&str> = result_upper_a
+        .stdout
+        .lines()
+        .filter(|line| line.contains(" = "))
+        .map(|line| line.split(" = ").next().unwrap_or(""))
+        .collect();
+
+    assert_eq!(
+        names_lower_a, names_upper_a,
+        "-A 和 -a 输出的参数名列表应该一致"
+    );
+});
+
+// 测试 -A 选项完整输出与系统命令一致
+// _需求: 18.2_
+compat_test!(test_display_all_upper_a_option_full_output, {
+    let args = &["-A"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 定义动态变化的参数（这些参数的值会在两次调用之间变化）
+    let dynamic_params = [
+        "kernel.random.uuid",
+        "kernel.random.boot_id",
+        "kernel.random.entropy_avail",
+        "kernel.ns_last_pid",
+        "kernel.sched_domain",
+        // 文件系统统计信息会动态变化
+        "fs.dentry-state",
+        "fs.inode-nr",
+        "fs.inode-state",
+        "fs.file-nr",
+        // 内存相关统计会动态变化
+        "vm.stat_refresh",
+    ];
+
+    // 直接逐行比较输出
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    // 比较行数
+    if our_lines.len() != system_lines.len() {
+        eprintln!("输出行数不一致:");
+        eprintln!("  重构版本: {} 行", our_lines.len());
+        eprintln!("  原生版本: {} 行", system_lines.len());
+    }
+
+    // 逐行比较
+    let mut differences = Vec::new();
+    let max_lines = our_lines.len().max(system_lines.len());
+
+    for i in 0..max_lines {
+        let our_line = our_lines.get(i).unwrap_or(&"<缺失>");
+        let system_line = system_lines.get(i).unwrap_or(&"<缺失>");
+
+        if our_line != system_line {
+            // 检查是否是动态参数
+            let is_dynamic = dynamic_params.iter().any(|p| {
+                our_line.starts_with(p) || system_line.starts_with(p)
+            });
+
+            if !is_dynamic {
+                differences.push((i + 1, *our_line, *system_line));
+            }
+        }
+    }
+
+    // 如果有差异，输出详细信息
+    if !differences.is_empty() {
+        eprintln!("发现 {} 行不一致:", differences.len());
+        for (line_num, our_line, system_line) in &differences {
+            eprintln!("  第 {} 行:", line_num);
+            eprintln!("    重构版本: {:?}", our_line);
+            eprintln!("    原生版本: {:?}", system_line);
+        }
+    }
+
+    // 断言没有差异
+    assert!(
+        differences.is_empty(),
+        "发现 {} 行输出与系统命令不一致",
+        differences.len()
+    );
+});
 
 // ============================================================================
 // 任务 10.4: 测试 -a -n 组合
