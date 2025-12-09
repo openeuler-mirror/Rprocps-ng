@@ -525,3 +525,137 @@ compat_test!(test_read_dotted_param_with_names_only, {
         &system_result,
     );
 });
+
+
+// ============================================================================
+// 任务 9.8: 测试使用斜杠分隔的参数名（如 kernel/hostname）
+// _需求: 18.1_
+// ============================================================================
+
+// 测试使用斜杠分隔的参数名（kernel/hostname）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_kernel_hostname, {
+    let args = &["kernel/hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_kernel_hostname",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的参数名（kernel/ostype）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_kernel_ostype, {
+    let args = &["kernel/ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的深层参数名（net/ipv4/ip_forward）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_net_ipv4, {
+    let args = &["net/ipv4/ip_forward"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_net_ipv4",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的参数名（vm/swappiness）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_vm_swappiness, {
+    let args = &["vm/swappiness"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_vm_swappiness",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -n 选项和斜杠分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_with_values_only, {
+    let args = &["-n", "kernel/hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -N 选项和斜杠分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_slash_param_with_names_only, {
+    let args = &["-N", "vm/swappiness"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的不存在参数
+// 验证输出与系统命令一致
+// _需求: 18.1, 3.2_
+compat_test!(test_read_slash_param_nonexistent, {
+    let args = &["nonexistent/parameter/xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_slash_param_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合使用点号和斜杠分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_mixed_dot_slash_params, {
+    let args = &["kernel.hostname", "kernel/ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_mixed_dot_slash_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
