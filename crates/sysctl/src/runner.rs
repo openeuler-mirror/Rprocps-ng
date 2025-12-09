@@ -235,8 +235,8 @@ impl Runner {
         for param_name in params {
             match self.collector.read_param(param_name) {
                 Ok(param) => {
-                    // 格式化并输出参数
-                    let output = self.formatter.format_param(&param);
+                    // 格式化并输出参数（处理多行值）
+                    let output = self.formatter.format_param_multiline(&param);
                     if self.config.output_mode.is_binary() {
                         // Binary 模式不添加换行符
                         let _ = write!(handle, "{}", output);
