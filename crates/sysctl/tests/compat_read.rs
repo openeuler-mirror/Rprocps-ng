@@ -424,3 +424,104 @@ compat_test!(test_read_names_only_nonexistent_param, {
         &system_result,
     );
 });
+
+// ============================================================================
+// 任务 9.7: 测试使用点号分隔的参数名（如 kernel.hostname）
+// _需求: 18.1_
+// ============================================================================
+
+// 测试使用点号分隔的深层参数名（net.ipv4.ip_forward）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_net_ipv4, {
+    let args = &["net.ipv4.ip_forward"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_net_ipv4",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用点号分隔的参数名（vm.swappiness）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_vm_swappiness, {
+    let args = &["vm.swappiness"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_vm_swappiness",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用点号分隔的参数名（fs.file-max）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_fs_file_max, {
+    let args = &["fs.file-max"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_fs_file_max",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用点号分隔的多层参数名（net.core.somaxconn）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_net_core, {
+    let args = &["net.core.somaxconn"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_net_core",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -n 选项和点号分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_with_values_only, {
+    let args = &["-n", "net.ipv4.ip_forward"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -N 选项和点号分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_dotted_param_with_names_only, {
+    let args = &["-N", "vm.swappiness"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_dotted_param_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
