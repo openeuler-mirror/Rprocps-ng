@@ -100,3 +100,56 @@ compat_test!(test_read_kernel_version, {
         &system_result,
     );
 });
+
+// ============================================================================
+// 任务 9.3: 测试读取多个参数
+// _需求: 18.1_
+// ============================================================================
+
+// 测试读取两个参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_two_params, {
+    let args = &["kernel.hostname", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_two_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取三个参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_three_params, {
+    let args = &["kernel.hostname", "kernel.ostype", "kernel.osrelease"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_three_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取多个参数（包含 kernel.version）
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_multiple_kernel_params, {
+    let args = &["kernel.hostname", "kernel.ostype", "kernel.osrelease", "kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_multiple_kernel_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
