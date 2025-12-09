@@ -16,14 +16,13 @@
 #[macro_use]
 mod common;
 
-use common::run_sysctl_command;
+use common::{
+    assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command,
+};
 
 // 以下导入将在后续任务中使用
 #[allow(unused_imports)]
-use common::{
-    assert_exit_code_compatible_with_log, assert_results_compatible_with_log,
-    run_system_sysctl_command,
-};
+use common::assert_exit_code_compatible_with_log;
 
 // 占位测试 - 验证模块结构正确
 // 后续任务将添加具体的兼容性测试
@@ -31,4 +30,73 @@ basic_test!(test_compat_read_module_structure, {
     // 验证 common 模块可以正常使用
     let result = run_sysctl_command(&["--help"]);
     assert!(result.exit_code == 0 || result.exit_code == 1);
+});
+
+// ============================================================================
+// 任务 9.2: 测试读取单个已知参数（如 kernel.hostname）
+// _需求: 18.1_
+// ============================================================================
+
+// 测试读取 kernel.hostname 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_kernel_hostname, {
+    let args = &["kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_kernel_hostname",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取 kernel.ostype 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_kernel_ostype, {
+    let args = &["kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取 kernel.osrelease 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_kernel_osrelease, {
+    let args = &["kernel.osrelease"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_kernel_osrelease",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取 kernel.version 参数
+// 验证输出与系统命令一致
+// _需求: 18.1_
+compat_test!(test_read_kernel_version, {
+    let args = &["kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_read_kernel_version",
+        args,
+        &our_result,
+        &system_result,
+    );
 });
