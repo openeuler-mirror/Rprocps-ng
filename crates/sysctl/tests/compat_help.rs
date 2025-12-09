@@ -7,4 +7,19 @@
 //!
 //! _需求: 1.1, 1.2_
 
+#[macro_use]
 mod common;
+
+use common::{
+    assert_exit_code_compatible_with_log, run_sysctl_command, run_system_sysctl_command,
+};
+
+// 测试 --help 退出码与系统命令一致
+// _需求: 1.1_
+compat_test!(test_help_exit_code, {
+    let args = &["--help"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log("test_help_exit_code", args, &our_result, &system_result);
+});
