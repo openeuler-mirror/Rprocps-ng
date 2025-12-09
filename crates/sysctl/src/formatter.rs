@@ -130,13 +130,8 @@ impl SysctlFormatter {
                     .join("\n")
             }
             OutputMode::NamesOnly => {
-                // 每行都输出参数名
-                param
-                    .value
-                    .split('\n')
-                    .map(|_| param.name.clone())
-                    .collect::<Vec<_>>()
-                    .join("\n")
+                // NamesOnly 模式下只输出一次参数名（与 procps-ng sysctl 行为一致）
+                param.name.clone()
             }
             OutputMode::ValuesOnly => {
                 // 每行输出值

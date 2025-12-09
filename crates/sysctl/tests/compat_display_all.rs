@@ -492,7 +492,170 @@ basic_test!(test_display_all_an_combined_option, {
 // _需求: 18.2_
 // ============================================================================
 
-// 占位：测试 -a -N 组合（显示所有参数的名称）
-// 验证输出与系统命令一致
+// 测试 -a -N 组合退出码与系统命令一致
 // _需求: 18.2_
-// TODO: 在任务 10.5 中实现
+compat_test!(test_display_all_a_upper_n_option_exit_code, {
+    let args = &["-a", "-N"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_display_all_a_upper_n_option_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -a -N 组合输出行数与系统命令一致
+// -N 选项仅显示参数名，每行一个名称
+// _需求: 18.2_
+compat_test!(test_display_all_a_upper_n_option_line_count, {
+    let args = &["-a", "-N"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    assert_eq!(
+        our_lines.len(),
+        system_lines.len(),
+        "-a -N 输出行数不一致\n重构版本: {} 行\n原生版本: {} 行",
+        our_lines.len(),
+        system_lines.len()
+    );
+});
+
+// 测试 -a -N 组合完整输出与系统命令一致
+// _需求: 18.2_
+compat_test!(test_display_all_a_upper_n_option_full_output, {
+    let args = &["-a", "-N"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 直接逐行比较输出
+    let our_lines: Vec<&str> = our_result.stdout.lines().collect();
+    let system_lines: Vec<&str> = system_result.stdout.lines().collect();
+
+    // 逐行比较
+    let mut differences = Vec::new();
+    let max_lines = our_lines.len().max(system_lines.len());
+
+    for i in 0..max_lines {
+        let our_line = our_lines.get(i).unwrap_or(&"<缺失>");
+        let system_line = system_lines.get(i).unwrap_or(&"<缺失>");
+
+        if our_line != system_line {
+            differences.push((i + 1, *our_line, *system_line));
+        }
+    }
+
+    // 如果有差异，输出详细信息
+    if !differences.is_empty() {
+        eprintln!("发现 {} 行不一致:", differences.len());
+        for (line_num, our_line, system_line) in &differences {
+            eprintln!("  第 {} 行:", line_num);
+            eprintln!("    重构版本: {:?}", our_line);
+            eprintln!("    原生版本: {:?}", system_line);
+        }
+    }
+
+    // 断言没有差异
+    assert!(
+        differences.is_empty(),
+        "发现 {} 行输出与系统命令不一致",
+        differences.len()
+    );
+});
+
+// 测试 -a -N 组合输出格式正确（每行只有参数名，没有值）
+// _需求: 18.2_
+basic_test!(test_display_all_a_upper_n_option_format, {
+    let result = run_sysctl_command(&["-a", "-N"]);
+
+    // 验证命令成功执行
+    assert!(result.is_success(), "sysctl -a -N 应该成功执行");
+
+    // 验证输出不为空
+    assert!(!result.stdout.is_empty(), "sysctl -a -N 输出不应为空");
+
+    // 验证每行都不包含 " = " 分隔符（因为 -N 只显示名称）
+    for line in result.stdout.lines() {
+        // 跳过空行
+        if line.is_empty() {
+            continue;
+        }
+
+        // 每行不应该包含 " = " 分隔符
+        assert!(
+            !line.contains(" = "),
+            "-N 选项输出不应包含 ' = ' 分隔符: {:?}",
+            line
+        );
+
+        // 参数名应该是有效的格式（包含点号分隔的路径）
+        assert!(
+            line.contains('.') || !line.contains('/'),
+            "参数名格式应该使用点号分隔: {:?}",
+            line
+        );
+    }
+});
+
+// 测试 -a -N 与 -aN 组合形式一致
+// _需求: 18.2_
+basic_test!(test_display_all_a_upper_n_combined_option, {
+    let result_separate = run_sysctl_command(&["-a", "-N"]);
+    let result_combined = run_sysctl_command(&["-aN"]);
+
+    // 退出码应该一致
+    assert_eq!(
+        result_separate.exit_code, result_combined.exit_code,
+        "-a -N 和 -aN 的退出码应该一致"
+    );
+
+    // 输出应该完全一致
+    assert_eq!(
+        result_separate.stdout, result_combined.stdout,
+        "-a -N 和 -aN 输出应该一致"
+    );
+});
+
+// 测试 -a -N 输出的参数名是 -a 输出参数名的子集（去重后）
+// 注意：-a 模式下多行值参数会输出多次参数名，而 -a -N 模式下只输出一次
+// _需求: 18.2_
+basic_test!(test_display_all_a_upper_n_names_match_a_option, {
+    let result_a = run_sysctl_command(&["-a"]);
+    let result_a_n = run_sysctl_command(&["-a", "-N"]);
+
+    // 从 -a 输出中提取参数名（去重）
+    let names_from_a: std::collections::HashSet<&str> = result_a
+        .stdout
+        .lines()
+        .filter(|line| line.contains(" = "))
+        .map(|line| line.split(" = ").next().unwrap_or(""))
+        .collect();
+
+    // -a -N 输出的每行就是参数名
+    let names_from_a_n: std::collections::HashSet<&str> = result_a_n.stdout.lines().collect();
+
+    // -a -N 输出的参数名应该是 -a 输出参数名的子集
+    // 注意：-a -N 可能包含一些 -a 模式下无法读取的参数（如 stable_secret）
+    // 所以我们只检查 -a 输出的参数名是否都在 -a -N 中
+    let missing_in_a_n: Vec<&&str> = names_from_a
+        .iter()
+        .filter(|name| !names_from_a_n.contains(*name))
+        .collect();
+
+    assert!(
+        missing_in_a_n.is_empty(),
+        "-a 输出的参数名应该都在 -a -N 输出中\n\
+         缺失的参数名: {:?}\n\
+         -a 提取的参数名数量（去重后）: {}\n\
+         -a -N 输出的参数名数量: {}",
+        missing_in_a_n,
+        names_from_a.len(),
+        names_from_a_n.len()
+    );
+});
