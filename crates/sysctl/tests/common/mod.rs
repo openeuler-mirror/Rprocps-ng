@@ -591,6 +591,252 @@ pub fn assert_failure(result: &CommandResult, message: &str) {
     );
 }
 
+/// 兼容性比较结果
+#[derive(Debug)]
+pub struct CompatibilityResult {
+    /// 退出码是否匹配
+    pub exit_code_match: bool,
+    /// 标准输出是否匹配
+    pub stdout_match: bool,
+    /// 标准错误是否匹配
+    pub stderr_match: bool,
+    /// 退出码差异描述
+    pub exit_code_diff: Option<String>,
+    /// 标准输出差异列表
+    pub stdout_diffs: Vec<String>,
+    /// 标准错误差异列表
+    pub stderr_diffs: Vec<String>,
+}
+
+impl CompatibilityResult {
+    /// 检查是否完全兼容
+    pub fn is_compatible(&self) -> bool {
+        self.exit_code_match && self.stdout_match && self.stderr_match
+    }
+
+    /// 生成详细的错误消息
+    pub fn error_message(&self, test_name: &str, args: &[&str]) -> String {
+        let mut msg = String::new();
+        msg.push_str(&format!("兼容性测试失败: {}\n", test_name));
+        msg.push_str(&format!("命令参数: sysctl {}\n", args.join(" ")));
+        msg.push_str("\n");
+
+        if !self.exit_code_match {
+            msg.push_str("【退出码不匹配】\n");
+            if let Some(ref diff) = self.exit_code_diff {
+                msg.push_str(&format!("  {}\n", diff));
+            }
+            msg.push_str("\n");
+        }
+
+        if !self.stdout_match {
+            msg.push_str("【标准输出不匹配】\n");
+            for diff in &self.stdout_diffs {
+                msg.push_str(&format!("  {}\n", diff));
+            }
+            msg.push_str("\n");
+        }
+
+        if !self.stderr_match {
+            msg.push_str("【标准错误不匹配】\n");
+            for diff in &self.stderr_diffs {
+                msg.push_str(&format!("  {}\n", diff));
+            }
+            msg.push_str("\n");
+        }
+
+        msg
+    }
+}
+
+/// 比较两个命令结果的兼容性
+///
+/// # 参数
+///
+/// * `our_result` - 重构版本的执行结果
+/// * `system_result` - 系统原生版本的执行结果
+///
+/// # 返回值
+///
+/// 返回兼容性比较结果
+#[allow(dead_code)]
+pub fn compare_results(
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+) -> CompatibilityResult {
+    // 比较退出码
+    let exit_code_match = our_result.exit_code == system_result.exit_code;
+    let exit_code_diff = if !exit_code_match {
+        Some(format!(
+            "重构版本: {}, 原生版本: {}",
+            our_result.exit_code, system_result.exit_code
+        ))
+    } else {
+        None
+    };
+
+    // 比较标准输出
+    let stdout_match = our_result.stdout == system_result.stdout;
+    let stdout_diffs = if !stdout_match {
+        compare_strings(&our_result.stdout, &system_result.stdout)
+    } else {
+        Vec::new()
+    };
+
+    // 比较标准错误
+    let stderr_match = our_result.stderr == system_result.stderr;
+    let stderr_diffs = if !stderr_match {
+        compare_strings(&our_result.stderr, &system_result.stderr)
+    } else {
+        Vec::new()
+    };
+
+    CompatibilityResult {
+        exit_code_match,
+        stdout_match,
+        stderr_match,
+        exit_code_diff,
+        stdout_diffs,
+        stderr_diffs,
+    }
+}
+
+/// 断言两个命令结果兼容，并记录日志
+///
+/// 这个函数会：
+/// 1. 调用日志记录函数记录测试比较信息
+/// 2. 比较退出码
+/// 3. 比较标准输出
+/// 4. 比较标准错误
+/// 5. 如果不兼容，提供详细的错误信息
+///
+/// # 参数
+///
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+/// * `our_result` - 重构版本的执行结果
+/// * `system_result` - 系统原生版本的执行结果
+///
+/// # Panics
+///
+/// 如果两个结果不兼容，会 panic 并提供详细的错误信息
+#[track_caller]
+#[allow(dead_code)]
+pub fn assert_results_compatible_with_log(
+    test_name: &str,
+    args: &[&str],
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+) {
+    // 1. 调用日志记录
+    log_test_comparison(test_name, args, our_result, system_result);
+
+    // 2-4. 比较退出码、stdout、stderr
+    let compat_result = compare_results(our_result, system_result);
+
+    // 5. 如果不兼容，提供详细的错误信息
+    if !compat_result.is_compatible() {
+        let error_msg = compat_result.error_message(test_name, args);
+        panic!("{}", error_msg);
+    }
+}
+
+/// 断言两个命令结果兼容（仅比较退出码和 stdout），并记录日志
+///
+/// 这个函数用于某些情况下 stderr 可能有细微差异但不影响功能的场景
+///
+/// # 参数
+///
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+/// * `our_result` - 重构版本的执行结果
+/// * `system_result` - 系统原生版本的执行结果
+///
+/// # Panics
+///
+/// 如果退出码或 stdout 不兼容，会 panic 并提供详细的错误信息
+#[track_caller]
+#[allow(dead_code)]
+pub fn assert_results_compatible_stdout_only_with_log(
+    test_name: &str,
+    args: &[&str],
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+) {
+    // 调用日志记录
+    log_test_comparison(test_name, args, our_result, system_result);
+
+    // 比较结果
+    let compat_result = compare_results(our_result, system_result);
+
+    // 只检查退出码和 stdout
+    if !compat_result.exit_code_match || !compat_result.stdout_match {
+        let mut msg = String::new();
+        msg.push_str(&format!("兼容性测试失败: {}\n", test_name));
+        msg.push_str(&format!("命令参数: sysctl {}\n", args.join(" ")));
+        msg.push_str("\n");
+
+        if !compat_result.exit_code_match {
+            msg.push_str("【退出码不匹配】\n");
+            if let Some(ref diff) = compat_result.exit_code_diff {
+                msg.push_str(&format!("  {}\n", diff));
+            }
+            msg.push_str("\n");
+        }
+
+        if !compat_result.stdout_match {
+            msg.push_str("【标准输出不匹配】\n");
+            for diff in &compat_result.stdout_diffs {
+                msg.push_str(&format!("  {}\n", diff));
+            }
+            msg.push_str("\n");
+        }
+
+        panic!("{}", msg);
+    }
+}
+
+/// 断言两个命令结果兼容（仅比较退出码），并记录日志
+///
+/// 这个函数用于某些情况下输出格式可能有差异但退出码应该一致的场景
+///
+/// # 参数
+///
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+/// * `our_result` - 重构版本的执行结果
+/// * `system_result` - 系统原生版本的执行结果
+///
+/// # Panics
+///
+/// 如果退出码不兼容，会 panic 并提供详细的错误信息
+#[track_caller]
+#[allow(dead_code)]
+pub fn assert_exit_code_compatible_with_log(
+    test_name: &str,
+    args: &[&str],
+    our_result: &CommandResult,
+    system_result: &CommandResult,
+) {
+    // 调用日志记录
+    log_test_comparison(test_name, args, our_result, system_result);
+
+    // 只比较退出码
+    if our_result.exit_code != system_result.exit_code {
+        panic!(
+            "兼容性测试失败: {}\n\
+             命令参数: sysctl {}\n\n\
+             【退出码不匹配】\n\
+             重构版本: {}\n\
+             原生版本: {}\n",
+            test_name,
+            args.join(" "),
+            our_result.exit_code,
+            system_result.exit_code
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1063,5 +1309,358 @@ mod tests {
         log_test_comparison(test_name, args, &our_result, &system_result);
 
         // 验证函数不会 panic
+    }
+
+    // CompatibilityResult 测试
+
+    #[test]
+    fn test_compatibility_result_is_compatible_all_match() {
+        let result = CompatibilityResult {
+            exit_code_match: true,
+            stdout_match: true,
+            stderr_match: true,
+            exit_code_diff: None,
+            stdout_diffs: Vec::new(),
+            stderr_diffs: Vec::new(),
+        };
+        assert!(result.is_compatible());
+    }
+
+    #[test]
+    fn test_compatibility_result_is_compatible_exit_code_mismatch() {
+        let result = CompatibilityResult {
+            exit_code_match: false,
+            stdout_match: true,
+            stderr_match: true,
+            exit_code_diff: Some("重构版本: 0, 原生版本: 1".to_string()),
+            stdout_diffs: Vec::new(),
+            stderr_diffs: Vec::new(),
+        };
+        assert!(!result.is_compatible());
+    }
+
+    #[test]
+    fn test_compatibility_result_is_compatible_stdout_mismatch() {
+        let result = CompatibilityResult {
+            exit_code_match: true,
+            stdout_match: false,
+            stderr_match: true,
+            exit_code_diff: None,
+            stdout_diffs: vec!["第 1 行不同".to_string()],
+            stderr_diffs: Vec::new(),
+        };
+        assert!(!result.is_compatible());
+    }
+
+    #[test]
+    fn test_compatibility_result_is_compatible_stderr_mismatch() {
+        let result = CompatibilityResult {
+            exit_code_match: true,
+            stdout_match: true,
+            stderr_match: false,
+            exit_code_diff: None,
+            stdout_diffs: Vec::new(),
+            stderr_diffs: vec!["第 1 行不同".to_string()],
+        };
+        assert!(!result.is_compatible());
+    }
+
+    #[test]
+    fn test_compatibility_result_error_message() {
+        let result = CompatibilityResult {
+            exit_code_match: false,
+            stdout_match: false,
+            stderr_match: true,
+            exit_code_diff: Some("重构版本: 0, 原生版本: 1".to_string()),
+            stdout_diffs: vec![
+                "长度不同: 10 vs 20".to_string(),
+                "第 1 行不同:".to_string(),
+            ],
+            stderr_diffs: Vec::new(),
+        };
+
+        let msg = result.error_message("test_example", &["-a", "--values"]);
+        assert!(msg.contains("兼容性测试失败: test_example"));
+        assert!(msg.contains("sysctl -a --values"));
+        assert!(msg.contains("【退出码不匹配】"));
+        assert!(msg.contains("重构版本: 0, 原生版本: 1"));
+        assert!(msg.contains("【标准输出不匹配】"));
+        assert!(msg.contains("长度不同: 10 vs 20"));
+    }
+
+    // compare_results 测试
+
+    #[test]
+    fn test_compare_results_identical() {
+        let our_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        let compat = compare_results(&our_result, &system_result);
+        assert!(compat.is_compatible());
+        assert!(compat.exit_code_match);
+        assert!(compat.stdout_match);
+        assert!(compat.stderr_match);
+        assert!(compat.exit_code_diff.is_none());
+        assert!(compat.stdout_diffs.is_empty());
+        assert!(compat.stderr_diffs.is_empty());
+    }
+
+    #[test]
+    fn test_compare_results_exit_code_diff() {
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error\n".to_string(),
+            exit_code: 1,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error\n".to_string(),
+            exit_code: 255,
+        };
+
+        let compat = compare_results(&our_result, &system_result);
+        assert!(!compat.is_compatible());
+        assert!(!compat.exit_code_match);
+        assert!(compat.stdout_match);
+        assert!(compat.stderr_match);
+        assert!(compat.exit_code_diff.is_some());
+        assert!(compat.exit_code_diff.unwrap().contains("1"));
+    }
+
+    #[test]
+    fn test_compare_results_stdout_diff() {
+        let our_result = CommandResult {
+            stdout: "value1\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "value2\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        let compat = compare_results(&our_result, &system_result);
+        assert!(!compat.is_compatible());
+        assert!(compat.exit_code_match);
+        assert!(!compat.stdout_match);
+        assert!(compat.stderr_match);
+        assert!(!compat.stdout_diffs.is_empty());
+    }
+
+    #[test]
+    fn test_compare_results_stderr_diff() {
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error1\n".to_string(),
+            exit_code: 1,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error2\n".to_string(),
+            exit_code: 1,
+        };
+
+        let compat = compare_results(&our_result, &system_result);
+        assert!(!compat.is_compatible());
+        assert!(compat.exit_code_match);
+        assert!(compat.stdout_match);
+        assert!(!compat.stderr_match);
+        assert!(!compat.stderr_diffs.is_empty());
+    }
+
+    // assert_results_compatible_with_log 测试
+
+    #[test]
+    fn test_assert_results_compatible_with_log_success() {
+        let our_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "kernel.hostname = myhost\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 应该不会 panic
+        assert_results_compatible_with_log(
+            "test_compatible_success",
+            &["kernel.hostname"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "兼容性测试失败")]
+    fn test_assert_results_compatible_with_log_exit_code_failure() {
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 1,
+        };
+
+        // 应该 panic
+        assert_results_compatible_with_log(
+            "test_exit_code_failure",
+            &["--help"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "【标准输出不匹配】")]
+    fn test_assert_results_compatible_with_log_stdout_failure() {
+        let our_result = CommandResult {
+            stdout: "output1\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "output2\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 应该 panic
+        assert_results_compatible_with_log(
+            "test_stdout_failure",
+            &["-a"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "【标准错误不匹配】")]
+    fn test_assert_results_compatible_with_log_stderr_failure() {
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error1\n".to_string(),
+            exit_code: 1,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "error2\n".to_string(),
+            exit_code: 1,
+        };
+
+        // 应该 panic
+        assert_results_compatible_with_log(
+            "test_stderr_failure",
+            &["invalid.param"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    // assert_results_compatible_stdout_only_with_log 测试
+
+    #[test]
+    fn test_assert_results_compatible_stdout_only_success() {
+        let our_result = CommandResult {
+            stdout: "output\n".to_string(),
+            stderr: "warning1\n".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "output\n".to_string(),
+            stderr: "warning2\n".to_string(), // stderr 不同但应该通过
+            exit_code: 0,
+        };
+
+        // 应该不会 panic（忽略 stderr 差异）
+        assert_results_compatible_stdout_only_with_log(
+            "test_stdout_only_success",
+            &["-a"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "【标准输出不匹配】")]
+    fn test_assert_results_compatible_stdout_only_failure() {
+        let our_result = CommandResult {
+            stdout: "output1\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "output2\n".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+
+        // 应该 panic
+        assert_results_compatible_stdout_only_with_log(
+            "test_stdout_only_failure",
+            &["-a"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    // assert_exit_code_compatible_with_log 测试
+
+    #[test]
+    fn test_assert_exit_code_compatible_success() {
+        let our_result = CommandResult {
+            stdout: "output1\n".to_string(),
+            stderr: "error1\n".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "output2\n".to_string(), // stdout 不同但应该通过
+            stderr: "error2\n".to_string(),  // stderr 不同但应该通过
+            exit_code: 0,
+        };
+
+        // 应该不会 panic（只检查退出码）
+        assert_exit_code_compatible_with_log(
+            "test_exit_code_only_success",
+            &["-a"],
+            &our_result,
+            &system_result,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "【退出码不匹配】")]
+    fn test_assert_exit_code_compatible_failure() {
+        let our_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 0,
+        };
+        let system_result = CommandResult {
+            stdout: "".to_string(),
+            stderr: "".to_string(),
+            exit_code: 1,
+        };
+
+        // 应该 panic
+        assert_exit_code_compatible_with_log(
+            "test_exit_code_only_failure",
+            &["--help"],
+            &our_result,
+            &system_result,
+        );
     }
 }
