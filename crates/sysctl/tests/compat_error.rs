@@ -860,6 +860,285 @@ compat_test!(test_ignore_errors_mixed_separators, {
 // ============================================================================
 // 13.6 多个错误的处理测试
 // 需求: 7.3
+//
+// 测试多个操作中有失败时的退出码行为：
+// - 退出码等于错误数量（与上游 sysctl 一致）
+// - 例如：3 个不存在的参数返回退出码 3
+// - 混合存在和不存在的参数时，退出码等于不存在参数的数量
 // ============================================================================
 
-// TODO: 实现多个错误处理测试
+// 测试多个不存在参数的退出码
+// 验证退出码等于错误数量（与系统命令一致）
+compat_test!(test_multiple_errors_exit_code_equals_error_count, {
+    let args = &["nonexistent.one", "nonexistent.two", "nonexistent.three"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_exit_code_equals_error_count",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（应该等于错误数量 3）
+    assert_exit_code_compatible_with_log(
+        "test_multiple_errors_exit_code_equals_error_count",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试多个不存在参数的完整输出
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_output_format, {
+    let args = &["nonexistent.one", "nonexistent.two", "nonexistent.three"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_output_format",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_output_format",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合存在和不存在参数时的退出码
+// 验证退出码等于不存在参数的数量
+compat_test!(test_multiple_errors_mixed_params_exit_code, {
+    let args = &["kernel.hostname", "nonexistent.param", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_mixed_params_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（应该等于错误数量 1）
+    assert_exit_code_compatible_with_log(
+        "test_multiple_errors_mixed_params_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合存在和不存在参数时的完整输出
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_mixed_params_output, {
+    let args = &["kernel.hostname", "nonexistent.param", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_mixed_params_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_mixed_params_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试两个不存在参数夹着一个存在参数的退出码
+// 验证退出码等于不存在参数的数量
+compat_test!(test_multiple_errors_two_nonexistent_one_existent_exit_code, {
+    let args = &["nonexistent.one", "kernel.hostname", "nonexistent.two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_two_nonexistent_one_existent_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（应该等于错误数量 2）
+    assert_exit_code_compatible_with_log(
+        "test_multiple_errors_two_nonexistent_one_existent_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试两个不存在参数夹着一个存在参数的完整输出
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_two_nonexistent_one_existent_output, {
+    let args = &["nonexistent.one", "kernel.hostname", "nonexistent.two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_two_nonexistent_one_existent_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_two_nonexistent_one_existent_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -n 选项时多个错误的处理
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_with_values_only, {
+    let args = &["-n", "nonexistent.one", "kernel.hostname", "nonexistent.two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -N 选项时多个错误的处理
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_with_names_only, {
+    let args = &["-N", "nonexistent.one", "kernel.hostname", "nonexistent.two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -e 选项时多个错误的处理
+// 验证使用 -e 时退出码为 0
+compat_test!(test_multiple_errors_with_ignore_errors, {
+    let args = &["-e", "nonexistent.one", "nonexistent.two", "nonexistent.three"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致（使用 -e 时退出码应该为 0）
+    assert_results_compatible_with_log(
+        "test_multiple_errors_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -e 选项时混合参数的处理
+// 验证使用 -e 时退出码为 0，且存在的参数正常输出
+compat_test!(test_multiple_errors_mixed_with_ignore_errors, {
+    let args = &["-e", "nonexistent.one", "kernel.hostname", "nonexistent.two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_mixed_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_mixed_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的多个不存在参数
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_slash_separated, {
+    let args = &["nonexistent/one", "nonexistent/two"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_slash_separated",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_slash_separated",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合点号和斜杠分隔的多个不存在参数
+// 验证输出与系统命令一致
+compat_test!(test_multiple_errors_mixed_separators, {
+    let args = &["nonexistent.one", "nonexistent/two", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_multiple_errors_mixed_separators",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_multiple_errors_mixed_separators",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
