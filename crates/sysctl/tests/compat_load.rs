@@ -2,15 +2,15 @@
 //!
 //! 测试从配置文件加载内核参数功能与系统原生 sysctl 命令的兼容性。
 //!
-//! **注意：加载配置测试可能需要 root 权限**
+//! **警告：部分测试会实际写入内核参数，可能导致系统不稳定！**
 //!
-//! 大多数加载配置测试需要 root 权限才能执行，因为修改内核参数通常需要特权。
-//! 在没有 root 权限的情况下运行这些测试，将会测试权限错误的处理是否与上游一致。
+//! 为了安全起见，所有会实际写入内核参数的测试都已添加 `--dry-run` 参数，
+//! 或者标记为 `#[ignore]`。如果需要测试实际写入功能，请手动运行被忽略的测试。
 //!
 //! 测试内容包括：
-//! - -p 选项加载默认文件
+//! - -p 选项加载默认文件（使用 --dry-run 避免实际写入）
 //! - -p 选项加载指定文件
-//! - --system 选项从系统目录加载
+//! - --system 选项从系统目录加载（使用 --dry-run 避免实际写入）
 //! - 加载不存在的文件
 //!
 
@@ -54,9 +54,10 @@ basic_test!(test_compat_load_module_structure, {
 
 // 测试 -p 选项加载默认文件（/etc/sysctl.conf）
 // 验证退出码与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_exit_code, {
-    let args = &["-p"];
+    let args = &["-p", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -71,9 +72,10 @@ compat_test!(test_load_default_file_exit_code, {
 
 // 测试 --load 长选项加载默认文件
 // 验证退出码与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_long_option_default_file_exit_code, {
-    let args = &["--load"];
+    let args = &["--load", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -88,9 +90,10 @@ compat_test!(test_load_long_option_default_file_exit_code, {
 
 // 测试 -p 选项加载默认文件的输出
 // 验证输出与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_output, {
-    let args = &["-p"];
+    let args = &["-p", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -105,9 +108,10 @@ compat_test!(test_load_default_file_output, {
 
 // 测试 -p 选项与 -q 静默模式组合
 // 验证输出与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_quiet, {
-    let args = &["-p", "-q"];
+    let args = &["-p", "-q", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -137,9 +141,10 @@ compat_test!(test_load_default_file_dry_run, {
 
 // 测试 -p 选项与 -e 忽略错误组合
 // 验证输出与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_ignore_errors, {
-    let args = &["-p", "-e"];
+    let args = &["-p", "-e", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -153,9 +158,10 @@ compat_test!(test_load_default_file_ignore_errors, {
 
 // 测试 -p 选项与 -n 仅显示值组合
 // 验证输出与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_values_only, {
-    let args = &["-p", "-n"];
+    let args = &["-p", "-n", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -169,9 +175,10 @@ compat_test!(test_load_default_file_values_only, {
 
 // 测试 -p 选项与 -N 仅显示名称组合
 // 验证输出与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_load_default_file_names_only, {
-    let args = &["-p", "-N"];
+    let args = &["-p", "-N", "--dry-run"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
