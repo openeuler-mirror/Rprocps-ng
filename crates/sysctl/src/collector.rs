@@ -256,6 +256,47 @@ impl SysctlCollector {
         }
     }
 
+    /// 检查参数是否可写
+    ///
+    /// 检查指定的内核参数是否可写。这用于 --dry-run 模式下验证参数是否可以被写入。
+    /// 与上游 sysctl --dry-run 行为一致，会尝试打开文件进行写入以检查权限。
+    ///
+    /// # 参数
+    ///
+    /// * `name` - 参数名（支持点号分隔如 kernel.hostname 或斜杠分隔如 kernel/hostname）
+    ///
+    /// # 返回
+    ///
+    /// - `Ok(SysctlParam)` - 参数存在且可写，返回参数信息
+    /// - `Err(SysctlError::NotFound)` - 参数不存在
+    /// - `Err(SysctlError::OperationNotPermitted)` - 参数只读
+    /// - `Err(SysctlError::PermissionDenied)` - 权限不足
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use sysctl::collector::SysctlCollector;
+    ///
+    /// let collector = SysctlCollector::new();
+    /// match collector.check_param_writable("kernel.hostname") {
+    ///     Ok(param) => println!("Parameter {} is writable", param.name),
+    ///     Err(e) => eprintln!("Error: {}", e),
+    /// }
+    /// ```
+    pub fn check_param_writable(&self, name: &str) -> Result<SysctlParam> {
+        use std::fs::OpenOptions;
+
+        // 创建 SysctlParam，自动处理参数名规范化和路径转换
+        let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
+
+        // 尝试以写入模式打开文件来检查是否可写
+        // 这与上游 sysctl --dry-run 的行为一致
+        match OpenOptions::new().write(true).open(&param.path) {
+            Ok(_) => Ok(param),
+            Err(e) => Err(self.map_write_error(e, &param.name)),
+        }
+    }
+
     /// 将 I/O 错误映射为 SysctlError
     ///
     /// 根据 I/O 错误类型返回相应的 SysctlError 变体。
