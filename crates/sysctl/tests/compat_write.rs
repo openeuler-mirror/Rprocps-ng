@@ -2,10 +2,12 @@
 //!
 //! 测试写入内核参数功能与系统原生 sysctl 命令的兼容性。
 //!
-//! **注意：写入测试需要 root 权限**
+//! **警告：部分测试会实际写入内核参数，可能导致系统不稳定！**
 //!
-//! 大多数写入测试需要 root 权限才能执行，因为修改内核参数通常需要特权。
-//! 在没有 root 权限的情况下运行这些测试，将会测试权限错误的处理是否与上游一致。
+//! 为了安全起见，所有会实际写入可写内核参数的测试都已修改为：
+//! - 在 root 用户下使用 `--dry-run` 参数避免实际写入
+//! - 或者只写入不存在的参数（会失败但不会影响系统）
+//! - 或者只写入只读参数（会失败但不会影响系统）
 //!
 //! 测试内容包括：
 //! - -w name=value 写入格式
@@ -104,15 +106,24 @@ compat_test!(test_write_nonexistent_toplevel_param, {
 
 // 测试 -w 选项写入需要权限的参数（非 root 用户）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 
 compat_test!(test_write_permission_denied, {
-    // 跳过 root 用户的测试，因为 root 用户有权限写入
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "kernel.hostname=testhost"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        assert_exit_code_compatible_with_log(
+            "test_write_permission_denied",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
-    // 尝试写入 kernel.hostname，这需要 root 权限
+    // 非 root 用户：尝试写入 kernel.hostname，这需要 root 权限
     let args = &["-w", "kernel.hostname=testhost"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
@@ -128,11 +139,20 @@ compat_test!(test_write_permission_denied, {
 
 // 测试 -w 选项写入 vm.swappiness（需要权限）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 
 compat_test!(test_write_vm_swappiness_permission, {
-    // 跳过 root 用户的测试
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "vm.swappiness=60"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        assert_exit_code_compatible_with_log(
+            "test_write_vm_swappiness_permission",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
@@ -150,11 +170,20 @@ compat_test!(test_write_vm_swappiness_permission, {
 
 // 测试 -w 选项写入 net.ipv4.ip_forward（需要权限）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 
 compat_test!(test_write_net_ipv4_permission, {
-    // 跳过 root 用户的测试
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "net.ipv4.ip_forward=0"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        assert_exit_code_compatible_with_log(
+            "test_write_net_ipv4_permission",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
@@ -257,15 +286,24 @@ compat_test!(test_direct_write_nonexistent_toplevel_param, {
 
 // 测试 name=value 直接赋值写入需要权限的参数（非 root 用户）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 
 compat_test!(test_direct_write_permission_denied, {
-    // 跳过 root 用户的测试，因为 root 用户有权限写入
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "kernel.hostname=testhost"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        assert_exit_code_compatible_with_log(
+            "test_direct_write_permission_denied",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
-    // 尝试写入 kernel.hostname，这需要 root 权限
+    // 非 root 用户：尝试写入 kernel.hostname，这需要 root 权限
     let args = &["kernel.hostname=testhost"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
@@ -421,36 +459,13 @@ compat_test!(test_direct_write_readonly_kernel_ostype, {
 
 // 测试写入多个参数，其中一个是只读的
 // 验证错误处理与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_write_mixed_readonly_and_writable, {
-    // 跳过非 root 用户的测试，因为需要写入权限
-    if !is_root() {
-        eprintln!("跳过测试：需要 root 权限");
-        return;
-    }
-
-    // 先保存当前 hostname
-    let hostname_result = run_system_sysctl_command(&["kernel.hostname"]);
-    let original_hostname = hostname_result
-        .as_ref()
-        .map(|r| {
-            r.stdout
-                .trim()
-                .strip_prefix("kernel.hostname = ")
-                .unwrap_or("")
-                .to_string()
-        })
-        .unwrap_or_default();
-
-    // 写入多个参数，其中 kernel.ostype 是只读的
-    let args = &["-w", "kernel.hostname=testhost", "kernel.ostype=Test"];
+    // 使用 --dry-run 模式，避免实际写入
+    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "kernel.ostype=Test"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
-
-    // 恢复原始 hostname
-    if !original_hostname.is_empty() {
-        let _ = run_system_sysctl_command(&["-w", &format!("kernel.hostname={}", original_hostname)]);
-    }
 
     // 验证退出码一致
     assert_exit_code_compatible_with_log(
@@ -549,11 +564,20 @@ compat_test!(test_quiet_write_readonly_param, {
 
 // 测试 -q 选项与写入需要权限的参数（非 root 用户）
 // 验证静默模式下权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 
 compat_test!(test_quiet_write_permission_denied, {
-    // 跳过 root 用户的测试，因为 root 用户有权限写入
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["-q", "--dry-run", "-w", "kernel.hostname=testhost"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        assert_exit_code_compatible_with_log(
+            "test_quiet_write_permission_denied",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
@@ -933,13 +957,13 @@ compat_test!(test_write_multiple_readonly_with_ignore_errors, {
 
 // 测试写入多个参数，混合存在和不存在的参数
 // 验证错误处理与系统命令一致
+// 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_write_multiple_mixed_existence, {
-    let args = &["-w", "kernel.hostname=testhost", "nonexistent.param=value"];
+    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "nonexistent.param=value"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
-    // 由于 kernel.hostname 需要权限，非 root 用户会得到权限错误
     // 只比较退出码
     assert_exit_code_compatible_with_log(
         "test_write_multiple_mixed_existence",

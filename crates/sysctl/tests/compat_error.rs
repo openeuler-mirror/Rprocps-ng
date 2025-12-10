@@ -518,14 +518,29 @@ compat_test!(test_permission_denied_dry_run, {
 
 // 测试非 root 用户写入需要权限的参数（如果不是 root）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 compat_test!(test_permission_denied_non_root_write, {
-    // 如果是 root 用户，跳过此测试
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "kernel.hostname=testhost"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        log_test_comparison(
+            "test_permission_denied_non_root_write",
+            args,
+            &our_result,
+            &system_result,
+        );
+        assert_exit_code_compatible_with_log(
+            "test_permission_denied_non_root_write",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
-    // 尝试写入 kernel.hostname，这需要 root 权限
+    // 非 root 用户：尝试写入 kernel.hostname，这需要 root 权限
     let args = &["-w", "kernel.hostname=testhost"];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
@@ -548,10 +563,25 @@ compat_test!(test_permission_denied_non_root_write, {
 
 // 测试非 root 用户写入 vm.swappiness（如果不是 root）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 compat_test!(test_permission_denied_non_root_vm_swappiness, {
-    // 如果是 root 用户，跳过此测试
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "vm.swappiness=60"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        log_test_comparison(
+            "test_permission_denied_non_root_vm_swappiness",
+            args,
+            &our_result,
+            &system_result,
+        );
+        assert_exit_code_compatible_with_log(
+            "test_permission_denied_non_root_vm_swappiness",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
@@ -576,10 +606,25 @@ compat_test!(test_permission_denied_non_root_vm_swappiness, {
 
 // 测试非 root 用户写入 net.ipv4.ip_forward（如果不是 root）
 // 验证权限错误输出与系统命令一致
+// 注意：root 用户下使用 --dry-run 避免实际写入
 compat_test!(test_permission_denied_non_root_net_ipv4, {
-    // 如果是 root 用户，跳过此测试
+    // root 用户使用 --dry-run 模式，避免实际写入
     if is_root() {
-        eprintln!("跳过权限测试：当前用户是 root");
+        let args = &["--dry-run", "-w", "net.ipv4.ip_forward=0"];
+        let our_result = run_sysctl_command(args);
+        let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+        log_test_comparison(
+            "test_permission_denied_non_root_net_ipv4",
+            args,
+            &our_result,
+            &system_result,
+        );
+        assert_exit_code_compatible_with_log(
+            "test_permission_denied_non_root_net_ipv4",
+            args,
+            &our_result,
+            &system_result,
+        );
         return;
     }
 
