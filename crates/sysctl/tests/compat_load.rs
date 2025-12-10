@@ -414,3 +414,161 @@ compat_test!(test_load_specified_file_is_directory, {
         &system_result,
     );
 });
+
+
+// 测试 --system 选项退出码
+// 验证退出码与系统命令一致
+// 注意：--system 选项会从系统目录加载配置，需要 root 权限才能实际写入
+// 使用 --dry-run 模式避免实际写入
+
+compat_test!(test_system_option_exit_code, {
+    let args = &["--system", "--dry-run"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项与 -q 静默模式组合
+// 验证退出码与系统命令一致
+
+compat_test!(test_system_option_quiet, {
+    let args = &["--system", "--dry-run", "-q"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_quiet",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项与 -e 忽略错误组合
+// 验证退出码与系统命令一致
+
+compat_test!(test_system_option_ignore_errors, {
+    let args = &["--system", "--dry-run", "-e"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项与 -n 仅显示值组合
+// 验证退出码与系统命令一致
+
+compat_test!(test_system_option_values_only, {
+    let args = &["--system", "--dry-run", "-n"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项与 -N 仅显示名称组合
+// 验证退出码与系统命令一致
+
+compat_test!(test_system_option_names_only, {
+    let args = &["--system", "--dry-run", "-N"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项输出包含 "Applying" 消息
+// 验证输出格式与系统命令一致
+
+compat_test!(test_system_option_applying_message, {
+    let args = &["--system", "--dry-run"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证两者都包含 "Applying" 消息
+    assert!(
+        our_result.stdout.contains("Applying"),
+        "重构版本输出应包含 'Applying' 消息"
+    );
+    assert!(
+        system_result.stdout.contains("Applying"),
+        "系统版本输出应包含 'Applying' 消息"
+    );
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_applying_message",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项输出包含 /etc/sysctl.conf
+// 验证输出格式与系统命令一致
+
+compat_test!(test_system_option_etc_sysctl_conf, {
+    let args = &["--system", "--dry-run"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证两者都包含 /etc/sysctl.conf（如果文件存在）
+    // 注意：某些系统可能没有 /etc/sysctl.conf 文件
+    if system_result.stdout.contains("/etc/sysctl.conf") {
+        assert!(
+            our_result.stdout.contains("/etc/sysctl.conf"),
+            "重构版本输出应包含 '/etc/sysctl.conf'"
+        );
+    }
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_etc_sysctl_conf",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --system 选项与 -q 和 -e 组合
+// 验证退出码与系统命令一致
+
+compat_test!(test_system_option_quiet_ignore_errors, {
+    let args = &["--system", "--dry-run", "-q", "-e"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_system_option_quiet_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
