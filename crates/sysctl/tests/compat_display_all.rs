@@ -8,19 +8,17 @@
 //! - -a -n 组合（显示所有参数的值）
 //! - -a -N 组合（显示所有参数的名称）
 //!
-//! _需求: 18.2_
+
 
 #[macro_use]
 mod common;
 
 use common::{run_sysctl_command, run_system_sysctl_command};
 
-// 以下导入将在后续任务中使用
 #[allow(unused_imports)]
 use common::assert_exit_code_compatible_with_log;
 
 // 占位测试 - 验证模块结构正确
-// 后续任务将添加具体的兼容性测试
 basic_test!(test_compat_display_all_module_structure, {
     // 验证 common 模块可以正常使用
     let result = run_sysctl_command(&["--help"]);
@@ -28,12 +26,12 @@ basic_test!(test_compat_display_all_module_structure, {
 });
 
 // ============================================================================
-// 任务 10.2: 测试 -a 选项
-// _需求: 18.2_
+
+
 // ============================================================================
 
 // 测试 -a 选项退出码与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_option_exit_code, {
     let args = &["-a"];
     let our_result = run_sysctl_command(args);
@@ -50,7 +48,7 @@ compat_test!(test_display_all_a_option_exit_code, {
 // 测试 -a 选项输出的参数名列表与系统命令一致
 // 注意：由于某些参数值是动态变化的（如 kernel.random.uuid），
 // 我们只比较参数名列表，而不是完整的输出
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_option_param_names, {
     let args = &["-a"];
     let our_result = run_sysctl_command(args);
@@ -83,7 +81,7 @@ compat_test!(test_display_all_a_option_param_names, {
 // 测试 -a 选项完整输出与系统命令一致
 // 注意：某些参数值是动态变化的（如 kernel.random.uuid, kernel.random.boot_id），
 // 这些参数需要特殊处理
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_option_full_output, {
     let args = &["-a"];
     let our_result = run_sysctl_command(args);
@@ -155,7 +153,7 @@ compat_test!(test_display_all_a_option_full_output, {
 });
 
 // 测试 -a 选项输出格式正确（每行都是 name = value 格式）
-// _需求: 18.2_
+
 basic_test!(test_display_all_a_option_format, {
     let result = run_sysctl_command(&["-a"]);
 
@@ -186,12 +184,12 @@ basic_test!(test_display_all_a_option_format, {
 });
 
 // ============================================================================
-// 任务 10.3: 测试 -A 选项
-// _需求: 18.2_
+
+
 // ============================================================================
 
 // 测试 -A 选项退出码与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_upper_a_option_exit_code, {
     let args = &["-A"];
     let our_result = run_sysctl_command(args);
@@ -206,8 +204,7 @@ compat_test!(test_display_all_upper_a_option_exit_code, {
 });
 
 // 测试 -A 选项输出与 -a 选项一致
-// 根据需求 18.2，-A 选项应与 -a 行为一致
-// _需求: 18.2_
+
 basic_test!(test_display_all_upper_a_option_same_as_lower_a, {
     let result_lower_a = run_sysctl_command(&["-a"]);
     let result_upper_a = run_sysctl_command(&["-A"]);
@@ -240,7 +237,7 @@ basic_test!(test_display_all_upper_a_option_same_as_lower_a, {
 });
 
 // 测试 -A 选项完整输出与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_upper_a_option_full_output, {
     let args = &["-A"];
     let our_result = run_sysctl_command(args);
@@ -312,12 +309,12 @@ compat_test!(test_display_all_upper_a_option_full_output, {
 });
 
 // ============================================================================
-// 任务 10.4: 测试 -a -n 组合
-// _需求: 18.2_
+
+
 // ============================================================================
 
 // 测试 -a -n 组合退出码与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_n_option_exit_code, {
     let args = &["-a", "-n"];
     let our_result = run_sysctl_command(args);
@@ -333,7 +330,7 @@ compat_test!(test_display_all_a_n_option_exit_code, {
 
 // 测试 -a -n 组合输出行数与系统命令一致
 // -n 选项仅显示参数值，每行一个值
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_n_option_line_count, {
     let args = &["-a", "-n"];
     let our_result = run_sysctl_command(args);
@@ -353,7 +350,7 @@ compat_test!(test_display_all_a_n_option_line_count, {
 
 // 测试 -a -n 组合完整输出与系统命令一致
 // 注意：某些参数值是动态变化的（如 kernel.random.uuid），需要特殊处理
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_n_option_full_output, {
     let args = &["-a", "-n"];
     let our_result = run_sysctl_command(args);
@@ -438,7 +435,7 @@ compat_test!(test_display_all_a_n_option_full_output, {
 });
 
 // 测试 -a -n 组合输出格式正确（每行只有值，没有参数名）
-// _需求: 18.2_
+
 basic_test!(test_display_all_a_n_option_format, {
     let result = run_sysctl_command(&["-a", "-n"]);
 
@@ -465,7 +462,7 @@ basic_test!(test_display_all_a_n_option_format, {
 });
 
 // 测试 -a -n 与 -an 组合形式一致
-// _需求: 18.2_
+
 basic_test!(test_display_all_an_combined_option, {
     let result_separate = run_sysctl_command(&["-a", "-n"]);
     let result_combined = run_sysctl_command(&["-an"]);
@@ -488,12 +485,12 @@ basic_test!(test_display_all_an_combined_option, {
 });
 
 // ============================================================================
-// 任务 10.5: 测试 -a -N 组合
-// _需求: 18.2_
+
+
 // ============================================================================
 
 // 测试 -a -N 组合退出码与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_upper_n_option_exit_code, {
     let args = &["-a", "-N"];
     let our_result = run_sysctl_command(args);
@@ -509,7 +506,7 @@ compat_test!(test_display_all_a_upper_n_option_exit_code, {
 
 // 测试 -a -N 组合输出行数与系统命令一致
 // -N 选项仅显示参数名，每行一个名称
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_upper_n_option_line_count, {
     let args = &["-a", "-N"];
     let our_result = run_sysctl_command(args);
@@ -528,7 +525,7 @@ compat_test!(test_display_all_a_upper_n_option_line_count, {
 });
 
 // 测试 -a -N 组合完整输出与系统命令一致
-// _需求: 18.2_
+
 compat_test!(test_display_all_a_upper_n_option_full_output, {
     let args = &["-a", "-N"];
     let our_result = run_sysctl_command(args);
@@ -570,7 +567,7 @@ compat_test!(test_display_all_a_upper_n_option_full_output, {
 });
 
 // 测试 -a -N 组合输出格式正确（每行只有参数名，没有值）
-// _需求: 18.2_
+
 basic_test!(test_display_all_a_upper_n_option_format, {
     let result = run_sysctl_command(&["-a", "-N"]);
 
@@ -604,7 +601,7 @@ basic_test!(test_display_all_a_upper_n_option_format, {
 });
 
 // 测试 -a -N 与 -aN 组合形式一致
-// _需求: 18.2_
+
 basic_test!(test_display_all_a_upper_n_combined_option, {
     let result_separate = run_sysctl_command(&["-a", "-N"]);
     let result_combined = run_sysctl_command(&["-aN"]);
@@ -624,7 +621,7 @@ basic_test!(test_display_all_a_upper_n_combined_option, {
 
 // 测试 -a -N 输出的参数名是 -a 输出参数名的子集（去重后）
 // 注意：-a 模式下多行值参数会输出多次参数名，而 -a -N 模式下只输出一次
-// _需求: 18.2_
+
 basic_test!(test_display_all_a_upper_n_names_match_a_option, {
     let result_a = run_sysctl_command(&["-a"]);
     let result_a_n = run_sysctl_command(&["-a", "-N"]);

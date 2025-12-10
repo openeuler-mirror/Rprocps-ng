@@ -586,13 +586,24 @@ impl SysctlCollector {
     /// }
     /// ```
     pub fn load_file(&self, path: &Path) -> Result<Vec<(String, String)>> {
+        // 检查路径是否是目录 - 与上游 procps-ng 一致，目录静默返回空列表
+        if path.is_dir() {
+            return Ok(Vec::new());
+        }
+
         let file = fs::File::open(path).map_err(|e| {
-            if e.kind() == ErrorKind::NotFound {
-                SysctlError::Parse {
-                    message: format!("cannot open \"{}\"", path.display()),
-                }
-            } else {
-                SysctlError::Io(e)
+            // 格式与上游 procps-ng 一致: cannot open "path": error message
+            // 使用 kind() 的描述而不是完整的 Display，避免包含 "(os error N)"
+            let error_desc = match e.kind() {
+                ErrorKind::NotFound => "No such file or directory",
+                ErrorKind::PermissionDenied => "Permission denied",
+                ErrorKind::AlreadyExists => "File exists",
+                ErrorKind::InvalidInput => "Invalid argument",
+                ErrorKind::InvalidData => "Invalid data",
+                _ => "I/O error",
+            };
+            SysctlError::Parse {
+                message: format!("cannot open \"{}\": {}", path.display(), error_desc),
             }
         })?;
 
