@@ -78,6 +78,15 @@ pub enum SysctlError {
         /// 参数名
         key: String,
     },
+
+    /// 多个错误
+    ///
+    /// 当处理多个参数时发生多个错误
+    /// 退出码等于错误数量（与上游 sysctl 一致）
+    MultipleErrors {
+        /// 错误数量
+        count: i32,
+    },
 }
 
 /// Result 类型别名
@@ -108,6 +117,8 @@ impl SysctlError {
             SysctlError::PermissionDenied { .. } => 255,
             // 操作不允许返回 0（与上游一致，用于只读参数）
             SysctlError::OperationNotPermitted { .. } => 0,
+            // 多个错误返回错误数量（与上游一致）
+            SysctlError::MultipleErrors { count } => *count,
             // 其他错误返回 1
             SysctlError::Io(_) => 1,
             SysctlError::Parse { .. } => 1,
@@ -157,6 +168,9 @@ impl fmt::Display for SysctlError {
             }
             SysctlError::OperationNotPermitted { key } => {
                 write!(f, "sysctl: setting key \"{key}\": Operation not permitted")
+            }
+            SysctlError::MultipleErrors { count } => {
+                write!(f, "sysctl: {count} errors occurred")
             }
         }
     }
