@@ -788,4 +788,228 @@ compat_test!(test_dry_run_write_nested_param, {
 // _需求: 18.3_
 // ============================================================================
 
-// 后续任务将在此添加具体测试
+// 测试使用多个 -w 选项写入多个参数
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_w_options, {
+    let args = &["-w", "nonexistent.param1=value1", "-w", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_w_options",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入三个不存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_three_nonexistent_params, {
+    let args = &["-w", "nonexistent.param1=value1", "nonexistent.param2=value2", "nonexistent.param3=value3"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_three_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试直接赋值写入三个不存在的参数（无 -w）
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_three_nonexistent_params, {
+    let args = &["nonexistent.param1=value1", "nonexistent.param2=value2", "nonexistent.param3=value3"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_three_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，混合使用点号和斜杠分隔符
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_mixed_separators, {
+    let args = &["-w", "nonexistent.param1=value1", "nonexistent/param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_mixed_separators",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，其中一个值为空
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_with_empty_value, {
+    let args = &["-w", "nonexistent.param1=", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_with_empty_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，值中包含等号
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_with_equals_in_value, {
+    let args = &["-w", "nonexistent.param1=value=with=equals", "nonexistent.param2=normal"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_with_equals_in_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个只读参数
+// 验证错误处理与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_write_multiple_readonly_params, {
+    let args = &["-w", "kernel.ostype=Test1", "kernel.osrelease=Test2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_write_multiple_readonly_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -e 选项写入多个不存在的参数
+// 验证忽略错误模式下的输出与系统命令一致
+// _需求: 18.3, 3.2_
+compat_test!(test_write_multiple_with_ignore_errors, {
+    let args = &["-e", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -e 选项写入多个只读参数
+// 验证忽略错误模式下的输出与系统命令一致
+// _需求: 18.3, 3.2, 3.3_
+compat_test!(test_write_multiple_readonly_with_ignore_errors, {
+    let args = &["-e", "-w", "kernel.ostype=Test1", "kernel.osrelease=Test2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_write_multiple_readonly_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，混合存在和不存在的参数
+// 验证错误处理与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_mixed_existence, {
+    let args = &["-w", "kernel.hostname=testhost", "nonexistent.param=value"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 由于 kernel.hostname 需要权限，非 root 用户会得到权限错误
+    // 只比较退出码
+    assert_exit_code_compatible_with_log(
+        "test_write_multiple_mixed_existence",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，使用 --dry-run 和 -q 组合
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_dry_run_quiet, {
+    let args = &["--dry-run", "-q", "-w", "kernel.hostname=test1", "vm.swappiness=60"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_dry_run_quiet",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，使用 --dry-run 和 -e 组合
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_dry_run_ignore_errors, {
+    let args = &["--dry-run", "-e", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_dry_run_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个深层嵌套的不存在参数
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_deep_nested_params, {
+    let args = &["-w", "this.is.a.very.deep.param=value1", "another.deep.nested.param=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_deep_nested_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，值中包含空格
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_write_multiple_with_spaces_in_value, {
+    let args = &["-w", "nonexistent.param1=value with spaces", "nonexistent.param2=another value"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_write_multiple_with_spaces_in_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+});

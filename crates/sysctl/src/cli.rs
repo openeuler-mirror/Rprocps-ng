@@ -433,6 +433,46 @@ pub fn parse() -> Result<crate::config::Config, crate::error::SysctlError> {
     parse_from(&args)
 }
 
+/// 预处理命令行参数
+///
+/// 移除重复的 `-w` 和 `--write` 选项，只保留第一个。
+/// 这是为了兼容系统 sysctl 的行为，它允许多次使用 `-w` 选项。
+///
+/// # 参数
+///
+/// * `args` - 原始参数迭代器
+///
+/// # 返回值
+///
+/// 返回预处理后的参数列表
+fn preprocess_args<I, T>(args: I) -> Vec<String>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let args: Vec<String> = args
+        .into_iter()
+        .map(|a| a.into().to_string_lossy().to_string())
+        .collect();
+
+    let mut result = Vec::new();
+    let mut seen_write = false;
+
+    for arg in args {
+        if arg == "-w" || arg == "--write" {
+            if !seen_write {
+                result.push(arg);
+                seen_write = true;
+            }
+            // 跳过重复的 -w/--write 选项
+        } else {
+            result.push(arg);
+        }
+    }
+
+    result
+}
+
 /// 从参数迭代器解析并构建 Config
 ///
 /// # 参数
@@ -459,7 +499,10 @@ where
     use crate::error::SysctlError;
     use crate::types::OutputMode;
 
-    let cli = match Cli::try_parse_from(args) {
+    // 预处理参数，移除重复的 -w/--write 选项
+    let preprocessed_args = preprocess_args(args);
+
+    let cli = match Cli::try_parse_from(&preprocessed_args) {
         Ok(cli) => cli,
         Err(e) => {
             return Err(SysctlError::Parse {
@@ -1445,6 +1488,95 @@ mod tests {
         match config.operation {
             Operation::Write(params) => {
                 assert_eq!(params[0].0, "kernel.hostname");
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    // ==================== preprocess_args 测试 ====================
+
+    #[test]
+    fn test_preprocess_args_no_write() {
+        let args = preprocess_args(["sysctl", "-a"]);
+        assert_eq!(args, vec!["sysctl", "-a"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_single_write() {
+        let args = preprocess_args(["sysctl", "-w", "kernel.hostname=myhost"]);
+        assert_eq!(args, vec!["sysctl", "-w", "kernel.hostname=myhost"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_multiple_write_short() {
+        // 多个 -w 选项应该只保留第一个
+        let args = preprocess_args(["sysctl", "-w", "param1=value1", "-w", "param2=value2"]);
+        assert_eq!(args, vec!["sysctl", "-w", "param1=value1", "param2=value2"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_multiple_write_long() {
+        // 多个 --write 选项应该只保留第一个
+        let args = preprocess_args(["sysctl", "--write", "param1=value1", "--write", "param2=value2"]);
+        assert_eq!(args, vec!["sysctl", "--write", "param1=value1", "param2=value2"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_mixed_write_options() {
+        // 混合使用 -w 和 --write 应该只保留第一个
+        let args = preprocess_args(["sysctl", "-w", "param1=value1", "--write", "param2=value2"]);
+        assert_eq!(args, vec!["sysctl", "-w", "param1=value1", "param2=value2"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_write_with_other_options() {
+        // -w 与其他选项组合
+        let args = preprocess_args(["sysctl", "-q", "-w", "param1=value1", "-w", "param2=value2"]);
+        assert_eq!(args, vec!["sysctl", "-q", "-w", "param1=value1", "param2=value2"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_three_write_options() {
+        // 三个 -w 选项
+        let args = preprocess_args(["sysctl", "-w", "p1=v1", "-w", "p2=v2", "-w", "p3=v3"]);
+        assert_eq!(args, vec!["sysctl", "-w", "p1=v1", "p2=v2", "p3=v3"]);
+    }
+
+    #[test]
+    fn test_preprocess_args_preserves_order() {
+        // 确保参数顺序被保留
+        let args = preprocess_args(["sysctl", "--dry-run", "-w", "p1=v1", "-e", "-w", "p2=v2"]);
+        assert_eq!(args, vec!["sysctl", "--dry-run", "-w", "p1=v1", "-e", "p2=v2"]);
+    }
+
+    #[test]
+    fn test_parse_from_multiple_write_options() {
+        use crate::types::Operation;
+        
+        // 测试多个 -w 选项能正确解析
+        let config = parse_from(["sysctl", "-w", "param1=value1", "-w", "param2=value2"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params.len(), 2);
+                assert_eq!(params[0], ("param1".to_string(), "value1".to_string()));
+                assert_eq!(params[1], ("param2".to_string(), "value2".to_string()));
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_parse_from_three_write_options() {
+        use crate::types::Operation;
+        
+        // 测试三个 -w 选项能正确解析
+        let config = parse_from(["sysctl", "-w", "p1=v1", "-w", "p2=v2", "-w", "p3=v3"]).unwrap();
+        match config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params.len(), 3);
+                assert_eq!(params[0], ("p1".to_string(), "v1".to_string()));
+                assert_eq!(params[1], ("p2".to_string(), "v2".to_string()));
+                assert_eq!(params[2], ("p3".to_string(), "v3".to_string()));
             }
             _ => panic!("Expected Write operation"),
         }
