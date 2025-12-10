@@ -142,7 +142,160 @@ basic_test!(test_unknown_option_shows_usage, {
 // 需求: 1.5, 10.3
 // ============================================================================
 
-// TODO: 实现参数不存在错误测试
+// 测试读取不存在的参数时的退出码
+// 验证退出码与系统命令一致
+compat_test!(test_nonexistent_param_exit_code, {
+    let args = &["nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_param_exit_code", args, &our_result, &system_result);
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_nonexistent_param_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取不存在的参数时的错误消息格式
+// 验证错误消息与系统命令一致
+compat_test!(test_nonexistent_param_error_message, {
+    let args = &["nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_param_error_message", args, &our_result, &system_result);
+
+    // 验证完整输出一致（包括 stderr）
+    assert_results_compatible_with_log(
+        "test_nonexistent_param_error_message",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取深层不存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_nonexistent_deep_path_error, {
+    let args = &["this.does.not.exist.at.all"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_deep_path_error", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_nonexistent_deep_path_error",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试读取不存在的顶级参数
+// 验证输出与系统命令一致
+compat_test!(test_nonexistent_toplevel_error, {
+    let args = &["nonexistent"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_toplevel_error", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_nonexistent_toplevel_error",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的不存在参数
+// 验证输出与系统命令一致
+compat_test!(test_nonexistent_slash_path_error, {
+    let args = &["nonexistent/parameter/xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_slash_path_error", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_nonexistent_slash_path_error",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试混合读取存在和不存在的参数时的错误处理
+// 验证输出与系统命令一致
+compat_test!(test_mixed_existent_nonexistent_error, {
+    let args = &["kernel.hostname", "nonexistent.param", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_mixed_existent_nonexistent_error", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_mixed_existent_nonexistent_error",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试多个不存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_multiple_nonexistent_params_error, {
+    let args = &["nonexistent.one", "nonexistent.two", "nonexistent.three"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_multiple_nonexistent_params_error", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_multiple_nonexistent_params_error",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -n 选项读取不存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_nonexistent_param_with_values_only, {
+    let args = &["-n", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_param_with_values_only", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_nonexistent_param_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -N 选项读取不存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_nonexistent_param_with_names_only, {
+    let args = &["-N", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison("test_nonexistent_param_with_names_only", args, &our_result, &system_result);
+
+    assert_results_compatible_with_log(
+        "test_nonexistent_param_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 13.4 权限拒绝错误测试

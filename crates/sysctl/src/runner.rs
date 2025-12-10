@@ -241,7 +241,7 @@ impl Runner {
 
         let stdout = io::stdout();
         let mut handle = stdout.lock();
-        let mut last_error: Option<SysctlError> = None;
+        let mut error_count = 0i32;
 
         for param_name in params {
             match self.collector.read_param(param_name) {
@@ -262,17 +262,18 @@ impl Runner {
                         // 忽略错误模式：不输出错误消息，不记录错误，继续处理下一个参数
                         // 最终返回 Ok(())，退出码为 0
                     } else {
-                        // 非忽略错误模式：输出错误消息到 stderr，记录错误
+                        // 非忽略错误模式：输出错误消息到 stderr，记录错误数量
                         self.print_error(&self.formatter.format_error(&e));
-                        last_error = Some(e);
+                        error_count += 1;
                     }
                 }
             }
         }
 
         // 只有在非忽略错误模式下有错误发生时才返回错误
-        if let Some(e) = last_error {
-            return Err(e);
+        // 退出码等于错误数量（与上游 sysctl 一致）
+        if error_count > 0 {
+            return Err(SysctlError::MultipleErrors { count: error_count });
         }
 
         Ok(())
@@ -302,7 +303,7 @@ impl Runner {
 
         let stdout = io::stdout();
         let mut handle = stdout.lock();
-        let mut last_error: Option<SysctlError> = None;
+        let mut error_count = 0i32;
 
         for (name, value) in params {
             // dry_run 模式：显示将要执行的操作但不实际执行
@@ -327,7 +328,7 @@ impl Runner {
                             // 忽略错误模式：不输出错误消息，不记录错误
                         } else {
                             self.print_error(&self.formatter.format_error(&e));
-                            last_error = Some(e);
+                            error_count += 1;
                         }
                     }
                 }
@@ -355,17 +356,22 @@ impl Runner {
                         // 忽略错误模式：不输出错误消息，不记录错误
                         // 最终返回 Ok(())，退出码为 0
                     } else {
-                        // 非忽略错误模式：输出错误消息到 stderr，记录错误
+                        // 非忽略错误模式：输出错误消息到 stderr
                         self.print_error(&self.formatter.format_error(&e));
-                        last_error = Some(e);
+                        // OperationNotPermitted 错误不计入错误数量（退出码为 0）
+                        // 这与上游 sysctl 对只读参数的行为一致
+                        if !matches!(e, SysctlError::OperationNotPermitted { .. }) {
+                            error_count += 1;
+                        }
                     }
                 }
             }
         }
 
         // 只有在非忽略错误模式下有错误发生时才返回错误
-        if let Some(e) = last_error {
-            return Err(e);
+        // 写入模式下退出码固定为 1（与上游 sysctl 一致）
+        if error_count > 0 {
+            return Err(SysctlError::MultipleErrors { count: 1 });
         }
 
         Ok(())
@@ -1070,7 +1076,8 @@ mod tests {
         let runner = Runner::new(config);
         let exit_code = runner.run();
         
-        // 应该在第一个错误时停止，返回错误码 1
+        // 写入模式下退出码固定为 1（与上游 sysctl 一致）
+        // 即使有多个错误，退出码也是 1
         assert_eq!(exit_code, 1);
     }
 
