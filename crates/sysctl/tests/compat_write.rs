@@ -208,7 +208,141 @@ compat_test!(test_write_multiple_nonexistent_params, {
 // _需求: 18.3_
 // ============================================================================
 
-// 后续任务将在此添加具体测试
+// 测试 name=value 直接赋值写入不存在的参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_nonexistent_param, {
+    let args = &["nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入深层不存在的参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_nonexistent_deep_param, {
+    let args = &["this.does.not.exist.at.all=value123"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_nonexistent_deep_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入顶级不存在的参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_nonexistent_toplevel_param, {
+    let args = &["nonexistent=value"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_nonexistent_toplevel_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入需要权限的参数（非 root 用户）
+// 验证权限错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_permission_denied, {
+    // 跳过 root 用户的测试，因为 root 用户有权限写入
+    if is_root() {
+        eprintln!("跳过权限测试：当前用户是 root");
+        return;
+    }
+
+    // 尝试写入 kernel.hostname，这需要 root 权限
+    let args = &["kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致（权限错误）
+    assert_exit_code_compatible_with_log(
+        "test_direct_write_permission_denied",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入使用斜杠分隔的参数名（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_slash_separated_nonexistent, {
+    let args = &["nonexistent/parameter/xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_slash_separated_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入多个不存在的参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_multiple_nonexistent_params, {
+    let args = &["nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_multiple_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入空值（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_empty_value, {
+    let args = &["nonexistent.param="];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_empty_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 name=value 直接赋值写入值中包含等号（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_direct_write_value_with_equals, {
+    let args = &["nonexistent.param=value=with=equals"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_direct_write_value_with_equals",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 任务 11.4: 测试写入权限错误
