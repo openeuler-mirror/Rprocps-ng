@@ -432,7 +432,259 @@ basic_test!(test_binary_vs_standard_output, {
 // 测试包含制表符等多值参数的输出格式
 // ============================================================================
 
-// TODO: 实现多值参数输出测试
+// 测试多值参数输出 - fs.file-nr（包含制表符分隔的3个值）
+// 验证输出格式与系统命令一致
+compat_test!(test_multivalue_output_file_nr, {
+    let args = &["fs.file-nr"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_multivalue_output_file_nr",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.file-nr = ",
+        "输出应以 'fs.file-nr = ' 开头",
+    );
+
+    // 验证输出包含制表符（多值参数特征）
+    assert!(
+        our_result.stdout.contains('\t'),
+        "fs.file-nr 输出应包含制表符分隔的多个值，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试多值参数输出 - fs.inode-nr（包含制表符分隔的2个值）
+// 注意：fs.inode-nr 的值是动态变化的，因此只验证输出格式，不比较具体值
+basic_test!(test_multivalue_output_inode_nr, {
+    let args = &["fs.inode-nr"];
+    let our_result = run_sysctl_command(args);
+
+    // 验证命令执行成功
+    assert!(
+        our_result.exit_code == 0,
+        "命令应执行成功，退出码: {}",
+        our_result.exit_code
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.inode-nr = ",
+        "输出应以 'fs.inode-nr = ' 开头",
+    );
+
+    // 验证输出包含制表符（多值参数特征）
+    assert!(
+        our_result.stdout.contains('\t'),
+        "fs.inode-nr 输出应包含制表符分隔的多个值，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出格式：应该有2个制表符��隔的数值
+    let value_part = our_result.stdout.trim().strip_prefix("fs.inode-nr = ").unwrap();
+    let values: Vec<&str> = value_part.split('\t').collect();
+    assert_eq!(
+        values.len(),
+        2,
+        "fs.inode-nr 应包含2个制表符分隔的值，实际: {:?}",
+        values
+    );
+
+    // 验证每个值都是数字
+    for (i, v) in values.iter().enumerate() {
+        assert!(
+            v.parse::<u64>().is_ok(),
+            "fs.inode-nr 的第 {} 个值应该是数字，实际: '{}'",
+            i + 1,
+            v
+        );
+    }
+});
+
+// 测试多值参数输出 - fs.dentry-state（包含制表符分隔的6个值）
+// 注意：fs.dentry-state 的值是动态变化的，因此只验证输出格式，不比较具体值
+basic_test!(test_multivalue_output_dentry_state, {
+    let args = &["fs.dentry-state"];
+    let our_result = run_sysctl_command(args);
+
+    // 验证命令执行成功
+    assert!(
+        our_result.exit_code == 0,
+        "命令应执行成功，退出码: {}",
+        our_result.exit_code
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.dentry-state = ",
+        "输出应以 'fs.dentry-state = ' 开头",
+    );
+
+    // 验证输出包含制表符（多值参数特征）
+    assert!(
+        our_result.stdout.contains('\t'),
+        "fs.dentry-state 输出应包含制表符分隔的多个值，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出格式：应该有6个制表符分隔的数值
+    let value_part = our_result.stdout.trim().strip_prefix("fs.dentry-state = ").unwrap();
+    let values: Vec<&str> = value_part.split('\t').collect();
+    assert_eq!(
+        values.len(),
+        6,
+        "fs.dentry-state 应包含6个制表符分隔的值，实际: {:?}",
+        values
+    );
+
+    // 验证每个值都是数字
+    for (i, v) in values.iter().enumerate() {
+        assert!(
+            v.parse::<i64>().is_ok(),
+            "fs.dentry-state 的第 {} 个值应该是数字，实际: '{}'",
+            i + 1,
+            v
+        );
+    }
+});
+
+// 测试多值参数的 -n 选项输出（仅显示值）
+// 验证多值参数在 -n 模式下的输出格式
+compat_test!(test_multivalue_output_values_only, {
+    let args = &["-n", "fs.file-nr"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_multivalue_output_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含参数名
+    assert!(
+        !our_result.stdout.contains("fs.file-nr"),
+        "-n 模式输出不应包含参数名，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出包含制表符（多值参数特征）
+    assert!(
+        our_result.stdout.contains('\t'),
+        "-n 模式下 fs.file-nr 输出应包含制表符分隔的多个值，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试多值参数的 -b 选项输出（二进制模式）
+// 验证多值参数在 -b 模式下的输出格式
+compat_test!(test_multivalue_output_binary_mode, {
+    let args = &["-b", "fs.file-nr"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_multivalue_output_binary_mode",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不以换行符结尾
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "-b 模式输出不应以换行符结尾，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出不包含参数名
+    assert!(
+        !our_result.stdout.contains("fs.file-nr"),
+        "-b 模式输出不应包含参数名，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试多个多值参数的输出
+// 注意：这些参数的值是动态变化的，因此只验证输出格式，不比较具体值
+basic_test!(test_multivalue_output_multiple_params, {
+    let args = &["fs.file-nr", "fs.inode-nr"];
+    let our_result = run_sysctl_command(args);
+
+    // 验证命令执行成功
+    assert!(
+        our_result.exit_code == 0,
+        "命令应执行成功，退出码: {}",
+        our_result.exit_code
+    );
+
+    // 验证输出包含两个参数
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.file-nr = ",
+        "输出应包含 'fs.file-nr = '",
+    );
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.inode-nr = ",
+        "输出应包含 'fs.inode-nr = '",
+    );
+
+    // 验证每行都包含制表符
+    for line in our_result.stdout.lines() {
+        assert!(
+            line.contains('\t'),
+            "每行输出应包含制表符分隔的多个值，实际: '{}'",
+            line
+        );
+    }
+
+    // 验证输出有两行
+    let lines: Vec<&str> = our_result.stdout.lines().collect();
+    assert_eq!(
+        lines.len(),
+        2,
+        "输出应包含两行，实际: {}",
+        lines.len()
+    );
+});
+
+// 测试混合单值和多值参数的输出
+// 验证同时读取单值和多值参数时的输出格式
+compat_test!(test_multivalue_output_mixed_params, {
+    let args = &["kernel.hostname", "fs.file-nr"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_multivalue_output_mixed_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出包含两个参数
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.hostname = ",
+        "输出应包含 'kernel.hostname = '",
+    );
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.file-nr = ",
+        "输出应包含 'fs.file-nr = '",
+    );
+});
 
 // ============================================================================
 // 14.5 特殊字符处理测试
