@@ -605,9 +605,257 @@ compat_test!(test_permission_denied_non_root_net_ipv4, {
 // ============================================================================
 // 13.5 -e/--ignore 忽略错误测试
 // 需求: 7.1
+//
+// 测试 -e/--ignore 选项的行为：
+// - 遇到不存在的参数时继续执行
+// - 不输出错误消息
+// - 返回退出码 0
 // ============================================================================
 
-// TODO: 实现忽略错误测试
+// 测试 -e 选项读取不存在的参数时的退出码
+// 验证退出码与系统命令一致（应该返回 0）
+compat_test!(test_ignore_errors_single_nonexistent_exit_code, {
+    let args = &["-e", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_single_nonexistent_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（使用 -e 时应该返回 0）
+    assert_exit_code_compatible_with_log(
+        "test_ignore_errors_single_nonexistent_exit_code",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项读取不存在的参数时的输出
+// 验证输出与系统命令一致（应该没有输出）
+compat_test!(test_ignore_errors_single_nonexistent_output, {
+    let args = &["-e", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_single_nonexistent_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_ignore_errors_single_nonexistent_output",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --ignore 长选项读取不存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_ignore_errors_long_option, {
+    let args = &["--ignore", "nonexistent.parameter.xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_long_option",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_long_option",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项混合读取存在和不存在的参数
+// 验证输出与系统命令一致（应该只输出存在的参数）
+compat_test!(test_ignore_errors_mixed_params, {
+    let args = &["-e", "nonexistent.param", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_mixed_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致
+    assert_results_compatible_with_log(
+        "test_ignore_errors_mixed_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项读取多个不存在的参数和一个存在的参数
+// 验证输出与系统命令一致
+compat_test!(test_ignore_errors_multiple_nonexistent_one_existent, {
+    let args = &["-e", "nonexistent.one", "nonexistent.two", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_multiple_nonexistent_one_existent",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_multiple_nonexistent_one_existent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项与 -n 选项组合
+// 验证输出与系统命令一致（仅显示值）
+compat_test!(test_ignore_errors_with_values_only, {
+    let args = &["-e", "-n", "nonexistent.param", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_with_values_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项与 -N 选项组合
+// 验证输出与系统命令一致（仅显示名称）
+compat_test!(test_ignore_errors_with_names_only, {
+    let args = &["-e", "-N", "nonexistent.param", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_with_names_only",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项读取多个存在的参数（无错误情况）
+// 验证输出与系统命令一致
+compat_test!(test_ignore_errors_all_existent, {
+    let args = &["-e", "kernel.hostname", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_all_existent",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_all_existent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项读取全部不存在的参数
+// 验证输出与系统命令一致（应该没有输出，退出码为 0）
+compat_test!(test_ignore_errors_all_nonexistent, {
+    let args = &["-e", "nonexistent.one", "nonexistent.two", "nonexistent.three"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_all_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_all_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项使用斜杠分隔的不存在参数
+// 验证输出与系统命令一致
+compat_test!(test_ignore_errors_slash_separated_nonexistent, {
+    let args = &["-e", "nonexistent/parameter/xyz"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_slash_separated_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_slash_separated_nonexistent",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -e 选项混合使用点号和斜杠分隔的参数
+// 验证输出与系统命令一致
+compat_test!(test_ignore_errors_mixed_separators, {
+    let args = &["-e", "nonexistent.param", "kernel/hostname", "nonexistent/other"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_ignore_errors_mixed_separators",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_ignore_errors_mixed_separators",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 13.6 多个错误的处理测试
