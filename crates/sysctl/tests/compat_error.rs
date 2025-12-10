@@ -300,9 +300,307 @@ compat_test!(test_nonexistent_param_with_names_only, {
 // ============================================================================
 // 13.4 权限拒绝错误测试
 // 需求: 3.4, 10.4
+//
+// 注意：权限拒绝错误有两种情况：
+// 1. 非 root 用户尝试写入需要权限的参数（返回退出码 255）
+// 2. 即使 root 用户也无法写入的只读参数（返回退出码 0，输出 "Operation not permitted"）
+//
+// 由于测试环境可能是 root 用户，我们主要测试第二种情况（只读参数）。
+// 第一种情况的测试在 compat_write.rs 中，会在非 root 环境下执行。
 // ============================================================================
 
-// TODO: 实现权限拒绝错误测试
+/// 检查当前用户是否有 root 权限
+#[allow(dead_code)]
+fn is_root() -> bool {
+    unsafe { libc::geteuid() == 0 }
+}
+
+// 测试写入只读参数（kernel.ostype）的错误处理
+// 即使是 root 用户也无法写入此参数
+// 验证退出码与系统命令一致
+compat_test!(test_permission_denied_readonly_kernel_ostype, {
+    let args = &["-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_readonly_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（只读参数返回 0）
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_readonly_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入只读参数（kernel.osrelease）的错误处理
+// 验证退出码与系统命令一致
+compat_test!(test_permission_denied_readonly_kernel_osrelease, {
+    let args = &["-w", "kernel.osrelease=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_readonly_kernel_osrelease",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_readonly_kernel_osrelease",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入只读参数（kernel.version）的错误处理
+// 验证退出码与系统命令一致
+compat_test!(test_permission_denied_readonly_kernel_version, {
+    let args = &["-w", "kernel.version=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_readonly_kernel_version",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_readonly_kernel_version",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试直接赋值写入只读参数（无 -w）的错误处理
+// 验证退出码与系统命令一致
+compat_test!(test_permission_denied_direct_write_readonly, {
+    let args = &["kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_direct_write_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_direct_write_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入只读参数的错误消息格式
+// 验证错误消息与系统命令一致
+compat_test!(test_permission_denied_error_message_format, {
+    let args = &["-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_error_message_format",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证完整输出一致（包括 stderr）
+    assert_results_compatible_with_log(
+        "test_permission_denied_error_message_format",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用斜杠分隔的只读参数写入
+// 验证输出与系统命令一致
+compat_test!(test_permission_denied_slash_separated_readonly, {
+    let args = &["-w", "kernel/ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_slash_separated_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_slash_separated_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个只读参数
+// 验证错误处理与系统命令一致
+compat_test!(test_permission_denied_multiple_readonly, {
+    let args = &["-w", "kernel.ostype=Test1", "kernel.osrelease=Test2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_multiple_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_multiple_readonly",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -q 选项写入只读参数
+// 验证静默模式下的错误处理与系统命令一致
+compat_test!(test_permission_denied_quiet_mode, {
+    let args = &["-q", "-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_quiet_mode",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_quiet_mode",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 --dry-run 选项写入只读参数
+// 验证模拟运行模式下的输出与系统命令一致
+compat_test!(test_permission_denied_dry_run, {
+    let args = &["--dry-run", "-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_dry_run",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_results_compatible_with_log(
+        "test_permission_denied_dry_run",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试非 root 用户写入需要权限的参数（如果不是 root）
+// 验证权限错误输出与系统命令一致
+compat_test!(test_permission_denied_non_root_write, {
+    // 如果是 root 用户，跳过此测试
+    if is_root() {
+        eprintln!("跳过权限测试：当前用户是 root");
+        return;
+    }
+
+    // 尝试写入 kernel.hostname，这需要 root 权限
+    let args = &["-w", "kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_non_root_write",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证退出码一致（权限错误返回 255）
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_non_root_write",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试非 root 用户写入 vm.swappiness（如果不是 root）
+// 验证权限错误输出与系统命令一致
+compat_test!(test_permission_denied_non_root_vm_swappiness, {
+    // 如果是 root 用户，跳过此测试
+    if is_root() {
+        eprintln!("跳过权限测试：当前用户是 root");
+        return;
+    }
+
+    let args = &["-w", "vm.swappiness=60"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_non_root_vm_swappiness",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_non_root_vm_swappiness",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试非 root 用户写入 net.ipv4.ip_forward（如果不是 root）
+// 验证权限错误输出与系统命令一致
+compat_test!(test_permission_denied_non_root_net_ipv4, {
+    // 如果是 root 用户，跳过此测试
+    if is_root() {
+        eprintln!("跳过权限测试：当前用户是 root");
+        return;
+    }
+
+    let args = &["-w", "net.ipv4.ip_forward=0"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    log_test_comparison(
+        "test_permission_denied_non_root_net_ipv4",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    assert_exit_code_compatible_with_log(
+        "test_permission_denied_non_root_net_ipv4",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 13.5 -e/--ignore 忽略错误测试
