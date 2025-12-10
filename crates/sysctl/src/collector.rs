@@ -466,6 +466,8 @@ impl SysctlCollector {
         // 检查原始 OS 错误码
         // EROFS (30) - Read-only file system
         // EINVAL (22) - Invalid argument
+        // EACCES (13) - Permission denied (用于只读参数)
+        // EPERM (1) - Operation not permitted
         if let Some(os_error) = error.raw_os_error() {
             match os_error {
                 libc::EROFS => {
@@ -479,6 +481,18 @@ impl SysctlCollector {
                         message: "Invalid argument".to_string(),
                     };
                 }
+                libc::EPERM => {
+                    return SysctlError::OperationNotPermitted {
+                        key: key.to_string(),
+                    };
+                }
+                libc::EACCES => {
+                    // EACCES 用于只读参数（如 kernel.ostype）
+                    // 与上游 sysctl 一致，返回 "Operation not permitted" 并退出码 0
+                    return SysctlError::OperationNotPermitted {
+                        key: key.to_string(),
+                    };
+                }
                 _ => {}
             }
         }
@@ -488,7 +502,7 @@ impl SysctlCollector {
             ErrorKind::NotFound => SysctlError::NotFound {
                 key: key.to_string(),
             },
-            ErrorKind::PermissionDenied => SysctlError::PermissionDenied {
+            ErrorKind::PermissionDenied => SysctlError::OperationNotPermitted {
                 key: key.to_string(),
             },
             _ => SysctlError::Io(error),
