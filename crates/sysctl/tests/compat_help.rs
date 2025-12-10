@@ -5,7 +5,7 @@
 //! 注意：版本信息（--version/-V）不在兼容性测试范围内，
 //! 因为版本号和格式可能与上游不同。
 //!
-//! _需求: 1.1, 1.2_
+
 
 #[macro_use]
 mod common;
@@ -16,7 +16,7 @@ use common::{
 };
 
 // 测试 --help 退出码与系统命令一致
-// _需求: 1.1_
+
 compat_test!(test_help_exit_code, {
     let args = &["--help"];
     let our_result = run_sysctl_command(args);
@@ -27,7 +27,7 @@ compat_test!(test_help_exit_code, {
 
 // 测试 --help 输出格式与系统命令一致
 // 验证包含 Usage 部分、Options 部分和关键选项说明
-// _需求: 1.1_
+
 compat_test!(test_help_output_format, {
     let args = &["--help"];
     let our_result = run_sysctl_command(args);
@@ -44,7 +44,7 @@ compat_test!(test_help_output_format, {
 
 // 测试 -h 短选项
 // 验证 -h 与 --help 输出一致，且与系统命令一致
-// _需求: 1.1_
+
 compat_test!(test_short_help_option, {
     let args = &["-h"];
     let our_result = run_sysctl_command(args);
