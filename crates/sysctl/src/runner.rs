@@ -306,16 +306,15 @@ impl Runner {
 
         for (name, value) in params {
             // dry_run 模式：显示将要执行的操作但不实际执行
+            // 注意：在 dry_run 模式下，始终显示输出，不受 quiet 选项影响
+            // 这与上游 sysctl 的行为一致
             if self.config.dry_run {
-                // 在 dry_run 模式下，显示将要设置的值（除非 quiet 模式）
-                if !self.config.quiet {
-                    let param = SysctlParam::from_name(name).with_value(value.clone());
-                    let output = self.formatter.format_param(&param);
-                    if self.config.output_mode.is_binary() {
-                        let _ = write!(handle, "{}", output);
-                    } else {
-                        let _ = writeln!(handle, "{}", output);
-                    }
+                let param = SysctlParam::from_name(name).with_value(value.clone());
+                let output = self.formatter.format_param(&param);
+                if self.config.output_mode.is_binary() {
+                    let _ = write!(handle, "{}", output);
+                } else {
+                    let _ = writeln!(handle, "{}", output);
                 }
                 continue;
             }
@@ -402,15 +401,15 @@ impl Runner {
             };
 
             // dry_run 模式：显示将要执行的操作但不实际执行
+            // 注意：在 dry_run 模式下，始终显示输出，不受 quiet 选项影响
+            // 这与上游 sysctl 的行为一致
             if self.config.dry_run {
-                if !self.config.quiet {
-                    let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
-                    let output = self.formatter.format_param(&param);
-                    if self.config.output_mode.is_binary() {
-                        let _ = write!(handle, "{}", output);
-                    } else {
-                        let _ = writeln!(handle, "{}", output);
-                    }
+                let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                let output = self.formatter.format_param(&param);
+                if self.config.output_mode.is_binary() {
+                    let _ = write!(handle, "{}", output);
+                } else {
+                    let _ = writeln!(handle, "{}", output);
                 }
                 continue;
             }
@@ -501,15 +500,15 @@ impl Runner {
             };
 
             // dry_run 模式：显示将要执行的操作但不实际执行
+            // 注意：在 dry_run 模式下，始终显示输出，不受 quiet 选项影响
+            // 这与上游 sysctl 的行为一致
             if self.config.dry_run {
-                if !self.config.quiet {
-                    let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
-                    let output = self.formatter.format_param(&param);
-                    if self.config.output_mode.is_binary() {
-                        let _ = write!(handle, "{}", output);
-                    } else {
-                        let _ = writeln!(handle, "{}", output);
-                    }
+                let param = SysctlParam::from_name(&actual_name).with_value(value.clone());
+                let output = self.formatter.format_param(&param);
+                if self.config.output_mode.is_binary() {
+                    let _ = write!(handle, "{}", output);
+                } else {
+                    let _ = writeln!(handle, "{}", output);
                 }
                 continue;
             }

@@ -484,7 +484,139 @@ compat_test!(test_write_readonly_with_ignore_errors, {
 // _需求: 18.3_
 // ============================================================================
 
-// 后续任务将在此添加具体测试
+// 测试 -q 选项与写入不存在的参数
+// 验证静默模式下错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_write_nonexistent_param, {
+    let args = &["-q", "-w", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --quiet 长选项与写入不存在的参数
+// 验证静默模式下错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_long_write_nonexistent_param, {
+    let args = &["--quiet", "-w", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_long_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与直接赋值写入不存在的参数（无 -w）
+// 验证静默模式下错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_direct_write_nonexistent_param, {
+    let args = &["-q", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_direct_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与写入只读参数
+// 验证静默模式下错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_write_readonly_param, {
+    let args = &["-q", "-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_quiet_write_readonly_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与写入需要权限的参数（非 root 用户）
+// 验证静默模式下权限错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_write_permission_denied, {
+    // 跳过 root 用户的测试，因为 root 用户有权限写入
+    if is_root() {
+        eprintln!("跳过权限测试：当前用户是 root");
+        return;
+    }
+
+    let args = &["-q", "-w", "kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_exit_code_compatible_with_log(
+        "test_quiet_write_permission_denied",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与写入多个不存在的参数
+// 验证静默模式下错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_write_multiple_nonexistent_params, {
+    let args = &["-q", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_write_multiple_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与 -e 选项组合
+// 验证静默模式与忽略错误模式组合时的输出与系统命令一致
+// _需求: 18.3, 3.2_
+compat_test!(test_quiet_with_ignore_errors, {
+    let args = &["-q", "-e", "-w", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 -q 选项与 --dry-run 选项组合
+// 验证静默模式与模拟运行模式组合时的输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_quiet_with_dry_run, {
+    let args = &["-q", "--dry-run", "-w", "kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_quiet_with_dry_run",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 任务 11.6: 测试 --dry-run 模拟运行
