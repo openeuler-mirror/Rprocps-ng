@@ -693,4 +693,277 @@ compat_test!(test_multivalue_output_mixed_params, {
 // 测试包含空格、换行等特殊字符的参数输出
 // ============================================================================
 
-// TODO: 实现特殊字符处理测试
+// 测试包含空格的参数值 - kernel.version
+// kernel.version 的值通常包含多个空格分隔的字段
+compat_test!(test_special_chars_spaces_in_value, {
+    let args = &["kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_spaces_in_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出包含空格（kernel.version 的值通常包含空格）
+    let value_part = our_result.stdout.trim().strip_prefix("kernel.version = ").unwrap_or("");
+    assert!(
+        value_part.contains(' '),
+        "kernel.version 的值应包含空格，实际值: {:?}",
+        value_part
+    );
+});
+
+// 测试包含特殊字符的参数值 - kernel.core_pattern
+// kernel.core_pattern 可能包含管道符、百分号等特殊字符
+compat_test!(test_special_chars_pipe_and_percent, {
+    let args = &["kernel.core_pattern"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_pipe_and_percent",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.core_pattern = ",
+        "输出应以 'kernel.core_pattern = ' 开头",
+    );
+});
+
+// 测试包含路径分隔符的参数值 - kernel.modprobe
+// kernel.modprobe 的值是一个路径，包含斜杠
+compat_test!(test_special_chars_path_separator, {
+    let args = &["kernel.modprobe"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_path_separator",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出包含路径分隔符
+    let value_part = our_result.stdout.trim().strip_prefix("kernel.modprobe = ").unwrap_or("");
+    assert!(
+        value_part.contains('/'),
+        "kernel.modprobe 的值应包含路径分隔符 '/'，实际值: {:?}",
+        value_part
+    );
+});
+
+// 测试包含制表符分隔的多值参数 - kernel.printk
+// kernel.printk 的值是多个数字，用制表符分隔
+compat_test!(test_special_chars_tab_separated_values, {
+    let args = &["kernel.printk"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_tab_separated_values",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出包含制表符
+    assert!(
+        our_result.stdout.contains('\t'),
+        "kernel.printk 的值应包含制表符，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试包含特殊字符的参数值 - kernel.domainname
+// kernel.domainname 可能包含括号等特殊字符（如 "(none)"）
+compat_test!(test_special_chars_parentheses, {
+    let args = &["kernel.domainname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_parentheses",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.domainname = ",
+        "输出应以 'kernel.domainname = ' 开头",
+    );
+});
+
+// 测试包含连字符的参数名 - fs.file-max
+// 参数名中包含连字符
+compat_test!(test_special_chars_hyphen_in_name, {
+    let args = &["fs.file-max"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_hyphen_in_name",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "fs.file-max = ",
+        "输出应以 'fs.file-max = ' 开头",
+    );
+});
+
+// 测试包含下划线的参数名 - net.ipv4.ip_forward
+// 参数名中包含下划线
+compat_test!(test_special_chars_underscore_in_name, {
+    let args = &["net.ipv4.ip_forward"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_underscore_in_name",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出格式正确
+    assert_output_contains(
+        &our_result.stdout,
+        "net.ipv4.ip_forward = ",
+        "输出应以 'net.ipv4.ip_forward = ' 开头",
+    );
+});
+
+// 测试多个包含特殊字符的参数
+// 同时读取多个包含不同特殊字符的参数
+compat_test!(test_special_chars_multiple_params, {
+    let args = &["kernel.version", "kernel.core_pattern", "kernel.printk"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_multiple_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出包含所有参数
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.version = ",
+        "输出应包含 'kernel.version = '",
+    );
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.core_pattern = ",
+        "输出应包含 'kernel.core_pattern = '",
+    );
+    assert_output_contains(
+        &our_result.stdout,
+        "kernel.printk = ",
+        "输出应包含 'kernel.printk = '",
+    );
+});
+
+// 测试 -n 选项与包含空格的参数值
+// 验证 -n 模式下包含空格的值输出正确
+compat_test!(test_special_chars_values_only_with_spaces, {
+    let args = &["-n", "kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_values_only_with_spaces",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含参数名
+    assert!(
+        !our_result.stdout.contains("kernel.version"),
+        "-n 模式输出不应包含参数名，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出包含空格（值本身包含空格）
+    assert!(
+        our_result.stdout.contains(' '),
+        "-n 模式下 kernel.version 的值应包含空格，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试 -b 选项与包含空格的参数值
+// 验证 -b 模式下包含空格的值输出正确（无换行符）
+compat_test!(test_special_chars_binary_with_spaces, {
+    let args = &["-b", "kernel.version"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_binary_with_spaces",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不以换行符结尾
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "-b 模式输出不应以换行符结尾，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出包含空格（值本身包含空格）
+    assert!(
+        our_result.stdout.contains(' '),
+        "-b 模式下 kernel.version 的值应包含空格，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试 -b 选项与包含制表符的参数值
+// 验证 -b 模式下包含制表符的值输出正确
+compat_test!(test_special_chars_binary_with_tabs, {
+    let args = &["-b", "kernel.printk"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_special_chars_binary_with_tabs",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不以换行符结尾
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "-b 模式输出不应以换行符结尾，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出包含制表符
+    assert!(
+        our_result.stdout.contains('\t'),
+        "-b 模式下 kernel.printk 的值应包含制表符，实际输出: {:?}",
+        our_result.stdout
+    );
+});
