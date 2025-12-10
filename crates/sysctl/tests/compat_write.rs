@@ -623,7 +623,165 @@ compat_test!(test_quiet_with_dry_run, {
 // _需求: 18.3_
 // ============================================================================
 
-// 后续任务将在此添加具体测试
+// 测试 --dry-run 选项写入存在的参数
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_existing_param, {
+    let args = &["--dry-run", "-w", "kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_existing_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项直接赋值写入存在的参数（无 -w）
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_direct_write_existing_param, {
+    let args = &["--dry-run", "kernel.hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_direct_write_existing_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项写入不存在的参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_nonexistent_param, {
+    let args = &["--dry-run", "-w", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项直接赋值写入不存在的参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_direct_write_nonexistent_param, {
+    let args = &["--dry-run", "nonexistent.parameter.xyz=testvalue"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_direct_write_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项写入多个参数（一个存在，一个不存在）
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_mixed_params, {
+    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "nonexistent.param=value"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_mixed_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项写入深层不存在的参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_deep_nonexistent_param, {
+    let args = &["--dry-run", "-w", "this.does.not.exist.at.all=value123"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_deep_nonexistent_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项使用斜杠分隔的参数名
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_slash_separated, {
+    let args = &["--dry-run", "-w", "kernel/hostname=testhost"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_slash_separated",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项与 -e 选项组合
+// 验证忽略错误模式下的输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_with_ignore_errors, {
+    let args = &["--dry-run", "-e", "-w", "nonexistent.param=value"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项写入多个不存在的参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_multiple_nonexistent_params, {
+    let args = &["--dry-run", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_multiple_nonexistent_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试 --dry-run 选项写入嵌套参数
+// 验证输出与系统命令一致
+// _需求: 18.3_
+compat_test!(test_dry_run_write_nested_param, {
+    let args = &["--dry-run", "-w", "net.ipv4.ip_forward=1"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_dry_run_write_nested_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 任务 11.7: 测试写入多个参数

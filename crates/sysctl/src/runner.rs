@@ -306,15 +306,30 @@ impl Runner {
 
         for (name, value) in params {
             // dry_run 模式：显示将要执行的操作但不实际执行
-            // 注意：在 dry_run 模式下，始终显示输出，不受 quiet 选项影响
-            // 这与上游 sysctl 的行为一致
+            // 注意：在 dry_run 模式下，仍然需要检查参数是否存在
+            // 这与上游 sysctl --dry-run 的行为一致
             if self.config.dry_run {
-                let param = SysctlParam::from_name(name).with_value(value.clone());
-                let output = self.formatter.format_param(&param);
-                if self.config.output_mode.is_binary() {
-                    let _ = write!(handle, "{}", output);
-                } else {
-                    let _ = writeln!(handle, "{}", output);
+                // 检查参数是否存在
+                match self.collector.check_param_exists(name) {
+                    Ok(param) => {
+                        // 参数存在，显示将要设置的值
+                        let param = param.with_value(value.clone());
+                        let output = self.formatter.format_param(&param);
+                        if self.config.output_mode.is_binary() {
+                            let _ = write!(handle, "{}", output);
+                        } else {
+                            let _ = writeln!(handle, "{}", output);
+                        }
+                    }
+                    Err(e) => {
+                        // 参数不存在，输出错误消息
+                        if self.config.ignore_errors {
+                            // 忽略错误模式：不输出错误消息，不记录错误
+                        } else {
+                            self.print_error(&self.formatter.format_error(&e));
+                            last_error = Some(e);
+                        }
+                    }
                 }
                 continue;
             }
