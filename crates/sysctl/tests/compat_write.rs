@@ -349,7 +349,135 @@ compat_test!(test_direct_write_value_with_equals, {
 // _需求: 18.3, 3.3_
 // ============================================================================
 
-// 后续任务将在此添加具体测试
+// 测试写入只读参数（kernel.ostype）
+// 即使是 root 用户也无法写入此参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_write_readonly_kernel_ostype, {
+    let args = &["-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_write_readonly_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入只读参数（kernel.osrelease）
+// 即使是 root 用户也无法写入此参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_write_readonly_kernel_osrelease, {
+    let args = &["-w", "kernel.osrelease=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_write_readonly_kernel_osrelease",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入只读参数（kernel.version）
+// 即使是 root 用户也无法写入此参数
+// 验证错误输出与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_write_readonly_kernel_version, {
+    let args = &["-w", "kernel.version=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_write_readonly_kernel_version",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试直接赋值写入只读参数（无 -w）
+// 验证错误输出与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_direct_write_readonly_kernel_ostype, {
+    let args = &["kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_direct_write_readonly_kernel_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试写入多个参数，其中一个是只读的
+// 验证错误处理与系统命令一致
+// _需求: 18.3, 3.3_
+compat_test!(test_write_mixed_readonly_and_writable, {
+    // 跳过非 root 用户的测试，因为需要写入权限
+    if !is_root() {
+        eprintln!("跳过测试：需要 root 权限");
+        return;
+    }
+
+    // 先保存当前 hostname
+    let hostname_result = run_system_sysctl_command(&["kernel.hostname"]);
+    let original_hostname = hostname_result
+        .as_ref()
+        .map(|r| {
+            r.stdout
+                .trim()
+                .strip_prefix("kernel.hostname = ")
+                .unwrap_or("")
+                .to_string()
+        })
+        .unwrap_or_default();
+
+    // 写入多个参数，其中 kernel.ostype 是只读的
+    let args = &["-w", "kernel.hostname=testhost", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 恢复原始 hostname
+    if !original_hostname.is_empty() {
+        let _ = run_system_sysctl_command(&["-w", &format!("kernel.hostname={}", original_hostname)]);
+    }
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_write_mixed_readonly_and_writable",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
+
+// 测试使用 -e 选项写入只读参数
+// 验证 -e 选项对只读参数错误的处理与系统命令一致
+// _需求: 18.3, 3.3, 3.2_
+compat_test!(test_write_readonly_with_ignore_errors, {
+    let args = &["-e", "-w", "kernel.ostype=Test"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    // 验证退出码一致
+    assert_exit_code_compatible_with_log(
+        "test_write_readonly_with_ignore_errors",
+        args,
+        &our_result,
+        &system_result,
+    );
+});
 
 // ============================================================================
 // 任务 11.5: 测试 -q/--quiet 静默模式

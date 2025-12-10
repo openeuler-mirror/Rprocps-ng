@@ -69,6 +69,15 @@ pub enum SysctlError {
         /// 错误消息
         message: String,
     },
+
+    /// 操作不允许
+    ///
+    /// 尝试写入只读参数（即使有 root 权限也无法写入）
+    /// 与 PermissionDenied 不同，这种错误返回退出码 0（与上游 sysctl 一致）
+    OperationNotPermitted {
+        /// 参数名
+        key: String,
+    },
 }
 
 /// Result 类型别名
@@ -97,6 +106,8 @@ impl SysctlError {
         match self {
             // 权限错误返回 255（与上游一致）
             SysctlError::PermissionDenied { .. } => 255,
+            // 操作不允许返回 0（与上游一致，用于只读参数）
+            SysctlError::OperationNotPermitted { .. } => 0,
             // 其他错误返回 1
             SysctlError::Io(_) => 1,
             SysctlError::Parse { .. } => 1,
@@ -143,6 +154,9 @@ impl fmt::Display for SysctlError {
             }
             SysctlError::InvalidValue { key, message } => {
                 write!(f, "sysctl: setting key \"{key}\": {message}")
+            }
+            SysctlError::OperationNotPermitted { key } => {
+                write!(f, "sysctl: setting key \"{key}\": Operation not permitted")
             }
         }
     }
@@ -236,6 +250,17 @@ mod tests {
         assert!(!err.is_parse_error());
     }
 
+    #[test]
+    fn test_error_operation_not_permitted() {
+        let err = SysctlError::OperationNotPermitted {
+            key: "kernel.ostype".to_string(),
+        };
+        assert!(!err.is_not_found());
+        assert!(!err.is_io_error());
+        assert!(!err.is_permission_denied());
+        assert!(!err.is_parse_error());
+    }
+
     // ==================== exit_code() 测试 ====================
 
     #[test]
@@ -285,6 +310,15 @@ mod tests {
             message: "test".to_string(),
         };
         assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_operation_not_permitted() {
+        let err = SysctlError::OperationNotPermitted {
+            key: "test".to_string(),
+        };
+        // 操作不允许返回 0（与上游一致，用于只读参数）
+        assert_eq!(err.exit_code(), 0);
     }
 
     // ==================== Display trait 测试 ====================
@@ -361,6 +395,17 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "sysctl: setting key \"net.ipv4.ip_forward\": Invalid argument"
+        );
+    }
+
+    #[test]
+    fn test_display_operation_not_permitted() {
+        let err = SysctlError::OperationNotPermitted {
+            key: "kernel.ostype".to_string(),
+        };
+        assert_eq!(
+            err.to_string(),
+            "sysctl: setting key \"kernel.ostype\": Operation not permitted"
         );
     }
 
