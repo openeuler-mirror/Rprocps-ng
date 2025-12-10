@@ -212,7 +212,218 @@ compat_test!(test_standard_output_format_mixed_separators, {
 // 测试 -b/--binary 选项输出值时不添加换行符
 // ============================================================================
 
-// TODO: 实现二进制输出测试
+// 测试 -b 短选项 - 单个参数
+// 验证输出仅包含值，不添加换行符
+compat_test!(test_binary_output_short_option_single_param, {
+    let args = &["-b", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_short_option_single_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾，实际输出: {:?}",
+        our_result.stdout
+    );
+
+    // 验证输出不包含参数名和等号
+    assert!(
+        !our_result.stdout.contains(" = "),
+        "Binary 模式输出不应包含 ' = '，实际输出: {:?}",
+        our_result.stdout
+    );
+});
+
+// 测试 --binary 长选项 - 单个参数
+// 验证输出仅包含值，不添加换行符
+compat_test!(test_binary_output_long_option_single_param, {
+    let args = &["--binary", "kernel.hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_long_option_single_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾"
+    );
+});
+
+// 测试 -b 选项 - kernel.ostype 参数
+// 验证输出仅包含值（如 "Linux"），不添加换行符
+compat_test!(test_binary_output_ostype, {
+    let args = &["-b", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_ostype",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾"
+    );
+
+    // 验证输出不包含参数名
+    assert!(
+        !our_result.stdout.contains("kernel.ostype"),
+        "Binary 模式输出不应包含参数名"
+    );
+});
+
+// 测试 -b 选项 - 数值参数
+// 验证数值参数的二进制输出
+compat_test!(test_binary_output_numeric_value, {
+    let args = &["-b", "net.ipv4.ip_forward"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_numeric_value",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾"
+    );
+
+    // 验证输出是数值（0 或 1）
+    let value = our_result.stdout.trim();
+    assert!(
+        value == "0" || value == "1",
+        "ip_forward 的值应该是 0 或 1，实际: {:?}",
+        value
+    );
+});
+
+// 测试 -b 选项 - 深层嵌套参数
+// 验证深层嵌套参数的二进制输出
+compat_test!(test_binary_output_nested_param, {
+    let args = &["-b", "vm.swappiness"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_nested_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾"
+    );
+});
+
+// 测试 -b 选项 - 多个参数
+// 验证多个参数的二进制输出（值之间无分隔符）
+compat_test!(test_binary_output_multiple_params, {
+    let args = &["-b", "kernel.hostname", "kernel.ostype"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_multiple_params",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.contains('\n'),
+        "Binary 模式多参数输出不应包含换行符"
+    );
+
+    // 验证输出不包含参数名
+    assert!(
+        !our_result.stdout.contains("kernel."),
+        "Binary 模式输出不应包含参数名"
+    );
+});
+
+// 测试 -b 选项 - 使用斜杠分隔的参数名
+// 验证斜杠分隔参数名的二进制输出
+compat_test!(test_binary_output_slash_param, {
+    let args = &["-b", "kernel/hostname"];
+    let our_result = run_sysctl_command(args);
+    let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
+
+    assert_results_compatible_with_log(
+        "test_binary_output_slash_param",
+        args,
+        &our_result,
+        &system_result,
+    );
+
+    // 验证输出不包含换行符
+    assert!(
+        !our_result.stdout.ends_with('\n'),
+        "Binary 模式输出不应以换行符结尾"
+    );
+});
+
+// 测试 -b 选项与标准输出的对比
+// 验证 -b 选项确实移除了参数名和换行符
+basic_test!(test_binary_vs_standard_output, {
+    // 获取标准输出
+    let standard_result = run_sysctl_command(&["kernel.hostname"]);
+    // 获取二进制输出
+    let binary_result = run_sysctl_command(&["-b", "kernel.hostname"]);
+
+    // 标准输出应该包含 " = " 和换行符
+    assert!(
+        standard_result.stdout.contains(" = "),
+        "标准输出应包含 ' = '"
+    );
+    assert!(
+        standard_result.stdout.ends_with('\n'),
+        "标准输出应以换行符结尾"
+    );
+
+    // 二进制输出不应包含 " = " 和换行符
+    assert!(
+        !binary_result.stdout.contains(" = "),
+        "Binary 输出不应包含 ' = '"
+    );
+    assert!(
+        !binary_result.stdout.ends_with('\n'),
+        "Binary 输出不应以换行符结尾"
+    );
+
+    // 二进制输出应该是标准输出中 " = " 后面的值（去掉换行符）
+    if let Some(value_start) = standard_result.stdout.find(" = ") {
+        let expected_value = standard_result.stdout[value_start + 3..].trim_end_matches('\n');
+        assert_eq!(
+            binary_result.stdout, expected_value,
+            "Binary 输出应该等于标准输出中的值部分"
+        );
+    }
+});
 
 // ============================================================================
 // 14.4 多值参数输出测试
