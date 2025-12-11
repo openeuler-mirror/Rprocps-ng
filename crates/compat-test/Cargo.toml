@@ -1,0 +1,13 @@
+[package]
+name = "compat-test"
+version = "0.1.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Compatibility testing framework for procps-ng tools"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+regex = "1.10"
+
+[dev-dependencies]
+proptest = "1.4"
