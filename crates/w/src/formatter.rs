@@ -132,7 +132,7 @@ impl WFormatter {
                 "USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT".to_string()
             }
             // 短格式，不显示 FROM
-            (OutputFormat::Short, false) => "USER     TTY        IDLE WHAT".to_string(),
+            (OutputFormat::Short, false) => "USER     TTY         IDLE WHAT".to_string(),
             // 短格式，显示 FROM
             (OutputFormat::Short, true) => {
                 "USER     TTY      FROM              IDLE WHAT".to_string()
@@ -164,7 +164,7 @@ impl WFormatter {
             // 格式对齐系统 w 输出
             (OutputFormat::Standard, false) => {
                 format!(
-                    "{:<8} {:<9} {:>5}   {:>5}   {:>5}   {:>1}    {}",
+                    "{:<8} {:<9} {:>5}   {:>4}   {:>5}  {:>5} {}",
                     user, tty, login, idle, jcpu, pcpu, what
                 )
             }
@@ -177,7 +177,7 @@ impl WFormatter {
             }
             // 短格式，不显示 FROM
             (OutputFormat::Short, false) => {
-                format!("{:<8} {:<10} {:>5} {}", user, tty, idle, what)
+                format!("{:<8} {:<9} {:>4}  {}", user, tty, idle, what)
             }
             // 短格式，显示 FROM
             (OutputFormat::Short, true) => {
@@ -264,7 +264,7 @@ impl WFormatter {
     /// 格式化空闲时间
     ///
     /// 格式：
-    /// - < 1 分钟: 显示秒数 (如 "45s")
+    /// - < 1 分钟: 显示秒数带小数 (如 "45.00s")
     /// - < 1 小时: 显示分:秒 (如 "5:23")
     /// - < 1 天: 显示时:分 (如 "2:30")
     /// - >= 1 天: 显示天数+时 (如 "3days")
@@ -272,8 +272,9 @@ impl WFormatter {
         let secs = idle.as_secs();
 
         if secs < 60 {
-            // 小于 1 分钟：显示秒数
-            format!("{:>2}s", secs)
+            // 小于 1 分钟：显示秒数带小数（与原生 w 一致）
+            let secs_f64 = idle.as_secs_f64();
+            format!("{:.2}s", secs_f64)
         } else if secs < 3600 {
             // 小于 1 小时：显示分:秒
             let mins = secs / 60;
