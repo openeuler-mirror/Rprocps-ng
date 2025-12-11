@@ -11,6 +11,7 @@ members = [
     "crates/tload",
     "crates/pmap",
     "crates/sysctl",
+    "crates/w",
 ]
 resolver = "2"
 
