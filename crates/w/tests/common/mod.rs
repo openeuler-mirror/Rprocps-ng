@@ -29,9 +29,10 @@ impl WFilterRules {
             FilterRules::user_count_rule(),
             FilterRules::uptime_rule(),
             Self::header_time_rule(),
+            // IDLE 规则必须在 login_time 之前，因为 "X:XX" 格式会被 login_time 误匹配
+            Self::idle_time_rule(),
             Self::login_time_rule(),
             Self::cpu_time_rule(),
-            Self::idle_time_rule(),
         ]
     }
 
