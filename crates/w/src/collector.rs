@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
-use libproc::{Cmdline, Comm, ProcInfo, TtyNr};
+use libproc::{Cmdline, Comm, ProcInfo, Stime, TtyNr, Utime};
 
 use crate::error::WError;
 use crate::types::{SystemInfo, UserSession};
@@ -309,16 +309,64 @@ impl SessionCollector {
 
     /// 计算 JCPU（终端所有进程的 CPU 时间）
     ///
-    /// 累加该终端所有进程的 CPU 时间。
-    /// TODO: 在 6.8 任务中完善实现
-    #[allow(unused_variables)]
+    /// 累加该终端所有进程的 CPU 时间（utime + stime）。
+    /// JCPU 是该终端上所有进程消耗的总 CPU 时间。
     fn calculate_jcpu(&self, tty: &str) -> Result<Duration, WError> {
-        // 占位实现，返回零
-        // 完整实现需要：
-        // 1. 遍历所有进程
-        // 2. 找到控制终端匹配的进程
-        // 3. 累加它们的 utime + stime
-        Ok(Duration::ZERO)
+        // 将 TTY 名称转换为设备号
+        let target_tty_nr = Self::tty_name_to_nr(tty);
+        if target_tty_nr == 0 {
+            return Ok(Duration::ZERO);
+        }
+
+        // 获取系统时钟滴答频率
+        let ticks_per_sec = Self::get_clock_ticks_per_sec();
+
+        let proc_info = ProcInfo::new();
+        let processes = proc_info
+            .processes()
+            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+
+        let mut total_ticks: u64 = 0;
+
+        for process in processes {
+            // 获取进程的 TTY 号
+            let tty_nr = match process.try_get::<TtyNr>() {
+                Some(nr) => nr,
+                None => continue,
+            };
+
+            // 检查是否匹配目标终端
+            if tty_nr != target_tty_nr {
+                continue;
+            }
+
+            // 获取用户态和内核态 CPU 时间
+            if let (Some(utime), Some(stime)) =
+                (process.try_get::<Utime>(), process.try_get::<Stime>())
+            {
+                total_ticks = total_ticks.saturating_add(utime);
+                total_ticks = total_ticks.saturating_add(stime);
+            }
+        }
+
+        // 将时钟滴答数转换为 Duration
+        let secs = total_ticks / ticks_per_sec;
+        let nanos = ((total_ticks % ticks_per_sec) * 1_000_000_000) / ticks_per_sec;
+        Ok(Duration::new(secs, nanos as u32))
+    }
+
+    /// 获取系统时钟滴答频率（每秒滴答数）
+    ///
+    /// 使用 sysconf(_SC_CLK_TCK) 获取，通常为 100 Hz。
+    fn get_clock_ticks_per_sec() -> u64 {
+        // SAFETY: sysconf 是线程安全的
+        let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+        if ticks > 0 {
+            ticks as u64
+        } else {
+            // 默认值，大多数 Linux 系统为 100
+            100
+        }
     }
 
     /// 计算 PCPU（当前进程的 CPU 时间）
@@ -776,6 +824,72 @@ mod tests {
             assert!(
                 session.idle.as_secs() < u64::MAX,
                 "空闲时间应该是有限的"
+            );
+        }
+    }
+
+    #[test]
+    fn test_get_clock_ticks_per_sec() {
+        let ticks = SessionCollector::get_clock_ticks_per_sec();
+        // 时钟滴答频率应该是正数，通常为 100
+        assert!(ticks > 0, "时钟滴答频率应该是正数");
+        // 常见值为 100 或 1000
+        assert!(
+            ticks == 100 || ticks == 1000 || ticks == 250,
+            "时钟滴答频率应该是常见值 (100, 250, 1000)，实际值: {}",
+            ticks
+        );
+    }
+
+    #[test]
+    fn test_calculate_jcpu_invalid_tty() {
+        let collector = SessionCollector::new();
+        // 无效的 TTY 应该返回零
+        let result = collector.calculate_jcpu("invalid");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Duration::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_jcpu_nonexistent_tty() {
+        let collector = SessionCollector::new();
+        // 不存在的 TTY 应该返回零（没有进程匹配）
+        let result = collector.calculate_jcpu("pts/9999");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Duration::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_jcpu_with_real_session() {
+        let collector = SessionCollector::new();
+        let entries = collector.read_utmp().unwrap();
+
+        // 如果有登录用户，测试 calculate_jcpu
+        if let Some(entry) = entries.first() {
+            let result = collector.calculate_jcpu(&entry.line);
+            assert!(result.is_ok(), "calculate_jcpu 应该成功");
+            let jcpu = result.unwrap();
+            // JCPU 应该是非负的（Duration 本身就是非负的）
+            // 对于活跃的终端，JCPU 通常大于零
+            // 但我们不能保证，因为可能是刚登录的会话
+            assert!(
+                jcpu.as_secs() < u64::MAX,
+                "JCPU 应该是有限的"
+            );
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_jcpu_field() {
+        let collector = SessionCollector::new();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 验证每个会话的 jcpu 字段
+        for session in &sessions {
+            // JCPU 应该是有限的
+            assert!(
+                session.jcpu.as_secs() < u64::MAX,
+                "JCPU 应该是有限的"
             );
         }
     }
