@@ -12,6 +12,7 @@ members = [
     "crates/pmap",
     "crates/sysctl",
     "crates/w",
+    "crates/vmstat",
     "crates/compat-test",
 ]
 resolver = "2"
