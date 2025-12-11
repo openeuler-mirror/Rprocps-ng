@@ -44,7 +44,11 @@ impl SysctlParam {
     /// * `name` - 参数名（点号分隔格式）
     /// * `value` - 参数值
     /// * `path` - 对应的文件路径
-    pub fn new(name: impl Into<String>, value: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        value: impl Into<String>,
+        path: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             name: name.into(),
             value: value.into(),
@@ -133,7 +137,7 @@ impl SysctlParam {
         let path = path.as_ref();
         let relative = path.strip_prefix(proc_sys_root).ok()?;
         let name = Self::path_to_name(relative);
-        
+
         if name.is_empty() {
             return None;
         }
@@ -200,8 +204,7 @@ impl SysctlParam {
     /// assert_eq!(name, "kernel.hostname");
     /// ```
     pub fn path_to_name(path: &Path) -> String {
-        path.to_string_lossy()
-            .replace(['/', '\\'], ".")  // 兼容 Windows 路径分隔符（虽然不太可能用到）
+        path.to_string_lossy().replace(['/', '\\'], ".") // 兼容 Windows 路径分隔符（虽然不太可能用到）
     }
 
     /// 规范化参数名
@@ -366,7 +369,7 @@ mod tests {
     fn test_operation_load_file() {
         let op = Operation::LoadFile(Some("/etc/sysctl.conf".to_string()));
         assert!(op.is_load_file());
-        
+
         let op_default = Operation::LoadFile(None);
         assert!(op_default.is_load_file());
     }
@@ -454,7 +457,7 @@ mod tests {
     #[test]
     fn test_output_mode_clone() {
         let mode = OutputMode::NamesOnly;
-        let cloned = mode;  // Copy trait
+        let cloned = mode; // Copy trait
         assert_eq!(mode, cloned);
     }
 
@@ -525,7 +528,10 @@ mod tests {
         let root = PathBuf::from("/tmp/test_proc_sys");
         let param = SysctlParam::from_name_with_root("kernel.hostname", &root);
         assert_eq!(param.name, "kernel.hostname");
-        assert_eq!(param.path, PathBuf::from("/tmp/test_proc_sys/kernel/hostname"));
+        assert_eq!(
+            param.path,
+            PathBuf::from("/tmp/test_proc_sys/kernel/hostname")
+        );
     }
 
     #[test]
@@ -560,9 +566,13 @@ mod tests {
     #[test]
     fn test_sysctl_param_from_path_with_root() {
         let root = Path::new("/tmp/test_proc_sys");
-        let param = SysctlParam::from_path_with_root("/tmp/test_proc_sys/kernel/hostname", root).unwrap();
+        let param =
+            SysctlParam::from_path_with_root("/tmp/test_proc_sys/kernel/hostname", root).unwrap();
         assert_eq!(param.name, "kernel.hostname");
-        assert_eq!(param.path, PathBuf::from("/tmp/test_proc_sys/kernel/hostname"));
+        assert_eq!(
+            param.path,
+            PathBuf::from("/tmp/test_proc_sys/kernel/hostname")
+        );
     }
 
     #[test]
@@ -607,9 +617,18 @@ mod tests {
 
     #[test]
     fn test_sysctl_param_normalize_name() {
-        assert_eq!(SysctlParam::normalize_name("kernel/hostname"), "kernel.hostname");
-        assert_eq!(SysctlParam::normalize_name("kernel.hostname"), "kernel.hostname");
-        assert_eq!(SysctlParam::normalize_name("net/ipv4/ip_forward"), "net.ipv4.ip_forward");
+        assert_eq!(
+            SysctlParam::normalize_name("kernel/hostname"),
+            "kernel.hostname"
+        );
+        assert_eq!(
+            SysctlParam::normalize_name("kernel.hostname"),
+            "kernel.hostname"
+        );
+        assert_eq!(
+            SysctlParam::normalize_name("net/ipv4/ip_forward"),
+            "net.ipv4.ip_forward"
+        );
     }
 
     #[test]
@@ -624,7 +643,7 @@ mod tests {
         let param1 = SysctlParam::new("kernel.hostname", "host1", "/proc/sys/kernel/hostname");
         let param2 = SysctlParam::new("kernel.hostname", "host1", "/proc/sys/kernel/hostname");
         let param3 = SysctlParam::new("kernel.hostname", "host2", "/proc/sys/kernel/hostname");
-        
+
         assert_eq!(param1, param2);
         assert_ne!(param1, param3);
     }

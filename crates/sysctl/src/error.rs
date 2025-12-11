@@ -158,7 +158,11 @@ impl fmt::Display for SysctlError {
                 write!(f, "sysctl: permission denied on key '{key}'")
             }
             SysctlError::NotFound { key } => {
-                write!(f, "sysctl: cannot stat /proc/sys/{}: No such file or directory", key.replace('.', "/"))
+                write!(
+                    f,
+                    "sysctl: cannot stat /proc/sys/{}: No such file or directory",
+                    key.replace('.', "/")
+                )
             }
             SysctlError::ReadOnly { key } => {
                 write!(f, "sysctl: setting key \"{key}\": Read-only file system")

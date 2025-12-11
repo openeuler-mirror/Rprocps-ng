@@ -10,14 +10,14 @@ crates/sysctl/tests/
 ├── common/
 │   └── mod.rs               # 测试公共模块
 ├── integration_test.rs      # 集成测试入口
-├── compat_help.rs           # 帮助信息兼容性测试（计划中）
-├── compat_read.rs           # 读取参数兼容性测试（计划中）
-├── compat_display_all.rs    # 显示所有参数兼容性测试（计划中）
-├── compat_write.rs          # 写入参数兼容性测试（计划中）
-├── compat_load.rs           # 加载配置兼容性测试（计划中）
-├── compat_error.rs          # 错误处理兼容性测试（计划中）
-├── compat_output.rs         # 输出格式兼容性测试（计划中）
-└── property_test.rs         # 属性基测试（计划中）
+├── compat_help.rs           # 帮助信息兼容性测试
+├── compat_read.rs           # 读取参数兼容性测试
+├── compat_display_all.rs    # 显示所有参数兼容性测试
+├── compat_write.rs          # 写入参数兼容性测试
+├── compat_load.rs           # 加载配置兼容性测试
+├── compat_error.rs          # 错误处理兼容性测试
+├── compat_output.rs         # 输出格式兼容性测试
+└── property_test.rs         # 属性基测试
 ```
 
 ## 测试类型
@@ -67,15 +67,11 @@ cargo test -p sysctl --test property_test
 
 - 单元测试：`test_<功能描述>`
 - 兼容性测试：`test_compat_<功能描述>`
-- 属性基测试：`test_prop_<属性描述>`
+- 属性基测试：`prop_<属性描述>`
 
 ### 测试宏
 
-测试框架提供两个宏简化测试编写：
-
-#### `compat_test!` 宏
-
-用于兼容性测试，自动检查系统 sysctl 命令可用性：
+测试框架提供 `compat_test!` 宏简化兼容性测试编写，自动检查系统 sysctl 命令可用性：
 
 ```rust
 compat_test!(test_compat_help_exit_code, {
@@ -87,18 +83,6 @@ compat_test!(test_compat_help_exit_code, {
         &our_result,
         &system_result,
     );
-});
-```
-
-#### `basic_test!` 宏
-
-用于不需要系统命令的基础功能测试：
-
-```rust
-basic_test!(test_basic_help_contains_usage, {
-    let result = common::run_sysctl_command(&["--help"]);
-    assert!(result.is_success());
-    common::assert_output_contains(&result.stdout, "Usage", "应包含 Usage");
 });
 ```
 
@@ -244,16 +228,6 @@ test result: ok. 42 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out
 | measured | 基准测试数量 |
 | filtered out | 被过滤的测试数量 |
 
-### 生成测试报告
-
-```bash
-# 使用 cargo-nextest（需要安装）
-cargo nextest run -p sysctl --profile ci
-
-# 使用 cargo-tarpaulin 生成覆盖率报告（需要安装）
-cargo tarpaulin -p sysctl --out Html
-```
-
 ## 兼容性测试说明
 
 ### 系统要求
@@ -275,9 +249,3 @@ cargo tarpaulin -p sysctl --out Html
 ### 权限要求
 
 部分测试（如写入参数）需要 root 权限。这些测试会在文件中标注说明。
-
-## 相关文档
-
-- [需求文档](../../../.kiro/specs/sysctl/requirements.md)
-- [设计文档](../../../.kiro/specs/sysctl/design.md)
-- [任务列表](../../../.kiro/specs/sysctl/tasks.md)

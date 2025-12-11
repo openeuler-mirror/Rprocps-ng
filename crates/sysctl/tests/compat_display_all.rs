@@ -9,7 +9,6 @@
 //! - -a -N 组合（显示所有参数的名称）
 //!
 
-
 #[macro_use]
 mod common;
 
@@ -26,7 +25,6 @@ basic_test!(test_compat_display_all_module_structure, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -71,7 +69,8 @@ compat_test!(test_display_all_a_option_param_names, {
 
     // 比较参数名列表
     assert_eq!(
-        our_names, system_names,
+        our_names,
+        system_names,
         "参数名列表不一致\n重构版本行数: {}\n原生版本行数: {}",
         our_names.len(),
         system_names.len()
@@ -124,9 +123,9 @@ compat_test!(test_display_all_a_option_full_output, {
 
         if our_line != system_line {
             // 检查是否是动态参数
-            let is_dynamic = dynamic_params.iter().any(|p| {
-                our_line.starts_with(p) || system_line.starts_with(p)
-            });
+            let is_dynamic = dynamic_params
+                .iter()
+                .any(|p| our_line.starts_with(p) || system_line.starts_with(p));
 
             if !is_dynamic {
                 differences.push((i + 1, *our_line, *system_line));
@@ -184,7 +183,6 @@ basic_test!(test_display_all_a_option_format, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -280,9 +278,9 @@ compat_test!(test_display_all_upper_a_option_full_output, {
 
         if our_line != system_line {
             // 检查是否是动态参数
-            let is_dynamic = dynamic_params.iter().any(|p| {
-                our_line.starts_with(p) || system_line.starts_with(p)
-            });
+            let is_dynamic = dynamic_params
+                .iter()
+                .any(|p| our_line.starts_with(p) || system_line.starts_with(p));
 
             if !is_dynamic {
                 differences.push((i + 1, *our_line, *system_line));
@@ -309,7 +307,6 @@ compat_test!(test_display_all_upper_a_option_full_output, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -358,7 +355,8 @@ compat_test!(test_display_all_a_n_option_full_output, {
 
     // 同时获取 -a 的输出以获取参数名列表（用于识别动态参数）
     let _our_result_with_names = run_sysctl_command(&["-a"]);
-    let system_result_with_names = run_system_sysctl_command(&["-a"]).expect("系统 sysctl 命令执行失败");
+    let system_result_with_names =
+        run_system_sysctl_command(&["-a"]).expect("系统 sysctl 命令执行失败");
 
     // 定义动态变化的参数（这些参数的值会在两次调用之间变化）
     let dynamic_params = [
@@ -485,7 +483,6 @@ basic_test!(test_display_all_an_combined_option, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 

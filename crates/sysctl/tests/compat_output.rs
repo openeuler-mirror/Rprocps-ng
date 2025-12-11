@@ -7,9 +7,6 @@
 //! - -b/--binary 二进制输出（不添加换行符）
 //! - 多值参数输出（如包含制表符的参数）
 //! - 特殊字符处理（空格、换行等）
-//!
-//! 相关需求：
-//! - 需求 6: 输出格式控制
 
 #[macro_use]
 mod common;
@@ -35,8 +32,7 @@ basic_test!(test_compat_output_module_structure, {
 });
 
 // ============================================================================
-// 14.2 标准输出格式测试
-// 需求: 6.1
+// 标准输出格式测试
 //
 // 测试默认输出格式 "name = value"
 // ============================================================================
@@ -56,11 +52,7 @@ compat_test!(test_standard_output_format_single_param, {
     );
 
     // 额外验证输出格式包含 " = "
-    assert_output_contains(
-        &our_result.stdout,
-        " = ",
-        "标准输出格式应包含 ' = ' 分隔符",
-    );
+    assert_output_contains(&our_result.stdout, " = ", "标准输出格式应包含 ' = ' 分隔符");
 });
 
 // 测试标准输出格式 - kernel.ostype 参数
@@ -206,8 +198,7 @@ compat_test!(test_standard_output_format_mixed_separators, {
 });
 
 // ============================================================================
-// 14.3 -b/--binary 二进制输出测试
-// 需求: 6.4
+// -b/--binary 二进制输出测试
 //
 // 测试 -b/--binary 选项输出值时不添加换行符
 // ============================================================================
@@ -426,8 +417,7 @@ basic_test!(test_binary_vs_standard_output, {
 });
 
 // ============================================================================
-// 14.4 多值参数输出测试
-// 需求: 6.1
+// 多值参数输出测试
 //
 // 测试包含制表符等多值参数的输出格式
 // ============================================================================
@@ -489,7 +479,11 @@ basic_test!(test_multivalue_output_inode_nr, {
     );
 
     // 验证输出格式：应该有2个制表符��隔的数值
-    let value_part = our_result.stdout.trim().strip_prefix("fs.inode-nr = ").unwrap();
+    let value_part = our_result
+        .stdout
+        .trim()
+        .strip_prefix("fs.inode-nr = ")
+        .unwrap();
     let values: Vec<&str> = value_part.split('\t').collect();
     assert_eq!(
         values.len(),
@@ -537,7 +531,11 @@ basic_test!(test_multivalue_output_dentry_state, {
     );
 
     // 验证输出格式：应该有6个制表符分隔的数值
-    let value_part = our_result.stdout.trim().strip_prefix("fs.dentry-state = ").unwrap();
+    let value_part = our_result
+        .stdout
+        .trim()
+        .strip_prefix("fs.dentry-state = ")
+        .unwrap();
     let values: Vec<&str> = value_part.split('\t').collect();
     assert_eq!(
         values.len(),
@@ -651,12 +649,7 @@ basic_test!(test_multivalue_output_multiple_params, {
 
     // 验证输出有两行
     let lines: Vec<&str> = our_result.stdout.lines().collect();
-    assert_eq!(
-        lines.len(),
-        2,
-        "输出应包含两行，实际: {}",
-        lines.len()
-    );
+    assert_eq!(lines.len(), 2, "输出应包含两行，实际: {}", lines.len());
 });
 
 // 测试混合单值和多值参数的输出
@@ -687,8 +680,7 @@ compat_test!(test_multivalue_output_mixed_params, {
 });
 
 // ============================================================================
-// 14.5 特殊字符处理测试
-// 需求: 6.1
+// 特殊字符处理测试
 //
 // 测试包含空格、换行等特殊字符的参数输出
 // ============================================================================
@@ -708,7 +700,11 @@ compat_test!(test_special_chars_spaces_in_value, {
     );
 
     // 验证输出包含空格（kernel.version 的值通常包含空格）
-    let value_part = our_result.stdout.trim().strip_prefix("kernel.version = ").unwrap_or("");
+    let value_part = our_result
+        .stdout
+        .trim()
+        .strip_prefix("kernel.version = ")
+        .unwrap_or("");
     assert!(
         value_part.contains(' '),
         "kernel.version 的值应包含空格，实际值: {:?}",
@@ -753,7 +749,11 @@ compat_test!(test_special_chars_path_separator, {
     );
 
     // 验证输出包含路径分隔符
-    let value_part = our_result.stdout.trim().strip_prefix("kernel.modprobe = ").unwrap_or("");
+    let value_part = our_result
+        .stdout
+        .trim()
+        .strip_prefix("kernel.modprobe = ")
+        .unwrap_or("");
     assert!(
         value_part.contains('/'),
         "kernel.modprobe 的值应包含路径分隔符 '/'，实际值: {:?}",

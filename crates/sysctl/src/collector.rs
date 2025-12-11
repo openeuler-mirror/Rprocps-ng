@@ -344,10 +344,10 @@ impl SysctlCollector {
     pub fn list_all_params(&self) -> Result<Vec<SysctlParam>> {
         let mut params = Vec::new();
         self.collect_params_recursive(&self.proc_sys_path, &mut params);
-        
+
         // 按参数名排序
         params.sort_by(|a, b| a.name.cmp(&b.name));
-        
+
         Ok(params)
     }
 
@@ -369,10 +369,10 @@ impl SysctlCollector {
     pub fn list_all_param_names(&self) -> Result<Vec<SysctlParam>> {
         let mut params = Vec::new();
         self.collect_param_names_recursive(&self.proc_sys_path, &mut params);
-        
+
         // 按参数名排序
         params.sort_by(|a, b| a.name.cmp(&b.name));
-        
+
         Ok(params)
     }
 
@@ -388,7 +388,7 @@ impl SysctlCollector {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             // 获取文件类型
             let file_type = match entry.file_type() {
                 Ok(ft) => ft,
@@ -423,15 +423,15 @@ impl SysctlCollector {
                 return None;
             }
         }
-        
+
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
-        
+
         // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
         if self.is_deprecated_param(&param.name) {
             return None;
         }
-        
+
         // 返回参数（值为空字符串）
         Some(param)
     }
@@ -449,7 +449,7 @@ impl SysctlCollector {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            
+
             // 获取文件类型
             let file_type = match entry.file_type() {
                 Ok(ft) => ft,
@@ -476,17 +476,17 @@ impl SysctlCollector {
     fn try_read_param_from_path(&self, path: &Path) -> Option<SysctlParam> {
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
-        
+
         // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
         if self.is_deprecated_param(&param.name) {
             return None;
         }
-        
+
         // 跳过触发器参数（与 procps-ng sysctl -a 行为一致）
         if self.is_trigger_param(&param.name) {
             return None;
         }
-        
+
         // 尝试读取文件内容
         // 使用 read_file_content 以正确处理 /proc 文件系统的特殊文件
         let value = match self.read_file_content(path) {
@@ -504,11 +504,8 @@ impl SysctlCollector {
     fn is_deprecated_param(&self, name: &str) -> bool {
         // 废弃的参数列表（与 procps-ng sysctl 行为一致）
         // 这些参数通常有对应的 _ms 版本
-        const DEPRECATED_SUFFIXES: &[&str] = &[
-            ".base_reachable_time",
-            ".retrans_time",
-        ];
-        
+        const DEPRECATED_SUFFIXES: &[&str] = &[".base_reachable_time", ".retrans_time"];
+
         // 检查是否匹配废弃后缀
         for suffix in DEPRECATED_SUFFIXES {
             if name.ends_with(suffix) {
@@ -518,7 +515,7 @@ impl SysctlCollector {
                 }
             }
         }
-        
+
         false
     }
 
@@ -528,10 +525,8 @@ impl SysctlCollector {
     /// 但不返回有意义的值。procps-ng sysctl 在 -a 模式下跳过这些参数。
     fn is_trigger_param(&self, name: &str) -> bool {
         // 触发器参数列表
-        const TRIGGER_PARAMS: &[&str] = &[
-            "vm.stat_refresh",
-        ];
-        
+        const TRIGGER_PARAMS: &[&str] = &["vm.stat_refresh"];
+
         TRIGGER_PARAMS.contains(&name)
     }
 
@@ -653,7 +648,7 @@ impl SysctlCollector {
 
         for (line_num, line_result) in reader.lines().enumerate() {
             let line = line_result?;
-            
+
             // 解析行，如果返回 Some 则添加到结果
             if let Some((name, value)) = self.parse_config_line(&line, line_num + 1, path)? {
                 params.push((name, value));
@@ -821,11 +816,7 @@ impl SysctlCollector {
             .filter_map(|entry| entry.ok())
             .map(|entry| entry.path())
             .filter(|path| {
-                path.is_file()
-                    && path
-                        .extension()
-                        .map(|ext| ext == "conf")
-                        .unwrap_or(false)
+                path.is_file() && path.extension().map(|ext| ext == "conf").unwrap_or(false)
             })
             .collect();
 
@@ -1229,10 +1220,10 @@ mod tests {
     fn test_write_param_real_permission_denied() {
         // 非 root 用户尝试写入应该返回权限错误
         let collector = SysctlCollector::new();
-        
+
         // 尝试写入一个通常需要 root 权限的参数
         let result = collector.write_param("kernel.hostname", "testhost");
-        
+
         // 如果不是 root，应该返回权限错误
         if !nix_is_root() {
             assert!(result.is_err());
@@ -1352,7 +1343,7 @@ mod tests {
         assert!(result.is_ok());
 
         let params = result.unwrap();
-        
+
         // 找到对应的参数并验证值
         let hostname = params.iter().find(|p| p.name == "kernel.hostname").unwrap();
         assert_eq!(hostname.value, "host1");
@@ -1385,7 +1376,10 @@ mod tests {
         let tabs = params.iter().find(|p| p.name == "kernel.tabs").unwrap();
         assert_eq!(tabs.value, "val1\tval2");
 
-        let multiline = params.iter().find(|p| p.name == "kernel.multiline").unwrap();
+        let multiline = params
+            .iter()
+            .find(|p| p.name == "kernel.multiline")
+            .unwrap();
         assert_eq!(multiline.value, "line1\nline2");
     }
 
@@ -1401,10 +1395,10 @@ mod tests {
         assert!(result.is_ok());
 
         let params = result.unwrap();
-        
+
         // 应该有很多参数
         assert!(!params.is_empty());
-        
+
         // 应该包含一些常见的参数
         let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
         assert!(names.contains(&"kernel.hostname") || names.contains(&"kernel.ostype"));
@@ -1418,7 +1412,7 @@ mod tests {
         assert!(result.is_ok());
 
         let params = result.unwrap();
-        
+
         // 验证排序
         for i in 1..params.len() {
             assert!(
@@ -1444,12 +1438,13 @@ mod tests {
     fn test_load_file_simple() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
-        let config_path = create_config_file(&temp_dir, "sysctl.conf", "kernel.hostname = myhost\n");
-        
+
+        let config_path =
+            create_config_file(&temp_dir, "sysctl.conf", "kernel.hostname = myhost\n");
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1460,31 +1455,40 @@ mod tests {
     fn test_load_file_multiple_params() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "kernel.hostname = host1\nnet.ipv4.ip_forward = 1\nkernel.ostype = Linux\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 3);
-        assert_eq!(params[0], ("kernel.hostname".to_string(), "host1".to_string()));
-        assert_eq!(params[1], ("net.ipv4.ip_forward".to_string(), "1".to_string()));
-        assert_eq!(params[2], ("kernel.ostype".to_string(), "Linux".to_string()));
+        assert_eq!(
+            params[0],
+            ("kernel.hostname".to_string(), "host1".to_string())
+        );
+        assert_eq!(
+            params[1],
+            ("net.ipv4.ip_forward".to_string(), "1".to_string())
+        );
+        assert_eq!(
+            params[2],
+            ("kernel.ostype".to_string(), "Linux".to_string())
+        );
     }
 
     #[test]
     fn test_load_file_hash_comments() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "# This is a comment\nkernel.hostname = myhost\n# Another comment\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1494,13 +1498,13 @@ mod tests {
     fn test_load_file_semicolon_comments() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "; This is a semicolon comment\nkernel.hostname = myhost\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1510,13 +1514,13 @@ mod tests {
     fn test_load_file_empty_lines() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "\n\nkernel.hostname = myhost\n\n\nnet.ipv4.ip_forward = 1\n\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 2);
     }
@@ -1525,13 +1529,13 @@ mod tests {
     fn test_load_file_no_spaces_around_equals() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "kernel.hostname=myhost\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1542,13 +1546,13 @@ mod tests {
     fn test_load_file_extra_spaces() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "  kernel.hostname  =  myhost  \n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1559,13 +1563,13 @@ mod tests {
     fn test_load_file_indented_comment() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "  # Indented comment\nkernel.hostname = myhost\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
     }
@@ -1574,14 +1578,14 @@ mod tests {
     fn test_load_file_dash_prefix() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         // 参数名前的 - 前缀表示忽略该参数的错误
         let content = "-kernel.nonexistent = value\nkernel.hostname = myhost\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 2);
         // - 前缀应该被保留
@@ -1593,13 +1597,13 @@ mod tests {
     fn test_load_file_empty_value() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "kernel.hostname = \n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.hostname");
@@ -1609,10 +1613,10 @@ mod tests {
     #[test]
     fn test_load_file_not_found() {
         let collector = SysctlCollector::new();
-        
+
         let result = collector.load_file(Path::new("/nonexistent/path/sysctl.conf"));
         assert!(result.is_err());
-        
+
         let err = result.unwrap_err();
         assert!(err.is_parse_error());
         assert!(err.to_string().contains("cannot open"));
@@ -1622,12 +1626,12 @@ mod tests {
     fn test_load_file_empty_file() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let config_path = create_config_file(&temp_dir, "sysctl.conf", "");
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert!(params.is_empty());
     }
@@ -1636,13 +1640,13 @@ mod tests {
     fn test_load_file_only_comments() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = "# Comment 1\n; Comment 2\n# Comment 3\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert!(params.is_empty());
     }
@@ -1651,7 +1655,7 @@ mod tests {
     fn test_load_file_mixed_content() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         let content = r#"# sysctl settings
 ; Another comment style
 
@@ -1663,30 +1667,42 @@ net.ipv4.ip_forward=1
 kernel.ostype = Linux
 "#;
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 4);
-        assert_eq!(params[0], ("kernel.hostname".to_string(), "myhost".to_string()));
-        assert_eq!(params[1], ("net.ipv4.ip_forward".to_string(), "1".to_string()));
-        assert_eq!(params[2], ("-kernel.optional".to_string(), "value".to_string()));
-        assert_eq!(params[3], ("kernel.ostype".to_string(), "Linux".to_string()));
+        assert_eq!(
+            params[0],
+            ("kernel.hostname".to_string(), "myhost".to_string())
+        );
+        assert_eq!(
+            params[1],
+            ("net.ipv4.ip_forward".to_string(), "1".to_string())
+        );
+        assert_eq!(
+            params[2],
+            ("-kernel.optional".to_string(), "value".to_string())
+        );
+        assert_eq!(
+            params[3],
+            ("kernel.ostype".to_string(), "Linux".to_string())
+        );
     }
 
     #[test]
     fn test_load_file_value_with_equals() {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let collector = SysctlCollector::new();
-        
+
         // 值中包含等号
         let content = "kernel.test = value=with=equals\n";
         let config_path = create_config_file(&temp_dir, "sysctl.conf", content);
-        
+
         let result = collector.load_file(&config_path);
         assert!(result.is_ok());
-        
+
         let params = result.unwrap();
         assert_eq!(params.len(), 1);
         assert_eq!(params[0].0, "kernel.test");
@@ -1696,10 +1712,10 @@ kernel.ostype = Linux
     #[test]
     fn test_load_file_real_sysctl_conf() {
         let collector = SysctlCollector::new();
-        
+
         // 尝试加载真实的 /etc/sysctl.conf（如果存在）
         let result = collector.load_file(Path::new("/etc/sysctl.conf"));
-        
+
         // 文件可能存在也可能不存在，但如果存在应该能成功解析
         if result.is_ok() {
             let params = result.unwrap();
@@ -1738,7 +1754,7 @@ kernel.ostype = Linux
 
         // 在大多数 Linux 系统上，应该至少有一些配置文件
         // 但我们不能假设具体有哪些文件
-        
+
         // 验证返回的文件路径都是有效的
         for file in &files {
             assert!(file.exists(), "File should exist: {:?}", file);

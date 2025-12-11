@@ -14,13 +14,10 @@
 //! - 加载不存在的文件
 //!
 
-
 #[macro_use]
 mod common;
 
-use common::{
-    assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command,
-};
+use common::{assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command};
 
 #[allow(unused_imports)]
 use common::{
@@ -48,7 +45,6 @@ basic_test!(test_compat_load_module_structure, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -422,7 +418,6 @@ compat_test!(test_load_specified_file_is_directory, {
     );
 });
 
-
 // ============================================================================
 // 12.4 测试 --system 选项
 // ============================================================================
@@ -611,7 +606,6 @@ fn test_system_option_quiet_ignore_errors() {
 
 // 测试加载不存在的文件 - 基本场景
 // 验证错误消息与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_basic, {
     let args = &["-p", "/this/file/does/not/exist.conf"];
@@ -629,7 +623,6 @@ compat_test!(test_load_nonexistent_file_basic, {
 
 // 测试加载不存在的文件 - 使用 --load 长选项
 // 验证错误消息与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_long_option, {
     let args = &["--load", "/this/file/does/not/exist.conf"];
@@ -647,7 +640,6 @@ compat_test!(test_load_nonexistent_file_long_option, {
 
 // 测试加载不存在的文件 - 使用 --load= 格式
 // 验证错误消息与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_equals_format, {
     let args = &["--load=/this/file/does/not/exist.conf"];
@@ -665,7 +657,6 @@ compat_test!(test_load_nonexistent_file_equals_format, {
 
 // 测试加载不存在的文件 - 退出码验证
 // 验证退出码与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_exit_code, {
     let args = &["-p", "/nonexistent/sysctl.conf"];
@@ -689,7 +680,6 @@ compat_test!(test_load_nonexistent_file_exit_code, {
 
 // 测试加载不存在的文件 - 与 -e 忽略错误选项组合
 // 验证使用 -e 选项时的行为与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_with_ignore, {
     let args = &["-p", "/nonexistent/sysctl.conf", "-e"];
@@ -707,7 +697,6 @@ compat_test!(test_load_nonexistent_file_with_ignore, {
 
 // 测试加载不存在的文件 - 与 -q 静默模式组合
 // 验证使用 -q 选项时的行为与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_with_quiet, {
     let args = &["-p", "/nonexistent/sysctl.conf", "-q"];
@@ -725,7 +714,6 @@ compat_test!(test_load_nonexistent_file_with_quiet, {
 
 // 测试加载不存在的文件 - 与 --dry-run 模拟运行组合
 // 验证使用 --dry-run 选项时的行为与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_with_dry_run, {
     let args = &["-p", "/nonexistent/sysctl.conf", "--dry-run"];
@@ -743,7 +731,6 @@ compat_test!(test_load_nonexistent_file_with_dry_run, {
 
 // 测试加载不存在的文件 - 与 -e 和 -q 组合
 // 验证同时使用 -e 和 -q 选项时的行为与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_with_ignore_quiet, {
     let args = &["-p", "/nonexistent/sysctl.conf", "-e", "-q"];
@@ -761,7 +748,6 @@ compat_test!(test_load_nonexistent_file_with_ignore_quiet, {
 
 // 测试加载不存在的文件 - 相对路径
 // 验证使用相对路径时的错误消息与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_relative_path, {
     let args = &["-p", "nonexistent_file.conf"];
@@ -779,7 +765,6 @@ compat_test!(test_load_nonexistent_file_relative_path, {
 
 // 测试加载不存在的文件 - 特殊字符路径
 // 验证包含特殊字符的路径时的错误消息与系统命令一致
-// _需求: 4.5_
 
 compat_test!(test_load_nonexistent_file_special_chars, {
     let args = &["-p", "/tmp/non existent file.conf"];

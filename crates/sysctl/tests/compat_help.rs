@@ -6,7 +6,6 @@
 //! 因为版本号和格式可能与上游不同。
 //!
 
-
 #[macro_use]
 mod common;
 
@@ -51,10 +50,5 @@ compat_test!(test_short_help_option, {
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
     // 验证 -h 输出与系统命令完全一致
-    assert_results_compatible_with_log(
-        "test_short_help_option",
-        args,
-        &our_result,
-        &system_result,
-    );
+    assert_results_compatible_with_log("test_short_help_option", args, &our_result, &system_result);
 });
