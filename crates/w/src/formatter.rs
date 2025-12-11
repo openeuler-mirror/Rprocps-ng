@@ -2,8 +2,10 @@
 //!
 //! 提供 w 命令的输出格式化功能。
 
+use std::time::{Duration, SystemTime};
+
 use crate::types::{OutputFormat, SystemInfo, UserSession};
-use chrono::{DateTime, Local, Timelike};
+use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 
 /// W 输出格式化器
 pub struct WFormatter {
@@ -135,9 +137,174 @@ impl WFormatter {
     }
 
     /// 格式化用户会话
-    fn format_session(&self, _session: &UserSession) -> String {
-        // TODO: 任务 7.5 实现
-        String::new()
+    ///
+    /// 根据输出格式和 FROM 字段设置格式化单个用户会话。
+    ///
+    /// # 格式说明
+    /// - 标准格式: USER TTY [FROM] LOGIN@ IDLE JCPU PCPU WHAT
+    /// - 短格式:   USER TTY [FROM] IDLE WHAT
+    fn format_session(&self, session: &UserSession) -> String {
+        // 格式化各字段
+        let user = Self::truncate_field(&session.user, 8);
+        let tty = Self::truncate_field(&session.tty, 8);
+        let from = session.from.as_deref().unwrap_or("-");
+        let from = Self::truncate_field(from, 16);
+        let login = Self::format_login_time(&session.login_time);
+        let idle = Self::format_idle(&session.idle);
+        let jcpu = Self::format_cpu_time(&session.jcpu);
+        let pcpu = Self::format_cpu_time(&session.pcpu);
+        let what = &session.what;
+
+        match (self.format, self.show_from) {
+            // 标准格式，不显示 FROM
+            (OutputFormat::Standard, false) => {
+                format!(
+                    "{:<8} {:<10} {:>6}   {:>5} {:>6} {:>6} {}",
+                    user, tty, login, idle, jcpu, pcpu, what
+                )
+            }
+            // 标准格式，显示 FROM
+            (OutputFormat::Standard, true) => {
+                format!(
+                    "{:<8} {:<8} {:<16} {:>6}   {:>5} {:>6} {:>6} {}",
+                    user, tty, from, login, idle, jcpu, pcpu, what
+                )
+            }
+            // 短格式，不显示 FROM
+            (OutputFormat::Short, false) => {
+                format!("{:<8} {:<11} {:>5} {}", user, tty, idle, what)
+            }
+            // 短格式，显示 FROM
+            (OutputFormat::Short, true) => {
+                format!("{:<8} {:<8} {:<17} {:>5} {}", user, tty, from, idle, what)
+            }
+        }
+    }
+
+    /// 截断字段到指定长度
+    fn truncate_field(s: &str, max_len: usize) -> String {
+        if s.len() <= max_len {
+            s.to_string()
+        } else {
+            // 截断并添加 + 表示被截断
+            let mut result = s[..max_len - 1].to_string();
+            result.push('+');
+            result
+        }
+    }
+
+    /// 格式化登录时间
+    ///
+    /// 根据登录时间与当前时间的差异选择不同的格式：
+    /// - 今天: HH:MM
+    /// - 本周: DayHH (如 Mon08)
+    /// - 更早: DD Mon YY (如 21Nov24)
+    fn format_login_time(login_time: &SystemTime) -> String {
+        let now = Local::now();
+        let login_dt = Self::system_time_to_local(login_time);
+
+        // 判断是否是今天
+        if login_dt.date_naive() == now.date_naive() {
+            // 今天：显示 HH:MM
+            format!("{:02}:{:02}", login_dt.hour(), login_dt.minute())
+        } else if now.signed_duration_since(login_dt).num_days() < 7 {
+            // 本周内：显示 DayHH (如 Mon08)
+            let day = match login_dt.weekday() {
+                chrono::Weekday::Mon => "Mon",
+                chrono::Weekday::Tue => "Tue",
+                chrono::Weekday::Wed => "Wed",
+                chrono::Weekday::Thu => "Thu",
+                chrono::Weekday::Fri => "Fri",
+                chrono::Weekday::Sat => "Sat",
+                chrono::Weekday::Sun => "Sun",
+            };
+            format!("{}{:02}", day, login_dt.hour())
+        } else {
+            // 更早：显示 DDMonYY (如 21Nov24)
+            let month = match login_dt.month() {
+                1 => "Jan",
+                2 => "Feb",
+                3 => "Mar",
+                4 => "Apr",
+                5 => "May",
+                6 => "Jun",
+                7 => "Jul",
+                8 => "Aug",
+                9 => "Sep",
+                10 => "Oct",
+                11 => "Nov",
+                12 => "Dec",
+                _ => "???",
+            };
+            format!(
+                "{:02}{}{}",
+                login_dt.day(),
+                month,
+                login_dt.year() % 100
+            )
+        }
+    }
+
+    /// 将 SystemTime 转换为本地时间
+    fn system_time_to_local(time: &SystemTime) -> DateTime<Local> {
+        let duration = time
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or(Duration::ZERO);
+        Local
+            .timestamp_opt(duration.as_secs() as i64, duration.subsec_nanos())
+            .single()
+            .unwrap_or_else(Local::now)
+    }
+
+    /// 格式化空闲时间
+    ///
+    /// 格式：
+    /// - < 1 分钟: 显示秒数 (如 "45s")
+    /// - < 1 小时: 显示分:秒 (如 "5:23")
+    /// - < 1 天: 显示时:分 (如 "2:30")
+    /// - >= 1 天: 显示天数+时 (如 "3days")
+    fn format_idle(idle: &Duration) -> String {
+        let secs = idle.as_secs();
+
+        if secs < 60 {
+            // 小于 1 分钟：显示秒数
+            format!("{:>2}s", secs)
+        } else if secs < 3600 {
+            // 小于 1 小时：显示分:秒
+            let mins = secs / 60;
+            let s = secs % 60;
+            format!("{:>2}:{:02}", mins, s)
+        } else if secs < 86400 {
+            // 小于 1 天：显示时:分
+            let hours = secs / 3600;
+            let mins = (secs % 3600) / 60;
+            format!("{:>2}:{:02}m", hours, mins)
+        } else {
+            // 大于等于 1 天：显示天数
+            let days = secs / 86400;
+            format!("{}days", days)
+        }
+    }
+
+    /// 格式化 CPU 时间
+    ///
+    /// 格式：
+    /// - < 10 分钟: 显示分:秒.百分秒 (如 "0:01.23")
+    /// - >= 10 分钟: 显示分:秒 (如 "12:34")
+    fn format_cpu_time(time: &Duration) -> String {
+        let total_secs = time.as_secs();
+        let centisecs = (time.subsec_millis() / 10) as u64;
+
+        let mins = total_secs / 60;
+        let secs = total_secs % 60;
+
+        if mins < 10 {
+            // 小于 10 分钟：显示百分秒
+            format!("{}:{:02}.{:02}", mins, secs, centisecs)
+        } else {
+            // 大于等于 10 分钟：只显示分:秒
+            format!("{}:{:02}", mins, secs)
+        }
     }
 
     /// 获取输出格式
