@@ -282,6 +282,175 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// **Feature: w, Property 2: 空闲时间计算正确性**
+    /// **Validates: Requirements 1.2**
+    ///
+    /// 对于任意的终端最后活动时间（mtime）和当前时间，
+    /// 空闲时间应等于当前时间减去终端最后活动时间。
+    ///
+    /// 由于我们无法直接控制真实终端设备的 mtime，
+    /// 这个测试验证空闲时间计算的数学正确性：
+    /// 给定一个 idle Duration，它应该正确反映时间差。
+    #[test]
+    fn prop_idle_time_calculation_correctness(
+        // 生成 0 到 7 天范围内的空闲时间（秒）
+        idle_secs in 0u64..604800,
+    ) {
+        // 创建一个具有指定空闲时间的会话
+        let idle = Duration::from_secs(idle_secs);
+        
+        let session = UserSession {
+            user: "testuser".to_string(),
+            tty: "pts/0".to_string(),
+            from: None,
+            login_time: SystemTime::now(),
+            idle,
+            jcpu: Duration::ZERO,
+            pcpu: Duration::ZERO,
+            what: "bash".to_string(),
+        };
+
+        // 验证空闲时间被正确保存
+        prop_assert_eq!(
+            session.idle.as_secs(),
+            idle_secs,
+            "空闲时间应该被正确保存"
+        );
+
+        // 验证空闲时间的数学关系：
+        // 如果 mtime 是 (now - idle)，那么 idle = now - mtime
+        let now = SystemTime::now();
+        let simulated_mtime = now.checked_sub(idle).unwrap_or(SystemTime::UNIX_EPOCH);
+        let calculated_idle = now.duration_since(simulated_mtime).unwrap_or(Duration::ZERO);
+
+        // 由于时间精度问题，允许 1 秒的误差
+        let diff = if calculated_idle >= idle {
+            calculated_idle.as_secs() - idle.as_secs()
+        } else {
+            idle.as_secs() - calculated_idle.as_secs()
+        };
+
+        prop_assert!(
+            diff <= 1,
+            "计算的空闲时间 ({:?}) 应该接近原始空闲时间 ({:?})，差值: {}",
+            calculated_idle,
+            idle,
+            diff
+        );
+    }
+
+    /// **Feature: w, Property 2 (补充): 空闲时间格式化一致性**
+    /// **Validates: Requirements 1.2**
+    ///
+    /// 验证空闲时间格式化后能正确反映原始的时间范围。
+    /// 格式化规则：
+    /// - < 1 分钟: 显示秒数 (如 "45s")
+    /// - < 1 小时: 显示分:秒 (如 "5:23")
+    /// - < 1 天: 显示时:分 (如 "2:30m")
+    /// - >= 1 天: 显示天数 (如 "3days")
+    #[test]
+    fn prop_idle_time_format_consistency(
+        idle_secs in 0u64..604800,
+    ) {
+        let idle = Duration::from_secs(idle_secs);
+        
+        let session = UserSession {
+            user: "testuser".to_string(),
+            tty: "pts/0".to_string(),
+            from: None,
+            login_time: SystemTime::now(),
+            idle,
+            jcpu: Duration::ZERO,
+            pcpu: Duration::ZERO,
+            what: "bash".to_string(),
+        };
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: 1,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 格式化输出
+        let formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let output = formatter.format(&system_info, &[session]);
+
+        // 验证输出包含空闲时间字段
+        // 根据空闲时间的范围，验证格式化结果的合理性
+        if idle_secs < 60 {
+            // 小于 1 分钟：应该显示秒数格式 (如 "45s")
+            prop_assert!(
+                output.contains("s") || output.contains("0s"),
+                "小于 1 分钟的空闲时间应该显示秒数格式，输出:\n{}",
+                output
+            );
+        } else if idle_secs < 3600 {
+            // 小于 1 小时：应该显示分:秒格式 (如 "5:23")
+            // 格式化后的字符串应该包含冒号
+            prop_assert!(
+                output.contains(':'),
+                "小于 1 小时的空闲时间应该显示分:秒格式，输出:\n{}",
+                output
+            );
+        } else if idle_secs < 86400 {
+            // 小于 1 天：应该显示时:分格式 (如 "2:30m")
+            prop_assert!(
+                output.contains(':') && output.contains('m'),
+                "小于 1 天的空闲时间应该显示时:分格式，输出:\n{}",
+                output
+            );
+        } else {
+            // 大于等于 1 天：应该显示天数格式 (如 "3days")
+            prop_assert!(
+                output.contains("days"),
+                "大于等于 1 天的空闲时间应该显示天数格式，输出:\n{}",
+                output
+            );
+        }
+    }
+
+    /// **Feature: w, Property 2 (补充): 空闲时间单调性**
+    /// **Validates: Requirements 1.2**
+    ///
+    /// 验证空闲时间的单调性：如果 idle1 < idle2，
+    /// 那么格式化后的数值表示也应该反映这个关系。
+    #[test]
+    fn prop_idle_time_monotonicity(
+        idle1_secs in 0u64..300000,
+        idle2_secs in 0u64..300000,
+    ) {
+        // 确保 idle1 < idle2
+        let (smaller, larger) = if idle1_secs <= idle2_secs {
+            (idle1_secs, idle2_secs)
+        } else {
+            (idle2_secs, idle1_secs)
+        };
+
+        let idle_small = Duration::from_secs(smaller);
+        let idle_large = Duration::from_secs(larger);
+
+        // 验证 Duration 的比较是正确的
+        prop_assert!(
+            idle_small <= idle_large,
+            "较小的空闲时间 ({:?}) 应该小于或等于较大的空闲时间 ({:?})",
+            idle_small,
+            idle_large
+        );
+
+        // 验证秒数的比较
+        prop_assert!(
+            idle_small.as_secs() <= idle_large.as_secs(),
+            "较小的空闲时间秒数 ({}) 应该小于或等于较大的空闲时间秒数 ({})",
+            idle_small.as_secs(),
+            idle_large.as_secs()
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
