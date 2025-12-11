@@ -8,7 +8,7 @@
 mod common;
 
 use common::{
-    compare_output_format, count_sessions, extract_column_headers, log_test_comparison,
+    CompareMode, Comparator, count_sessions, extract_column_headers,
     run_system_w_command, run_w_command,
 };
 
@@ -26,17 +26,17 @@ compat_test!(test_default_exit_code_compatibility, {
     let our_result = run_w_command(args);
     let system_result = run_system_w_command(args).expect("系统 w 命令执行失败");
 
-    log_test_comparison(
-        "test_default_exit_code_compatibility",
-        args,
+    let comparator = Comparator::with_w_rules();
+    let compare_result = comparator.compare(
         &our_result,
         &system_result,
+        &[CompareMode::ExitCode],
     );
 
-    assert_eq!(
-        our_result.exit_code, system_result.exit_code,
-        "退出码应与系统 w 命令一致\n重构版本: {}\n系统版本: {}",
-        our_result.exit_code, system_result.exit_code
+    assert!(
+        compare_result.is_success(),
+        "{}",
+        compare_result.error_message("test_default_exit_code_compatibility", args)
     );
 });
 
@@ -47,19 +47,20 @@ compat_test!(test_default_output_format_compatibility, {
     let our_result = run_w_command(args);
     let system_result = run_system_w_command(args).expect("系统 w 命令执行失败");
 
-    log_test_comparison(
-        "test_default_output_format_compatibility",
-        args,
+    let comparator = Comparator::with_w_rules();
+    let compare_result = comparator.compare(
         &our_result,
         &system_result,
+        &[
+            CompareMode::ExitCode,
+            CompareMode::StdoutFiltered,  // 自动过滤动态值（时间、负载等）
+        ],
     );
 
-    // 验证输出格式一致（忽略动态内容如时间、负载等）
     assert!(
-        compare_output_format(&our_result.stdout, &system_result.stdout),
-        "输出格式应与系统 w 命令一致\n重构版本:\n{}\n系统版本:\n{}",
-        our_result.stdout,
-        system_result.stdout
+        compare_result.is_success(),
+        "{}",
+        compare_result.error_message("test_default_output_format_compatibility", args)
     );
 });
 
@@ -70,13 +71,21 @@ compat_test!(test_default_column_headers_compatibility, {
     let our_result = run_w_command(args);
     let system_result = run_system_w_command(args).expect("系统 w 命令执行失败");
 
-    log_test_comparison(
-        "test_default_column_headers_compatibility",
-        args,
+    // 使用新框架进行整体对比
+    let comparator = Comparator::with_w_rules();
+    let compare_result = comparator.compare(
         &our_result,
         &system_result,
+        &[CompareMode::ExitCode, CompareMode::StdoutFiltered],
     );
 
+    assert!(
+        compare_result.is_success(),
+        "{}",
+        compare_result.error_message("test_default_column_headers_compatibility", args)
+    );
+
+    // 额外验证列标题
     let our_headers = extract_column_headers(&our_result.stdout);
     let system_headers = extract_column_headers(&system_result.stdout);
 
@@ -97,13 +106,21 @@ compat_test!(test_default_session_count_compatibility, {
     let our_result = run_w_command(args);
     let system_result = run_system_w_command(args).expect("系统 w 命令执行失败");
 
-    log_test_comparison(
-        "test_default_session_count_compatibility",
-        args,
+    // 使用新框架进行整体对比
+    let comparator = Comparator::with_w_rules();
+    let compare_result = comparator.compare(
         &our_result,
         &system_result,
+        &[CompareMode::ExitCode, CompareMode::StdoutFiltered],
     );
 
+    assert!(
+        compare_result.is_success(),
+        "{}",
+        compare_result.error_message("test_default_session_count_compatibility", args)
+    );
+
+    // 额外验证会话数
     let our_count = count_sessions(&our_result.stdout, true);
     let system_count = count_sessions(&system_result.stdout, true);
 
