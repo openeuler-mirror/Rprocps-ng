@@ -7,13 +7,10 @@ use crate::types::{OutputFormat, SystemInfo, UserSession};
 /// W 输出格式化器
 pub struct WFormatter {
     /// 输出格式
-    #[allow(dead_code)]
     format: OutputFormat,
     /// 是否显示标题
-    #[allow(dead_code)]
     show_header: bool,
     /// 是否显示 FROM 字段
-    #[allow(dead_code)]
     show_from: bool,
 }
 
@@ -28,8 +25,56 @@ impl WFormatter {
     }
 
     /// 格式化输出
-    pub fn format(&self, _system: &SystemInfo, _sessions: &[UserSession]) -> String {
-        // TODO: 实现格式化逻辑
+    ///
+    /// 组合标题行、列标题和会话列表，生成完整的输出字符串。
+    /// 根据配置决定是否显示标题行和 FROM 字段。
+    pub fn format(&self, system: &SystemInfo, sessions: &[UserSession]) -> String {
+        let mut output = String::new();
+
+        // 添加系统信息标题行（如果启用）
+        if self.show_header {
+            output.push_str(&self.format_header(system));
+            output.push('\n');
+        }
+
+        // 添加列标题
+        output.push_str(&self.format_column_header());
+        output.push('\n');
+
+        // 添加每个用户会话
+        for session in sessions {
+            output.push_str(&self.format_session(session));
+            output.push('\n');
+        }
+
+        output
+    }
+
+    /// 格式化标题行（系统运行时间和负载）
+    fn format_header(&self, _system: &SystemInfo) -> String {
+        // TODO: 任务 7.3 实现
         String::new()
+    }
+
+    /// 格式化列标题
+    fn format_column_header(&self) -> String {
+        // TODO: 任务 7.4 实现
+        String::new()
+    }
+
+    /// 格式化用户会话
+    fn format_session(&self, _session: &UserSession) -> String {
+        // TODO: 任务 7.5 实现
+        String::new()
+    }
+
+    /// 获取输出格式
+    pub fn output_format(&self) -> OutputFormat {
+        self.format
+    }
+
+    /// 是否显示 FROM 字段
+    pub fn show_from(&self) -> bool {
+        self.show_from
     }
 }
