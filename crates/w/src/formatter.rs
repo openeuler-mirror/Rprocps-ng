@@ -171,7 +171,7 @@ impl WFormatter {
             // 标准格式，显示 FROM
             (OutputFormat::Standard, true) => {
                 format!(
-                    "{:<8} {:<8} {:<16} {:>5}   {:>5}   {:>5}   {:>1}    {}",
+                    "{:<8} {:<8} {:<16} {:>5}   {:>4}   {:>5}  {:>5} {}",
                     user, tty, from, login, idle, jcpu, pcpu, what
                 )
             }
@@ -181,7 +181,7 @@ impl WFormatter {
             }
             // 短格式，显示 FROM
             (OutputFormat::Short, true) => {
-                format!("{:<8} {:<8} {:<17} {:>5} {}", user, tty, from, idle, what)
+                format!("{:<8} {:<8} {:<16} {:>4}  {}", user, tty, from, idle, what)
             }
         }
     }

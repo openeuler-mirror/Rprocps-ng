@@ -16,5 +16,4 @@ thiserror = "2.0"
 
 [dev-dependencies]
 compat-test = { path = "../compat-test" }
-proptest = "1.4"
 regex = "1.10"
