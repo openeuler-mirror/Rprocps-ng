@@ -4,21 +4,19 @@
 
 // 重新导出 compat-test crate 的核心类型和函数
 pub use compat_test::{
-    CompareMode, CompareResult, Comparator, CommandResult, FilterRule, FilterRules,
-    SingleCompareResult,
+    CompareMode, CompareResult, Comparator, ComparatorBuilder, CommandResult, CommandRunner,
+    FilterRule, FilterRules, SingleCompareResult,
 };
-
-use std::process::Command;
 
 // ============================================================================
 // W 命令特定的过滤规则和辅助函数
 // ============================================================================
 
-/// W 命令的过滤规则
+/// W 命令特定的过滤规则
 pub struct WFilterRules;
 
 impl WFilterRules {
-    /// w 命令的过滤规则
+    /// 获取 w 命令的所有过滤规则
     ///
     /// 包含以下动态值的过滤规则：
     /// - 当前时间 (HH:MM:SS)
@@ -27,56 +25,85 @@ impl WFilterRules {
     /// - 空闲时间 (IDLE 列)
     /// - CPU 时间 (JCPU, PCPU 列)
     /// - 用户数量 (X user/users)
+    /// - 登录时间 (LOGIN@ 列)
     pub fn rules() -> Vec<FilterRule> {
         vec![
-            FilterRule::new(
-                "load_average",
-                r"load average:\s*[\d.]+,\s*[\d.]+,\s*[\d.]+",
-                "load average: <LOAD>, <LOAD>, <LOAD>",
-            )
-            .expect("Invalid load_average pattern"),
-            FilterRule::new("user_count", r"\d+\s+users?", "<N> users")
-                .expect("Invalid user_count pattern"),
-            FilterRule::new(
-                "uptime",
-                r"up\s+(?:\d+\s+days?,\s*)?\d+:\d+|up\s+\d+\s+min",
-                "up <UPTIME>",
-            )
-            .expect("Invalid uptime pattern"),
-            FilterRule::new("header_time", r"^\s*\d{1,2}:\d{2}:\d{2}", " <TIME>")
-                .expect("Invalid header_time pattern"),
-            FilterRule::new(
-                "login_time",
-                r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\d{2}|\d{1,2}:\d{2}|\d{1,2}[A-Za-z]{3}\d{2}",
-                "<LOGIN>",
-            )
-            .expect("Invalid login_time pattern"),
-            FilterRule::new("cpu_time", r"\d+\.\d+s", "<CPU>s")
-                .expect("Invalid cpu_time pattern"),
-            FilterRule::new(
-                "idle_time",
-                r"\b\d+days?\b|\b\d+:\d{2}m?\b|\b\d+[smh]\b",
-                "<IDLE>",
-            )
-            .expect("Invalid idle_time pattern"),
+            FilterRules::load_average_rule(),
+            FilterRules::user_count_rule(),
+            FilterRules::uptime_rule(),
+            Self::header_time_rule(),
+            Self::login_time_rule(),
+            Self::cpu_time_rule(),
+            Self::idle_time_rule(),
         ]
+    }
+
+    /// Header time rule (specific to w command)
+    pub fn header_time_rule() -> FilterRule {
+        FilterRule::new("header_time", r"^\s*\d{1,2}:\d{2}:\d{2}", " <TIME>")
+            .expect("Invalid header_time pattern")
+    }
+
+    /// Login time rule (specific to w command)
+    pub fn login_time_rule() -> FilterRule {
+        FilterRule::new(
+            "login_time",
+            r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\d{2}|\d{1,2}:\d{2}|\d{1,2}[A-Za-z]{3}\d{2}",
+            "<LOGIN>",
+        )
+        .expect("Invalid login_time pattern")
+    }
+
+    /// CPU time rule (specific to w command)
+    pub fn cpu_time_rule() -> FilterRule {
+        FilterRule::new("cpu_time", r"\d+\.\d+s", "<CPU>s")
+            .expect("Invalid cpu_time pattern")
+    }
+
+    /// Idle time rule (specific to w command)
+    pub fn idle_time_rule() -> FilterRule {
+        FilterRule::new(
+            "idle_time",
+            r"\b\d+days?\b|\b\d+:\d{2}m?\b|\b\d+[smh]\b",
+            "<IDLE>",
+        )
+        .expect("Invalid idle_time pattern")
     }
 }
 
 /// 为 Comparator 添加 w 特定的构造函数
 pub trait WComparatorExt {
+    /// 创建使用 w 命令过滤规则的对比器
     fn with_w_rules() -> Self;
 }
 
 impl WComparatorExt for Comparator {
     fn with_w_rules() -> Self {
-        Self::new(WFilterRules::rules())
+        // 使用 builder 模式构建，更清晰
+        Comparator::builder()
+            .with_load_average()
+            .with_user_count()
+            .with_uptime()
+            .add_rule(WFilterRules::header_time_rule())
+            .add_rule(WFilterRules::login_time_rule())
+            .add_rule(WFilterRules::cpu_time_rule())
+            .add_rule(WFilterRules::idle_time_rule())
+            .build()
     }
 }
 
 // 在 prelude 模块中重新导出，方便测试文件使用
 pub mod prelude {
     pub use super::WComparatorExt;
+}
+
+// ============================================================================
+// W 命令执行器（使用框架的 CommandRunner）
+// ============================================================================
+
+/// 获取 w 命令运行器
+fn get_w_runner() -> CommandRunner {
+    CommandRunner::new("w")
 }
 
 /// 运行 w 命令
@@ -90,22 +117,7 @@ pub mod prelude {
 /// 返回命令执行结果
 #[allow(dead_code)]
 pub fn run_w_command(args: &[&str]) -> CommandResult {
-    let w_bin = std::env::var("CARGO_BIN_EXE_w").unwrap_or_else(|_| {
-        let mut path = std::env::current_exe().expect("Failed to get current executable path");
-        path.pop();
-        if path.ends_with("deps") {
-            path.pop();
-        }
-        path.push("w");
-        path.to_string_lossy().to_string()
-    });
-
-    let output = Command::new(&w_bin)
-        .args(args)
-        .output()
-        .expect("Failed to execute w command");
-
-    CommandResult::from_output(output)
+    get_w_runner().run_our(args)
 }
 
 /// 运行系统原生 w 命令（用于兼容性测试）
@@ -119,20 +131,7 @@ pub fn run_w_command(args: &[&str]) -> CommandResult {
 /// 返回命令执行结果，如果系统没有 w 命令则返回 None
 #[allow(dead_code)]
 pub fn run_system_w_command(args: &[&str]) -> Option<CommandResult> {
-    let w_paths = ["/usr/bin/w", "/bin/w", "w"];
-
-    for w_path in &w_paths {
-        if let Ok(output) = Command::new(w_path)
-            .args(args)
-            .env("LANG", "C")
-            .env("LC_ALL", "C")
-            .output()
-        {
-            return Some(CommandResult::from_output(output));
-        }
-    }
-
-    None
+    get_w_runner().run_system(args)
 }
 
 /// 检查是否有系统 w 命令可用
@@ -142,21 +141,7 @@ pub fn run_system_w_command(args: &[&str]) -> Option<CommandResult> {
 /// 如果系统有 w 命令返回 true，否则返回 false
 #[allow(dead_code)]
 pub fn has_system_w() -> bool {
-    let w_paths = ["/usr/bin/w", "/bin/w"];
-
-    for w_path in &w_paths {
-        if Command::new(w_path)
-            .arg("--version")
-            .env("LANG", "C")
-            .env("LC_ALL", "C")
-            .output()
-            .is_ok()
-        {
-            return true;
-        }
-    }
-
-    false
+    get_w_runner().has_system_command()
 }
 
 /// 提取输出中的列标题
