@@ -8,7 +8,7 @@
 mod common;
 
 use common::{
-    CompareMode, Comparator, count_sessions, extract_column_headers,
+    prelude::*, CompareMode, Comparator, count_sessions, extract_column_headers,
     run_system_w_command, run_w_command,
 };
 

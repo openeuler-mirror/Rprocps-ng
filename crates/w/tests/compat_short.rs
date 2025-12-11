@@ -7,7 +7,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, Comparator, extract_column_headers, run_system_w_command, run_w_command};
+use common::{prelude::*, CompareMode, Comparator, extract_column_headers, run_system_w_command, run_w_command};
 
 // ============================================================================
 // -s/--short 选项兼容性测试
