@@ -3,6 +3,7 @@
 //! 提供 w 命令的输出格式化功能。
 
 use crate::types::{OutputFormat, SystemInfo, UserSession};
+use chrono::{DateTime, Local, Timelike};
 
 /// W 输出格式化器
 pub struct WFormatter {
@@ -51,9 +52,62 @@ impl WFormatter {
     }
 
     /// 格式化标题行（系统运行时间和负载）
-    fn format_header(&self, _system: &SystemInfo) -> String {
-        // TODO: 任务 7.3 实现
-        String::new()
+    ///
+    /// 格式: " HH:MM:SS up X days, HH:MM, N users, load average: X.XX, X.XX, X.XX"
+    fn format_header(&self, system: &SystemInfo) -> String {
+        let (h, m, s) = Self::get_current_hms();
+        let uptime = Self::format_uptime_compact(system.uptime);
+        let users = Self::format_users(system.users);
+        let load = Self::format_load_avg(system.load_average);
+
+        format!(" {h:02}:{m:02}:{s:02} {uptime},  {users},  {load}")
+    }
+
+    /// 获取当前时间的时分秒
+    fn get_current_hms() -> (u32, u32, u32) {
+        let local: DateTime<Local> = Local::now();
+        (local.hour(), local.minute(), local.second())
+    }
+
+    /// 格式化运行时间为紧凑格式
+    ///
+    /// # 示例
+    /// - "up 2 days, 3:45"
+    /// - "up 1:23"
+    /// - "up 5 min"
+    fn format_uptime_compact(uptime: std::time::Duration) -> String {
+        let secs = uptime.as_secs();
+
+        let days = secs / 86_400;
+        let rem = secs % 86_400;
+        let hours = rem / 3_600;
+        let minutes = (rem % 3_600) / 60;
+
+        if days > 0 {
+            let day_text = if days == 1 { "day" } else { "days" };
+            format!("up {days} {day_text}, {hours:>2}:{minutes:02}")
+        } else if hours > 0 {
+            format!("up {hours:>2}:{minutes:02}")
+        } else {
+            format!("up {minutes} min")
+        }
+    }
+
+    /// 格式化用户数
+    fn format_users(count: u32) -> String {
+        if count == 1 {
+            "1 user".to_string()
+        } else {
+            format!("{count} users")
+        }
+    }
+
+    /// 格式化负载平均值
+    fn format_load_avg(load: (f64, f64, f64)) -> String {
+        format!(
+            "load average: {:.2}, {:.2}, {:.2}",
+            load.0, load.1, load.2
+        )
     }
 
     /// 格式化列标题
