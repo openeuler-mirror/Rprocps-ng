@@ -3,10 +3,7 @@
 //! 提供 w 兼容性测试所需的共享工具和辅助函数
 
 // 重新导出 compat-test crate 的核心类型和函数
-pub use compat_test::{
-    CompareMode, CompareResult, Comparator, ComparatorBuilder, CommandResult, CommandRunner,
-    FilterRule, FilterRules, SingleCompareResult,
-};
+pub use compat_test::{CompareMode, Comparator, CommandRunner, FilterRule, FilterRules};
 
 // ============================================================================
 // W 命令特定的过滤规则和辅助函数
@@ -26,7 +23,7 @@ impl WFilterRules {
     /// - CPU 时间 (JCPU, PCPU 列)
     /// - 用户数量 (X user/users)
     /// - 登录时间 (LOGIN@ 列)
-    pub fn rules() -> Vec<FilterRule> {
+    pub fn all() -> Vec<FilterRule> {
         vec![
             FilterRules::load_average_rule(),
             FilterRules::user_count_rule(),
@@ -38,13 +35,13 @@ impl WFilterRules {
         ]
     }
 
-    /// Header time rule (specific to w command)
+    /// Header 时间规则（w 命令特定）
     pub fn header_time_rule() -> FilterRule {
         FilterRule::new("header_time", r"^\s*\d{1,2}:\d{2}:\d{2}", " <TIME>")
             .expect("Invalid header_time pattern")
     }
 
-    /// Login time rule (specific to w command)
+    /// 登录时间规则（w 命令特定）
     pub fn login_time_rule() -> FilterRule {
         FilterRule::new(
             "login_time",
@@ -54,13 +51,13 @@ impl WFilterRules {
         .expect("Invalid login_time pattern")
     }
 
-    /// CPU time rule (specific to w command)
+    /// CPU 时间规则（w 命令特定）
     pub fn cpu_time_rule() -> FilterRule {
         FilterRule::new("cpu_time", r"\d+\.\d+s", "<CPU>s")
             .expect("Invalid cpu_time pattern")
     }
 
-    /// Idle time rule (specific to w command)
+    /// 空闲时间规则（w 命令特定）
     pub fn idle_time_rule() -> FilterRule {
         FilterRule::new(
             "idle_time",
@@ -92,99 +89,69 @@ impl WComparatorExt for Comparator {
     }
 }
 
-// 在 prelude 模块中重新导出，方便测试文件使用
-pub mod prelude {
-    pub use super::WComparatorExt;
-}
-
 // ============================================================================
-// W 命令执行器（使用框架的 CommandRunner）
+// W 命令执行器
 // ============================================================================
 
 /// 获取 w 命令运行器
-fn get_w_runner() -> CommandRunner {
+fn get_runner() -> CommandRunner {
     CommandRunner::new("w")
 }
 
-/// 运行 w 命令
-///
-/// # 参数
-///
-/// * `args` - 命令行参数
-///
-/// # 返回值
-///
-/// 返回命令执行结果
-#[allow(dead_code)]
-pub fn run_w_command(args: &[&str]) -> CommandResult {
-    get_w_runner().run_our(args)
-}
-
-/// 运行系统原生 w 命令（用于兼容性测试）
-///
-/// # 参数
-///
-/// * `args` - 命令行参数
-///
-/// # 返回值
-///
-/// 返回命令执行结果，如果系统没有 w 命令则返回 None
-#[allow(dead_code)]
-pub fn run_system_w_command(args: &[&str]) -> Option<CommandResult> {
-    get_w_runner().run_system(args)
-}
-
 /// 检查是否有系统 w 命令可用
-///
-/// # 返回值
-///
-/// 如果系统有 w 命令返回 true，否则返回 false
-#[allow(dead_code)]
 pub fn has_system_w() -> bool {
-    get_w_runner().has_system_command()
+    get_runner().has_system_command()
 }
 
-/// 提取输出中的列标题
-#[allow(dead_code)]
-pub fn extract_column_headers(output: &str) -> Option<Vec<String>> {
-    let lines: Vec<&str> = output.lines().collect();
-    if lines.len() < 2 {
-        return None;
-    }
+// ============================================================================
+// 测试辅助函数
+// ============================================================================
 
-    // 列标题通常在第二行（第一行是系统信息标题）
-    let header_line = lines[1];
-    let headers: Vec<String> = header_line
-        .split_whitespace()
-        .map(|s| s.to_string())
-        .collect();
-
-    if headers.is_empty() {
-        None
-    } else {
-        Some(headers)
-    }
-}
-
-/// 提取输出中的用户会话数
+/// 运行兼容性测试的辅助函数
 ///
-/// 注意：当 has_header=false 时，输出不包含任何标题行（包括列标题行），
-/// 直接输出会话数据。这与系统 w -h 的行为一致。
-#[allow(dead_code)]
-pub fn count_sessions(output: &str, has_header: bool) -> usize {
-    let lines: Vec<&str> = output.lines().collect();
-    // 当 has_header=true 时，跳过系统信息行和列标题行（共 2 行）
-    // 当 has_header=false 时，不跳过任何行（直接是会话数据）
-    let skip_count = if has_header { 2 } else { 0 };
+/// 自动处理系统命令检查、命令执行、对比和断言
+///
+/// # 参数
+///
+/// * `test_name` - 测试名称（用于错误消息）
+/// * `args` - 命令行参数
+/// * `modes` - 对比模式列表
+pub fn run_compat_test(test_name: &str, args: &[&str], modes: &[CompareMode]) {
+    let runner = get_runner();
 
-    if lines.len() > skip_count {
-        lines.len() - skip_count
-    } else {
-        0
+    if !runner.has_system_command() {
+        eprintln!("跳过兼容性测试：系统没有 w 命令");
+        return;
     }
+
+    let our = runner.run_our(args);
+    let system = runner.run_system(args).expect("系统 w 命令执行失败");
+
+    let comparator = Comparator::with_w_rules();
+    let result = comparator.compare(&our, &system, modes);
+
+    assert!(
+        result.is_success(),
+        "{}",
+        result.error_message(test_name, args)
+    );
 }
+
+// ============================================================================
+// 测试宏
+// ============================================================================
 
 /// 兼容性测试宏
+///
+/// 自动检查系统命令是否可用，如果不可用则跳过测试
+///
+/// # 示例
+///
+/// ```ignore
+/// compat_test!(test_basic, || {
+///     run_compat_test("test_basic", &[], &[CompareMode::Stdout]);
+/// });
+/// ```
 #[macro_export]
 macro_rules! compat_test {
     ($test_name:ident, $test_fn:expr) => {
@@ -200,6 +167,17 @@ macro_rules! compat_test {
 }
 
 /// 基础测试宏
+///
+/// 不检查系统命令，直接运行测试
+///
+/// # 示例
+///
+/// ```ignore
+/// basic_test!(test_parse, || {
+///     let output = "some output";
+///     assert!(output.contains("some"));
+/// });
+/// ```
 #[macro_export]
 macro_rules! basic_test {
     ($test_name:ident, $test_fn:expr) => {
@@ -210,58 +188,43 @@ macro_rules! basic_test {
     };
 }
 
+// ============================================================================
+// 单元测试
+// ============================================================================
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn test_extract_column_headers() {
-        let output = " 10:00:00 up 1 day, 2:30, 1 user, load average: 0.00, 0.00, 0.00\n\
-                      USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n\
-                      testuser pts/0    192.168.1.1      09:00    1:00   0.10s  0.05s bash";
-        let headers = extract_column_headers(output);
-        assert!(headers.is_some());
-        let headers = headers.unwrap();
-        assert!(headers.contains(&"USER".to_string()));
-        assert!(headers.contains(&"TTY".to_string()));
-        assert!(headers.contains(&"WHAT".to_string()));
-    }
-
-    #[test]
-    fn test_count_sessions() {
-        let output = " 10:00:00 up 1 day, 2:30, 2 users, load average: 0.00, 0.00, 0.00\n\
-                      USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n\
-                      user1    pts/0    192.168.1.1      09:00    1:00   0.10s  0.05s bash\n\
-                      user2    pts/1    192.168.1.2      09:30    0:30   0.20s  0.10s vim";
-        assert_eq!(count_sessions(output, true), 2);
-    }
-
-    #[test]
-    fn test_count_sessions_no_header() {
-        // 当 has_header=false 时，输出不包含任何标题行（包括列标题行），
-        // 直接输出会话数据。这与系统 w -h 的行为一致。
-        let output = "user1    pts/0    192.168.1.1      09:00    1:00   0.10s  0.05s bash";
-        assert_eq!(count_sessions(output, false), 1);
-    }
-
-    #[test]
     fn test_w_filter_rules_not_empty() {
-        let rules = WFilterRules::rules();
+        let rules = WFilterRules::all();
         assert!(!rules.is_empty());
+        assert_eq!(rules.len(), 7); // 应该有 7 个规则
     }
 
     #[test]
     fn test_w_filter_rules_contains_expected() {
-        let rules = WFilterRules::rules();
+        let rules = WFilterRules::all();
         let rule_names: Vec<&str> = rules.iter().map(|r| r.name.as_str()).collect();
         assert!(rule_names.contains(&"load_average"));
         assert!(rule_names.contains(&"uptime"));
         assert!(rule_names.contains(&"cpu_time"));
+        assert!(rule_names.contains(&"header_time"));
+        assert!(rule_names.contains(&"login_time"));
+        assert!(rule_names.contains(&"idle_time"));
     }
 
     #[test]
     fn test_comparator_with_w_rules() {
         let comparator = Comparator::with_w_rules();
         assert!(!comparator.filter_rules.is_empty());
+        assert_eq!(comparator.filter_rules.len(), 7);
+    }
+
+    #[test]
+    fn test_has_system_w() {
+        // 这个测试只是确保函数可以调用，不检查结果
+        let _ = has_system_w();
     }
 }
