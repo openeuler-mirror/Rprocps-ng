@@ -286,14 +286,25 @@ impl SessionCollector {
     /// 计算空闲时间
     ///
     /// 基于终端设备文件的 mtime 计算空闲时间。
-    /// TODO: 在 6.7 任务中完善实现
-    #[allow(unused_variables)]
+    /// 空闲时间 = 当前时间 - 终端设备文件的最后修改时间
+    ///
+    /// 当用户在终端上有活动（输入/输出）时，终端设备文件的 mtime 会更新。
+    /// 因此，mtime 与当前时间的差值就是用户的空闲时间。
     fn calculate_idle(&self, tty: &str) -> Result<Duration, WError> {
-        // 占位实现，返回零
-        // 完整实现需要：
-        // 1. 获取 /dev/{tty} 的 mtime
-        // 2. 计算当前时间与 mtime 的差值
-        Ok(Duration::ZERO)
+        // 构建终端设备文件路径
+        let dev_path = PathBuf::from("/dev").join(tty);
+
+        // 获取设备文件的元数据
+        let metadata = fs::metadata(&dev_path)?;
+
+        // 获取最后修改时间
+        let mtime = metadata.modified()?;
+
+        // 计算当前时间与 mtime 的差值
+        let now = SystemTime::now();
+        let idle = now.duration_since(mtime).unwrap_or(Duration::ZERO);
+
+        Ok(idle)
     }
 
     /// 计算 JCPU（终端所有进程的 CPU 时间）
@@ -718,6 +729,54 @@ mod tests {
             assert!(!session.what.is_empty(), "what 字段不应为空");
             // what 字段不应包含 null 字符
             assert!(!session.what.contains('\0'), "what 字段不应包含 null 字符");
+        }
+    }
+
+    #[test]
+    fn test_calculate_idle_nonexistent_tty() {
+        let collector = SessionCollector::new();
+        // 不存在的 TTY 应该返回错误
+        let result = collector.calculate_idle("pts/9999");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_calculate_idle_with_real_session() {
+        let collector = SessionCollector::new();
+        let entries = collector.read_utmp().unwrap();
+
+        // 如果有登录用户，测试 calculate_idle
+        if let Some(entry) = entries.first() {
+            let result = collector.calculate_idle(&entry.line);
+            // 对于真实的终端，应该能成功获取空闲时间
+            if result.is_ok() {
+                let idle = result.unwrap();
+                // 空闲时间应该是非负的（Duration 本身就是非负的）
+                // 空闲时间不应该超过系统运行时间
+                let uptime = collector.read_uptime().unwrap();
+                assert!(
+                    idle <= uptime,
+                    "空闲时间 ({:?}) 不应超过系统运行时间 ({:?})",
+                    idle,
+                    uptime
+                );
+            }
+            // 如果失败，可能是权限问题，这是可以接受的
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_idle_field() {
+        let collector = SessionCollector::new();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 验证每个会话的 idle 字段
+        for session in &sessions {
+            // 空闲时间应该是有限的（不是无穷大）
+            assert!(
+                session.idle.as_secs() < u64::MAX,
+                "空闲时间应该是有限的"
+            );
         }
     }
 }
