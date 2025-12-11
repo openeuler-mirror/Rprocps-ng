@@ -1023,7 +1023,6 @@ dependencies = [
  "compat-test",
  "libc",
  "libproc",
- "proptest",
  "regex",
  "thiserror",
 ]
