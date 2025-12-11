@@ -86,9 +86,7 @@ impl LogConfig {
         // 收集所有日志文件
         let mut log_files: Vec<_> = fs::read_dir(&log_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| {
-                entry.path().extension().map_or(false, |ext| ext == "log")
-            })
+            .filter(|entry| entry.path().extension().map_or(false, |ext| ext == "log"))
             .collect();
 
         // 如果文件数量未超过限制，无需清理
@@ -121,9 +119,7 @@ impl LogConfig {
 
         let mut files: Vec<_> = fs::read_dir(&log_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| {
-                entry.path().extension().map_or(false, |ext| ext == "log")
-            })
+            .filter(|entry| entry.path().extension().map_or(false, |ext| ext == "log"))
             .map(|entry| entry.path())
             .collect();
 
@@ -188,7 +184,11 @@ impl LogManager {
             writeln!(file, "{} 兼容性测试日志", self.config.tool_name)?;
             writeln!(file, "时间戳: {}", timestamp)?;
             writeln!(file, "日志文件: {}", log_path.display())?;
-            writeln!(file, "工作目录: {}", std::env::current_dir().unwrap().display())?;
+            writeln!(
+                file,
+                "工作目录: {}",
+                std::env::current_dir().unwrap().display()
+            )?;
             writeln!(file, "{}", "=".repeat(80))?;
             writeln!(file)?;
             file.flush()?;
@@ -200,10 +200,9 @@ impl LogManager {
     pub fn get_file(&self) -> std::io::Result<File> {
         self.file
             .as_ref()
-            .ok_or_else(|| std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "Log file not initialized"
-            ))?
+            .ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::NotFound, "Log file not initialized")
+            })?
             .try_clone()
     }
 
@@ -891,10 +890,7 @@ mod tests {
             stderr: "stderr content\n".to_string(),
             exit_code: 0,
         };
-        assert_eq!(
-            result.combined_output(),
-            "stdout content\nstderr content\n"
-        );
+        assert_eq!(result.combined_output(), "stdout content\nstderr content\n");
     }
 
     #[test]
@@ -908,10 +904,16 @@ mod tests {
 
         // 读取 kernel.hostname 参数（几乎所有 Linux 系统都有）
         let result = run_system_sysctl_command(&["kernel.hostname"]);
-        assert!(result.is_some(), "run_system_sysctl_command should return Some when system sysctl is available");
+        assert!(
+            result.is_some(),
+            "run_system_sysctl_command should return Some when system sysctl is available"
+        );
 
         let result = result.unwrap();
-        assert!(result.is_success(), "Reading kernel.hostname should succeed");
+        assert!(
+            result.is_success(),
+            "Reading kernel.hostname should succeed"
+        );
         assert!(
             result.stdout.contains("kernel.hostname"),
             "Output should contain 'kernel.hostname'"
@@ -927,10 +929,16 @@ mod tests {
         }
 
         let result = run_system_sysctl_command(&["nonexistent.parameter.xyz"]);
-        assert!(result.is_some(), "run_system_sysctl_command should return Some even for invalid params");
+        assert!(
+            result.is_some(),
+            "run_system_sysctl_command should return Some even for invalid params"
+        );
 
         let result = result.unwrap();
-        assert!(result.is_failure(), "Reading nonexistent parameter should fail");
+        assert!(
+            result.is_failure(),
+            "Reading nonexistent parameter should fail"
+        );
     }
 
     #[test]
@@ -970,8 +978,7 @@ mod tests {
 
     #[test]
     fn test_log_config_with_log_dir() {
-        let config = LogConfig::default()
-            .with_log_dir(PathBuf::from("/tmp/custom-logs"));
+        let config = LogConfig::default().with_log_dir(PathBuf::from("/tmp/custom-logs"));
         assert_eq!(config.log_dir, PathBuf::from("/tmp/custom-logs"));
     }
 
@@ -1048,7 +1055,9 @@ mod tests {
         assert_eq!(files_before.len(), 5);
 
         // 清理旧日志
-        config.cleanup_old_logs().expect("Failed to cleanup old logs");
+        config
+            .cleanup_old_logs()
+            .expect("Failed to cleanup old logs");
 
         // 验证只剩 3 个文件
         let files_after = config.list_log_files().expect("Failed to list log files");
@@ -1154,8 +1163,12 @@ mod tests {
         manager.init().expect("Failed to init log manager");
 
         // 写入日志
-        manager.write("Test message 1").expect("Failed to write log");
-        manager.write("Test message 2").expect("Failed to write log");
+        manager
+            .write("Test message 1")
+            .expect("Failed to write log");
+        manager
+            .write("Test message 2")
+            .expect("Failed to write log");
 
         // 验证日志文件存在且包含内容
         let files = config.list_log_files().expect("Failed to list log files");
@@ -1253,12 +1266,14 @@ mod tests {
         let args = &["nonexistent.param"];
         let our_result = CommandResult {
             stdout: "".to_string(),
-            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n".to_string(),
+            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n"
+                .to_string(),
             exit_code: 1,
         };
         let system_result = CommandResult {
             stdout: "".to_string(),
-            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n".to_string(),
+            stderr: "sysctl: cannot stat /proc/sys/nonexistent/param: No such file or directory\n"
+                .to_string(),
             exit_code: 255,
         };
 
@@ -1373,10 +1388,7 @@ mod tests {
             stdout_match: false,
             stderr_match: true,
             exit_code_diff: Some("重构版本: 0, 原生版本: 1".to_string()),
-            stdout_diffs: vec![
-                "长度不同: 10 vs 20".to_string(),
-                "第 1 行不同:".to_string(),
-            ],
+            stdout_diffs: vec!["长度不同: 10 vs 20".to_string(), "第 1 行不同:".to_string()],
             stderr_diffs: Vec::new(),
         };
 

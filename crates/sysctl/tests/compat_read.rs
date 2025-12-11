@@ -12,13 +12,10 @@
 //! - 斜杠分隔的参数名（如 kernel/hostname）
 //!
 
-
 #[macro_use]
 mod common;
 
-use common::{
-    assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command,
-};
+use common::{assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command};
 
 #[allow(unused_imports)]
 use common::assert_exit_code_compatible_with_log;
@@ -31,7 +28,6 @@ basic_test!(test_compat_read_module_structure, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -101,7 +97,6 @@ compat_test!(test_read_kernel_version, {
 
 // ============================================================================
 
-
 // ============================================================================
 
 // 测试读取两个参数
@@ -112,12 +107,7 @@ compat_test!(test_read_two_params, {
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
-    assert_results_compatible_with_log(
-        "test_read_two_params",
-        args,
-        &our_result,
-        &system_result,
-    );
+    assert_results_compatible_with_log("test_read_two_params", args, &our_result, &system_result);
 });
 
 // 测试读取三个参数
@@ -128,19 +118,19 @@ compat_test!(test_read_three_params, {
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
-    assert_results_compatible_with_log(
-        "test_read_three_params",
-        args,
-        &our_result,
-        &system_result,
-    );
+    assert_results_compatible_with_log("test_read_three_params", args, &our_result, &system_result);
 });
 
 // 测试读取多个参数（包含 kernel.version）
 // 验证输出与系统命令一致
 
 compat_test!(test_read_multiple_kernel_params, {
-    let args = &["kernel.hostname", "kernel.ostype", "kernel.osrelease", "kernel.version"];
+    let args = &[
+        "kernel.hostname",
+        "kernel.ostype",
+        "kernel.osrelease",
+        "kernel.version",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -153,7 +143,6 @@ compat_test!(test_read_multiple_kernel_params, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -222,7 +211,6 @@ compat_test!(test_read_mixed_existent_nonexistent_params, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -324,7 +312,6 @@ compat_test!(test_read_values_only_nonexistent_param, {
 
 // ============================================================================
 
-
 // ============================================================================
 
 // 测试 -N 选项读取单个参数（仅显示名称）
@@ -425,7 +412,6 @@ compat_test!(test_read_names_only_nonexistent_param, {
 
 // ============================================================================
 
-
 // ============================================================================
 
 // 测试使用点号分隔的深层参数名（net.ipv4.ip_forward）
@@ -524,9 +510,7 @@ compat_test!(test_read_dotted_param_with_names_only, {
     );
 });
 
-
 // ============================================================================
-
 
 // ============================================================================
 

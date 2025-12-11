@@ -191,8 +191,10 @@ mod tests {
 
     #[test]
     fn test_config_with_operation() {
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![("key".to_string(), "value".to_string())]));
+        let config = Config::default().with_operation(Operation::Write(vec![(
+            "key".to_string(),
+            "value".to_string(),
+        )]));
         assert!(matches!(config.operation, Operation::Write(_)));
     }
 

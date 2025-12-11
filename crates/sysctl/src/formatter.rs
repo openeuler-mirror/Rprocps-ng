@@ -121,14 +121,12 @@ impl SysctlFormatter {
 
         // 对于多行值，为每一行生成一个条目
         match self.output_mode {
-            OutputMode::Standard => {
-                param
-                    .value
-                    .split('\n')
-                    .map(|line| format!("{} = {}", param.name, line))
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            }
+            OutputMode::Standard => param
+                .value
+                .split('\n')
+                .map(|line| format!("{} = {}", param.name, line))
+                .collect::<Vec<_>>()
+                .join("\n"),
             OutputMode::NamesOnly => {
                 // NamesOnly 模式下只输出一次参数名（与 procps-ng sysctl 行为一致）
                 param.name.clone()
@@ -182,7 +180,11 @@ impl SysctlFormatter {
         sorted_params.sort_by(|a, b| a.name.cmp(&b.name));
 
         // 根据输出模式决定分隔符
-        let separator = if self.output_mode.is_binary() { "" } else { "\n" };
+        let separator = if self.output_mode.is_binary() {
+            ""
+        } else {
+            "\n"
+        };
 
         sorted_params
             .iter()

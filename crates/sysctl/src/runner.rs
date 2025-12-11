@@ -584,7 +584,7 @@ impl Runner {
     fn print_output(&self, output: &str) {
         let stdout = io::stdout();
         let mut handle = stdout.lock();
-        
+
         if self.config.output_mode.is_binary() {
             // Binary 模式不添加换行符
             let _ = write!(handle, "{}", output);
@@ -614,7 +614,7 @@ mod tests {
     fn test_runner_new() {
         let config = Config::default();
         let runner = Runner::new(config);
-        
+
         // 验证配置被正确存储
         assert!(matches!(runner.config().operation, Operation::DisplayAll));
         assert!(matches!(runner.config().output_mode, OutputMode::Standard));
@@ -625,12 +625,15 @@ mod tests {
         let config = Config::default()
             .with_operation(Operation::Read(vec!["kernel.hostname".to_string()]))
             .with_output_mode(OutputMode::ValuesOnly);
-        
+
         let runner = Runner::from_config(config);
-        
+
         // 验证配置被正确存储
         assert!(matches!(runner.config().operation, Operation::Read(_)));
-        assert!(matches!(runner.config().output_mode, OutputMode::ValuesOnly));
+        assert!(matches!(
+            runner.config().output_mode,
+            OutputMode::ValuesOnly
+        ));
     }
 
     #[test]
@@ -638,13 +641,13 @@ mod tests {
         let config = Config::new(
             Operation::Write(vec![("kernel.hostname".to_string(), "myhost".to_string())]),
             OutputMode::NamesOnly,
-            true,  // ignore_errors
-            true,  // quiet
-            true,  // dry_run
+            true, // ignore_errors
+            true, // quiet
+            true, // dry_run
         );
-        
+
         let runner = Runner::new(config);
-        
+
         assert!(matches!(runner.config().operation, Operation::Write(_)));
         assert!(matches!(runner.config().output_mode, OutputMode::NamesOnly));
         assert!(runner.config().ignore_errors);
@@ -658,14 +661,14 @@ mod tests {
     fn test_runner_config_accessor() {
         let config = Config::default().with_quiet(true);
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().quiet);
     }
 
     #[test]
     fn test_runner_collector_accessor() {
         let runner = Runner::new(Config::default());
-        
+
         // 验证 collector 被正确初始化
         assert_eq!(
             runner.collector().proc_sys_path(),
@@ -677,9 +680,12 @@ mod tests {
     fn test_runner_formatter_accessor() {
         let config = Config::default().with_output_mode(OutputMode::Binary);
         let runner = Runner::new(config);
-        
+
         // 验证 formatter 使用了正确的输出模式
-        assert!(matches!(runner.formatter().output_mode(), OutputMode::Binary));
+        assert!(matches!(
+            runner.formatter().output_mode(),
+            OutputMode::Binary
+        ));
     }
 
     // ==================== run() 测试 ====================
@@ -689,40 +695,37 @@ mod tests {
         let config = Config::default().with_operation(Operation::DisplayAll);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // DisplayAll 操作应该返回 0
         assert_eq!(exit_code, 0);
     }
 
     #[test]
     fn test_runner_run_read_returns_zero() {
-        let config = Config::default()
-            .with_operation(Operation::Read(vec![]));
+        let config = Config::default().with_operation(Operation::Read(vec![]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // Read 操作（空列表）应该返回 0
         assert_eq!(exit_code, 0);
     }
 
     #[test]
     fn test_runner_run_write_returns_zero() {
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![]));
+        let config = Config::default().with_operation(Operation::Write(vec![]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // Write 操作（空列表）应该返回 0
         assert_eq!(exit_code, 0);
     }
 
     #[test]
     fn test_runner_run_load_file_returns_zero() {
-        let config = Config::default()
-            .with_operation(Operation::LoadFile(None));
+        let config = Config::default().with_operation(Operation::LoadFile(None));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // LoadFile 操作应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -735,7 +738,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // LoadSystem 操作在 dry_run 模式下应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -746,7 +749,7 @@ mod tests {
     fn test_runner_debug() {
         let runner = Runner::new(Config::default());
         let debug_str = format!("{:?}", runner);
-        
+
         assert!(debug_str.contains("Runner"));
         assert!(debug_str.contains("config"));
         assert!(debug_str.contains("collector"));
@@ -759,32 +762,44 @@ mod tests {
     fn test_runner_formatter_synced_with_config_standard() {
         let config = Config::default().with_output_mode(OutputMode::Standard);
         let runner = Runner::new(config);
-        
-        assert_eq!(runner.config().output_mode, runner.formatter().output_mode());
+
+        assert_eq!(
+            runner.config().output_mode,
+            runner.formatter().output_mode()
+        );
     }
 
     #[test]
     fn test_runner_formatter_synced_with_config_names_only() {
         let config = Config::default().with_output_mode(OutputMode::NamesOnly);
         let runner = Runner::new(config);
-        
-        assert_eq!(runner.config().output_mode, runner.formatter().output_mode());
+
+        assert_eq!(
+            runner.config().output_mode,
+            runner.formatter().output_mode()
+        );
     }
 
     #[test]
     fn test_runner_formatter_synced_with_config_values_only() {
         let config = Config::default().with_output_mode(OutputMode::ValuesOnly);
         let runner = Runner::new(config);
-        
-        assert_eq!(runner.config().output_mode, runner.formatter().output_mode());
+
+        assert_eq!(
+            runner.config().output_mode,
+            runner.formatter().output_mode()
+        );
     }
 
     #[test]
     fn test_runner_formatter_synced_with_config_binary() {
         let config = Config::default().with_output_mode(OutputMode::Binary);
         let runner = Runner::new(config);
-        
-        assert_eq!(runner.config().output_mode, runner.formatter().output_mode());
+
+        assert_eq!(
+            runner.config().output_mode,
+            runner.formatter().output_mode()
+        );
     }
 
     // ==================== 各种操作类型的 Runner 创建测试 ====================
@@ -793,30 +808,29 @@ mod tests {
     fn test_runner_with_display_all_operation() {
         let config = Config::default().with_operation(Operation::DisplayAll);
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().operation.is_display_all());
     }
 
     #[test]
     fn test_runner_with_read_operation() {
-        let config = Config::default()
-            .with_operation(Operation::Read(vec![
-                "kernel.hostname".to_string(),
-                "kernel.ostype".to_string(),
-            ]));
+        let config = Config::default().with_operation(Operation::Read(vec![
+            "kernel.hostname".to_string(),
+            "kernel.ostype".to_string(),
+        ]));
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().operation.is_read());
     }
 
     #[test]
     fn test_runner_with_write_operation() {
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "myhost".to_string()),
-            ]));
+        let config = Config::default().with_operation(Operation::Write(vec![(
+            "kernel.hostname".to_string(),
+            "myhost".to_string(),
+        )]));
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().operation.is_write());
     }
 
@@ -825,7 +839,7 @@ mod tests {
         let config = Config::default()
             .with_operation(Operation::LoadFile(Some("/etc/sysctl.conf".to_string())));
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().operation.is_load_file());
     }
 
@@ -833,7 +847,7 @@ mod tests {
     fn test_runner_with_load_system_operation() {
         let config = Config::default().with_operation(Operation::LoadSystem);
         let runner = Runner::new(config);
-        
+
         assert!(runner.config().operation.is_load_system());
     }
 
@@ -842,11 +856,11 @@ mod tests {
     #[test]
     fn test_run_read_single_param() {
         // 读取一个真实存在的参数
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]));
+        let config =
+            Config::default().with_operation(Operation::Read(vec!["kernel.ostype".to_string()]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -854,14 +868,13 @@ mod tests {
     #[test]
     fn test_run_read_multiple_params() {
         // 读取多个真实存在的参数
-        let config = Config::default()
-            .with_operation(Operation::Read(vec![
-                "kernel.ostype".to_string(),
-                "kernel.hostname".to_string(),
-            ]));
+        let config = Config::default().with_operation(Operation::Read(vec![
+            "kernel.ostype".to_string(),
+            "kernel.hostname".to_string(),
+        ]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -869,11 +882,12 @@ mod tests {
     #[test]
     fn test_run_read_nonexistent_param() {
         // 读取不存在的参数
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["kernel.nonexistent_param_12345".to_string()]));
+        let config = Config::default().with_operation(Operation::Read(vec![
+            "kernel.nonexistent_param_12345".to_string(),
+        ]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回错误码 1
         assert_eq!(exit_code, 1);
     }
@@ -890,7 +904,7 @@ mod tests {
             .with_ignore_errors(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
         assert_eq!(exit_code, 0);
     }
@@ -906,7 +920,7 @@ mod tests {
             .with_ignore_errors(false);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该在第一个错误时停止，返回错误码 1
         assert_eq!(exit_code, 1);
     }
@@ -919,7 +933,7 @@ mod tests {
             .with_output_mode(OutputMode::ValuesOnly);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -932,7 +946,7 @@ mod tests {
             .with_output_mode(OutputMode::NamesOnly);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -945,7 +959,7 @@ mod tests {
             .with_output_mode(OutputMode::Binary);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -953,11 +967,11 @@ mod tests {
     #[test]
     fn test_run_read_slash_separated_name() {
         // 使用斜杠分隔的参数名
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["kernel/ostype".to_string()]));
+        let config =
+            Config::default().with_operation(Operation::Read(vec!["kernel/ostype".to_string()]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -969,7 +983,7 @@ mod tests {
             .with_operation(Operation::Read(vec!["net.ipv4.ip_forward".to_string()]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -979,11 +993,10 @@ mod tests {
     #[test]
     fn test_run_write_empty_params() {
         // 写入空参数列表
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![]));
+        let config = Config::default().with_operation(Operation::Write(vec![]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 空列表应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -991,13 +1004,13 @@ mod tests {
     #[test]
     fn test_run_write_nonexistent_param() {
         // 写入不存在的参数
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.nonexistent_param_12345".to_string(), "value".to_string()),
-            ]));
+        let config = Config::default().with_operation(Operation::Write(vec![(
+            "kernel.nonexistent_param_12345".to_string(),
+            "value".to_string(),
+        )]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回错误码 1
         assert_eq!(exit_code, 1);
     }
@@ -1009,14 +1022,14 @@ mod tests {
             // 如果是 root 用户，跳过此测试
             return;
         }
-        
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]));
+
+        let config = Config::default().with_operation(Operation::Write(vec![(
+            "kernel.hostname".to_string(),
+            "testhost".to_string(),
+        )]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回权限错误码
         assert_eq!(exit_code, 255);
     }
@@ -1025,13 +1038,14 @@ mod tests {
     fn test_run_write_with_dry_run() {
         // dry_run 模式不实际写入
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // dry_run 模式应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1040,14 +1054,15 @@ mod tests {
     fn test_run_write_with_dry_run_and_quiet() {
         // dry_run + quiet 模式
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_dry_run(true)
             .with_quiet(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1057,13 +1072,19 @@ mod tests {
         // 使用 ignore_errors 写入不存在的参数
         let config = Config::default()
             .with_operation(Operation::Write(vec![
-                ("kernel.nonexistent_param_12345".to_string(), "value1".to_string()),
-                ("kernel.nonexistent_param_67890".to_string(), "value2".to_string()),
+                (
+                    "kernel.nonexistent_param_12345".to_string(),
+                    "value1".to_string(),
+                ),
+                (
+                    "kernel.nonexistent_param_67890".to_string(),
+                    "value2".to_string(),
+                ),
             ]))
             .with_ignore_errors(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
         assert_eq!(exit_code, 0);
     }
@@ -1073,13 +1094,19 @@ mod tests {
         // 不使用 ignore_errors 写入不存在的参数
         let config = Config::default()
             .with_operation(Operation::Write(vec![
-                ("kernel.nonexistent_param_12345".to_string(), "value1".to_string()),
-                ("kernel.nonexistent_param_67890".to_string(), "value2".to_string()),
+                (
+                    "kernel.nonexistent_param_12345".to_string(),
+                    "value1".to_string(),
+                ),
+                (
+                    "kernel.nonexistent_param_67890".to_string(),
+                    "value2".to_string(),
+                ),
             ]))
             .with_ignore_errors(false);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 写入模式下退出码固定为 1（与上游 sysctl 一致）
         // 即使有多个错误，退出码也是 1
         assert_eq!(exit_code, 1);
@@ -1096,7 +1123,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // dry_run 模式应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1105,14 +1132,15 @@ mod tests {
     fn test_run_write_with_quiet_mode() {
         // quiet 模式写入（使用 dry_run 避免实际写入）
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_dry_run(true)
             .with_quiet(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1121,14 +1149,15 @@ mod tests {
     fn test_run_write_with_values_only_mode() {
         // ValuesOnly 模式写入（使用 dry_run 避免实际写入）
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_output_mode(OutputMode::ValuesOnly)
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1137,14 +1166,15 @@ mod tests {
     fn test_run_write_with_names_only_mode() {
         // NamesOnly 模式写入（使用 dry_run 避免实际写入）
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_output_mode(OutputMode::NamesOnly)
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1153,14 +1183,15 @@ mod tests {
     fn test_run_write_with_binary_mode() {
         // Binary 模式写入（使用 dry_run 避免实际写入）
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_output_mode(OutputMode::Binary)
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1170,11 +1201,12 @@ mod tests {
     #[test]
     fn test_run_load_file_nonexistent_file() {
         // 加载不存在的配置文件
-        let config = Config::default()
-            .with_operation(Operation::LoadFile(Some("/nonexistent/path/sysctl.conf".to_string())));
+        let config = Config::default().with_operation(Operation::LoadFile(Some(
+            "/nonexistent/path/sysctl.conf".to_string(),
+        )));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回错误码 1
         assert_eq!(exit_code, 1);
     }
@@ -1187,7 +1219,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // dry_run 模式应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1201,7 +1233,7 @@ mod tests {
             .with_quiet(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1214,7 +1246,7 @@ mod tests {
             .with_ignore_errors(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 即使有权限错误，也应该继续执行
         // 返回码取决于是否有错误发生
         // 非 root 用户会有权限错误，返回 255
@@ -1231,7 +1263,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1245,7 +1277,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1260,7 +1292,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // dry_run 模式应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1274,7 +1306,7 @@ mod tests {
             .with_quiet(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1288,7 +1320,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1302,7 +1334,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1316,7 +1348,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1330,7 +1362,7 @@ mod tests {
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1340,11 +1372,12 @@ mod tests {
     #[test]
     fn test_run_returns_correct_exit_code_for_not_found() {
         // 测试参数不存在时的退出码
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["kernel.nonexistent_param_xyz".to_string()]));
+        let config = Config::default().with_operation(Operation::Read(vec![
+            "kernel.nonexistent_param_xyz".to_string(),
+        ]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // NotFound 错误应该返回 1
         assert_eq!(exit_code, 1);
     }
@@ -1356,14 +1389,14 @@ mod tests {
             // 如果是 root 用户，跳过此测试
             return;
         }
-        
-        let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]));
+
+        let config = Config::default().with_operation(Operation::Write(vec![(
+            "kernel.hostname".to_string(),
+            "testhost".to_string(),
+        )]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // PermissionDenied 错误应该返回 255
         assert_eq!(exit_code, 255);
     }
@@ -1380,7 +1413,7 @@ mod tests {
             .with_ignore_errors(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 使用 -e 选项时，即使有错误也返回 0（与上游 sysctl 行为一致）
         assert_eq!(exit_code, 0);
     }
@@ -1396,7 +1429,7 @@ mod tests {
             .with_ignore_errors(false);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该在第一个错误时停止
         assert_eq!(exit_code, 1);
     }
@@ -1406,11 +1439,12 @@ mod tests {
     #[test]
     fn test_run_read_deeply_nested_param() {
         // 读取深层嵌套的参数
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["net.ipv4.conf.all.forwarding".to_string()]));
+        let config = Config::default().with_operation(Operation::Read(vec![
+            "net.ipv4.conf.all.forwarding".to_string(),
+        ]));
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该成功返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1424,14 +1458,14 @@ mod tests {
             OutputMode::ValuesOnly,
             OutputMode::Binary,
         ];
-        
+
         for mode in modes {
             let config = Config::default()
                 .with_operation(Operation::Read(vec!["kernel.ostype".to_string()]))
                 .with_output_mode(mode);
             let runner = Runner::new(config);
             let exit_code = runner.run();
-            
+
             assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
         }
     }
@@ -1445,17 +1479,18 @@ mod tests {
             OutputMode::ValuesOnly,
             OutputMode::Binary,
         ];
-        
+
         for mode in modes {
             let config = Config::default()
-                .with_operation(Operation::Write(vec![
-                    ("kernel.hostname".to_string(), "testhost".to_string()),
-                ]))
+                .with_operation(Operation::Write(vec![(
+                    "kernel.hostname".to_string(),
+                    "testhost".to_string(),
+                )]))
                 .with_output_mode(mode)
                 .with_dry_run(true);
             let runner = Runner::new(config);
             let exit_code = runner.run();
-            
+
             assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
         }
     }
@@ -1466,16 +1501,17 @@ mod tests {
     fn test_run_with_all_flags_enabled() {
         // 测试所有标志都启用的情况
         let config = Config::default()
-            .with_operation(Operation::Write(vec![
-                ("kernel.hostname".to_string(), "testhost".to_string()),
-            ]))
+            .with_operation(Operation::Write(vec![(
+                "kernel.hostname".to_string(),
+                "testhost".to_string(),
+            )]))
             .with_output_mode(OutputMode::ValuesOnly)
             .with_ignore_errors(true)
             .with_quiet(true)
             .with_dry_run(true);
         let runner = Runner::new(config);
         let exit_code = runner.run();
-        
+
         // 应该返回 0
         assert_eq!(exit_code, 0);
     }
@@ -1488,14 +1524,14 @@ mod tests {
             OutputMode::NamesOnly,
             OutputMode::ValuesOnly,
         ];
-        
+
         for mode in modes {
             let config = Config::default()
                 .with_operation(Operation::DisplayAll)
                 .with_output_mode(mode);
             let runner = Runner::new(config);
             let exit_code = runner.run();
-            
+
             assert_eq!(exit_code, 0, "Failed for mode {:?}", mode);
         }
     }

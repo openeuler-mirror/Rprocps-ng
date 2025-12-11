@@ -236,10 +236,7 @@ impl Cli {
                 result.push((name, value));
             } else if self.write {
                 // 如果使用了 -w 选项但参数不包含 =，返回错误
-                return Err(format!(
-                    "error: '{}' must be of the form name=value",
-                    param
-                ));
+                return Err(format!("error: '{}' must be of the form name=value", param));
             }
             // 如果没有使用 -w 选项且参数不包含 =，则忽略（可能是读取操作）
         }
@@ -400,14 +397,14 @@ pub fn parse_key_value(s: &str) -> Option<(String, String)> {
     let pos = s.find('=')?;
     let name = s[..pos].trim();
     let value = s[pos + 1..].to_string();
-    
+
     if name.is_empty() {
         return None;
     }
 
     // 规范化参数名：将斜杠转换为点号
     let normalized_name = name.replace('/', ".");
-    
+
     Some((normalized_name, value))
 }
 
@@ -537,13 +534,7 @@ where
     let operation = determine_operation(&cli)?;
 
     // 构建配置
-    let config = Config::new(
-        operation,
-        output_mode,
-        cli.ignore,
-        cli.quiet,
-        cli.dry_run,
-    );
+    let config = Config::new(operation, output_mode, cli.ignore, cli.quiet, cli.dry_run);
 
     Ok(config)
 }
@@ -582,9 +573,9 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
 
     // 优先级 4: 写入操作
     if cli.is_write_operation() {
-        let write_params = cli.parse_write_params().map_err(|e| SysctlError::Parse {
-            message: e,
-        })?;
+        let write_params = cli
+            .parse_write_params()
+            .map_err(|e| SysctlError::Parse { message: e })?;
 
         if write_params.is_empty() {
             return Err(SysctlError::Parse {
@@ -751,7 +742,10 @@ mod tests {
     fn test_parse_write_params_single() {
         let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
         let params = cli.parse_write_params().unwrap();
-        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+        assert_eq!(
+            params,
+            vec![("kernel.hostname".to_string(), "myhost".to_string())]
+        );
     }
 
     #[test]
@@ -777,7 +771,10 @@ mod tests {
     fn test_parse_write_params_without_flag() {
         let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname=myhost"]).unwrap();
         let params = cli.parse_write_params().unwrap();
-        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+        assert_eq!(
+            params,
+            vec![("kernel.hostname".to_string(), "myhost".to_string())]
+        );
     }
 
     #[test]
@@ -785,19 +782,17 @@ mod tests {
         let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname"]).unwrap();
         let result = cli.parse_write_params();
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("must be of the form name=value"));
+        assert!(result
+            .unwrap_err()
+            .contains("must be of the form name=value"));
     }
 
     #[test]
     fn test_parse_write_params_mixed_with_flag() {
         // 使用 -w 时，所有参数都必须是 name=value 格式
-        let cli = Cli::try_parse_from_args([
-            "sysctl",
-            "-w",
-            "kernel.hostname=myhost",
-            "kernel.ostype",
-        ])
-        .unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost", "kernel.ostype"])
+                .unwrap();
         let result = cli.parse_write_params();
         assert!(result.is_err());
     }
@@ -806,7 +801,10 @@ mod tests {
     fn test_parse_write_params_slash_separator() {
         let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel/hostname=myhost"]).unwrap();
         let params = cli.parse_write_params().unwrap();
-        assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+        assert_eq!(
+            params,
+            vec![("kernel.hostname".to_string(), "myhost".to_string())]
+        );
     }
 
     // ==================== get_read_params 测试 ====================
@@ -830,12 +828,8 @@ mod tests {
 
     #[test]
     fn test_get_read_params_filters_write_params() {
-        let cli = Cli::try_parse_from_args([
-            "sysctl",
-            "kernel.hostname",
-            "kernel.ostype=Linux",
-        ])
-        .unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "kernel.hostname", "kernel.ostype=Linux"]).unwrap();
         let params = cli.get_read_params();
         assert_eq!(params, vec!["kernel.hostname".to_string()]);
     }
@@ -949,7 +943,8 @@ mod tests {
 
     #[test]
     fn test_cli_write_long() {
-        let cli = Cli::try_parse_from_args(["sysctl", "--write", "kernel.hostname=myhost"]).unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "--write", "kernel.hostname=myhost"]).unwrap();
         assert!(cli.write);
     }
 
@@ -1006,25 +1001,37 @@ mod tests {
     #[test]
     fn test_get_load_file_path_default() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
-        assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/etc/sysctl.conf".to_string())
+        );
     }
 
     #[test]
     fn test_get_load_file_path_custom() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
-        assert_eq!(cli.get_load_file_path(), Some("/custom/sysctl.conf".to_string()));
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/custom/sysctl.conf".to_string())
+        );
     }
 
     #[test]
     fn test_get_load_file_path_long_option() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load"]).unwrap();
-        assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/etc/sysctl.conf".to_string())
+        );
     }
 
     #[test]
     fn test_get_load_file_path_long_option_with_equals() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load=/custom/path.conf"]).unwrap();
-        assert_eq!(cli.get_load_file_path(), Some("/custom/path.conf".to_string()));
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/custom/path.conf".to_string())
+        );
     }
 
     #[test]
@@ -1101,19 +1108,22 @@ mod tests {
 
     #[test]
     fn test_cli_quiet_short() {
-        let cli = Cli::try_parse_from_args(["sysctl", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
         assert!(cli.quiet);
     }
 
     #[test]
     fn test_cli_quiet_long() {
-        let cli = Cli::try_parse_from_args(["sysctl", "--quiet", "-w", "kernel.hostname=myhost"]).unwrap();
+        let cli = Cli::try_parse_from_args(["sysctl", "--quiet", "-w", "kernel.hostname=myhost"])
+            .unwrap();
         assert!(cli.quiet);
     }
 
     #[test]
     fn test_cli_dry_run() {
-        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"])
+            .unwrap();
         assert!(cli.dry_run);
     }
 
@@ -1121,7 +1131,8 @@ mod tests {
 
     #[test]
     fn test_is_dry_run_true() {
-        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"])
+            .unwrap();
         assert!(cli.is_dry_run());
     }
 
@@ -1150,7 +1161,9 @@ mod tests {
     #[test]
     fn test_dry_run_with_quiet() {
         // --dry-run 可以与 -q 组合使用
-        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "--dry-run", "-q", "-w", "kernel.hostname=myhost"])
+                .unwrap();
         assert!(cli.is_dry_run());
         assert!(cli.quiet);
     }
@@ -1248,7 +1261,7 @@ mod tests {
     #[test]
     fn test_parse_from_display_all_default() {
         use crate::types::{Operation, OutputMode};
-        
+
         let config = parse_from(["sysctl"]).unwrap();
         assert!(matches!(config.operation, Operation::DisplayAll));
         assert!(matches!(config.output_mode, OutputMode::Standard));
@@ -1260,7 +1273,7 @@ mod tests {
     #[test]
     fn test_parse_from_display_all_explicit() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "-a"]).unwrap();
         assert!(matches!(config.operation, Operation::DisplayAll));
     }
@@ -1268,7 +1281,7 @@ mod tests {
     #[test]
     fn test_parse_from_display_all_alias() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "-A"]).unwrap();
         assert!(matches!(config.operation, Operation::DisplayAll));
     }
@@ -1276,7 +1289,7 @@ mod tests {
     #[test]
     fn test_parse_from_read_single() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "kernel.hostname"]).unwrap();
         match config.operation {
             Operation::Read(params) => {
@@ -1289,11 +1302,14 @@ mod tests {
     #[test]
     fn test_parse_from_read_multiple() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "kernel.hostname", "kernel.ostype"]).unwrap();
         match config.operation {
             Operation::Read(params) => {
-                assert_eq!(params, vec!["kernel.hostname".to_string(), "kernel.ostype".to_string()]);
+                assert_eq!(
+                    params,
+                    vec!["kernel.hostname".to_string(), "kernel.ostype".to_string()]
+                );
             }
             _ => panic!("Expected Read operation"),
         }
@@ -1302,11 +1318,14 @@ mod tests {
     #[test]
     fn test_parse_from_write_with_flag() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
         match config.operation {
             Operation::Write(params) => {
-                assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+                assert_eq!(
+                    params,
+                    vec![("kernel.hostname".to_string(), "myhost".to_string())]
+                );
             }
             _ => panic!("Expected Write operation"),
         }
@@ -1315,11 +1334,14 @@ mod tests {
     #[test]
     fn test_parse_from_write_without_flag() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "kernel.hostname=myhost"]).unwrap();
         match config.operation {
             Operation::Write(params) => {
-                assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
+                assert_eq!(
+                    params,
+                    vec![("kernel.hostname".to_string(), "myhost".to_string())]
+                );
             }
             _ => panic!("Expected Write operation"),
         }
@@ -1328,13 +1350,25 @@ mod tests {
     #[test]
     fn test_parse_from_write_multiple() {
         use crate::types::Operation;
-        
-        let config = parse_from(["sysctl", "-w", "kernel.hostname=myhost", "net.ipv4.ip_forward=1"]).unwrap();
+
+        let config = parse_from([
+            "sysctl",
+            "-w",
+            "kernel.hostname=myhost",
+            "net.ipv4.ip_forward=1",
+        ])
+        .unwrap();
         match config.operation {
             Operation::Write(params) => {
                 assert_eq!(params.len(), 2);
-                assert_eq!(params[0], ("kernel.hostname".to_string(), "myhost".to_string()));
-                assert_eq!(params[1], ("net.ipv4.ip_forward".to_string(), "1".to_string()));
+                assert_eq!(
+                    params[0],
+                    ("kernel.hostname".to_string(), "myhost".to_string())
+                );
+                assert_eq!(
+                    params[1],
+                    ("net.ipv4.ip_forward".to_string(), "1".to_string())
+                );
             }
             _ => panic!("Expected Write operation"),
         }
@@ -1343,7 +1377,7 @@ mod tests {
     #[test]
     fn test_parse_from_load_file_default() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "-p"]).unwrap();
         match config.operation {
             Operation::LoadFile(path) => {
@@ -1356,7 +1390,7 @@ mod tests {
     #[test]
     fn test_parse_from_load_file_custom() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
         match config.operation {
             Operation::LoadFile(path) => {
@@ -1369,7 +1403,7 @@ mod tests {
     #[test]
     fn test_parse_from_load_system() {
         use crate::types::Operation;
-        
+
         let config = parse_from(["sysctl", "--system"]).unwrap();
         assert!(matches!(config.operation, Operation::LoadSystem));
     }
@@ -1377,7 +1411,7 @@ mod tests {
     #[test]
     fn test_parse_from_output_mode_values() {
         use crate::types::OutputMode;
-        
+
         let config = parse_from(["sysctl", "-n", "kernel.hostname"]).unwrap();
         assert!(matches!(config.output_mode, OutputMode::ValuesOnly));
     }
@@ -1385,7 +1419,7 @@ mod tests {
     #[test]
     fn test_parse_from_output_mode_names() {
         use crate::types::OutputMode;
-        
+
         let config = parse_from(["sysctl", "-N", "kernel.hostname"]).unwrap();
         assert!(matches!(config.output_mode, OutputMode::NamesOnly));
     }
@@ -1393,7 +1427,7 @@ mod tests {
     #[test]
     fn test_parse_from_output_mode_binary() {
         use crate::types::OutputMode;
-        
+
         let config = parse_from(["sysctl", "-b", "kernel.hostname"]).unwrap();
         assert!(matches!(config.output_mode, OutputMode::Binary));
     }
@@ -1419,7 +1453,7 @@ mod tests {
     #[test]
     fn test_parse_from_combined_options() {
         use crate::types::OutputMode;
-        
+
         let config = parse_from(["sysctl", "-a", "-n", "-e"]).unwrap();
         assert!(config.operation.is_display_all());
         assert!(matches!(config.output_mode, OutputMode::ValuesOnly));
@@ -1429,8 +1463,9 @@ mod tests {
     #[test]
     fn test_parse_from_write_with_quiet_and_dry_run() {
         use crate::types::Operation;
-        
-        let config = parse_from(["sysctl", "-q", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
+
+        let config =
+            parse_from(["sysctl", "-q", "--dry-run", "-w", "kernel.hostname=myhost"]).unwrap();
         match config.operation {
             Operation::Write(_) => {}
             _ => panic!("Expected Write operation"),
@@ -1455,7 +1490,7 @@ mod tests {
     #[test]
     fn test_parse_from_priority_system_over_load() {
         use crate::types::Operation;
-        
+
         // --system 优先级高于 -p
         let config = parse_from(["sysctl", "--system", "-p"]).unwrap();
         assert!(matches!(config.operation, Operation::LoadSystem));
@@ -1464,7 +1499,7 @@ mod tests {
     #[test]
     fn test_parse_from_priority_load_over_all() {
         use crate::types::Operation;
-        
+
         // -p 优先级高于 -a
         let config = parse_from(["sysctl", "-p", "-a"]).unwrap();
         assert!(matches!(config.operation, Operation::LoadFile(_)));
@@ -1473,7 +1508,7 @@ mod tests {
     #[test]
     fn test_parse_from_priority_all_over_read() {
         use crate::types::Operation;
-        
+
         // -a 优先级高于读取参数
         let config = parse_from(["sysctl", "-a", "kernel.hostname"]).unwrap();
         assert!(matches!(config.operation, Operation::DisplayAll));
@@ -1482,7 +1517,7 @@ mod tests {
     #[test]
     fn test_parse_from_slash_separator_in_write() {
         use crate::types::Operation;
-        
+
         // 斜杠分隔的参数名应被规范化为点号
         let config = parse_from(["sysctl", "-w", "kernel/hostname=myhost"]).unwrap();
         match config.operation {
@@ -1517,8 +1552,17 @@ mod tests {
     #[test]
     fn test_preprocess_args_multiple_write_long() {
         // 多个 --write 选项应该只保留第一个
-        let args = preprocess_args(["sysctl", "--write", "param1=value1", "--write", "param2=value2"]);
-        assert_eq!(args, vec!["sysctl", "--write", "param1=value1", "param2=value2"]);
+        let args = preprocess_args([
+            "sysctl",
+            "--write",
+            "param1=value1",
+            "--write",
+            "param2=value2",
+        ]);
+        assert_eq!(
+            args,
+            vec!["sysctl", "--write", "param1=value1", "param2=value2"]
+        );
     }
 
     #[test]
@@ -1532,7 +1576,10 @@ mod tests {
     fn test_preprocess_args_write_with_other_options() {
         // -w 与其他选项组合
         let args = preprocess_args(["sysctl", "-q", "-w", "param1=value1", "-w", "param2=value2"]);
-        assert_eq!(args, vec!["sysctl", "-q", "-w", "param1=value1", "param2=value2"]);
+        assert_eq!(
+            args,
+            vec!["sysctl", "-q", "-w", "param1=value1", "param2=value2"]
+        );
     }
 
     #[test]
@@ -1546,13 +1593,16 @@ mod tests {
     fn test_preprocess_args_preserves_order() {
         // 确保参数顺序被保留
         let args = preprocess_args(["sysctl", "--dry-run", "-w", "p1=v1", "-e", "-w", "p2=v2"]);
-        assert_eq!(args, vec!["sysctl", "--dry-run", "-w", "p1=v1", "-e", "p2=v2"]);
+        assert_eq!(
+            args,
+            vec!["sysctl", "--dry-run", "-w", "p1=v1", "-e", "p2=v2"]
+        );
     }
 
     #[test]
     fn test_parse_from_multiple_write_options() {
         use crate::types::Operation;
-        
+
         // 测试多个 -w 选项能正确解析
         let config = parse_from(["sysctl", "-w", "param1=value1", "-w", "param2=value2"]).unwrap();
         match config.operation {
@@ -1568,7 +1618,7 @@ mod tests {
     #[test]
     fn test_parse_from_three_write_options() {
         use crate::types::Operation;
-        
+
         // 测试三个 -w 选项能正确解析
         let config = parse_from(["sysctl", "-w", "p1=v1", "-w", "p2=v2", "-w", "p3=v3"]).unwrap();
         match config.operation {

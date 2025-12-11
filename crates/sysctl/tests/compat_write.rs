@@ -18,13 +18,10 @@
 //! - 写入多个参数
 //!
 
-
 #[macro_use]
 mod common;
 
-use common::{
-    assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command,
-};
+use common::{assert_results_compatible_with_log, run_sysctl_command, run_system_sysctl_command};
 
 #[allow(unused_imports)]
 use common::{
@@ -52,7 +49,6 @@ basic_test!(test_compat_write_module_structure, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -219,7 +215,11 @@ compat_test!(test_write_slash_separated_nonexistent, {
 // 验证错误输出与系统命令一致
 
 compat_test!(test_write_multiple_nonexistent_params, {
-    let args = &["-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -232,7 +232,6 @@ compat_test!(test_write_multiple_nonexistent_params, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -383,7 +382,6 @@ compat_test!(test_direct_write_value_with_equals, {
 
 // ============================================================================
 
-
 // ============================================================================
 
 // 测试写入只读参数（kernel.ostype）
@@ -463,7 +461,12 @@ compat_test!(test_direct_write_readonly_kernel_ostype, {
 
 compat_test!(test_write_mixed_readonly_and_writable, {
     // 使用 --dry-run 模式，避免实际写入
-    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "kernel.ostype=Test"];
+    let args = &[
+        "--dry-run",
+        "-w",
+        "kernel.hostname=testhost",
+        "kernel.ostype=Test",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -494,7 +497,6 @@ compat_test!(test_write_readonly_with_ignore_errors, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -597,7 +599,12 @@ compat_test!(test_quiet_write_permission_denied, {
 // 验证静默模式下错误输出与系统命令一致
 
 compat_test!(test_quiet_write_multiple_nonexistent_params, {
-    let args = &["-q", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let args = &[
+        "-q",
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -642,7 +649,6 @@ compat_test!(test_quiet_with_dry_run, {
 });
 
 // ============================================================================
-
 
 // ============================================================================
 
@@ -714,7 +720,12 @@ compat_test!(test_dry_run_direct_write_nonexistent_param, {
 // 验证输出与系统命令一致
 
 compat_test!(test_dry_run_write_mixed_params, {
-    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "nonexistent.param=value"];
+    let args = &[
+        "--dry-run",
+        "-w",
+        "kernel.hostname=testhost",
+        "nonexistent.param=value",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -778,7 +789,12 @@ compat_test!(test_dry_run_with_ignore_errors, {
 // 验证错误输出与系统命令一致
 
 compat_test!(test_dry_run_write_multiple_nonexistent_params, {
-    let args = &["--dry-run", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let args = &[
+        "--dry-run",
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -808,14 +824,18 @@ compat_test!(test_dry_run_write_nested_param, {
 
 // ============================================================================
 
-
 // ============================================================================
 
 // 测试使用多个 -w 选项写入多个参数
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_w_options, {
-    let args = &["-w", "nonexistent.param1=value1", "-w", "nonexistent.param2=value2"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value1",
+        "-w",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -831,7 +851,12 @@ compat_test!(test_write_multiple_w_options, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_three_nonexistent_params, {
-    let args = &["-w", "nonexistent.param1=value1", "nonexistent.param2=value2", "nonexistent.param3=value3"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+        "nonexistent.param3=value3",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -847,7 +872,11 @@ compat_test!(test_write_three_nonexistent_params, {
 // 验证输出与系统命令一致
 
 compat_test!(test_direct_write_three_nonexistent_params, {
-    let args = &["nonexistent.param1=value1", "nonexistent.param2=value2", "nonexistent.param3=value3"];
+    let args = &[
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+        "nonexistent.param3=value3",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -863,7 +892,11 @@ compat_test!(test_direct_write_three_nonexistent_params, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_mixed_separators, {
-    let args = &["-w", "nonexistent.param1=value1", "nonexistent/param2=value2"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent/param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -895,7 +928,11 @@ compat_test!(test_write_multiple_with_empty_value, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_with_equals_in_value, {
-    let args = &["-w", "nonexistent.param1=value=with=equals", "nonexistent.param2=normal"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value=with=equals",
+        "nonexistent.param2=normal",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -927,7 +964,12 @@ compat_test!(test_write_multiple_readonly_params, {
 // 验证忽略错误模式下的输出与系统命令一致
 
 compat_test!(test_write_multiple_with_ignore_errors, {
-    let args = &["-e", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let args = &[
+        "-e",
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -960,7 +1002,12 @@ compat_test!(test_write_multiple_readonly_with_ignore_errors, {
 // 注意：使用 --dry-run 避免实际写入内核参数，防止系统不稳定
 
 compat_test!(test_write_multiple_mixed_existence, {
-    let args = &["--dry-run", "-w", "kernel.hostname=testhost", "nonexistent.param=value"];
+    let args = &[
+        "--dry-run",
+        "-w",
+        "kernel.hostname=testhost",
+        "nonexistent.param=value",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -977,7 +1024,13 @@ compat_test!(test_write_multiple_mixed_existence, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_dry_run_quiet, {
-    let args = &["--dry-run", "-q", "-w", "kernel.hostname=test1", "vm.swappiness=60"];
+    let args = &[
+        "--dry-run",
+        "-q",
+        "-w",
+        "kernel.hostname=test1",
+        "vm.swappiness=60",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -993,7 +1046,13 @@ compat_test!(test_write_multiple_dry_run_quiet, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_dry_run_ignore_errors, {
-    let args = &["--dry-run", "-e", "-w", "nonexistent.param1=value1", "nonexistent.param2=value2"];
+    let args = &[
+        "--dry-run",
+        "-e",
+        "-w",
+        "nonexistent.param1=value1",
+        "nonexistent.param2=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -1009,7 +1068,11 @@ compat_test!(test_write_multiple_dry_run_ignore_errors, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_deep_nested_params, {
-    let args = &["-w", "this.is.a.very.deep.param=value1", "another.deep.nested.param=value2"];
+    let args = &[
+        "-w",
+        "this.is.a.very.deep.param=value1",
+        "another.deep.nested.param=value2",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
@@ -1025,7 +1088,11 @@ compat_test!(test_write_multiple_deep_nested_params, {
 // 验证输出与系统命令一致
 
 compat_test!(test_write_multiple_with_spaces_in_value, {
-    let args = &["-w", "nonexistent.param1=value with spaces", "nonexistent.param2=another value"];
+    let args = &[
+        "-w",
+        "nonexistent.param1=value with spaces",
+        "nonexistent.param2=another value",
+    ];
     let our_result = run_sysctl_command(args);
     let system_result = run_system_sysctl_command(args).expect("系统 sysctl 命令执行失败");
 
