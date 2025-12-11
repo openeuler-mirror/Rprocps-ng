@@ -451,6 +451,300 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// **Feature: w, Property 3: 短格式列省略正确性**
+    /// **Validates: Requirements 3.1, 3.2**
+    ///
+    /// 对于任意用户会话，短格式输出应不包含 LOGIN@、JCPU、PCPU 列。
+    /// 这验证了 -s/--short 选项的正确性：短格式应该省略这些列以提供更简洁的输出。
+    #[test]
+    fn prop_short_format_omits_columns(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10)
+    ) {
+        let session_count = sessions.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: session_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 使用短格式
+        let short_formatter = WFormatter::new(OutputFormat::Short, true, false);
+        let short_output = short_formatter.format(&system_info, &sessions);
+
+        // 使用标准格式作为对比
+        let standard_formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let standard_output = standard_formatter.format(&system_info, &sessions);
+
+        // 获取列标题行（跳过系统信息标题行）
+        let short_lines: Vec<&str> = short_output.lines().collect();
+        let standard_lines: Vec<&str> = standard_output.lines().collect();
+
+        // 列标题行是第二行（索引 1）
+        prop_assert!(
+            short_lines.len() >= 2,
+            "短格式输出应至少有 2 行（标题行和列标题行）"
+        );
+        prop_assert!(
+            standard_lines.len() >= 2,
+            "标准格式输出应至少有 2 行（标题行和列标题行）"
+        );
+
+        let short_column_header = short_lines[1];
+        let standard_column_header = standard_lines[1];
+
+        // 验证短格式列标题不包含 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            !short_column_header.contains("LOGIN@"),
+            "短格式列标题不应包含 LOGIN@，实际输出:\n{}",
+            short_output
+        );
+        prop_assert!(
+            !short_column_header.contains("JCPU"),
+            "短格式列标题不应包含 JCPU，实际输出:\n{}",
+            short_output
+        );
+        prop_assert!(
+            !short_column_header.contains("PCPU"),
+            "短格式列标题不应包含 PCPU，实际输出:\n{}",
+            short_output
+        );
+
+        // 验证标准格式列标题包含 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            standard_column_header.contains("LOGIN@"),
+            "标准格式列标题应包含 LOGIN@，实际输出:\n{}",
+            standard_output
+        );
+        prop_assert!(
+            standard_column_header.contains("JCPU"),
+            "标准格式列标题应包含 JCPU，实际输出:\n{}",
+            standard_output
+        );
+        prop_assert!(
+            standard_column_header.contains("PCPU"),
+            "标准格式列标题应包含 PCPU，实际输出:\n{}",
+            standard_output
+        );
+
+        // 验证短格式列标题仍然包含必要的列：USER、TTY、IDLE、WHAT
+        prop_assert!(
+            short_column_header.contains("USER"),
+            "短格式列标题应包含 USER，实际输出:\n{}",
+            short_output
+        );
+        prop_assert!(
+            short_column_header.contains("TTY"),
+            "短格式列标题应包含 TTY，实际输出:\n{}",
+            short_output
+        );
+        prop_assert!(
+            short_column_header.contains("IDLE"),
+            "短格式列标题应包含 IDLE，实际输出:\n{}",
+            short_output
+        );
+        prop_assert!(
+            short_column_header.contains("WHAT"),
+            "短格式列标题应包含 WHAT，实际输出:\n{}",
+            short_output
+        );
+
+        // 验证短格式的会话行数与标准格式相同
+        let short_session_count = count_session_lines(&short_output, true);
+        let standard_session_count = count_session_lines(&standard_output, true);
+
+        prop_assert_eq!(
+            short_session_count, standard_session_count,
+            "短格式和标准格式应显示相同数量的会话"
+        );
+    }
+
+    /// **Feature: w, Property 3 (补充): 短格式列省略正确性 - 显示 FROM 字段**
+    /// **Validates: Requirements 3.1, 3.2, 4.1**
+    ///
+    /// 验证在显示 FROM 字段时，短格式仍然正确省略 LOGIN@、JCPU、PCPU 列。
+    #[test]
+    fn prop_short_format_omits_columns_with_from(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10)
+    ) {
+        let session_count = sessions.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: session_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 使用短格式，显示 FROM 字段
+        let short_formatter = WFormatter::new(OutputFormat::Short, true, true);
+        let short_output = short_formatter.format(&system_info, &sessions);
+
+        // 使用标准格式，显示 FROM 字段作为对比
+        let standard_formatter = WFormatter::new(OutputFormat::Standard, true, true);
+        let standard_output = standard_formatter.format(&system_info, &sessions);
+
+        let short_lines: Vec<&str> = short_output.lines().collect();
+        let standard_lines: Vec<&str> = standard_output.lines().collect();
+
+        prop_assert!(
+            short_lines.len() >= 2,
+            "短格式输出应至少有 2 行"
+        );
+
+        let short_column_header = short_lines[1];
+        let standard_column_header = standard_lines[1];
+
+        // 验证短格式列标题不包含 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            !short_column_header.contains("LOGIN@"),
+            "短格式（带 FROM）列标题不应包含 LOGIN@"
+        );
+        prop_assert!(
+            !short_column_header.contains("JCPU"),
+            "短格式（带 FROM）列标题不应包含 JCPU"
+        );
+        prop_assert!(
+            !short_column_header.contains("PCPU"),
+            "短格式（带 FROM）列标题不应包含 PCPU"
+        );
+
+        // 验证短格式列标题包含 FROM
+        prop_assert!(
+            short_column_header.contains("FROM"),
+            "短格式（带 FROM）列标题应包含 FROM，实际输出:\n{}",
+            short_output
+        );
+
+        // 验证标准格式列标题包含 FROM 和 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            standard_column_header.contains("FROM"),
+            "标准格式（带 FROM）列标题应包含 FROM"
+        );
+        prop_assert!(
+            standard_column_header.contains("LOGIN@"),
+            "标准格式（带 FROM）列标题应包含 LOGIN@"
+        );
+    }
+
+    /// **Feature: w, Property 3 (补充): 短格式列省略正确性 - 无标题行**
+    /// **Validates: Requirements 2.1, 3.1, 3.2**
+    ///
+    /// 验证在不显示标题行时，短格式仍然正确省略 LOGIN@、JCPU、PCPU 列。
+    #[test]
+    fn prop_short_format_omits_columns_no_header(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10)
+    ) {
+        let session_count = sessions.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: session_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 使用短格式，不显示标题行
+        let short_formatter = WFormatter::new(OutputFormat::Short, false, false);
+        let short_output = short_formatter.format(&system_info, &sessions);
+
+        // 使用标准格式，不显示标题行作为对比
+        let standard_formatter = WFormatter::new(OutputFormat::Standard, false, false);
+        let standard_output = standard_formatter.format(&system_info, &sessions);
+
+        let short_lines: Vec<&str> = short_output.lines().collect();
+        let standard_lines: Vec<&str> = standard_output.lines().collect();
+
+        // 不显示标题行时，第一行是列标题
+        prop_assert!(
+            !short_lines.is_empty(),
+            "短格式输出应至少有 1 行（列标题行）"
+        );
+
+        let short_column_header = short_lines[0];
+        let standard_column_header = standard_lines[0];
+
+        // 验证短格式列标题不包含 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            !short_column_header.contains("LOGIN@"),
+            "短格式（无标题）列标题不应包含 LOGIN@"
+        );
+        prop_assert!(
+            !short_column_header.contains("JCPU"),
+            "短格式（无标题）列标题不应包含 JCPU"
+        );
+        prop_assert!(
+            !short_column_header.contains("PCPU"),
+            "短格式（无标题）列标题不应包含 PCPU"
+        );
+
+        // 验证标准格式列标题包含 LOGIN@、JCPU、PCPU
+        prop_assert!(
+            standard_column_header.contains("LOGIN@"),
+            "标准格式（无标题）列标题应包含 LOGIN@"
+        );
+        prop_assert!(
+            standard_column_header.contains("JCPU"),
+            "标准格式（无标题）列标题应包含 JCPU"
+        );
+        prop_assert!(
+            standard_column_header.contains("PCPU"),
+            "标准格式（无标题）列标题应包含 PCPU"
+        );
+    }
+
+    /// **Feature: w, Property 3 (补充): 短格式会话行列数验证**
+    /// **Validates: Requirements 3.1, 3.2**
+    ///
+    /// 验证短格式的会话行确实比标准格式少了 LOGIN@、JCPU、PCPU 这三列的数据。
+    /// 通过比较输出行的长度来间接验证。
+    #[test]
+    fn prop_short_format_session_line_shorter(
+        sessions in prop::collection::vec(valid_user_session(), 1..=5)
+    ) {
+        let session_count = sessions.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: session_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 使用短格式
+        let short_formatter = WFormatter::new(OutputFormat::Short, true, false);
+        let short_output = short_formatter.format(&system_info, &sessions);
+
+        // 使用标准格式
+        let standard_formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let standard_output = standard_formatter.format(&system_info, &sessions);
+
+        let short_lines: Vec<&str> = short_output.lines().collect();
+        let standard_lines: Vec<&str> = standard_output.lines().collect();
+
+        // 跳过标题行和列标题行，比较会话行
+        for i in 2..short_lines.len().min(standard_lines.len()) {
+            let short_line = short_lines[i];
+            let standard_line = standard_lines[i];
+
+            // 短格式的会话行应该比标准格式短
+            // 因为省略了 LOGIN@、JCPU、PCPU 三列
+            prop_assert!(
+                short_line.len() < standard_line.len(),
+                "短格式会话行应比标准格式短。\n短格式行 ({}字符): {}\n标准格式行 ({}字符): {}",
+                short_line.len(),
+                short_line,
+                standard_line.len(),
+                standard_line
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
