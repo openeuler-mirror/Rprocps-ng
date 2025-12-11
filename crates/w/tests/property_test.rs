@@ -132,11 +132,15 @@ fn extract_user_count_from_header(output: &str) -> Option<u32> {
 }
 
 /// 计算格式化输出中的会话行数（不包括标题行和列标题行）
+///
+/// 注意：当 show_header=false 时，输出不包含任何标题行（包括列标题行），
+/// 直接输出会话数据。这与系统 w -h 的行为一致。
 fn count_session_lines(output: &str, show_header: bool) -> usize {
     let lines: Vec<&str> = output.lines().collect();
 
-    // 跳过标题行（如果显示）和列标题行
-    let skip_count = if show_header { 2 } else { 1 };
+    // 当 show_header=true 时，跳过系统信息行和列标题行（共 2 行）
+    // 当 show_header=false 时，不跳过任何行（直接是会话数据）
+    let skip_count = if show_header { 2 } else { 0 };
 
     if lines.len() > skip_count {
         lines.len() - skip_count
@@ -635,6 +639,9 @@ proptest! {
     /// **Validates: Requirements 2.1, 3.1, 3.2**
     ///
     /// 验证在不显示标题行时，短格式仍然正确省略 LOGIN@、JCPU、PCPU 列。
+    /// 注意：当 show_header=false 时，输出不包含任何标题行（包括列标题行），
+    /// 直接输出会话数据。这与系统 w -h 的行为一致。
+    /// 因此，我们通过比较会话数据行的长度来验证短格式省略了某些列。
     #[test]
     fn prop_short_format_omits_columns_no_header(
         sessions in prop::collection::vec(valid_user_session(), 1..=10)
@@ -659,42 +666,26 @@ proptest! {
         let short_lines: Vec<&str> = short_output.lines().collect();
         let standard_lines: Vec<&str> = standard_output.lines().collect();
 
-        // 不显示标题行时，第一行是列标题
-        prop_assert!(
-            !short_lines.is_empty(),
-            "短格式输出应至少有 1 行（列标题行）"
+        // 不显示标题行时，输出直接是会话数据（没有列标题行）
+        // 验证两种格式的会话行数相同
+        prop_assert_eq!(
+            short_lines.len(), standard_lines.len(),
+            "短格式和标准格式应有相同的会话行数"
         );
 
-        let short_column_header = short_lines[0];
-        let standard_column_header = standard_lines[0];
-
-        // 验证短格式列标题不包含 LOGIN@、JCPU、PCPU
-        prop_assert!(
-            !short_column_header.contains("LOGIN@"),
-            "短格式（无标题）列标题不应包含 LOGIN@"
-        );
-        prop_assert!(
-            !short_column_header.contains("JCPU"),
-            "短格式（无标题）列标题不应包含 JCPU"
-        );
-        prop_assert!(
-            !short_column_header.contains("PCPU"),
-            "短格式（无标题）列标题不应包含 PCPU"
-        );
-
-        // 验证标准格式列标题包含 LOGIN@、JCPU、PCPU
-        prop_assert!(
-            standard_column_header.contains("LOGIN@"),
-            "标准格式（无标题）列标题应包含 LOGIN@"
-        );
-        prop_assert!(
-            standard_column_header.contains("JCPU"),
-            "标准格式（无标题）列标题应包含 JCPU"
-        );
-        prop_assert!(
-            standard_column_header.contains("PCPU"),
-            "标准格式（无标题）列标题应包含 PCPU"
-        );
+        // 验证短格式的会话行比标准格式短（因为省略了 LOGIN@、JCPU、PCPU 列）
+        for (short_line, standard_line) in short_lines.iter().zip(standard_lines.iter()) {
+            if !short_line.is_empty() && !standard_line.is_empty() {
+                prop_assert!(
+                    short_line.len() < standard_line.len(),
+                    "短格式会话行应比标准格式短。\n短格式行 ({}字符): {}\n标准格式行 ({}字符): {}",
+                    short_line.len(),
+                    short_line,
+                    standard_line.len(),
+                    standard_line
+                );
+            }
+        }
     }
 
     /// **Feature: w, Property 3 (补充): 短格式会话行列数验证**
@@ -748,11 +739,15 @@ proptest! {
 /// 从格式化输出中提取所有用户名
 ///
 /// 跳过标题行和列标题行，从每个会话行提取用户名（第一列）
+///
+/// 注意：当 show_header=false 时，输出不包含任何标题行（包括列标题行），
+/// 直接输出会话数据。这与系统 w -h 的行为一致。
 fn extract_usernames_from_output(output: &str, show_header: bool) -> Vec<String> {
     let lines: Vec<&str> = output.lines().collect();
 
-    // 跳过标题行（如果显示）和列标题行
-    let skip_count = if show_header { 2 } else { 1 };
+    // 当 show_header=true 时，跳过系统信息行和列标题行（共 2 行）
+    // 当 show_header=false 时，不跳过任何行（直接是会话数据）
+    let skip_count = if show_header { 2 } else { 0 };
 
     lines
         .iter()

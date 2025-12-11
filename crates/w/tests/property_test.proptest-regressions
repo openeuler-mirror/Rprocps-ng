@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc de215f53fc40cbdbf21293ec3e4946ebb07c2c8ed106d39ffb43ae600fb45f8e # shrinks to sessions = [UserSession { user: "a", tty: "pts/0", from: None, login_time: SystemTime { tv_sec: 1765433685, tv_nsec: 684052148 }, idle: 0ns, jcpu: 0ns, pcpu: 0ns, what: "-" }]
