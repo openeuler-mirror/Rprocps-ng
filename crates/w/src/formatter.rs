@@ -31,18 +31,20 @@ impl WFormatter {
     ///
     /// 组合标题行、列标题和会话列表，生成完整的输出字符串。
     /// 根据配置决定是否显示标题行和 FROM 字段。
+    ///
+    /// 注意：当 show_header 为 false 时，同时省略系统信息行和列标题行，
+    /// 这与系统 w -h 的行为一致。
     pub fn format(&self, system: &SystemInfo, sessions: &[UserSession]) -> String {
         let mut output = String::new();
 
-        // 添加系统信息标题行（如果启用）
+        // 添加系统信息标题行和列标题（如果启用）
         if self.show_header {
             output.push_str(&self.format_header(system));
             output.push('\n');
+            // 添加列标题
+            output.push_str(&self.format_column_header());
+            output.push('\n');
         }
-
-        // 添加列标题
-        output.push_str(&self.format_column_header());
-        output.push('\n');
 
         // 添加每个用户会话
         for session in sessions {
@@ -130,9 +132,11 @@ impl WFormatter {
                 "USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT".to_string()
             }
             // 短格式，不显示 FROM
-            (OutputFormat::Short, false) => "USER     TTY         IDLE WHAT".to_string(),
+            (OutputFormat::Short, false) => "USER     TTY        IDLE WHAT".to_string(),
             // 短格式，显示 FROM
-            (OutputFormat::Short, true) => "USER     TTY      FROM              IDLE WHAT".to_string(),
+            (OutputFormat::Short, true) => {
+                "USER     TTY      FROM              IDLE WHAT".to_string()
+            }
         }
     }
 
@@ -152,27 +156,28 @@ impl WFormatter {
         let login = Self::format_login_time(&session.login_time);
         let idle = Self::format_idle(&session.idle);
         let jcpu = Self::format_cpu_time(&session.jcpu);
-        let pcpu = Self::format_cpu_time(&session.pcpu);
+        let pcpu = Self::format_cpu_time_pcpu(&session.pcpu);
         let what = &session.what;
 
         match (self.format, self.show_from) {
             // 标准格式，不显示 FROM
+            // 格式对齐系统 w 输出
             (OutputFormat::Standard, false) => {
                 format!(
-                    "{:<8} {:<10} {:>6}   {:>5} {:>6} {:>6} {}",
+                    "{:<8} {:<9} {:>5}   {:>5}   {:>5}   {:>1}    {}",
                     user, tty, login, idle, jcpu, pcpu, what
                 )
             }
             // 标准格式，显示 FROM
             (OutputFormat::Standard, true) => {
                 format!(
-                    "{:<8} {:<8} {:<16} {:>6}   {:>5} {:>6} {:>6} {}",
+                    "{:<8} {:<8} {:<16} {:>5}   {:>5}   {:>5}   {:>1}    {}",
                     user, tty, from, login, idle, jcpu, pcpu, what
                 )
             }
             // 短格式，不显示 FROM
             (OutputFormat::Short, false) => {
-                format!("{:<8} {:<11} {:>5} {}", user, tty, idle, what)
+                format!("{:<8} {:<10} {:>5} {}", user, tty, idle, what)
             }
             // 短格式，显示 FROM
             (OutputFormat::Short, true) => {
@@ -286,24 +291,24 @@ impl WFormatter {
         }
     }
 
-    /// 格式化 CPU 时间
+    /// 格式化 CPU 时间（JCPU）
     ///
-    /// 格式：
-    /// - < 10 分钟: 显示分:秒.百分秒 (如 "0:01.23")
-    /// - >= 10 分钟: 显示分:秒 (如 "12:34")
+    /// 格式：秒数带 s 后缀（如 "0.00s", "12.34s"）
     fn format_cpu_time(time: &Duration) -> String {
-        let total_secs = time.as_secs();
-        let centisecs = (time.subsec_millis() / 10) as u64;
+        let secs = time.as_secs_f64();
+        format!("{:.2}s", secs)
+    }
 
-        let mins = total_secs / 60;
-        let secs = total_secs % 60;
-
-        if mins < 10 {
-            // 小于 10 分钟：显示百分秒
-            format!("{}:{:02}.{:02}", mins, secs, centisecs)
+    /// 格式化 CPU 时间（PCPU）
+    ///
+    /// 如果无法获取（为零），显示 "?"
+    /// 否则显示秒数带 s 后缀
+    fn format_cpu_time_pcpu(time: &Duration) -> String {
+        if time.is_zero() {
+            "?".to_string()
         } else {
-            // 大于等于 10 分钟：只显示分:秒
-            format!("{}:{:02}", mins, secs)
+            let secs = time.as_secs_f64();
+            format!("{:.2}s", secs)
         }
     }
 

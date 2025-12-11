@@ -774,10 +774,15 @@ pub fn extract_column_headers(output: &str) -> Option<Vec<String>> {
 }
 
 /// 提取输出中的用户会话数
+///
+/// 注意：当 has_header=false 时，输出不包含任何标题行（包括列标题行），
+/// 直接输出会话数据。这与系统 w -h 的行为一致。
 #[allow(dead_code)]
 pub fn count_sessions(output: &str, has_header: bool) -> usize {
     let lines: Vec<&str> = output.lines().collect();
-    let skip_count = if has_header { 2 } else { 1 };
+    // 当 has_header=true 时，跳过系统信息行和列标题行（共 2 行）
+    // 当 has_header=false 时，不跳过任何行（直接是会话数据）
+    let skip_count = if has_header { 2 } else { 0 };
 
     if lines.len() > skip_count {
         lines.len() - skip_count
@@ -918,8 +923,9 @@ mod tests {
 
     #[test]
     fn test_count_sessions_no_header() {
-        let output = "USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n\
-                      user1    pts/0    192.168.1.1      09:00    1:00   0.10s  0.05s bash";
+        // 当 has_header=false 时，输出不包含任何标题行（包括列标题行），
+        // 直接输出会话数据。这与系统 w -h 的行为一致。
+        let output = "user1    pts/0    192.168.1.1      09:00    1:00   0.10s  0.05s bash";
         assert_eq!(count_sessions(output, false), 1);
     }
 
