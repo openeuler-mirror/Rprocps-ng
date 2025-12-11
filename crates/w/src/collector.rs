@@ -105,9 +105,116 @@ impl SessionCollector {
     }
 
     /// 采集用户会话
+    ///
+    /// 从 utmp 读取登录用户信息，并为每个用户会话采集：
+    /// - 用户名、终端、远程主机
+    /// - 登录时间
+    /// - 空闲时间（基于终端设备文件的 mtime）
+    /// - JCPU（终端所有进程的 CPU 时间）
+    /// - PCPU（当前进程的 CPU 时间）
+    /// - 当前命令（what）
     pub fn collect_sessions(&self) -> Result<Vec<UserSession>, WError> {
-        // TODO: 实现用户会话采集
-        Ok(Vec::new())
+        let entries = self.read_utmp()?;
+        let mut sessions = Vec::with_capacity(entries.len());
+
+        for entry in entries {
+            // 将 Unix 时间戳转换为 SystemTime
+            let login_time = SystemTime::UNIX_EPOCH
+                + Duration::from_secs(entry.tv_sec as u64)
+                + Duration::from_micros(entry.tv_usec as u64);
+
+            // 处理远程主机字段
+            let from = if entry.host.is_empty() {
+                None
+            } else {
+                Some(entry.host.clone())
+            };
+
+            // 获取用户当前进程信息（what 字段）
+            // 这需要找到控制该终端的前台进程
+            let what = self
+                .get_user_process(&entry.line)
+                .unwrap_or_else(|_| "-".to_string());
+
+            // 计算空闲时间（基于终端设备文件的 mtime）
+            // TODO: 在 6.7 任务中实现
+            let idle = self.calculate_idle(&entry.line).unwrap_or(Duration::ZERO);
+
+            // 计算 JCPU（终端所有进程的 CPU 时间）
+            // TODO: 在 6.8 任务中实现
+            let jcpu = self.calculate_jcpu(&entry.line).unwrap_or(Duration::ZERO);
+
+            // 计算 PCPU（当前进程的 CPU 时间）
+            // TODO: 在 6.9 任务中实现
+            let pcpu = self.calculate_pcpu(&entry.line).unwrap_or(Duration::ZERO);
+
+            sessions.push(UserSession {
+                user: entry.user,
+                tty: entry.line,
+                from,
+                login_time,
+                idle,
+                jcpu,
+                pcpu,
+                what,
+            });
+        }
+
+        Ok(sessions)
+    }
+
+    /// 获取用户当前进程信息（what 字段）
+    ///
+    /// 查找控制指定终端的前台进程，返回其命令名。
+    /// TODO: 在 6.6 任务中完善实现
+    #[allow(unused_variables)]
+    fn get_user_process(&self, tty: &str) -> Result<String, WError> {
+        // 占位实现，返回默认值
+        // 完整实现需要：
+        // 1. 遍历 /proc 下的所有进程
+        // 2. 找到控制终端匹配的进程
+        // 3. 返回前台进程组的命令名
+        Ok("-".to_string())
+    }
+
+    /// 计算空闲时间
+    ///
+    /// 基于终端设备文件的 mtime 计算空闲时间。
+    /// TODO: 在 6.7 任务中完善实现
+    #[allow(unused_variables)]
+    fn calculate_idle(&self, tty: &str) -> Result<Duration, WError> {
+        // 占位实现，返回零
+        // 完整实现需要：
+        // 1. 获取 /dev/{tty} 的 mtime
+        // 2. 计算当前时间与 mtime 的差值
+        Ok(Duration::ZERO)
+    }
+
+    /// 计算 JCPU（终端所有进程的 CPU 时间）
+    ///
+    /// 累加该终端所有进程的 CPU 时间。
+    /// TODO: 在 6.8 任务中完善实现
+    #[allow(unused_variables)]
+    fn calculate_jcpu(&self, tty: &str) -> Result<Duration, WError> {
+        // 占位实现，返回零
+        // 完整实现需要：
+        // 1. 遍历所有进程
+        // 2. 找到控制终端匹配的进程
+        // 3. 累加它们的 utime + stime
+        Ok(Duration::ZERO)
+    }
+
+    /// 计算 PCPU（当前进程的 CPU 时间）
+    ///
+    /// 获取当前前台进程的 CPU 时间。
+    /// TODO: 在 6.9 任务中完善实现
+    #[allow(unused_variables)]
+    fn calculate_pcpu(&self, tty: &str) -> Result<Duration, WError> {
+        // 占位实现，返回零
+        // 完整实现需要：
+        // 1. 找到前台进程
+        // 2. 返回其 utime + stime
+        Ok(Duration::ZERO)
     }
 
     /// 读取 utmp 文件获取登录用户信息
@@ -317,5 +424,67 @@ mod tests {
         ];
         let result = cstr_to_string(&chars);
         assert_eq!(result, "abcd");
+    }
+
+    #[test]
+    fn test_collect_sessions() {
+        let collector = SessionCollector::new();
+        let sessions = collector.collect_sessions();
+        assert!(sessions.is_ok());
+
+        let sessions = sessions.unwrap();
+        // 验证返回的会话结构正确
+        for session in &sessions {
+            // 用户名不应为空
+            assert!(!session.user.is_empty(), "用户名不应为空");
+            // 终端名不应为空
+            assert!(!session.tty.is_empty(), "终端名不应为空");
+            // 登录时间应该在 2000 年之后
+            let epoch_2000 = SystemTime::UNIX_EPOCH + Duration::from_secs(946684800);
+            assert!(
+                session.login_time > epoch_2000,
+                "登录时间应该在 2000 年之后"
+            );
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_matches_utmp() {
+        let collector = SessionCollector::new();
+        let utmp_entries = collector.read_utmp().unwrap();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 会话数应该与 utmp 条目数相同
+        assert_eq!(
+            sessions.len(),
+            utmp_entries.len(),
+            "会话数应该与 utmp 条目数相同"
+        );
+
+        // 验证每个会话的用户名和终端与 utmp 条目匹配
+        for (session, entry) in sessions.iter().zip(utmp_entries.iter()) {
+            assert_eq!(session.user, entry.user, "用户名应该匹配");
+            assert_eq!(session.tty, entry.line, "终端名应该匹配");
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_from_field() {
+        let collector = SessionCollector::new();
+        let utmp_entries = collector.read_utmp().unwrap();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 验证 from 字段的处理
+        for (session, entry) in sessions.iter().zip(utmp_entries.iter()) {
+            if entry.host.is_empty() {
+                assert!(session.from.is_none(), "空主机应该转换为 None");
+            } else {
+                assert_eq!(
+                    session.from.as_ref(),
+                    Some(&entry.host),
+                    "非空主机应该保留"
+                );
+            }
+        }
     }
 }
