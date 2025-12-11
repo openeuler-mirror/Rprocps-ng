@@ -7,7 +7,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, Comparator, run_system_w_command, run_w_command};
+use common::{prelude::*, CompareMode, Comparator, run_system_w_command, run_w_command};
 
 // ============================================================================
 // -h/--no-header 选项兼容性测试
