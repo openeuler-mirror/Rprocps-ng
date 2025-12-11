@@ -1015,6 +1015,7 @@ dependencies = [
  "libc",
  "libproc",
  "proptest",
+ "regex",
  "thiserror",
 ]
 
