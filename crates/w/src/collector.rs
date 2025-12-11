@@ -371,15 +371,63 @@ impl SessionCollector {
 
     /// 计算 PCPU（当前进程的 CPU 时间）
     ///
-    /// 获取当前前台进程的 CPU 时间。
-    /// TODO: 在 6.9 任务中完善实现
-    #[allow(unused_variables)]
+    /// 获取当前前台进程的 CPU 时间（utime + stime）。
+    /// PCPU 是用户当前正在运行的进程消耗的 CPU 时间。
+    ///
+    /// 实现逻辑：
+    /// 1. 将 TTY 名称转换为设备号
+    /// 2. 遍历所有进程，找到控制终端匹配的进程
+    /// 3. 选择 PID 最大的进程作为前台进程（简化实现）
+    /// 4. 返回该进程的 utime + stime
     fn calculate_pcpu(&self, tty: &str) -> Result<Duration, WError> {
-        // 占位实现，返回零
-        // 完整实现需要：
-        // 1. 找到前台进程
-        // 2. 返回其 utime + stime
-        Ok(Duration::ZERO)
+        // 将 TTY 名称转换为设备号
+        let target_tty_nr = Self::tty_name_to_nr(tty);
+        if target_tty_nr == 0 {
+            return Ok(Duration::ZERO);
+        }
+
+        // 获取系统时钟滴答频率
+        let ticks_per_sec = Self::get_clock_ticks_per_sec();
+
+        let proc_info = ProcInfo::new();
+        let processes = proc_info
+            .processes()
+            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+
+        // 找到控制终端匹配的进程中 PID 最大的（通常是前台进程）
+        let mut max_pid: i32 = 0;
+        let mut pcpu_ticks: u64 = 0;
+
+        for process in processes {
+            // 获取进程的 TTY 号
+            let tty_nr = match process.try_get::<TtyNr>() {
+                Some(nr) => nr,
+                None => continue,
+            };
+
+            // 检查是否匹配目标终端
+            if tty_nr != target_tty_nr {
+                continue;
+            }
+
+            let pid = process.pid();
+
+            // 选择 PID 最大的进程
+            if pid > max_pid {
+                // 获取用户态和内核态 CPU 时间
+                if let (Some(utime), Some(stime)) =
+                    (process.try_get::<Utime>(), process.try_get::<Stime>())
+                {
+                    max_pid = pid;
+                    pcpu_ticks = utime.saturating_add(stime);
+                }
+            }
+        }
+
+        // 将时钟滴答数转换为 Duration
+        let secs = pcpu_ticks / ticks_per_sec;
+        let nanos = ((pcpu_ticks % ticks_per_sec) * 1_000_000_000) / ticks_per_sec;
+        Ok(Duration::new(secs, nanos as u32))
     }
 
     /// 读取 utmp 文件获取登录用户信息
@@ -890,6 +938,83 @@ mod tests {
             assert!(
                 session.jcpu.as_secs() < u64::MAX,
                 "JCPU 应该是有限的"
+            );
+        }
+    }
+
+    #[test]
+    fn test_calculate_pcpu_invalid_tty() {
+        let collector = SessionCollector::new();
+        // 无效的 TTY 应该返回零
+        let result = collector.calculate_pcpu("invalid");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Duration::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_pcpu_nonexistent_tty() {
+        let collector = SessionCollector::new();
+        // 不存在的 TTY 应该返回零（没有进程匹配）
+        let result = collector.calculate_pcpu("pts/9999");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), Duration::ZERO);
+    }
+
+    #[test]
+    fn test_calculate_pcpu_with_real_session() {
+        let collector = SessionCollector::new();
+        let entries = collector.read_utmp().unwrap();
+
+        // 如果有登录用户，测试 calculate_pcpu
+        if let Some(entry) = entries.first() {
+            let result = collector.calculate_pcpu(&entry.line);
+            assert!(result.is_ok(), "calculate_pcpu 应该成功");
+            let pcpu = result.unwrap();
+            // PCPU 应该是有限的
+            assert!(
+                pcpu.as_secs() < u64::MAX,
+                "PCPU 应该是有限的"
+            );
+        }
+    }
+
+    #[test]
+    fn test_calculate_pcpu_less_than_or_equal_jcpu() {
+        let collector = SessionCollector::new();
+        let entries = collector.read_utmp().unwrap();
+
+        // 如果有登录用户，验证 PCPU <= JCPU
+        // 因为 PCPU 是单个进程的 CPU 时间，而 JCPU 是所有进程的总和
+        if let Some(entry) = entries.first() {
+            let pcpu = collector.calculate_pcpu(&entry.line).unwrap();
+            let jcpu = collector.calculate_jcpu(&entry.line).unwrap();
+            assert!(
+                pcpu <= jcpu,
+                "PCPU ({:?}) 应该小于或等于 JCPU ({:?})",
+                pcpu,
+                jcpu
+            );
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_pcpu_field() {
+        let collector = SessionCollector::new();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 验证每个会话的 pcpu 字段
+        for session in &sessions {
+            // PCPU 应该是有限的
+            assert!(
+                session.pcpu.as_secs() < u64::MAX,
+                "PCPU 应该是有限的"
+            );
+            // PCPU 应该小于或等于 JCPU
+            assert!(
+                session.pcpu <= session.jcpu,
+                "PCPU ({:?}) 应该小于或等于 JCPU ({:?})",
+                session.pcpu,
+                session.jcpu
             );
         }
     }
