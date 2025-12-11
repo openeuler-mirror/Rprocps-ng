@@ -6,13 +6,13 @@
 // pub mod cli;
 // pub mod collector;
 // pub mod config;
-// pub mod error;
+pub mod error;
 // pub mod formatter;
 // pub mod runner;
 pub mod types;
 
-// pub use error::VmstatError;
+pub use error::VmstatError;
 // pub use runner::Runner;
 
-// /// vmstat 操作的 Result 类型
-// pub type Result<T> = std::result::Result<T, VmstatError>;
+/// vmstat 操作的 Result 类型
+pub type Result<T> = std::result::Result<T, VmstatError>;
