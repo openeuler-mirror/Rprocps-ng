@@ -6,6 +6,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use libproc::{Cmdline, Comm, ProcInfo, TtyNr};
+
 use crate::error::WError;
 use crate::types::{SystemInfo, UserSession};
 
@@ -165,16 +167,120 @@ impl SessionCollector {
 
     /// 获取用户当前进程信息（what 字段）
     ///
-    /// 查找控制指定终端的前台进程，返回其命令名。
-    /// TODO: 在 6.6 任务中完善实现
-    #[allow(unused_variables)]
-    fn get_user_process(&self, tty: &str) -> Result<String, WError> {
-        // 占位实现，返回默认值
-        // 完整实现需要：
-        // 1. 遍历 /proc 下的所有进程
-        // 2. 找到控制终端匹配的进程
-        // 3. 返回前台进程组的命令名
-        Ok("-".to_string())
+    /// 查找控制指定终端的前台进程，返回其命令行。
+    /// 实现逻辑：
+    /// 1. 将 TTY 名称转换为设备号
+    /// 2. 遍历 /proc 下的所有进程
+    /// 3. 找到控制终端匹配的进程
+    /// 4. 返回前台进程的命令行（优先）或命令名
+    pub fn get_user_process(&self, tty: &str) -> Result<String, WError> {
+        // 将 TTY 名称转换为设备号
+        let target_tty_nr = Self::tty_name_to_nr(tty);
+        if target_tty_nr == 0 {
+            return Ok("-".to_string());
+        }
+
+        let proc_info = ProcInfo::new();
+        let processes = proc_info
+            .processes()
+            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+
+        // 找到控制终端匹配的所有进程
+        let mut matching_processes: Vec<(i32, String)> = Vec::new();
+
+        for process in processes {
+            // 获取进程的 TTY 号
+            let tty_nr = match process.try_get::<TtyNr>() {
+                Some(nr) => nr,
+                None => continue,
+            };
+
+            // 检查是否匹配目标终端
+            if tty_nr != target_tty_nr {
+                continue;
+            }
+
+            let pid = process.pid();
+
+            // 获取命令行或命令名
+            let what = if let Some(cmdline) = process.try_get::<Cmdline>() {
+                if !cmdline.is_empty() {
+                    // 使用完整命令行，但只取第一个参数的基本名称加上其他参数
+                    Self::format_cmdline(&cmdline)
+                } else if let Some(comm) = process.try_get::<Comm>() {
+                    comm
+                } else {
+                    continue;
+                }
+            } else if let Some(comm) = process.try_get::<Comm>() {
+                comm
+            } else {
+                continue;
+            };
+
+            matching_processes.push((pid, what));
+        }
+
+        // 如果没有找到匹配的进程，返回默认值
+        if matching_processes.is_empty() {
+            return Ok("-".to_string());
+        }
+
+        // 返回 PID 最大的进程（通常是最近启动的前台进程）
+        // 这是一个简化的实现，更准确的方法是使用 tpgid
+        matching_processes.sort_by(|a, b| b.0.cmp(&a.0));
+        Ok(matching_processes[0].1.clone())
+    }
+
+    /// 将 TTY 名称转换为设备号
+    ///
+    /// 支持的格式：
+    /// - "pts/N" -> 主设备号 136，次设备号 N
+    /// - "ttyN" -> 主设备号 4，次设备号 N
+    /// - "ttySN" -> 主设备号 4，次设备号 64+N
+    fn tty_name_to_nr(tty: &str) -> i32 {
+        if let Some(n) = tty.strip_prefix("pts/") {
+            // pts 设备：主设备号 136
+            if let Ok(minor) = n.parse::<i32>() {
+                return (136 << 8) | minor;
+            }
+        } else if let Some(n) = tty.strip_prefix("ttyS") {
+            // 串口设备：主设备号 4，次设备号 64+N
+            if let Ok(minor) = n.parse::<i32>() {
+                return (4 << 8) | (64 + minor);
+            }
+        } else if let Some(n) = tty.strip_prefix("tty") {
+            // 虚拟终端：主设备号 4
+            if let Ok(minor) = n.parse::<i32>() {
+                return (4 << 8) | minor;
+            }
+        }
+        0
+    }
+
+    /// 格式化命令行
+    ///
+    /// 将命令行参数数组格式化为字符串，类似于 w 命令的输出
+    fn format_cmdline(cmdline: &[String]) -> String {
+        if cmdline.is_empty() {
+            return "-".to_string();
+        }
+
+        // 获取第一个参数的基本名称（去掉路径）
+        let first = &cmdline[0];
+        let basename = first.rsplit('/').next().unwrap_or(first);
+
+        if cmdline.len() == 1 {
+            basename.to_string()
+        } else {
+            // 连接所有参数，但第一个使用基本名称
+            let mut result = basename.to_string();
+            for arg in &cmdline[1..] {
+                result.push(' ');
+                result.push_str(arg);
+            }
+            result
+        }
     }
 
     /// 计算空闲时间
@@ -485,6 +591,133 @@ mod tests {
                     "非空主机应该保留"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn test_tty_name_to_nr_pts() {
+        // pts/0 -> 主设备号 136，次设备号 0
+        assert_eq!(SessionCollector::tty_name_to_nr("pts/0"), (136 << 8) | 0);
+        // pts/5 -> 主设备号 136，次设备号 5
+        assert_eq!(SessionCollector::tty_name_to_nr("pts/5"), (136 << 8) | 5);
+        // pts/255 -> 主设备号 136，次设备号 255
+        assert_eq!(
+            SessionCollector::tty_name_to_nr("pts/255"),
+            (136 << 8) | 255
+        );
+    }
+
+    #[test]
+    fn test_tty_name_to_nr_tty() {
+        // tty1 -> 主设备号 4，次设备号 1
+        assert_eq!(SessionCollector::tty_name_to_nr("tty1"), (4 << 8) | 1);
+        // tty7 -> 主设备号 4，次设备号 7
+        assert_eq!(SessionCollector::tty_name_to_nr("tty7"), (4 << 8) | 7);
+    }
+
+    #[test]
+    fn test_tty_name_to_nr_ttys() {
+        // ttyS0 -> 主设备号 4，次设备号 64
+        assert_eq!(SessionCollector::tty_name_to_nr("ttyS0"), (4 << 8) | 64);
+        // ttyS1 -> 主设备号 4，次设备号 65
+        assert_eq!(SessionCollector::tty_name_to_nr("ttyS1"), (4 << 8) | 65);
+    }
+
+    #[test]
+    fn test_tty_name_to_nr_invalid() {
+        // 无效的 TTY 名称应该返回 0
+        assert_eq!(SessionCollector::tty_name_to_nr(""), 0);
+        assert_eq!(SessionCollector::tty_name_to_nr("invalid"), 0);
+        assert_eq!(SessionCollector::tty_name_to_nr("pts/"), 0);
+        assert_eq!(SessionCollector::tty_name_to_nr("pts/abc"), 0);
+    }
+
+    #[test]
+    fn test_format_cmdline_empty() {
+        assert_eq!(SessionCollector::format_cmdline(&[]), "-");
+    }
+
+    #[test]
+    fn test_format_cmdline_single() {
+        assert_eq!(
+            SessionCollector::format_cmdline(&["bash".to_string()]),
+            "bash"
+        );
+        assert_eq!(
+            SessionCollector::format_cmdline(&["/bin/bash".to_string()]),
+            "bash"
+        );
+        assert_eq!(
+            SessionCollector::format_cmdline(&["/usr/bin/vim".to_string()]),
+            "vim"
+        );
+    }
+
+    #[test]
+    fn test_format_cmdline_with_args() {
+        assert_eq!(
+            SessionCollector::format_cmdline(&["/bin/bash".to_string(), "-l".to_string()]),
+            "bash -l"
+        );
+        assert_eq!(
+            SessionCollector::format_cmdline(&[
+                "/usr/bin/vim".to_string(),
+                "file.txt".to_string(),
+                "-n".to_string()
+            ]),
+            "vim file.txt -n"
+        );
+    }
+
+    #[test]
+    fn test_get_user_process_invalid_tty() {
+        let collector = SessionCollector::new();
+        // 无效的 TTY 应该返回 "-"
+        let result = collector.get_user_process("invalid");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "-");
+    }
+
+    #[test]
+    fn test_get_user_process_nonexistent_tty() {
+        let collector = SessionCollector::new();
+        // 不存在的 TTY 应该返回 "-"
+        let result = collector.get_user_process("pts/9999");
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "-");
+    }
+
+    #[test]
+    fn test_get_user_process_with_real_session() {
+        let collector = SessionCollector::new();
+        let entries = collector.read_utmp().unwrap();
+
+        // 如果有登录用户，测试 get_user_process
+        if let Some(entry) = entries.first() {
+            let result = collector.get_user_process(&entry.line);
+            assert!(result.is_ok());
+            let what = result.unwrap();
+            // what 字段应该是非空的（可能是 "-" 或实际命令）
+            assert!(!what.is_empty(), "what 字段不应为空");
+            // 如果不是 "-"，应该是有效的命令名
+            if what != "-" {
+                // 命令名不应包含 null 字符
+                assert!(!what.contains('\0'), "命令名不应包含 null 字符");
+            }
+        }
+    }
+
+    #[test]
+    fn test_collect_sessions_what_field() {
+        let collector = SessionCollector::new();
+        let sessions = collector.collect_sessions().unwrap();
+
+        // 验证每个会话的 what 字段
+        for session in &sessions {
+            // what 字段应该是非空的
+            assert!(!session.what.is_empty(), "what 字段不应为空");
+            // what 字段不应包含 null 字符
+            assert!(!session.what.contains('\0'), "what 字段不应包含 null 字符");
         }
     }
 }
