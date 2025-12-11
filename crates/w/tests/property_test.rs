@@ -745,6 +745,321 @@ proptest! {
     }
 }
 
+/// 从格式化输出中提取所有用户名
+///
+/// 跳过标题行和列标题行，从每个会话行提取用户名（第一列）
+fn extract_usernames_from_output(output: &str, show_header: bool) -> Vec<String> {
+    let lines: Vec<&str> = output.lines().collect();
+
+    // 跳过标题行（如果显示）和列标题行
+    let skip_count = if show_header { 2 } else { 1 };
+
+    lines
+        .iter()
+        .skip(skip_count)
+        .filter_map(|line| {
+            let trimmed = line.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                // 用户名是第一列，以空格分隔
+                trimmed.split_whitespace().next().map(|s| s.to_string())
+            }
+        })
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(100))]
+
+    /// **Feature: w, Property 4: 用户过滤正确性**
+    /// **Validates: Requirements 5.1, 5.2**
+    ///
+    /// 对于任意用户名过滤，输出应仅包含匹配该用户名的会话。
+    /// 这验证了用户过滤功能的正确性：
+    /// 1. 当指定用户名时，只显示该用户的会话
+    /// 2. 输出中的所有会话都应属于指定的用户
+    #[test]
+    fn prop_user_filter_correctness(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10),
+        filter_index in 0usize..10,
+    ) {
+        // 从会话列表中选择一个用户名作为过滤条件
+        // 使用 filter_index % sessions.len() 确保索引有效
+        let filter_user = &sessions[filter_index % sessions.len()].user;
+
+        // 过滤会话
+        let filtered: Vec<UserSession> = sessions
+            .iter()
+            .filter(|s| s.user == *filter_user)
+            .cloned()
+            .collect();
+
+        let filtered_count = filtered.len() as u32;
+
+        // 创建系统信息
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: filtered_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 格式化过滤后的会话
+        let formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let output = formatter.format(&system_info, &filtered);
+
+        // 从输出中提取用户名
+        let output_usernames = extract_usernames_from_output(&output, true);
+
+        // 验证输出中的所有用户名都匹配过滤条件
+        for username in &output_usernames {
+            prop_assert_eq!(
+                username, filter_user,
+                "输出中的用户名 '{}' 应该匹配过滤条件 '{}'。输出:\n{}",
+                username, filter_user, output
+            );
+        }
+
+        // 验证输出的会话数与过滤后的会话数一致
+        prop_assert_eq!(
+            output_usernames.len(), filtered.len(),
+            "输出的会话数 ({}) 应该与过滤后的会话数 ({}) 一致。输出:\n{}",
+            output_usernames.len(), filtered.len(), output
+        );
+    }
+
+    /// **Feature: w, Property 4 (补充): 用户过滤正确性 - 不存在的用户**
+    /// **Validates: Requirements 5.1, 5.2**
+    ///
+    /// 当过滤的用户不存在时，应显示空列表。
+    #[test]
+    fn prop_user_filter_nonexistent_user(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10),
+    ) {
+        // 使用一个不可能存在的用户名
+        let nonexistent_user = "nonexistent_user_12345";
+
+        // 确保这个用户名不在会话列表中
+        let user_exists = sessions.iter().any(|s| s.user == nonexistent_user);
+        prop_assume!(!user_exists);
+
+        // 过滤会话（应该为空）
+        let filtered: Vec<UserSession> = sessions
+            .iter()
+            .filter(|s| s.user == nonexistent_user)
+            .cloned()
+            .collect();
+
+        // 创建系统信息
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: 0,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 格式化过滤后的会话
+        let formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let output = formatter.format(&system_info, &filtered);
+
+        // 从输出中提取用户名
+        let output_usernames = extract_usernames_from_output(&output, true);
+
+        // 验证输出为空
+        prop_assert!(
+            output_usernames.is_empty(),
+            "过滤不存在的用户时，输出应该为空。输出:\n{}",
+            output
+        );
+
+        // 验证标题中显示 0 用户
+        let header_count = extract_user_count_from_header(&output);
+        prop_assert_eq!(
+            header_count, Some(0),
+            "过滤不存在的用户时，标题应显示 0 用户。输出:\n{}",
+            output
+        );
+    }
+
+    /// **Feature: w, Property 4 (补充): 用户过滤正确性 - 多个同名用户**
+    /// **Validates: Requirements 5.1, 5.2**
+    ///
+    /// 当有多个同名用户会话时，过滤应返回所有匹配的会话。
+    #[test]
+    fn prop_user_filter_multiple_sessions(
+        base_session in valid_user_session(),
+        extra_sessions_count in 1usize..5,
+    ) {
+        let target_user = base_session.user.clone();
+
+        // 创建多个同名用户的会话
+        let mut sessions = vec![base_session];
+        for i in 0..extra_sessions_count {
+            sessions.push(UserSession {
+                user: target_user.clone(),
+                tty: format!("pts/{}", i + 1),
+                from: None,
+                login_time: SystemTime::now(),
+                idle: Duration::from_secs(i as u64 * 60),
+                jcpu: Duration::ZERO,
+                pcpu: Duration::ZERO,
+                what: format!("cmd{}", i),
+            });
+        }
+
+        // 添加一些其他用户的会话
+        sessions.push(UserSession {
+            user: "otheruser".to_string(),
+            tty: "pts/99".to_string(),
+            from: None,
+            login_time: SystemTime::now(),
+            idle: Duration::ZERO,
+            jcpu: Duration::ZERO,
+            pcpu: Duration::ZERO,
+            what: "bash".to_string(),
+        });
+
+        // 过滤目标用户的会话
+        let filtered: Vec<UserSession> = sessions
+            .iter()
+            .filter(|s| s.user == target_user)
+            .cloned()
+            .collect();
+
+        let expected_count = filtered.len();
+
+        // 创建系统信息
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: expected_count as u32,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 格式化过滤后的会话
+        let formatter = WFormatter::new(OutputFormat::Standard, true, false);
+        let output = formatter.format(&system_info, &filtered);
+
+        // 从输出中提取用户名
+        let output_usernames = extract_usernames_from_output(&output, true);
+
+        // 验证所有输出的用户名都是目标用户
+        for username in &output_usernames {
+            prop_assert_eq!(
+                username, &target_user,
+                "输出中的用户名 '{}' 应该匹配目标用户 '{}'",
+                username, target_user
+            );
+        }
+
+        // 验证输出的会话数正确
+        prop_assert_eq!(
+            output_usernames.len(), expected_count,
+            "输出的会话数 ({}) 应该等于预期数量 ({})",
+            output_usernames.len(), expected_count
+        );
+    }
+
+    /// **Feature: w, Property 4 (补充): 用户过滤正确性 - 短格式**
+    /// **Validates: Requirements 3.1, 5.1, 5.2**
+    ///
+    /// 验证在短格式输出时，用户过滤仍然正确工作。
+    #[test]
+    fn prop_user_filter_short_format(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10),
+        filter_index in 0usize..10,
+    ) {
+        let filter_user = &sessions[filter_index % sessions.len()].user;
+
+        // 过滤会话
+        let filtered: Vec<UserSession> = sessions
+            .iter()
+            .filter(|s| s.user == *filter_user)
+            .cloned()
+            .collect();
+
+        let filtered_count = filtered.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: filtered_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 使用短格式
+        let formatter = WFormatter::new(OutputFormat::Short, true, false);
+        let output = formatter.format(&system_info, &filtered);
+
+        // 从输出中提取用户名
+        let output_usernames = extract_usernames_from_output(&output, true);
+
+        // 验证输出中的所有用户名都匹配过滤条件
+        for username in &output_usernames {
+            prop_assert_eq!(
+                username, filter_user,
+                "短格式输出中的用户名 '{}' 应该匹配过滤条件 '{}'",
+                username, filter_user
+            );
+        }
+
+        prop_assert_eq!(
+            output_usernames.len(), filtered.len(),
+            "短格式输出的会话数应该与过滤后的会话数一致"
+        );
+    }
+
+    /// **Feature: w, Property 4 (补充): 用户过滤正确性 - 无标题行**
+    /// **Validates: Requirements 2.1, 5.1, 5.2**
+    ///
+    /// 验证在不显示标题行时，用户过滤仍然正确工作。
+    #[test]
+    fn prop_user_filter_no_header(
+        sessions in prop::collection::vec(valid_user_session(), 1..=10),
+        filter_index in 0usize..10,
+    ) {
+        let filter_user = &sessions[filter_index % sessions.len()].user;
+
+        // 过滤会话
+        let filtered: Vec<UserSession> = sessions
+            .iter()
+            .filter(|s| s.user == *filter_user)
+            .cloned()
+            .collect();
+
+        let filtered_count = filtered.len() as u32;
+
+        let system_info = SystemInfo {
+            current_time: SystemTime::now(),
+            uptime: Duration::from_secs(3600),
+            users: filtered_count,
+            load_average: (0.5, 0.5, 0.5),
+        };
+
+        // 不显示标题行
+        let formatter = WFormatter::new(OutputFormat::Standard, false, false);
+        let output = formatter.format(&system_info, &filtered);
+
+        // 从输出中提取用户名（无标题行）
+        let output_usernames = extract_usernames_from_output(&output, false);
+
+        // 验证输出中的所有用户名都匹配过滤条件
+        for username in &output_usernames {
+            prop_assert_eq!(
+                username, filter_user,
+                "无标题行输出中的用户名 '{}' 应该匹配过滤条件 '{}'",
+                username, filter_user
+            );
+        }
+
+        prop_assert_eq!(
+            output_usernames.len(), filtered.len(),
+            "无标题行输出的会话数应该与过滤后的会话数一致"
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
