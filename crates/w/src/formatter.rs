@@ -111,9 +111,27 @@ impl WFormatter {
     }
 
     /// 格式化列标题
+    ///
+    /// 根据输出格式和 FROM 字段设置生成列标题行。
+    ///
+    /// # 格式说明
+    /// - 标准格式: USER TTY [FROM] LOGIN@ IDLE JCPU PCPU WHAT
+    /// - 短格式:   USER TTY [FROM] IDLE WHAT
     fn format_column_header(&self) -> String {
-        // TODO: 任务 7.4 实现
-        String::new()
+        match (self.format, self.show_from) {
+            // 标准格式，不显示 FROM
+            (OutputFormat::Standard, false) => {
+                "USER     TTY        LOGIN@   IDLE   JCPU   PCPU WHAT".to_string()
+            }
+            // 标准格式，显示 FROM
+            (OutputFormat::Standard, true) => {
+                "USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT".to_string()
+            }
+            // 短格式，不显示 FROM
+            (OutputFormat::Short, false) => "USER     TTY         IDLE WHAT".to_string(),
+            // 短格式，显示 FROM
+            (OutputFormat::Short, true) => "USER     TTY      FROM              IDLE WHAT".to_string(),
+        }
     }
 
     /// 格式化用户会话
