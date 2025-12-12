@@ -6,8 +6,8 @@ pub mod cli;
 pub mod collector;
 pub mod config;
 pub mod error;
+pub mod formatter;
 // TODO: 这些模块将在后续阶段实现
-// pub mod formatter;
 // pub mod runner;
 pub mod types;
 
