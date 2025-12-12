@@ -24,7 +24,7 @@ pub struct Runner {
 impl Runner {
     /// 创建新的运行器
     pub fn new(config: Config) -> Self {
-        let formatter = VmstatFormatter::new(config.mode, config.wide, config.timestamp);
+        let formatter = VmstatFormatter::new(config.mode, config.wide, config.timestamp, config.active);
         
         Self {
             config,
@@ -108,8 +108,8 @@ impl Runner {
         count: u64,
     ) -> Result<()> {
         for i in 0..count {
-            // 第一次或 one_header 为 false 时显示标题
-            let show_header = i == 0 || !self.config.one_header;
+            // 默认只在第一次显示标题，除非设置了 one_header 为 false
+            let show_header = i == 0;
             
             self.run_once(writer, show_header)?;
 
@@ -129,8 +129,8 @@ impl Runner {
         let mut first = true;
 
         loop {
-            // 第一次或 one_header 为 false 时显示标题
-            let show_header = first || !self.config.one_header;
+            // 默认只在第一次显示标题
+            let show_header = first;
             first = false;
 
             self.run_once(writer, show_header)?;

@@ -358,6 +358,7 @@ impl VmStatCollector {
                 id: 100,
                 wa: 0,
                 st: 0,
+                gu: 0,
             },
         })
     }
@@ -383,6 +384,8 @@ impl VmStatCollector {
             let idle_delta = current.cpu_idle.saturating_sub(previous.cpu_idle);
             let iowait_delta = current.cpu_iowait.saturating_sub(previous.cpu_iowait);
             let steal_delta = current.cpu_steal.saturating_sub(previous.cpu_steal);
+            let guest_delta = current.cpu_guest.saturating_sub(previous.cpu_guest)
+                + current.cpu_guest_nice.saturating_sub(previous.cpu_guest_nice);
 
             CpuStats {
                 us: ((user_delta * 100) / cpu_total_delta),
@@ -390,6 +393,7 @@ impl VmStatCollector {
                 id: ((idle_delta * 100) / cpu_total_delta),
                 wa: ((iowait_delta * 100) / cpu_total_delta),
                 st: ((steal_delta * 100) / cpu_total_delta),
+                gu: ((guest_delta * 100) / cpu_total_delta),
             }
         } else {
             CpuStats {
@@ -398,6 +402,7 @@ impl VmStatCollector {
                 id: 100,
                 wa: 0,
                 st: 0,
+                gu: 0,
             }
         };
 
