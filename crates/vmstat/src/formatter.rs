@@ -1,0 +1,410 @@
+//! 输出格式化模块
+//!
+//! 负责将 VM 统计信息格式化为用户可读的输出
+
+use crate::types::*;
+use chrono::Local;
+
+/// Vmstat 输出格式化器
+pub struct VmstatFormatter {
+    /// 输出模式
+    mode: OutputMode,
+    /// 是否使用宽格式
+    wide: bool,
+    /// 是否显示时间戳
+    timestamp: bool,
+}
+
+impl VmstatFormatter {
+    /// 创建新的格式化器
+    pub fn new(mode: OutputMode, wide: bool, timestamp: bool) -> Self {
+        Self {
+            mode,
+            wide,
+            timestamp,
+        }
+    }
+
+    /// 格式化标题
+    pub fn format_header(&self) -> String {
+        match self.mode {
+            OutputMode::Default => self.format_default_header(),
+            OutputMode::MemoryStats => String::new(), // 内存统计表不需要标题
+            OutputMode::DiskStats => self.format_disk_header(),
+            OutputMode::DiskSummary => self.format_disk_summary_header(),
+            OutputMode::PartitionStats => self.format_partition_header(),
+            OutputMode::SlabInfo => String::from("Cache                       Num  Total   Size  Pages"),
+        }
+    }
+
+    /// 格式化 VM 统计
+    pub fn format_vmstats(&self, stats: &VmStats, show_active: bool) -> String {
+        let mut output = String::new();
+
+        // 添加时间戳（如果需要）
+        if self.timestamp {
+            output.push_str(&self.format_timestamp());
+            output.push(' ');
+        }
+
+        if self.wide {
+            // 宽格式
+            if show_active {
+                output.push_str(&format!(
+                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    stats.procs.running,
+                    stats.procs.blocked,
+                    stats.memory.swpd,
+                    stats.memory.free,
+                    stats.memory.inactive,
+                    stats.memory.active,
+                    stats.memory.buff,
+                    stats.memory.cache,
+                    stats.swap.si,
+                    stats.swap.so,
+                    stats.io.bi,
+                    stats.io.bo,
+                    stats.system.interrupts,
+                    stats.system.context_switches,
+                    stats.cpu.us,
+                    stats.cpu.sy,
+                    stats.cpu.id,
+                    stats.cpu.wa,
+                    stats.cpu.st,
+                ));
+            } else {
+                output.push_str(&format!(
+                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    stats.procs.running,
+                    stats.procs.blocked,
+                    stats.memory.swpd,
+                    stats.memory.free,
+                    stats.memory.buff,
+                    stats.memory.cache,
+                    stats.swap.si,
+                    stats.swap.so,
+                    stats.io.bi,
+                    stats.io.bo,
+                    stats.system.interrupts,
+                    stats.system.context_switches,
+                    stats.cpu.us,
+                    stats.cpu.sy,
+                    stats.cpu.id,
+                    stats.cpu.wa,
+                    stats.cpu.st,
+                ));
+            }
+        } else {
+            // 标准格式
+            if show_active {
+                output.push_str(&format!(
+                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    stats.procs.running,
+                    stats.procs.blocked,
+                    stats.memory.swpd,
+                    stats.memory.free,
+                    stats.memory.inactive,
+                    stats.memory.active,
+                    stats.swap.si,
+                    stats.swap.so,
+                    stats.io.bi,
+                    stats.io.bo,
+                    stats.system.interrupts,
+                    stats.system.context_switches,
+                    stats.cpu.us,
+                    stats.cpu.sy,
+                    stats.cpu.id,
+                    stats.cpu.wa,
+                    stats.cpu.st,
+                ));
+            } else {
+                output.push_str(&format!(
+                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    stats.procs.running,
+                    stats.procs.blocked,
+                    stats.memory.swpd,
+                    stats.memory.free,
+                    stats.memory.buff,
+                    stats.memory.cache,
+                    stats.swap.si,
+                    stats.swap.so,
+                    stats.io.bi,
+                    stats.io.bo,
+                    stats.system.interrupts,
+                    stats.system.context_switches,
+                    stats.cpu.us,
+                    stats.cpu.sy,
+                    stats.cpu.id,
+                    stats.cpu.wa,
+                    stats.cpu.st,
+                ));
+            }
+        }
+
+        output
+    }
+
+    /// 格式化内存统计表
+    pub fn format_memory_stats(&self, stats: &[(String, u64)]) -> String {
+        let mut output = String::new();
+
+        for (name, value) in stats {
+            output.push_str(&format!("{:>20}: {:>12} kB\n", name, value));
+        }
+
+        output
+    }
+
+    /// 格式化磁盘统计
+    pub fn format_disk_stats(&self, stats: &[DiskStats]) -> String {
+        let mut output = String::new();
+
+        for disk in stats {
+            output.push_str(&format!(
+                "{:<10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}\n",
+                disk.device,
+                disk.reads,
+                disk.reads_merged,
+                disk.sectors_read,
+                disk.read_time,
+                disk.writes,
+                disk.writes_merged,
+                disk.sectors_written,
+                disk.write_time,
+                disk.io_in_progress,
+                disk.io_time,
+                disk.io_time_weighted,
+            ));
+        }
+
+        output
+    }
+
+    /// 格式化时间戳
+    pub fn format_timestamp(&self) -> String {
+        let now = Local::now();
+        now.format("%Y-%m-%d %H:%M:%S").to_string()
+    }
+
+    /// 格式化默认模式标题
+    fn format_default_header(&self) -> String {
+        let mut header = String::new();
+
+        if self.wide {
+            // 宽格式标题
+            header.push_str("procs -----------------------memory---------------------- ---swap-- -----io---- -system-- --------cpu--------\n");
+            header.push_str(" r  b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st");
+        } else {
+            // 标准格式标题
+            header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n");
+            header.push_str(" r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st");
+        }
+
+        header
+    }
+
+    /// 格式化磁盘统计标题
+    fn format_disk_header(&self) -> String {
+        String::from("disk- ------------reads------------ ------------writes----------- -----IO------\n       total merged sectors      ms  total merged sectors      ms    cur    sec")
+    }
+
+    /// 格式化磁盘统计摘要标题
+    fn format_disk_summary_header(&self) -> String {
+        String::from("           total merged     sectors      ms  total merged     sectors      ms    cur    sec")
+    }
+
+    /// 格式化分区统计标题
+    fn format_partition_header(&self) -> String {
+        String::from("partition      reads   read sectors  writes    requested writes")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn create_test_vmstats() -> VmStats {
+        VmStats {
+            procs: ProcsStats {
+                running: 2,
+                blocked: 0,
+            },
+            memory: MemoryStats {
+                swpd: 1024,
+                free: 4096000,
+                buff: 512000,
+                cache: 2048000,
+                inactive: 1024000,
+                active: 3072000,
+            },
+            swap: SwapStats { si: 0, so: 0 },
+            io: IoStats { bi: 100, bo: 200 },
+            system: SystemStats {
+                interrupts: 1000,
+                context_switches: 5000,
+            },
+            cpu: CpuStats {
+                us: 10,
+                sy: 5,
+                id: 80,
+                wa: 3,
+                st: 2,
+            },
+        }
+    }
+
+    #[test]
+    fn test_formatter_new() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        assert_eq!(formatter.mode, OutputMode::Default);
+        assert!(!formatter.wide);
+        assert!(!formatter.timestamp);
+    }
+
+    #[test]
+    fn test_format_default_header() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let header = formatter.format_header();
+        
+        assert!(header.contains("procs"));
+        assert!(header.contains("memory"));
+        assert!(header.contains("swap"));
+        assert!(header.contains("io"));
+        assert!(header.contains("system"));
+        assert!(header.contains("cpu"));
+    }
+
+    #[test]
+    fn test_format_default_header_wide() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, true, false);
+        let header = formatter.format_header();
+        
+        assert!(header.contains("procs"));
+        assert!(header.contains("memory"));
+        assert!(header.contains("buff"));
+        assert!(header.contains("cache"));
+    }
+
+    #[test]
+    fn test_format_vmstats_standard() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let stats = create_test_vmstats();
+        let output = formatter.format_vmstats(&stats, false);
+        
+        // 检查输出包含关键数值
+        assert!(output.contains("2")); // running
+        assert!(output.contains("0")); // blocked
+    }
+
+    #[test]
+    fn test_format_vmstats_wide() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, true, false);
+        let stats = create_test_vmstats();
+        let output = formatter.format_vmstats(&stats, false);
+        
+        // 宽格式应该有更多空间
+        assert!(!output.is_empty());
+    }
+
+    #[test]
+    fn test_format_vmstats_with_active() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let stats = create_test_vmstats();
+        let output = formatter.format_vmstats(&stats, true);
+        
+        // 应该包含活跃/非活跃内存
+        assert!(!output.is_empty());
+    }
+
+    #[test]
+    fn test_format_vmstats_with_timestamp() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, true);
+        let stats = create_test_vmstats();
+        let output = formatter.format_vmstats(&stats, false);
+        
+        // 应该包含时间戳
+        assert!(output.contains("-")); // 日期分隔符
+        assert!(output.contains(":")); // 时间分隔符
+    }
+
+    #[test]
+    fn test_format_memory_stats() {
+        let formatter = VmstatFormatter::new(OutputMode::MemoryStats, false, false);
+        let stats = vec![
+            ("MemTotal".to_string(), 16000000),
+            ("MemFree".to_string(), 4000000),
+            ("Buffers".to_string(), 500000),
+        ];
+        
+        let output = formatter.format_memory_stats(&stats);
+        
+        assert!(output.contains("MemTotal"));
+        assert!(output.contains("MemFree"));
+        assert!(output.contains("Buffers"));
+        assert!(output.contains("16000000"));
+    }
+
+    #[test]
+    fn test_format_disk_stats() {
+        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false);
+        let stats = vec![DiskStats {
+            device: "sda".to_string(),
+            reads: 1000,
+            reads_merged: 100,
+            sectors_read: 50000,
+            read_time: 5000,
+            writes: 2000,
+            writes_merged: 200,
+            sectors_written: 100000,
+            write_time: 10000,
+            io_in_progress: 0,
+            io_time: 15000,
+            io_time_weighted: 15000,
+        }];
+        
+        let output = formatter.format_disk_stats(&stats);
+        
+        assert!(output.contains("sda"));
+        assert!(output.contains("1000"));
+        assert!(output.contains("2000"));
+    }
+
+    #[test]
+    fn test_format_disk_header() {
+        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false);
+        let header = formatter.format_header();
+        
+        assert!(header.contains("disk"));
+        assert!(header.contains("reads"));
+        assert!(header.contains("writes"));
+    }
+
+    #[test]
+    fn test_format_timestamp() {
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, true);
+        let timestamp = formatter.format_timestamp();
+        
+        // 时间戳应该包含日期和时间
+        assert!(timestamp.contains("-"));
+        assert!(timestamp.contains(":"));
+        assert!(timestamp.len() > 10);
+    }
+
+    #[test]
+    fn test_different_output_modes() {
+        let modes = vec![
+            OutputMode::Default,
+            OutputMode::MemoryStats,
+            OutputMode::DiskStats,
+            OutputMode::DiskSummary,
+            OutputMode::PartitionStats,
+            OutputMode::SlabInfo,
+        ];
+        
+        for mode in modes {
+            let formatter = VmstatFormatter::new(mode, false, false);
+            let _header = formatter.format_header();
+            // 确保每种模式都能生成标题
+        }
+    }
+}

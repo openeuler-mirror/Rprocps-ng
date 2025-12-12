@@ -1010,6 +1010,7 @@ name = "vmstat"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "compat-test",
  "libproc",
