@@ -2,7 +2,7 @@
 
 use crate::cli::Cli;
 use crate::error::VmstatError;
-use crate::types::OutputMode;
+use crate::types::{DisplayUnit, OutputMode};
 
 /// 运行时配置
 #[derive(Debug, Clone)]
@@ -23,6 +23,8 @@ pub struct Config {
     pub one_header: bool,
     /// 指定分区
     pub partition: Option<String>,
+    /// 显示单位
+    pub unit: DisplayUnit,
 }
 
 impl Config {
@@ -34,6 +36,18 @@ impl Config {
         // 验证参数
         Self::validate_args(cli)?;
 
+        // 解析单位
+        let unit = if let Some(unit_char) = cli.unit {
+            DisplayUnit::from_char(unit_char).ok_or_else(|| {
+                VmstatError::InvalidArgument(format!(
+                    "无效的单位字符: '{}'. 有效值: k, K, m, M",
+                    unit_char
+                ))
+            })?
+        } else {
+            DisplayUnit::default()
+        };
+
         Ok(Self {
             mode,
             interval: cli.delay,
@@ -43,6 +57,7 @@ impl Config {
             timestamp: cli.timestamp,
             one_header: cli.one_header,
             partition: cli.partition.clone(),
+            unit,
         })
     }
 
@@ -128,6 +143,7 @@ impl Default for Config {
             timestamp: false,
             one_header: false,
             partition: None,
+            unit: DisplayUnit::default(),
         }
     }
 }
@@ -248,6 +264,7 @@ mod tests {
             slabs: false,
             timestamp: false,
             wide: false,
+            unit: None,
             delay: None,
             count: Some(5),
         };

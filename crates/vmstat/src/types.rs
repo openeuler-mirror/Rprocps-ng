@@ -1,5 +1,62 @@
 //! vmstat 核心类型定义
 
+/// 显示单位
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayUnit {
+    /// 1000 字节 (KB)
+    Kilobyte,
+    /// 1024 字节 (KiB)
+    Kibibyte,
+    /// 1000000 字节 (MB)
+    Megabyte,
+    /// 1048576 字节 (MiB)
+    Mebibyte,
+}
+
+impl DisplayUnit {
+    /// 从字符创建单位
+    pub fn from_char(c: char) -> Option<Self> {
+        match c {
+            'k' => Some(Self::Kilobyte),
+            'K' => Some(Self::Kibibyte),
+            'm' => Some(Self::Megabyte),
+            'M' => Some(Self::Mebibyte),
+            _ => None,
+        }
+    }
+
+    /// 获取除数（用于将 KB 转换为目标单位）
+    pub fn divisor(&self) -> u64 {
+        match self {
+            Self::Kilobyte => 1,      // KB (已经是 KB)
+            Self::Kibibyte => 1,      // KiB (需要特殊处理：KB * 1000 / 1024)
+            Self::Megabyte => 1000,   // MB
+            Self::Mebibyte => 1024,   // MiB
+        }
+    }
+
+    /// 是否使用 1024 为基数
+    pub fn is_binary(&self) -> bool {
+        matches!(self, Self::Kibibyte | Self::Mebibyte)
+    }
+
+    /// 转换值（从 KB）
+    pub fn convert_from_kb(&self, kb: u64) -> u64 {
+        match self {
+            Self::Kilobyte => kb,
+            Self::Kibibyte => (kb * 1000) / 1024,
+            Self::Megabyte => kb / 1000,
+            Self::Mebibyte => (kb * 1000) / (1024 * 1024),
+        }
+    }
+}
+
+impl Default for DisplayUnit {
+    fn default() -> Self {
+        Self::Kibibyte // 默认使用 KiB (与原生 vmstat 一致)
+    }
+}
+
 /// 输出模式
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OutputMode {

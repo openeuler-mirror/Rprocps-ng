@@ -24,7 +24,13 @@ pub struct Runner {
 impl Runner {
     /// 创建新的运行器
     pub fn new(config: Config) -> Self {
-        let formatter = VmstatFormatter::new(config.mode, config.wide, config.timestamp, config.active);
+        let formatter = VmstatFormatter::new(
+            config.mode,
+            config.wide,
+            config.timestamp,
+            config.active,
+            config.unit,
+        );
         
         Self {
             config,
