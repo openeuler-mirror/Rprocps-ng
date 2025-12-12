@@ -114,6 +114,13 @@ impl Runner {
         interval: f64,
         count: u64,
     ) -> Result<()> {
+        // 如果设置了 no_first，需要先采集一次但不输出（用于初始化）
+        if self.config.no_first {
+            let _ = self.collector.collect()?;
+            thread::sleep(Duration::from_secs_f64(interval));
+            self.collector.clear_cache();
+        }
+
         for i in 0..count {
             // 默认只在第一次显示标题，除非设置了 one_header 为 false
             let show_header = i == 0;
@@ -133,6 +140,13 @@ impl Runner {
 
     /// 循环输出（无限）
     fn run_loop_infinite<W: Write>(&mut self, writer: &mut W, interval: f64) -> Result<()> {
+        // 如果设置了 no_first，需要先采集一次但不输出（用于初始化）
+        if self.config.no_first {
+            let _ = self.collector.collect()?;
+            thread::sleep(Duration::from_secs_f64(interval));
+            self.collector.clear_cache();
+        }
+
         let mut first = true;
 
         loop {
