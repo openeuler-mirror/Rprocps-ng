@@ -8,6 +8,7 @@ members = [
     "crates/pidof",
     "crates/pgrep",
     "crates/kill",
+    "crates/skill",
     "crates/watch",
     "crates/tload",
     "crates/pmap",
