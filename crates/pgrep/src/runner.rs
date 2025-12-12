@@ -166,13 +166,13 @@ impl Runner {
     ///
     /// - 需求 3.3: 最新进程选择
     /// - 需求 3.4: 最旧进程选择
-    fn select(&self, matches: &mut Vec<MatchResult>) -> Vec<MatchResult> {
+    fn select(&self, matches: &mut [MatchResult]) -> Vec<MatchResult> {
         if matches.is_empty() {
             return Vec::new();
         }
 
         match self.config.select_mode {
-            SelectMode::All => matches.clone(),
+            SelectMode::All => matches.to_owned(),
             SelectMode::Newest => {
                 // 按启动时间降序排序，取第一个（最新）
                 matches.sort_by(|a, b| b.start_time.cmp(&a.start_time));
