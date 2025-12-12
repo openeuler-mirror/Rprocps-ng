@@ -203,12 +203,24 @@ impl Runner {
         let stdout = io::stdout();
         let mut writer = stdout.lock();
 
-        // 打印标题
-        let header = self.formatter.format_header();
-        writeln!(writer, "{}", header)?;
+        // 采集所有磁盘统计（包括分区）
+        let all_stats = self.collector.collect_all_disk_stats()?;
 
-        // 采集磁盘统计
-        let stats = self.collector.collect_disk_stats()?;
+        // 分离主设备和分区
+        let mut disks = 0;
+        let mut partitions = 0;
+        
+        for stat in &all_stats {
+            // 判断是否为分区
+            let device = &stat.device;
+            if device.starts_with("dm-") || device.starts_with("sr") {
+                disks += 1;
+            } else if device.chars().last().map_or(false, |c| c.is_ascii_digit()) {
+                partitions += 1;
+            } else {
+                disks += 1;
+            }
+        }
 
         // 计算总计
         let mut total_reads = 0u64;
@@ -223,7 +235,7 @@ impl Runner {
         let mut total_io_time = 0u64;
         let mut total_io_time_weighted = 0u64;
 
-        for disk in &stats {
+        for disk in &all_stats {
             total_reads += disk.reads;
             total_reads_merged += disk.reads_merged;
             total_sectors_read += disk.sectors_read;
@@ -237,22 +249,20 @@ impl Runner {
             total_io_time_weighted += disk.io_time_weighted;
         }
 
-        // 输出总计
-        writeln!(
-            writer,
-            "{:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}",
-            total_reads,
-            total_reads_merged,
-            total_sectors_read,
-            total_read_time,
-            total_writes,
-            total_writes_merged,
-            total_sectors_written,
-            total_write_time,
-            total_io_in_progress,
-            total_io_time,
-            total_io_time_weighted,
-        )?;
+        // 输出格式与原生 vmstat -D 一致
+        writeln!(writer, "{:>13} disks", disks)?;
+        writeln!(writer, "{:>13} partitions", partitions)?;
+        writeln!(writer, "{:>13} total reads", total_reads)?;
+        writeln!(writer, "{:>13} merged reads", total_reads_merged)?;
+        writeln!(writer, "{:>13} read sectors", total_sectors_read)?;
+        writeln!(writer, "{:>13} milli reading", total_read_time)?;
+        writeln!(writer, "{:>13} writes", total_writes)?;
+        writeln!(writer, "{:>13} merged writes", total_writes_merged)?;
+        writeln!(writer, "{:>13} written sectors", total_sectors_written)?;
+        writeln!(writer, "{:>13} milli writing", total_write_time)?;
+        writeln!(writer, "{:>13} inprogress IO", total_io_in_progress)?;
+        writeln!(writer, "{:>13} milli spent IO", total_io_time / 1000)?;
+        writeln!(writer, "{:>13} milli weighted IO", total_io_time_weighted / 1000)?;
 
         writer.flush()?;
         Ok(())

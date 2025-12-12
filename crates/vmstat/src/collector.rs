@@ -212,8 +212,32 @@ impl VmStatCollector {
 
     /// 采集磁盘统计
     ///
-    /// 从 /proc/diskstats 读取磁盘统计信息
+    /// 从 /proc/diskstats 读取磁盘统计信息（仅主设备）
     pub fn collect_disk_stats(&self) -> Result<Vec<DiskStats>> {
+        let all_stats = self.collect_all_disk_stats()?;
+        
+        // 过滤出主设备
+        let stats: Vec<_> = all_stats
+            .into_iter()
+            .filter(|stat| {
+                let device = &stat.device;
+                // 特殊设备：dm-X（设备映射）、sr*（光驱）等以数字结尾但是主设备
+                if device.starts_with("dm-") || device.starts_with("sr") {
+                    true
+                } else {
+                    // 其他以数字结尾的是分区，过滤掉
+                    !device.chars().last().map_or(false, |c| c.is_ascii_digit())
+                }
+            })
+            .collect();
+        
+        Ok(stats)
+    }
+
+    /// 采集所有磁盘统计（包括分区）
+    ///
+    /// 从 /proc/diskstats 读取所有设备的统计信息
+    pub fn collect_all_disk_stats(&self) -> Result<Vec<DiskStats>> {
         let path = self.proc_path.join("diskstats");
         let content = fs::read_to_string(&path).map_err(|e| {
             VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
@@ -228,17 +252,6 @@ impl VmStatCollector {
             }
 
             let device = fields[2];
-            
-            // 跳过分区（只保留主设备）
-            // 分区通常以数字结尾（如 sda1, nvme0n1p1）
-            // 主设备不以数字结尾（如 sda, nvme0n1）
-            // 特殊设备：dm-X（设备映射）、sr0（光驱）等以数字结尾但是主设备
-            if device.starts_with("dm-") || device.starts_with("sr") {
-                // dm-X 和 sr0 等设备是主设备，保留
-            } else if device.chars().last().map_or(false, |c| c.is_ascii_digit()) {
-                // 其他以数字结尾的是分区，跳过
-                continue;
-            }
             
             // 解析统计数据
             let reads = fields[3].parse().unwrap_or(0);
