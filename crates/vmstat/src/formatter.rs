@@ -166,6 +166,74 @@ impl VmstatFormatter {
         output
     }
 
+    /// 格式化系统统计信息（用于 -s 选项）
+    ///
+    /// 按照原生 vmstat -s 的格式输出 28 行统计信息
+    pub fn format_system_stats(&self, stats: &crate::types::SystemStatsInfo) -> String {
+        let mut output = String::new();
+        
+        // 格式：{:>12} {description}
+        // 1. 总内存
+        output.push_str(&format!("{:>12} K total memory\n", stats.mem_total));
+        
+        // 2. 已用内存
+        output.push_str(&format!("{:>12} K used memory\n", stats.mem_used));
+        
+        // 3. 活跃内存
+        output.push_str(&format!("{:>12} K active memory\n", stats.mem_active));
+        
+        // 4. 非活跃内存
+        output.push_str(&format!("{:>12} K inactive memory\n", stats.mem_inactive));
+        
+        // 5. 空闲内存
+        output.push_str(&format!("{:>12} K free memory\n", stats.mem_free));
+        
+        // 6. 缓冲区内存
+        output.push_str(&format!("{:>12} K buffer memory\n", stats.mem_buffer));
+        
+        // 7. 交换缓存
+        output.push_str(&format!("{:>12} K swap cache\n", stats.swap_cache));
+        
+        // 8. 总交换空间
+        output.push_str(&format!("{:>12} K total swap\n", stats.swap_total));
+        
+        // 9. 已用交换空间
+        output.push_str(&format!("{:>12} K used swap\n", stats.swap_used));
+        
+        // 10. 空闲交换空间
+        output.push_str(&format!("{:>12} K free swap\n", stats.swap_free));
+        
+        // 11-20. CPU 时间统计（jiffies）
+        output.push_str(&format!("{:>12} non-nice user cpu ticks\n", stats.cpu_user));
+        output.push_str(&format!("{:>12} nice user cpu ticks\n", stats.cpu_nice));
+        output.push_str(&format!("{:>12} system cpu ticks\n", stats.cpu_system));
+        output.push_str(&format!("{:>12} idle cpu ticks\n", stats.cpu_idle));
+        output.push_str(&format!("{:>12} IO-wait cpu ticks\n", stats.cpu_iowait));
+        output.push_str(&format!("{:>12} IRQ cpu ticks\n", stats.cpu_irq));
+        output.push_str(&format!("{:>12} softirq cpu ticks\n", stats.cpu_softirq));
+        output.push_str(&format!("{:>12} stolen cpu ticks\n", stats.cpu_steal));
+        output.push_str(&format!("{:>12} non-nice guest cpu ticks\n", stats.cpu_guest));
+        output.push_str(&format!("{:>12} nice guest cpu ticks\n", stats.cpu_guest_nice));
+        
+        // 21-24. IO 统计
+        output.push_str(&format!("{:>12} K paged in\n", stats.pages_paged_in));
+        output.push_str(&format!("{:>12} K paged out\n", stats.pages_paged_out));
+        output.push_str(&format!("{:>12} pages swapped in\n", stats.pages_swapped_in));
+        output.push_str(&format!("{:>12} pages swapped out\n", stats.pages_swapped_out));
+        
+        // 25-26. 系统统计
+        output.push_str(&format!("{:>12} interrupts\n", stats.interrupts));
+        output.push_str(&format!("{:>12} CPU context switches\n", stats.context_switches));
+        
+        // 27. 启动时间
+        output.push_str(&format!("{:>12} boot time\n", stats.boot_time));
+        
+        // 28. fork 数
+        output.push_str(&format!("{:>12} forks\n", stats.forks));
+        
+        output
+    }
+
     /// 格式化内存统计表
     pub fn format_memory_stats(&self, stats: &[(String, u64)]) -> String {
         let mut output = String::new();
