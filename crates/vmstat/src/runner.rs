@@ -44,6 +44,7 @@ impl Runner {
             OutputMode::DiskSummary => self.run_disk_summary(),
             OutputMode::PartitionStats => self.run_partition_stats(),
             OutputMode::SlabInfo => self.run_slab_info(),
+            OutputMode::Forks => self.run_forks(),
         };
 
         match result {
@@ -289,6 +290,22 @@ impl Runner {
 
         // TODO: 实现 slab 信息读取
         writeln!(writer, "Slab 信息功能尚未实现")?;
+
+        writer.flush()?;
+        Ok(())
+    }
+
+    /// 运行 forks 模式
+    fn run_forks(&self) -> Result<()> {
+        let stdout = io::stdout();
+        let mut writer = stdout.lock();
+
+        // 读取 fork 统计
+        let forks = self.collector.read_forks()?;
+
+        // 格式化输出
+        let output = self.formatter.format_forks(forks);
+        writeln!(writer, "{}", output)?;
 
         writer.flush()?;
         Ok(())
