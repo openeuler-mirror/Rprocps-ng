@@ -1,0 +1,25 @@
+[package]
+name = "pgrep"
+version = "0.1.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Look up processes based on name and other attributes"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "pgrep"
+path = "src/main.rs"
+
+[lib]
+name = "pgrep"
+path = "src/lib.rs"
+
+[dependencies]
+libproc = { path = "../libproc" }
+clap = { version = "4.5", features = ["derive"] }
+regex = "1.10"
+thiserror = "1.0"
+libc = "0.2"
+
+[dev-dependencies]
+# 用于集成测试
