@@ -168,9 +168,18 @@ impl VmStatCollector {
                 continue;
             }
 
-            // 跳过分区（只保留主设备）
-            // 主设备的 minor 号通常是 0 或 16 的倍数
             let device = fields[2];
+            
+            // 跳过分区（只保留主设备）
+            // 分区通常以数字结尾（如 sda1, nvme0n1p1）
+            // 主设备不以数字结尾（如 sda, nvme0n1）
+            // 特殊设备：dm-X（设备映射）、sr0（光驱）等以数字结尾但是主设备
+            if device.starts_with("dm-") || device.starts_with("sr") {
+                // dm-X 和 sr0 等设备是主设备，保留
+            } else if device.chars().last().map_or(false, |c| c.is_ascii_digit()) {
+                // 其他以数字结尾的是分区，跳过
+                continue;
+            }
             
             // 解析统计数据
             let reads = fields[3].parse().unwrap_or(0);

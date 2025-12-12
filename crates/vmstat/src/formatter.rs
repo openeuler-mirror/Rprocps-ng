@@ -185,7 +185,7 @@ impl VmstatFormatter {
 
         for disk in stats {
             output.push_str(&format!(
-                "{:<10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}\n",
+                "{:<6} {:>7} {:>6} {:>7} {:>7} {:>7} {:>6} {:>7} {:>7} {:>6} {:>6}\n",
                 disk.device,
                 disk.reads,
                 disk.reads_merged,
@@ -196,8 +196,7 @@ impl VmstatFormatter {
                 disk.sectors_written,
                 disk.write_time,
                 disk.io_in_progress,
-                disk.io_time,
-                disk.io_time_weighted,
+                disk.io_time / 1000,  // io_time 转换为秒
             ));
         }
 
