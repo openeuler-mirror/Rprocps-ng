@@ -21,6 +21,8 @@ pub struct Config {
     pub timestamp: bool,
     /// 是否仅显示一次标题
     pub one_header: bool,
+    /// 是否跳过第一行输出
+    pub no_first: bool,
     /// 指定分区
     pub partition: Option<String>,
     /// 显示单位
@@ -56,6 +58,7 @@ impl Config {
             wide: cli.wide,
             timestamp: cli.timestamp,
             one_header: cli.one_header,
+            no_first: cli.no_first,
             partition: cli.partition.clone(),
             unit,
         })
@@ -142,6 +145,7 @@ impl Default for Config {
             wide: false,
             timestamp: false,
             one_header: false,
+            no_first: false,
             partition: None,
             unit: DisplayUnit::default(),
         }
@@ -264,6 +268,7 @@ mod tests {
             slabs: false,
             timestamp: false,
             wide: false,
+            no_first: false,
             unit: None,
             delay: None,
             count: Some(5),
