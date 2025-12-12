@@ -1,8 +1,546 @@
 //! 进程匹配
 //!
 //! 实现进程名和命令行的匹配逻辑。
+//!
+//! # 需求
+//!
+//! - 需求 1.1: 正则表达式匹配
+//! - 需求 1.2: 基本匹配功能
+//! - 需求 3.1: 匹配完整命令行
+//! - 需求 3.2: 精确匹配
+//! - 需求 4.1-4.5: 过滤条件
+
+use regex::Regex;
+
+use crate::config::Config;
+use crate::error::{PgrepError, Result};
+use crate::types::{MatchMode, ProcessFilter};
+
+/// 进程信息（用于匹配）
+///
+/// 包含匹配所需的进程属性。
+#[derive(Debug, Clone)]
+pub struct ProcessInfo {
+    /// 进程 ID
+    pub pid: i32,
+    /// 进程名（comm）
+    pub name: String,
+    /// 完整命令行
+    pub cmdline: String,
+    /// 启动时间
+    pub start_time: u64,
+    /// 有效用户 ID
+    pub euid: u32,
+    /// 真实用户 ID
+    pub uid: u32,
+    /// 进程组 ID
+    pub pgrp: i32,
+    /// 终端
+    pub tty: String,
+    /// 父进程 ID
+    pub ppid: i32,
+    /// 会话 ID
+    pub sid: i32,
+}
 
 /// 进程匹配器
+///
+/// 根据配置的模式和过滤条件匹配进程。
+///
+/// # 需求
+///
+/// - 需求 1.2: 正则表达式匹配
+/// - 需求 3.1: 匹配完整命令行
+/// - 需求 3.2: 精确匹配
+#[derive(Debug)]
 pub struct ProcessMatcher {
-    // TODO: 实现匹配器
+    /// 编译后的正则表达式
+    pattern: Option<Regex>,
+    /// 原始模式字符串（用于精确匹配）
+    pattern_str: String,
+    /// 匹配模式：进程名或完整命令行
+    match_mode: MatchMode,
+    /// 是否精确匹配
+    exact: bool,
+    /// 过滤条件
+    filter: ProcessFilter,
+    /// 是否反向匹配
+    invert: bool,
+}
+
+
+impl ProcessMatcher {
+    /// 创建新的进程匹配器
+    ///
+    /// # 参数
+    ///
+    /// * `config` - 运行时配置
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回 `ProcessMatcher`，失败时返回 `PgrepError::InvalidRegex`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.2: 正则表达式匹配
+    pub fn new(config: &Config) -> Result<Self> {
+        let pattern = if config.pattern.is_empty() {
+            None
+        } else if config.exact {
+            // 精确匹配模式下不需要编译正则表达式
+            None
+        } else {
+            // 编译正则表达式
+            Some(
+                Regex::new(&config.pattern)
+                    .map_err(|e| PgrepError::InvalidRegex(e.to_string()))?,
+            )
+        };
+
+        Ok(Self {
+            pattern,
+            pattern_str: config.pattern.clone(),
+            match_mode: config.match_mode,
+            exact: config.exact,
+            filter: config.filter.clone(),
+            invert: config.invert,
+        })
+    }
+
+    /// 匹配进程
+    ///
+    /// 检查进程是否匹配配置的模式和过滤条件。
+    ///
+    /// # 参数
+    ///
+    /// * `process` - 进程信息
+    ///
+    /// # 返回
+    ///
+    /// 如果进程匹配则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.1: 返回匹配进程名的所有 PID
+    /// - 需求 1.2: 正则表达式匹配
+    pub fn matches(&self, process: &ProcessInfo) -> bool {
+        // 首先检查过滤条件
+        if !self.passes_filter(process) {
+            return false;
+        }
+
+        // 如果没有模式，只检查过滤条件
+        if self.pattern_str.is_empty() {
+            return !self.invert;
+        }
+
+        // 根据匹配模式选择匹配目标
+        let matched = match self.match_mode {
+            MatchMode::ProcessName => self.matches_name(&process.name),
+            MatchMode::FullCommand => self.matches_cmdline(&process.cmdline),
+        };
+
+        // 应用反向匹配
+        if self.invert {
+            !matched
+        } else {
+            matched
+        }
+    }
+
+    /// 匹配进程名
+    ///
+    /// # 参数
+    ///
+    /// * `name` - 进程名
+    ///
+    /// # 返回
+    ///
+    /// 如果进程名匹配则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.1: 正则表达式匹配
+    /// - 需求 3.2: 精确匹配
+    fn matches_name(&self, name: &str) -> bool {
+        if self.exact {
+            // 精确匹配：进程名必须完全等于模式
+            name == self.pattern_str
+        } else if let Some(ref regex) = self.pattern {
+            // 正则表达式匹配
+            regex.is_match(name)
+        } else {
+            false
+        }
+    }
+
+    /// 匹配命令行
+    ///
+    /// # 参数
+    ///
+    /// * `cmdline` - 完整命令行
+    ///
+    /// # 返回
+    ///
+    /// 如果命令行匹配则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 3.1: 匹配完整命令行
+    fn matches_cmdline(&self, cmdline: &str) -> bool {
+        if self.exact {
+            // 精确匹配：命令行必须完全等于模式
+            cmdline == self.pattern_str
+        } else if let Some(ref regex) = self.pattern {
+            // 正则表达式匹配
+            regex.is_match(cmdline)
+        } else {
+            false
+        }
+    }
+
+    /// 检查过滤条件
+    ///
+    /// 检查进程是否满足所有配置的过滤条件。
+    /// 所有条件必须同时满足（AND 逻辑）。
+    ///
+    /// # 参数
+    ///
+    /// * `process` - 进程信息
+    ///
+    /// # 返回
+    ///
+    /// 如果进程满足所有过滤条件则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 4.1: 按有效用户过滤
+    /// - 需求 4.2: 按真实用户过滤
+    /// - 需求 4.3: 按进程组过滤
+    /// - 需求 4.4: 按终端过滤
+    /// - 需求 4.5: 按父进程过滤
+    fn passes_filter(&self, process: &ProcessInfo) -> bool {
+        // 检查有效用户（需求 4.1）
+        if !self.filter.euids.is_empty() && !self.filter.euids.contains(&process.euid) {
+            return false;
+        }
+
+        // 检查真实用户（需求 4.2）
+        if !self.filter.uids.is_empty() && !self.filter.uids.contains(&process.uid) {
+            return false;
+        }
+
+        // 检查进程组（需求 4.3）
+        if !self.filter.pgroups.is_empty() && !self.filter.pgroups.contains(&process.pgrp) {
+            return false;
+        }
+
+        // 检查终端（需求 4.4）
+        if !self.filter.ttys.is_empty() && !self.matches_tty(&process.tty) {
+            return false;
+        }
+
+        // 检查父进程（需求 4.5）
+        if !self.filter.ppids.is_empty() && !self.filter.ppids.contains(&process.ppid) {
+            return false;
+        }
+
+        // 检查会话
+        if !self.filter.sids.is_empty() && !self.filter.sids.contains(&process.sid) {
+            return false;
+        }
+
+        true
+    }
+
+    /// 匹配终端
+    ///
+    /// 检查进程的终端是否在过滤列表中。
+    fn matches_tty(&self, tty: &str) -> bool {
+        for filter_tty in &self.filter.ttys {
+            // 支持多种终端名称格式
+            if tty == filter_tty
+                || tty.ends_with(filter_tty)
+                || filter_tty.ends_with(tty)
+                || tty.contains(filter_tty)
+            {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{OutputFormat, SelectMode};
+
+    /// 创建测试用的配置
+    fn make_config(pattern: &str) -> Config {
+        Config {
+            pattern: pattern.to_string(),
+            match_mode: MatchMode::ProcessName,
+            exact: false,
+            output_format: OutputFormat::PidOnly,
+            select_mode: SelectMode::All,
+            filter: ProcessFilter::default(),
+            delimiter: "\n".to_string(),
+            invert: false,
+        }
+    }
+
+    /// 创建测试用的进程信息
+    fn make_process(pid: i32, name: &str, cmdline: &str) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            name: name.to_string(),
+            cmdline: cmdline.to_string(),
+            start_time: 1000,
+            euid: 1000,
+            uid: 1000,
+            pgrp: 1000,
+            tty: "pts/0".to_string(),
+            ppid: 1,
+            sid: 1000,
+        }
+    }
+
+    // ==================== 正则匹配测试 ====================
+
+    #[test]
+    fn test_regex_match_simple() {
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_regex_match_partial() {
+        let config = make_config("ba");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_regex_match_pattern() {
+        let config = make_config("ba.*");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_regex_no_match() {
+        let config = make_config("zsh");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_invalid_regex() {
+        let config = make_config("[invalid");
+        let result = ProcessMatcher::new(&config);
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), PgrepError::InvalidRegex(_)));
+    }
+
+    // ==================== 精确匹配测试 ====================
+
+    #[test]
+    fn test_exact_match_success() {
+        let mut config = make_config("bash");
+        config.exact = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_exact_match_failure_partial() {
+        let mut config = make_config("ba");
+        config.exact = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_exact_match_failure_different() {
+        let mut config = make_config("zsh");
+        config.exact = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+    }
+
+    // ==================== 命令行匹配测试 ====================
+
+    #[test]
+    fn test_cmdline_match() {
+        let mut config = make_config("/bin/bash");
+        config.match_mode = MatchMode::FullCommand;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash -l");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_cmdline_match_with_args() {
+        let mut config = make_config("-l");
+        config.match_mode = MatchMode::FullCommand;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash -l");
+        assert!(matcher.matches(&process));
+    }
+
+    // ==================== 反向匹配测试 ====================
+
+    #[test]
+    fn test_invert_match() {
+        let mut config = make_config("bash");
+        config.invert = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+
+        let process2 = make_process(5678, "zsh", "/bin/zsh");
+        assert!(matcher.matches(&process2));
+    }
+
+    // ==================== 过滤条件测试 ====================
+
+    #[test]
+    fn test_filter_euid() {
+        let mut config = make_config("bash");
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_uid() {
+        let mut config = make_config("bash");
+        config.filter.uids = vec![0];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.uid = 0;
+        assert!(matcher.matches(&process));
+
+        process.uid = 1000;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_pgroup() {
+        let mut config = make_config("bash");
+        config.filter.pgroups = vec![100, 200];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.pgrp = 100;
+        assert!(matcher.matches(&process));
+
+        process.pgrp = 200;
+        assert!(matcher.matches(&process));
+
+        process.pgrp = 300;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_tty() {
+        let mut config = make_config("bash");
+        config.filter.ttys = vec!["pts/0".to_string()];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.tty = "pts/0".to_string();
+        assert!(matcher.matches(&process));
+
+        process.tty = "pts/1".to_string();
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ppid() {
+        let mut config = make_config("bash");
+        config.filter.ppids = vec![1];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.ppid = 1;
+        assert!(matcher.matches(&process));
+
+        process.ppid = 2;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_sid() {
+        let mut config = make_config("bash");
+        config.filter.sids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.sid = 1000;
+        assert!(matcher.matches(&process));
+
+        process.sid = 2000;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_multiple_conditions() {
+        let mut config = make_config("bash");
+        config.filter.euids = vec![1000];
+        config.filter.ppids = vec![1];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.euid = 1000;
+        process.ppid = 1;
+        assert!(matcher.matches(&process));
+
+        // 只满足一个条件
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
+
+    // ==================== 空模式测试 ====================
+
+    #[test]
+    fn test_empty_pattern_with_filter() {
+        let mut config = make_config("");
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
 }
