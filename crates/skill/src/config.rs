@@ -279,15 +279,7 @@ mod tests {
 
     #[test]
     fn test_from_cli_invalid_signal_number() {
-        let result = Config::from_cli(
-            Some("99"),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            false,
-            false,
-        );
+        let result = Config::from_cli(Some("99"), vec![], vec![], vec![], vec![], false, false);
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), SkillError::InvalidSignal));
@@ -317,16 +309,8 @@ mod tests {
 
     #[test]
     fn test_from_cli_negative_signal() {
-        let config = Config::from_cli(
-            Some("-9"),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            false,
-            false,
-        )
-        .unwrap();
+        let config =
+            Config::from_cli(Some("-9"), vec![], vec![], vec![], vec![], false, false).unwrap();
 
         assert_eq!(config.signal.number, 9);
         assert_eq!(config.signal.name, "KILL");
@@ -334,16 +318,8 @@ mod tests {
 
     #[test]
     fn test_from_cli_case_insensitive_signal() {
-        let config = Config::from_cli(
-            Some("term"),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            false,
-            false,
-        )
-        .unwrap();
+        let config =
+            Config::from_cli(Some("term"), vec![], vec![], vec![], vec![], false, false).unwrap();
 
         assert_eq!(config.signal.number, 15);
         assert_eq!(config.signal.name, "TERM");

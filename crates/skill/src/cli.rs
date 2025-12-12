@@ -1,12 +1,581 @@
 //! 命令行参数解析
 //!
-//! 定义 skill 命令的命令行参数解析。
+//! 使用 clap derive 定义 skill 命令的命令行参数解析。
+//!
+//! # 支持的选项
+//!
+//! - `-s, --signal <SIGNAL>`: 指定要发送的信号
+//! - `-u, --user <USER>`: 按用户选择进程
+//! - `-t, --tty <TTY>`: 按终端选择进程
+//! - `-c, --command <COMMAND>`: 按命令选择进程
+//! - `-p, --pid <PID>`: 按 PID 选择进程
+//! - `-v, --verbose`: 详细输出模式
+//! - `-i, --interactive`: 交互确认模式
+//! - `-n, --no-action`: 不实际发送信号，仅显示将要执行的操作
+//! - `-l, --list`: 列出所有信号名称
+//! - `-L, --table`: 以表格格式列出信号
+//! - `-h, --help`: 显示帮助信息
+//! - `-V, --version`: 显示版本信息
+//!
+//! # 信号格式
+//!
+//! 支持多种信号指定格式：
+//! - 数字: `9`, `15`
+//! - 名称: `SIGTERM`, `TERM`, `SIGKILL`, `KILL`
+//! - 短格式: `-9`, `-TERM`, `-KILL`（通过预处理转换为 `-s 9` 等）
+
+use clap::Parser;
 
 use crate::config::Config;
 use crate::error::SkillError;
+use crate::types::Signal;
+
+/// skill - 按条件向进程发送信号
+///
+/// 根据用户、终端、命令或 PID 选择进程并发送信号。
+#[derive(Parser, Debug)]
+#[command(
+    name = "skill",
+    version,
+    about = "Send a signal to processes selected by user, terminal, command, or pid",
+    after_help = "The default signal is TERM. Use -l or -L to list available signals.\n\
+                  Particularly useful signals include HUP, INT, KILL, STOP, CONT, and 0.\n\
+                  Alternate signals may be specified in three ways: -SIGKILL -KILL -9\n\n\
+                  For more details see skill(1)."
+)]
+pub struct Cli {
+    /// Signal to send (name or number)
+    #[arg(short = 's', long = "signal", value_name = "SIGNAL")]
+    pub signal: Option<String>,
+
+    /// Select processes by user
+    #[arg(short = 'u', long = "user", value_name = "USER")]
+    pub user: Vec<String>,
+
+    /// Select processes by terminal
+    #[arg(short = 't', long = "tty", value_name = "TTY")]
+    pub tty: Vec<String>,
+
+    /// Select processes by command name
+    #[arg(short = 'c', long = "command", value_name = "COMMAND")]
+    pub command: Vec<String>,
+
+    /// Select processes by PID
+    #[arg(short = 'p', long = "pid", value_name = "PID")]
+    pub pid: Vec<i32>,
+
+    /// Explain what is being done
+    #[arg(short = 'v', long = "verbose")]
+    pub verbose: bool,
+
+    /// Interactive mode - confirm before sending signal
+    #[arg(short = 'i', long = "interactive")]
+    pub interactive: bool,
+
+    /// Do not actually send signals, just print what would happen
+    #[arg(short = 'n', long = "no-action")]
+    pub no_action: bool,
+
+    /// List all signal names
+    #[arg(short = 'l', long = "list")]
+    pub list: bool,
+
+    /// List all signal names in a nice table
+    #[arg(short = 'L', long = "table")]
+    pub table: bool,
+
+    /// Fast mode (not implemented)
+    #[arg(short = 'f', long = "fast", hide = true)]
+    pub fast: bool,
+
+    /// Enable warnings (not implemented)
+    #[arg(short = 'w', long = "warnings", hide = true)]
+    pub warnings: bool,
+
+    /// Positional arguments (users, terminals, commands, or PIDs in legacy syntax)
+    #[arg(value_name = "EXPRESSION")]
+    pub args: Vec<String>,
+}
+
+/// 预处理命令行参数，将传统信号格式转换为标准格式
+///
+/// 例如：`-9` -> `-s 9`，`-TERM` -> `-s TERM`，`-SIGKILL` -> `-s SIGKILL`
+fn preprocess_args(args: Vec<String>) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut iter = args.into_iter();
+
+    for arg in iter {
+        if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
+            let rest = &arg[1..];
+
+            // 检查是否是传统信号格式
+            if is_signal_format(rest) {
+                // 转换为 -s <signal> 格式
+                result.push("-s".to_string());
+                result.push(rest.to_string());
+                continue;
+            }
+        }
+        result.push(arg);
+    }
+
+    result
+}
+
+/// 检查字符串是否是信号格式（数字或信号名称）
+fn is_signal_format(s: &str) -> bool {
+    // 纯数字（1-31）
+    if let Ok(num) = s.parse::<i32>() {
+        return (1..=31).contains(&num);
+    }
+
+    // 信号名称（如 TERM, KILL, SIGTERM, SIGKILL）
+    Signal::from_name(s).is_some()
+}
+
+/// 规范化终端名称
+///
+/// 将终端名称转换为标准格式（如 "0" -> "pts/0"）
+fn normalize_tty(tty: &str) -> String {
+    let tty = tty.trim();
+
+    // 如果已经是完整路径，去掉 /dev/ 前缀
+    if let Some(stripped) = tty.strip_prefix("/dev/") {
+        return stripped.to_string();
+    }
+
+    // 如果是纯数字，假设是 pts/N
+    if tty.chars().all(|c| c.is_ascii_digit()) {
+        return format!("pts/{}", tty);
+    }
+
+    // 其他情况，原样返回
+    tty.to_string()
+}
 
 /// 解析命令行参数
+///
+/// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
 pub fn parse() -> Result<Config, SkillError> {
-    // TODO: 实现命令行参数解析
-    todo!("实现命令行参数解析")
+    let args: Vec<String> = std::env::args().collect();
+    parse_from(args)
+}
+
+/// 从给定参数解析配置
+pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
+    // 预处理参数，转换传统信号格式
+    let processed_args = preprocess_args(args);
+
+    // 使用 clap 解析
+    let cli = Cli::parse_from(processed_args);
+
+    // 处理列出信号的请求
+    if cli.list {
+        print_signal_list();
+        std::process::exit(0);
+    }
+    if cli.table {
+        print_signal_table();
+        std::process::exit(0);
+    }
+
+    // 收集选择条件
+    let mut users = cli.user;
+    let ttys: Vec<String> = cli.tty.iter().map(|t| normalize_tty(t)).collect();
+    let commands = cli.command;
+    let mut pids = cli.pid;
+
+    // 处理位置参数（传统语法）
+    // 如果没有通过选项指定条件，位置参数被视为用户名或 PID
+    if users.is_empty() && ttys.is_empty() && commands.is_empty() && pids.is_empty() {
+        for arg in &cli.args {
+            if let Ok(pid) = arg.parse::<i32>() {
+                pids.push(pid);
+            } else {
+                users.push(arg.clone());
+            }
+        }
+    }
+
+    // 构建配置
+    Config::from_cli(
+        cli.signal.as_deref(),
+        users,
+        ttys,
+        commands,
+        pids,
+        cli.verbose,
+        cli.interactive,
+    )
+}
+
+/// 打印信号列表（单行格式）
+fn print_signal_list() {
+    let signals = [
+        "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "BUS", "FPE", "KILL", "USR1", "SEGV", "USR2",
+        "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU", "URG",
+        "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS",
+    ];
+    println!("{}", signals.join(" "));
+}
+
+/// 打印信号表格
+fn print_signal_table() {
+    let signals = [
+        (1, "HUP"),
+        (2, "INT"),
+        (3, "QUIT"),
+        (4, "ILL"),
+        (5, "TRAP"),
+        (6, "ABRT"),
+        (7, "BUS"),
+        (8, "FPE"),
+        (9, "KILL"),
+        (10, "USR1"),
+        (11, "SEGV"),
+        (12, "USR2"),
+        (13, "PIPE"),
+        (14, "ALRM"),
+        (15, "TERM"),
+        (16, "STKFLT"),
+        (17, "CHLD"),
+        (18, "CONT"),
+        (19, "STOP"),
+        (20, "TSTP"),
+        (21, "TTIN"),
+        (22, "TTOU"),
+        (23, "URG"),
+        (24, "XCPU"),
+        (25, "XFSZ"),
+        (26, "VTALRM"),
+        (27, "PROF"),
+        (28, "WINCH"),
+        (29, "IO"),
+        (30, "PWR"),
+        (31, "SYS"),
+    ];
+
+    for chunk in signals.chunks(4) {
+        let line: Vec<String> = chunk
+            .iter()
+            .map(|(num, name)| format!("{:2} {:>8}", num, name))
+            .collect();
+        println!("{}", line.join("  "));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_preprocess_args_signal_number() {
+        let args = vec!["skill".to_string(), "-9".to_string(), "root".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "skill".to_string(),
+                "-s".to_string(),
+                "9".to_string(),
+                "root".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_name() {
+        let args = vec!["skill".to_string(), "-TERM".to_string(), "root".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "skill".to_string(),
+                "-s".to_string(),
+                "TERM".to_string(),
+                "root".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_with_sig_prefix() {
+        let args = vec![
+            "skill".to_string(),
+            "-SIGKILL".to_string(),
+            "root".to_string(),
+        ];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "skill".to_string(),
+                "-s".to_string(),
+                "SIGKILL".to_string(),
+                "root".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_no_signal() {
+        let args = vec![
+            "skill".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-v".to_string(),
+        ];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "skill".to_string(),
+                "-u".to_string(),
+                "root".to_string(),
+                "-v".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_long_option() {
+        let args = vec![
+            "skill".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+        ];
+        let result = preprocess_args(args);
+        // 长选项不应被修改
+        assert_eq!(
+            result,
+            vec![
+                "skill".to_string(),
+                "--signal".to_string(),
+                "KILL".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_is_signal_format_number() {
+        assert!(is_signal_format("9"));
+        assert!(is_signal_format("15"));
+        assert!(is_signal_format("1"));
+        assert!(is_signal_format("31"));
+        assert!(!is_signal_format("0"));
+        assert!(!is_signal_format("32"));
+        assert!(!is_signal_format("100"));
+    }
+
+    #[test]
+    fn test_is_signal_format_name() {
+        assert!(is_signal_format("TERM"));
+        assert!(is_signal_format("KILL"));
+        assert!(is_signal_format("HUP"));
+        assert!(is_signal_format("SIGTERM"));
+        assert!(is_signal_format("SIGKILL"));
+        assert!(!is_signal_format("INVALID"));
+        assert!(!is_signal_format("foo"));
+    }
+
+    #[test]
+    fn test_normalize_tty_number() {
+        assert_eq!(normalize_tty("0"), "pts/0");
+        assert_eq!(normalize_tty("1"), "pts/1");
+        assert_eq!(normalize_tty("10"), "pts/10");
+    }
+
+    #[test]
+    fn test_normalize_tty_pts() {
+        assert_eq!(normalize_tty("pts/0"), "pts/0");
+        assert_eq!(normalize_tty("pts/1"), "pts/1");
+    }
+
+    #[test]
+    fn test_normalize_tty_dev_path() {
+        assert_eq!(normalize_tty("/dev/pts/0"), "pts/0");
+        assert_eq!(normalize_tty("/dev/tty1"), "tty1");
+    }
+
+    #[test]
+    fn test_normalize_tty_tty() {
+        assert_eq!(normalize_tty("tty1"), "tty1");
+        assert_eq!(normalize_tty("tty0"), "tty0");
+    }
+
+    #[test]
+    fn test_parse_from_empty_args() {
+        let args = vec!["skill".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_parse_from_signal_number() {
+        let args = vec![
+            "skill".to_string(),
+            "-9".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.signal.name, "KILL");
+    }
+
+    #[test]
+    fn test_parse_from_signal_name() {
+        let args = vec![
+            "skill".to_string(),
+            "-TERM".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 15);
+        assert_eq!(config.signal.name, "TERM");
+    }
+
+    #[test]
+    fn test_parse_from_signal_option() {
+        let args = vec![
+            "skill".to_string(),
+            "-s".to_string(),
+            "KILL".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+    }
+
+    #[test]
+    fn test_parse_from_user_option() {
+        let args = vec!["skill".to_string(), "-u".to_string(), "root".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_tty_option() {
+        let args = vec!["skill".to_string(), "-t".to_string(), "pts/0".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_command_option() {
+        let args = vec!["skill".to_string(), "-c".to_string(), "bash".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.commands, vec!["bash".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_pid_option() {
+        let args = vec!["skill".to_string(), "-p".to_string(), "1234".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.pids, vec![1234]);
+    }
+
+    #[test]
+    fn test_parse_from_verbose_option() {
+        let args = vec![
+            "skill".to_string(),
+            "-v".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_parse_from_interactive_option() {
+        let args = vec![
+            "skill".to_string(),
+            "-i".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.interactive);
+    }
+
+    #[test]
+    fn test_parse_from_positional_user() {
+        let args = vec!["skill".to_string(), "root".to_string(), "user1".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.criteria.users,
+            vec!["root".to_string(), "user1".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_parse_from_positional_with_signal() {
+        let args = vec!["skill".to_string(), "-9".to_string(), "root".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_long_options() {
+        let args = vec![
+            "skill".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+            "--user".to_string(),
+            "root".to_string(),
+            "--verbose".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_parse_from_default_signal() {
+        let args = vec!["skill".to_string(), "-u".to_string(), "root".to_string()];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 15);
+        assert_eq!(config.signal.name, "TERM");
+    }
+
+    #[test]
+    fn test_print_signal_list_no_panic() {
+        print_signal_list();
+    }
+
+    #[test]
+    fn test_print_signal_table_no_panic() {
+        print_signal_table();
+    }
 }
