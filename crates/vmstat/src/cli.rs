@@ -46,6 +46,10 @@ pub struct Cli {
     #[arg(short = 'w', long = "wide")]
     pub wide: bool,
 
+    /// 定义显示单位 (k=1000, K=1024, m=1000000, M=1048576)
+    #[arg(short = 'S', long = "unit", value_name = "CHAR")]
+    pub unit: Option<char>,
+
     /// 更新间隔（秒）
     #[arg(value_name = "DELAY")]
     pub delay: Option<f64>,
