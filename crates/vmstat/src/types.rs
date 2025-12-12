@@ -169,6 +169,55 @@ pub struct CpuStats {
     pub gu: u64,
 }
 
+/// 完整的系统统计信息（用于 -s 选项）
+#[derive(Clone, Debug, Default)]
+pub struct SystemStatsInfo {
+    /// 总内存 (KB)
+    pub mem_total: u64,
+    /// 已用内存 (KB)
+    pub mem_used: u64,
+    /// 活跃内存 (KB)
+    pub mem_active: u64,
+    /// 非活跃内存 (KB)
+    pub mem_inactive: u64,
+    /// 空闲内存 (KB)
+    pub mem_free: u64,
+    /// 缓冲区内存 (KB)
+    pub mem_buffer: u64,
+    /// 交换缓存 (KB)
+    pub swap_cache: u64,
+    /// 总交换空间 (KB)
+    pub swap_total: u64,
+    /// 已用交换空间 (KB)
+    pub swap_used: u64,
+    /// 空闲交换空间 (KB)
+    pub swap_free: u64,
+    
+    /// CPU 时间统计（jiffies）
+    pub cpu_user: u64,
+    pub cpu_nice: u64,
+    pub cpu_system: u64,
+    pub cpu_idle: u64,
+    pub cpu_iowait: u64,
+    pub cpu_irq: u64,
+    pub cpu_softirq: u64,
+    pub cpu_steal: u64,
+    pub cpu_guest: u64,
+    pub cpu_guest_nice: u64,
+    
+    /// IO 统计
+    pub pages_paged_in: u64,
+    pub pages_paged_out: u64,
+    pub pages_swapped_in: u64,
+    pub pages_swapped_out: u64,
+    
+    /// 系统统计
+    pub interrupts: u64,
+    pub context_switches: u64,
+    pub boot_time: u64,
+    pub forks: u64,
+}
+
 /// 磁盘统计
 #[derive(Clone, Debug)]
 pub struct DiskStats {
@@ -343,5 +392,12 @@ mod tests {
         let stats2 = stats1.clone();
         assert_eq!(stats1.procs.running, stats2.procs.running);
         assert_eq!(stats1.memory.free, stats2.memory.free);
+    }
+
+    #[test]
+    fn test_system_stats_info_default() {
+        let stats = SystemStatsInfo::default();
+        assert_eq!(stats.mem_total, 0);
+        assert_eq!(stats.forks, 0);
     }
 }

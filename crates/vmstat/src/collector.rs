@@ -99,6 +99,65 @@ impl VmStatCollector {
         Ok(stats)
     }
 
+    /// 采集完整的系统统计信息（用于 -s 选项）
+    ///
+    /// 返回所有系统统计信息，包括内存、CPU、IO、交换等
+    pub fn collect_system_stats(&self) -> Result<crate::types::SystemStatsInfo> {
+        let meminfo = self.read_meminfo()?;
+        let stat_data = self.read_stat()?;
+        let vmstat_data = self.read_vmstat()?;
+        
+        // 计算已用内存
+        let mem_total = *meminfo.get("MemTotal").unwrap_or(&0);
+        let mem_free = *meminfo.get("MemFree").unwrap_or(&0);
+        let mem_used = mem_total.saturating_sub(mem_free);
+        
+        // 计算已用交换空间
+        let swap_total = *meminfo.get("SwapTotal").unwrap_or(&0);
+        let swap_free = *meminfo.get("SwapFree").unwrap_or(&0);
+        let swap_used = swap_total.saturating_sub(swap_free);
+        
+        // 读取 boot time
+        let boot_time = stat_data.get("btime").copied().unwrap_or(0);
+        
+        // 读取 forks
+        let forks = self.read_forks().unwrap_or(0);
+        
+        Ok(crate::types::SystemStatsInfo {
+            mem_total,
+            mem_used,
+            mem_active: *meminfo.get("Active").unwrap_or(&0),
+            mem_inactive: *meminfo.get("Inactive").unwrap_or(&0),
+            mem_free,
+            mem_buffer: *meminfo.get("Buffers").unwrap_or(&0),
+            swap_cache: *meminfo.get("SwapCached").unwrap_or(&0),
+            swap_total,
+            swap_used,
+            swap_free,
+            
+            cpu_user: stat_data.get("user").copied().unwrap_or(0),
+            cpu_nice: stat_data.get("nice").copied().unwrap_or(0),
+            cpu_system: stat_data.get("system").copied().unwrap_or(0),
+            cpu_idle: stat_data.get("idle").copied().unwrap_or(0),
+            cpu_iowait: stat_data.get("iowait").copied().unwrap_or(0),
+            cpu_irq: stat_data.get("irq").copied().unwrap_or(0),
+            cpu_softirq: stat_data.get("softirq").copied().unwrap_or(0),
+            cpu_steal: stat_data.get("steal").copied().unwrap_or(0),
+            cpu_guest: stat_data.get("guest").copied().unwrap_or(0),
+            cpu_guest_nice: stat_data.get("guest_nice").copied().unwrap_or(0),
+            
+            pages_paged_in: vmstat_data.get("pgpgin").copied().unwrap_or(0),
+            pages_paged_out: vmstat_data.get("pgpgout").copied().unwrap_or(0),
+            pages_swapped_in: vmstat_data.get("pswpin").copied().unwrap_or(0),
+            pages_swapped_out: vmstat_data.get("pswpout").copied().unwrap_or(0),
+            
+            interrupts: stat_data.get("intr").copied().unwrap_or(0),
+            context_switches: stat_data.get("ctxt").copied().unwrap_or(0),
+            boot_time,
+            forks,
+        })
+    }
+
     /// 采集内存统计表
     ///
     /// 返回 /proc/meminfo 中的所有字段
@@ -347,6 +406,9 @@ impl VmStatCollector {
                 }
                 "ctxt" if parts.len() >= 2 => {
                     data.insert("ctxt".to_string(), parts[1].parse().unwrap_or(0));
+                }
+                "btime" if parts.len() >= 2 => {
+                    data.insert("btime".to_string(), parts[1].parse().unwrap_or(0));
                 }
                 _ => {}
             }

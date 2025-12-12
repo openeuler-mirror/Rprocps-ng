@@ -167,11 +167,11 @@ impl Runner {
         let stdout = io::stdout();
         let mut writer = stdout.lock();
 
-        // 采集内存统计
-        let stats = self.collector.collect_memory_stats()?;
+        // 采集完整的系统统计信息
+        let stats = self.collector.collect_system_stats()?;
 
         // 格式化输出
-        let output = self.formatter.format_memory_stats(&stats);
+        let output = self.formatter.format_system_stats(&stats);
         write!(writer, "{}", output)?;
 
         writer.flush()?;
