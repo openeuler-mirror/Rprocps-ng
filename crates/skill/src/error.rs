@@ -51,3 +51,82 @@ impl SkillError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_exit_code_invalid_signal() {
+        let err = SkillError::InvalidSignal;
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_invalid_user() {
+        let err = SkillError::InvalidUser("nonexistent".to_string());
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_permission_denied() {
+        let err = SkillError::PermissionDenied { pid: 1234 };
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_no_such_process() {
+        let err = SkillError::NoSuchProcess { pid: 9999 };
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_no_matching_process() {
+        let err = SkillError::NoMatchingProcess;
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_io_error() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let err = SkillError::Io(io_err);
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_error_display_invalid_signal() {
+        let err = SkillError::InvalidSignal;
+        assert_eq!(err.to_string(), "skill: invalid signal specification");
+    }
+
+    #[test]
+    fn test_error_display_invalid_user() {
+        let err = SkillError::InvalidUser("baduser".to_string());
+        assert_eq!(err.to_string(), "skill: invalid user name: baduser");
+    }
+
+    #[test]
+    fn test_error_display_permission_denied() {
+        let err = SkillError::PermissionDenied { pid: 1234 };
+        assert_eq!(err.to_string(), "skill: (1234) - Operation not permitted");
+    }
+
+    #[test]
+    fn test_error_display_no_such_process() {
+        let err = SkillError::NoSuchProcess { pid: 9999 };
+        assert_eq!(err.to_string(), "skill: (9999) - No such process");
+    }
+
+    #[test]
+    fn test_error_display_no_matching_process() {
+        let err = SkillError::NoMatchingProcess;
+        assert_eq!(err.to_string(), "skill: no matching process found");
+    }
+
+    #[test]
+    fn test_io_error_conversion() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "access denied");
+        let err: SkillError = io_err.into();
+        assert!(matches!(err, SkillError::Io(_)));
+    }
+}
