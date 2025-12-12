@@ -199,8 +199,8 @@ impl Config {
             .map(|part| {
                 let part = part.trim();
                 // 规范化终端名称
-                if part.starts_with("/dev/") {
-                    part[5..].to_string()
+                if let Some(stripped) = part.strip_prefix("/dev/") {
+                    stripped.to_string()
                 } else {
                     part.to_string()
                 }

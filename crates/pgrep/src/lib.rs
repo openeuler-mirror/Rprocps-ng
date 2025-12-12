@@ -23,7 +23,7 @@
 //! let config = cli::parse().unwrap();
 //!
 //! // 创建运行器并执行
-//! let runner = Runner::new(config);
+//! let runner = Runner::new(config).unwrap();
 //! let exit_code = runner.run();
 //! ```
 
