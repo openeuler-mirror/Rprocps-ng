@@ -102,9 +102,8 @@ pub struct Cli {
 /// 例如：`-9` -> `-s 9`，`-TERM` -> `-s TERM`，`-SIGKILL` -> `-s SIGKILL`
 fn preprocess_args(args: Vec<String>) -> Vec<String> {
     let mut result = Vec::new();
-    let mut iter = args.into_iter();
 
-    for arg in iter {
+    for arg in args {
         if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
             let rest = &arg[1..];
 
