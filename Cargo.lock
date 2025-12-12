@@ -1012,6 +1012,7 @@ dependencies = [
  "anyhow",
  "clap",
  "compat-test",
+ "libproc",
  "thiserror",
 ]
 
