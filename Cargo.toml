@@ -6,6 +6,7 @@ members = [
     "crates/ps",
     "crates/pwdx",
     "crates/pidof",
+    "crates/pgrep",
     "crates/kill",
     "crates/watch",
     "crates/tload",
