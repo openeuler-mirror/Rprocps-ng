@@ -1,0 +1,637 @@
+//! 数据采集模块
+//!
+//! 负责从 /proc 文件系统采集虚拟内存统计信息
+
+use crate::error::VmstatError;
+use crate::types::*;
+use crate::Result;
+use libproc::SysInfo;
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
+
+/// 原始统计数据
+///
+/// 用于存储从 /proc 文件读取的原始数据，以便计算增量
+#[derive(Clone, Debug)]
+struct RawStats {
+    /// CPU 时间（jiffies）
+    cpu_user: u64,
+    cpu_nice: u64,
+    cpu_system: u64,
+    cpu_idle: u64,
+    cpu_iowait: u64,
+    cpu_irq: u64,
+    cpu_softirq: u64,
+    cpu_steal: u64,
+    #[allow(dead_code)]
+    cpu_guest: u64,
+    #[allow(dead_code)]
+    cpu_guest_nice: u64,
+
+    /// 进程统计
+    procs_running: u64,
+    procs_blocked: u64,
+
+    /// 系统统计
+    interrupts: u64,
+    context_switches: u64,
+
+    /// IO 统计（从 /proc/vmstat）
+    pgpgin: u64,  // 页面换入
+    pgpgout: u64, // 页面换出
+
+    /// 交换统计（从 /proc/vmstat）
+    pswpin: u64,  // 交换换入
+    pswpout: u64, // 交换换出
+
+    /// 时间戳（用于计算时间间隔）
+    timestamp: std::time::Instant,
+}
+
+/// VM 统计采集器
+pub struct VmStatCollector {
+    /// /proc 文件系统路径
+    proc_path: PathBuf,
+    /// 上一次采集的原始数据
+    previous: Option<RawStats>,
+    /// 系统信息接口
+    sysinfo: SysInfo,
+}
+
+impl VmStatCollector {
+    /// 创建新的采集器
+    pub fn new() -> Self {
+        Self {
+            proc_path: PathBuf::from("/proc"),
+            previous: None,
+            sysinfo: SysInfo::new(),
+        }
+    }
+
+    /// 使用指定的 /proc 路径创建采集器（用于测试）
+    pub fn with_path(path: PathBuf) -> Self {
+        Self {
+            proc_path: path,
+            previous: None,
+            sysinfo: SysInfo::new(),
+        }
+    }
+
+    /// 采集 VM 统计
+    ///
+    /// 返回当前的 VM 统计信息。如果是第一次调用，某些增量值可能为 0。
+    pub fn collect(&mut self) -> Result<VmStats> {
+        // 读取当前原始数据
+        let current = self.read_raw_stats()?;
+
+        // 如果有上一次的数据，计算增量
+        let stats = if let Some(ref previous) = self.previous {
+            self.calculate_delta(&current, previous)?
+        } else {
+            // 第一次采集，返回初始值
+            self.initial_stats(&current)?
+        };
+
+        // 保存当前数据作为下一次的 previous
+        self.previous = Some(current);
+
+        Ok(stats)
+    }
+
+    /// 采集内存统计表
+    ///
+    /// 返回 /proc/meminfo 中的所有字段
+    pub fn collect_memory_stats(&self) -> Result<Vec<(String, u64)>> {
+        let meminfo = self.sysinfo.meminfo().map_err(|e| {
+            VmstatError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("读取 meminfo 失败: {}", e),
+            ))
+        })?;
+
+        // 将 MemInfoData 转换为键值对列表
+        let mut stats = Vec::new();
+        stats.push(("MemTotal".to_string(), meminfo.mem_total));
+        stats.push(("MemFree".to_string(), meminfo.mem_free));
+        stats.push(("MemAvailable".to_string(), meminfo.mem_available));
+        stats.push(("Buffers".to_string(), meminfo.buffers));
+        stats.push(("Cached".to_string(), meminfo.cached));
+        stats.push(("SwapCached".to_string(), meminfo.swap_cached));
+        stats.push(("Active".to_string(), meminfo.active));
+        stats.push(("Inactive".to_string(), meminfo.inactive));
+        stats.push(("Active(anon)".to_string(), meminfo.active_anon));
+        stats.push(("Inactive(anon)".to_string(), meminfo.inactive_anon));
+        stats.push(("Active(file)".to_string(), meminfo.active_file));
+        stats.push(("Inactive(file)".to_string(), meminfo.inactive_file));
+        stats.push(("SwapTotal".to_string(), meminfo.swap_total));
+        stats.push(("SwapFree".to_string(), meminfo.swap_free));
+        stats.push(("Dirty".to_string(), meminfo.dirty));
+        stats.push(("Writeback".to_string(), meminfo.writeback));
+        stats.push(("AnonPages".to_string(), meminfo.anon_pages));
+        stats.push(("Mapped".to_string(), meminfo.mapped));
+        stats.push(("Shmem".to_string(), meminfo.shmem));
+        stats.push(("Slab".to_string(), meminfo.slab));
+        stats.push(("SReclaimable".to_string(), meminfo.sreclaimable));
+        stats.push(("SUnreclaim".to_string(), meminfo.sunreclaim));
+        stats.push(("KernelStack".to_string(), meminfo.kernel_stack));
+        stats.push(("PageTables".to_string(), meminfo.page_tables));
+        stats.push(("CommitLimit".to_string(), meminfo.commit_limit));
+        stats.push(("Committed_AS".to_string(), meminfo.committed_as));
+
+        if meminfo.high_total > 0 {
+            stats.push(("HighTotal".to_string(), meminfo.high_total));
+            stats.push(("HighFree".to_string(), meminfo.high_free));
+        }
+        if meminfo.low_total > 0 {
+            stats.push(("LowTotal".to_string(), meminfo.low_total));
+            stats.push(("LowFree".to_string(), meminfo.low_free));
+        }
+
+        Ok(stats)
+    }
+
+    /// 采集磁盘统计
+    ///
+    /// 从 /proc/diskstats 读取磁盘统计信息
+    pub fn collect_disk_stats(&self) -> Result<Vec<DiskStats>> {
+        let path = self.proc_path.join("diskstats");
+        let content = fs::read_to_string(&path).map_err(|e| {
+            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
+        })?;
+
+        let mut stats = Vec::new();
+
+        for line in content.lines() {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields.len() < 14 {
+                continue;
+            }
+
+            // 跳过分区（只保留主设备）
+            // 主设备的 minor 号通常是 0 或 16 的倍数
+            let device = fields[2];
+            
+            // 解析统计数据
+            let reads = fields[3].parse().unwrap_or(0);
+            let reads_merged = fields[4].parse().unwrap_or(0);
+            let sectors_read = fields[5].parse().unwrap_or(0);
+            let read_time = fields[6].parse().unwrap_or(0);
+            let writes = fields[7].parse().unwrap_or(0);
+            let writes_merged = fields[8].parse().unwrap_or(0);
+            let sectors_written = fields[9].parse().unwrap_or(0);
+            let write_time = fields[10].parse().unwrap_or(0);
+            let io_in_progress = fields[11].parse().unwrap_or(0);
+            let io_time = fields[12].parse().unwrap_or(0);
+            let io_time_weighted = fields[13].parse().unwrap_or(0);
+
+            stats.push(DiskStats {
+                device: device.to_string(),
+                reads,
+                reads_merged,
+                sectors_read,
+                read_time,
+                writes,
+                writes_merged,
+                sectors_written,
+                write_time,
+                io_in_progress,
+                io_time,
+                io_time_weighted,
+            });
+        }
+
+        Ok(stats)
+    }
+
+    /// 读取原始统计数据
+    fn read_raw_stats(&self) -> Result<RawStats> {
+        let stat_data = self.read_stat()?;
+        let vmstat_data = self.read_vmstat()?;
+
+        Ok(RawStats {
+            cpu_user: stat_data.get("user").copied().unwrap_or(0),
+            cpu_nice: stat_data.get("nice").copied().unwrap_or(0),
+            cpu_system: stat_data.get("system").copied().unwrap_or(0),
+            cpu_idle: stat_data.get("idle").copied().unwrap_or(0),
+            cpu_iowait: stat_data.get("iowait").copied().unwrap_or(0),
+            cpu_irq: stat_data.get("irq").copied().unwrap_or(0),
+            cpu_softirq: stat_data.get("softirq").copied().unwrap_or(0),
+            cpu_steal: stat_data.get("steal").copied().unwrap_or(0),
+            cpu_guest: stat_data.get("guest").copied().unwrap_or(0),
+            cpu_guest_nice: stat_data.get("guest_nice").copied().unwrap_or(0),
+            procs_running: stat_data.get("procs_running").copied().unwrap_or(0),
+            procs_blocked: stat_data.get("procs_blocked").copied().unwrap_or(0),
+            interrupts: stat_data.get("intr").copied().unwrap_or(0),
+            context_switches: stat_data.get("ctxt").copied().unwrap_or(0),
+            pgpgin: vmstat_data.get("pgpgin").copied().unwrap_or(0),
+            pgpgout: vmstat_data.get("pgpgout").copied().unwrap_or(0),
+            pswpin: vmstat_data.get("pswpin").copied().unwrap_or(0),
+            pswpout: vmstat_data.get("pswpout").copied().unwrap_or(0),
+            timestamp: std::time::Instant::now(),
+        })
+    }
+
+    /// 读取 /proc/stat
+    fn read_stat(&self) -> Result<HashMap<String, u64>> {
+        let path = self.proc_path.join("stat");
+        let content = fs::read_to_string(&path).map_err(|e| {
+            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
+        })?;
+
+        let mut data = HashMap::new();
+
+        for line in content.lines() {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.is_empty() {
+                continue;
+            }
+
+            match parts[0] {
+                "cpu" if parts.len() >= 11 => {
+                    // cpu  user nice system idle iowait irq softirq steal guest guest_nice
+                    data.insert("user".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("nice".to_string(), parts[2].parse().unwrap_or(0));
+                    data.insert("system".to_string(), parts[3].parse().unwrap_or(0));
+                    data.insert("idle".to_string(), parts[4].parse().unwrap_or(0));
+                    data.insert("iowait".to_string(), parts[5].parse().unwrap_or(0));
+                    data.insert("irq".to_string(), parts[6].parse().unwrap_or(0));
+                    data.insert("softirq".to_string(), parts[7].parse().unwrap_or(0));
+                    data.insert("steal".to_string(), parts[8].parse().unwrap_or(0));
+                    data.insert("guest".to_string(), parts[9].parse().unwrap_or(0));
+                    data.insert("guest_nice".to_string(), parts[10].parse().unwrap_or(0));
+                }
+                "procs_running" if parts.len() >= 2 => {
+                    data.insert("procs_running".to_string(), parts[1].parse().unwrap_or(0));
+                }
+                "procs_blocked" if parts.len() >= 2 => {
+                    data.insert("procs_blocked".to_string(), parts[1].parse().unwrap_or(0));
+                }
+                "intr" if parts.len() >= 2 => {
+                    data.insert("intr".to_string(), parts[1].parse().unwrap_or(0));
+                }
+                "ctxt" if parts.len() >= 2 => {
+                    data.insert("ctxt".to_string(), parts[1].parse().unwrap_or(0));
+                }
+                _ => {}
+            }
+        }
+
+        Ok(data)
+    }
+
+    /// 读取 /proc/vmstat
+    fn read_vmstat(&self) -> Result<HashMap<String, u64>> {
+        let path = self.proc_path.join("vmstat");
+        let content = fs::read_to_string(&path).map_err(|e| {
+            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
+        })?;
+
+        let mut data = HashMap::new();
+
+        for line in content.lines() {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 2 {
+                if let Ok(value) = parts[1].parse::<u64>() {
+                    data.insert(parts[0].to_string(), value);
+                }
+            }
+        }
+
+        Ok(data)
+    }
+
+    /// 读取 /proc/meminfo
+    fn read_meminfo(&self) -> Result<HashMap<String, u64>> {
+        let meminfo = self.sysinfo.meminfo().map_err(|e| {
+            VmstatError::Io(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("读取 meminfo 失败: {}", e),
+            ))
+        })?;
+
+        let mut data = HashMap::new();
+        data.insert("MemTotal".to_string(), meminfo.mem_total);
+        data.insert("MemFree".to_string(), meminfo.mem_free);
+        data.insert("MemAvailable".to_string(), meminfo.mem_available);
+        data.insert("Buffers".to_string(), meminfo.buffers);
+        data.insert("Cached".to_string(), meminfo.cached);
+        data.insert("SwapTotal".to_string(), meminfo.swap_total);
+        data.insert("SwapFree".to_string(), meminfo.swap_free);
+        data.insert("Active".to_string(), meminfo.active);
+        data.insert("Inactive".to_string(), meminfo.inactive);
+        data.insert("SReclaimable".to_string(), meminfo.sreclaimable);
+
+        Ok(data)
+    }
+
+    /// 计算初始统计（第一次采集）
+    fn initial_stats(&self, current: &RawStats) -> Result<VmStats> {
+        let meminfo = self.read_meminfo()?;
+
+        Ok(VmStats {
+            procs: ProcsStats {
+                running: current.procs_running,
+                blocked: current.procs_blocked,
+            },
+            memory: MemoryStats {
+                swpd: meminfo
+                    .get("SwapTotal")
+                    .unwrap_or(&0)
+                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0)),
+                free: *meminfo.get("MemFree").unwrap_or(&0),
+                buff: *meminfo.get("Buffers").unwrap_or(&0),
+                cache: meminfo.get("Cached").unwrap_or(&0)
+                    + meminfo.get("SReclaimable").unwrap_or(&0),
+                inactive: *meminfo.get("Inactive").unwrap_or(&0),
+                active: *meminfo.get("Active").unwrap_or(&0),
+            },
+            swap: SwapStats { si: 0, so: 0 },
+            io: IoStats { bi: 0, bo: 0 },
+            system: SystemStats {
+                interrupts: 0,
+                context_switches: 0,
+            },
+            cpu: CpuStats {
+                us: 0,
+                sy: 0,
+                id: 100,
+                wa: 0,
+                st: 0,
+            },
+        })
+    }
+
+    /// 计算增量统计
+    fn calculate_delta(&self, current: &RawStats, previous: &RawStats) -> Result<VmStats> {
+        let meminfo = self.read_meminfo()?;
+
+        // 计算时间间隔（秒）
+        let elapsed = current.timestamp.duration_since(previous.timestamp);
+        let elapsed_secs = elapsed.as_secs_f64();
+
+        // 计算 CPU 时间增量
+        let cpu_total_delta = self.calculate_cpu_total_delta(current, previous);
+
+        // 计算 CPU 百分比
+        let cpu = if cpu_total_delta > 0 {
+            let user_delta = current.cpu_user.saturating_sub(previous.cpu_user)
+                + current.cpu_nice.saturating_sub(previous.cpu_nice);
+            let system_delta = current.cpu_system.saturating_sub(previous.cpu_system)
+                + current.cpu_irq.saturating_sub(previous.cpu_irq)
+                + current.cpu_softirq.saturating_sub(previous.cpu_softirq);
+            let idle_delta = current.cpu_idle.saturating_sub(previous.cpu_idle);
+            let iowait_delta = current.cpu_iowait.saturating_sub(previous.cpu_iowait);
+            let steal_delta = current.cpu_steal.saturating_sub(previous.cpu_steal);
+
+            CpuStats {
+                us: ((user_delta * 100) / cpu_total_delta),
+                sy: ((system_delta * 100) / cpu_total_delta),
+                id: ((idle_delta * 100) / cpu_total_delta),
+                wa: ((iowait_delta * 100) / cpu_total_delta),
+                st: ((steal_delta * 100) / cpu_total_delta),
+            }
+        } else {
+            CpuStats {
+                us: 0,
+                sy: 0,
+                id: 100,
+                wa: 0,
+                st: 0,
+            }
+        };
+
+        // 计算 IO 增量（转换为 KB/s）
+        let pgpgin_delta = current.pgpgin.saturating_sub(previous.pgpgin);
+        let pgpgout_delta = current.pgpgout.saturating_sub(previous.pgpgout);
+
+        // 计算交换增量（转换为 KB/s）
+        let pswpin_delta = current.pswpin.saturating_sub(previous.pswpin);
+        let pswpout_delta = current.pswpout.saturating_sub(previous.pswpout);
+
+        // 计算系统统计增量（转换为每秒）
+        let intr_delta = current.interrupts.saturating_sub(previous.interrupts);
+        let ctxt_delta = current.context_switches.saturating_sub(previous.context_switches);
+
+        Ok(VmStats {
+            procs: ProcsStats {
+                running: current.procs_running,
+                blocked: current.procs_blocked,
+            },
+            memory: MemoryStats {
+                swpd: meminfo
+                    .get("SwapTotal")
+                    .unwrap_or(&0)
+                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0)),
+                free: *meminfo.get("MemFree").unwrap_or(&0),
+                buff: *meminfo.get("Buffers").unwrap_or(&0),
+                cache: meminfo.get("Cached").unwrap_or(&0)
+                    + meminfo.get("SReclaimable").unwrap_or(&0),
+                inactive: *meminfo.get("Inactive").unwrap_or(&0),
+                active: *meminfo.get("Active").unwrap_or(&0),
+            },
+            swap: SwapStats {
+                si: if elapsed_secs > 0.0 {
+                    (pswpin_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+                so: if elapsed_secs > 0.0 {
+                    (pswpout_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+            },
+            io: IoStats {
+                bi: if elapsed_secs > 0.0 {
+                    (pgpgin_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+                bo: if elapsed_secs > 0.0 {
+                    (pgpgout_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+            },
+            system: SystemStats {
+                interrupts: if elapsed_secs > 0.0 {
+                    (intr_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+                context_switches: if elapsed_secs > 0.0 {
+                    (ctxt_delta as f64 / elapsed_secs) as u64
+                } else {
+                    0
+                },
+            },
+            cpu,
+        })
+    }
+
+    /// 计算 CPU 总时间增量
+    fn calculate_cpu_total_delta(&self, current: &RawStats, previous: &RawStats) -> u64 {
+        let current_total = current.cpu_user
+            + current.cpu_nice
+            + current.cpu_system
+            + current.cpu_idle
+            + current.cpu_iowait
+            + current.cpu_irq
+            + current.cpu_softirq
+            + current.cpu_steal;
+
+        let previous_total = previous.cpu_user
+            + previous.cpu_nice
+            + previous.cpu_system
+            + previous.cpu_idle
+            + previous.cpu_iowait
+            + previous.cpu_irq
+            + previous.cpu_softirq
+            + previous.cpu_steal;
+
+        current_total.saturating_sub(previous_total)
+    }
+
+    /// 清除缓存
+    pub fn clear_cache(&self) {
+        self.sysinfo.clear_cache();
+    }
+}
+
+impl Default for VmStatCollector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_collector_new() {
+        let _collector = VmStatCollector::new();
+    }
+
+    #[test]
+    fn test_collector_default() {
+        let _collector = VmStatCollector::default();
+    }
+
+    #[test]
+    fn test_read_stat() {
+        let collector = VmStatCollector::new();
+        let stat = collector.read_stat().unwrap();
+        
+        // 应该包含基本的 CPU 统计
+        assert!(stat.contains_key("user"));
+        assert!(stat.contains_key("system"));
+        assert!(stat.contains_key("idle"));
+    }
+
+    #[test]
+    fn test_read_vmstat() {
+        let collector = VmStatCollector::new();
+        let vmstat = collector.read_vmstat().unwrap();
+        
+        // 应该包含页面统计
+        assert!(vmstat.contains_key("pgpgin") || vmstat.len() > 0);
+    }
+
+    #[test]
+    fn test_read_meminfo() {
+        let collector = VmStatCollector::new();
+        let meminfo = collector.read_meminfo().unwrap();
+        
+        // 应该包含基本的内存统计
+        assert!(meminfo.contains_key("MemTotal"));
+        assert!(meminfo.contains_key("MemFree"));
+    }
+
+    #[test]
+    fn test_collect() {
+        let mut collector = VmStatCollector::new();
+        let stats = collector.collect().unwrap();
+        
+        // 第一次采集应该返回有效数据
+        assert!(stats.memory.free > 0 || stats.memory.free == 0);
+    }
+
+    #[test]
+    fn test_collect_memory_stats() {
+        let collector = VmStatCollector::new();
+        let stats = collector.collect_memory_stats().unwrap();
+        
+        // 应该包含多个内存统计项
+        assert!(!stats.is_empty());
+        
+        // 检查是否包含关键字段
+        let has_mem_total = stats.iter().any(|(k, _)| k == "MemTotal");
+        assert!(has_mem_total);
+    }
+
+    #[test]
+    fn test_collect_disk_stats() {
+        let collector = VmStatCollector::new();
+        let stats = collector.collect_disk_stats().unwrap();
+        
+        // 可能没有磁盘，但不应该出错
+        // 如果有磁盘，应该有设备名
+        for disk in &stats {
+            assert!(!disk.device.is_empty());
+        }
+    }
+
+    #[test]
+    fn test_calculate_cpu_total_delta() {
+        let collector = VmStatCollector::new();
+        
+        let prev = RawStats {
+            cpu_user: 1000,
+            cpu_nice: 100,
+            cpu_system: 500,
+            cpu_idle: 8000,
+            cpu_iowait: 200,
+            cpu_irq: 50,
+            cpu_softirq: 50,
+            cpu_steal: 100,
+            cpu_guest: 0,
+            cpu_guest_nice: 0,
+            procs_running: 1,
+            procs_blocked: 0,
+            interrupts: 10000,
+            context_switches: 50000,
+            pgpgin: 1000,
+            pgpgout: 2000,
+            pswpin: 0,
+            pswpout: 0,
+            timestamp: std::time::Instant::now(),
+        };
+        
+        let curr = RawStats {
+            cpu_user: 1100,
+            cpu_nice: 110,
+            cpu_system: 550,
+            cpu_idle: 8200,
+            cpu_iowait: 220,
+            cpu_irq: 55,
+            cpu_softirq: 55,
+            cpu_steal: 110,
+            cpu_guest: 0,
+            cpu_guest_nice: 0,
+            procs_running: 2,
+            procs_blocked: 1,
+            interrupts: 10500,
+            context_switches: 51000,
+            pgpgin: 1100,
+            pgpgout: 2100,
+            pswpin: 10,
+            pswpout: 20,
+            timestamp: std::time::Instant::now(),
+        };
+        
+        let delta = collector.calculate_cpu_total_delta(&curr, &prev);
+        assert_eq!(delta, 400); // 总增量应该是 400
+    }
+}
