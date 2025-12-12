@@ -7,12 +7,11 @@ pub mod collector;
 pub mod config;
 pub mod error;
 pub mod formatter;
-// TODO: 这些模块将在后续阶段实现
-// pub mod runner;
+pub mod runner;
 pub mod types;
 
 pub use error::VmstatError;
-// pub use runner::Runner;
+pub use runner::Runner;
 
 /// vmstat 操作的 Result 类型
 pub type Result<T> = std::result::Result<T, VmstatError>;
