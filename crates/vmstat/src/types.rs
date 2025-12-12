@@ -5,6 +5,8 @@
 pub enum OutputMode {
     /// 默认 VM 统计
     Default,
+    /// Fork 统计
+    Forks,
     /// 内存统计表
     MemoryStats,
     /// 磁盘统计

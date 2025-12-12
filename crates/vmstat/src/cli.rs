@@ -10,6 +10,10 @@ pub struct Cli {
     #[arg(short = 'a', long = "active")]
     pub active: bool,
 
+    /// 显示自启动以来的 fork 数量
+    #[arg(short = 'f', long = "forks")]
+    pub forks: bool,
+
     /// 报告磁盘统计
     #[arg(short = 'd', long = "disk")]
     pub disk: bool,
@@ -66,6 +70,7 @@ mod tests {
     fn test_cli_default() {
         let cli = Cli::parse_from(&["vmstat"]);
         assert!(!cli.active);
+        assert!(!cli.forks);
         assert!(!cli.disk);
         assert!(!cli.disk_sum);
         assert!(!cli.one_header);
@@ -82,6 +87,12 @@ mod tests {
     fn test_cli_active() {
         let cli = Cli::parse_from(&["vmstat", "-a"]);
         assert!(cli.active);
+    }
+
+    #[test]
+    fn test_cli_forks() {
+        let cli = Cli::parse_from(&["vmstat", "-f"]);
+        assert!(cli.forks);
     }
 
     #[test]

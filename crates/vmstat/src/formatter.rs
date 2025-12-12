@@ -37,6 +37,7 @@ impl VmstatFormatter {
             OutputMode::DiskSummary => self.format_disk_summary_header(),
             OutputMode::PartitionStats => self.format_partition_header(),
             OutputMode::SlabInfo => String::from("Cache                       Num  Total   Size  Pages"),
+            OutputMode::Forks => String::new(), // forks 模式不需要标题
         }
     }
 
@@ -185,6 +186,13 @@ impl VmstatFormatter {
         }
 
         output
+    }
+
+    /// 格式化 fork 统计
+    ///
+    /// 显示自系统启动以来的 fork 总数
+    pub fn format_forks(&self, forks: u64) -> String {
+        format!("{:>13} forks", forks)
     }
 
     /// 格式化时间戳

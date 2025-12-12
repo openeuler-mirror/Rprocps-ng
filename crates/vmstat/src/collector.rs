@@ -204,6 +204,29 @@ impl VmStatCollector {
         Ok(stats)
     }
 
+    /// 读取 fork 统计
+    ///
+    /// 从 /proc/stat 读取 processes 行，返回自系统启动以来的 fork 总数
+    pub fn read_forks(&self) -> Result<u64> {
+        let path = self.proc_path.join("stat");
+        let content = fs::read_to_string(&path).map_err(|e| {
+            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
+        })?;
+
+        for line in content.lines() {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 2 && parts[0] == "processes" {
+                return parts[1].parse().map_err(|e| {
+                    VmstatError::Parse(format!("解析 processes 值失败: {}", e))
+                });
+            }
+        }
+
+        Err(VmstatError::Parse(
+            "未找到 processes 行".to_string(),
+        ))
+    }
+
     /// 读取原始统计数据
     fn read_raw_stats(&self) -> Result<RawStats> {
         let stat_data = self.read_stat()?;

@@ -51,6 +51,10 @@ impl Config {
         let mut mode_count = 0;
         let mut selected_mode = OutputMode::Default;
 
+        if cli.forks {
+            mode_count += 1;
+            selected_mode = OutputMode::Forks;
+        }
         if cli.stats {
             mode_count += 1;
             selected_mode = OutputMode::MemoryStats;
@@ -235,6 +239,7 @@ mod tests {
         // 这个测试验证我们的验证逻辑
         let cli = Cli {
             active: false,
+            forks: false,
             disk: false,
             disk_sum: false,
             one_header: false,
