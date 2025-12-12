@@ -67,3 +67,168 @@ pub struct MatchResult {
     /// 启动时间
     pub start_time: u64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 测试 MatchMode 枚举变体
+    #[test]
+    fn test_match_mode_variants() {
+        let process_name = MatchMode::ProcessName;
+        let full_command = MatchMode::FullCommand;
+
+        assert_eq!(process_name, MatchMode::ProcessName);
+        assert_eq!(full_command, MatchMode::FullCommand);
+        assert_ne!(process_name, full_command);
+    }
+
+    #[test]
+    fn test_match_mode_default() {
+        let default_mode = MatchMode::default();
+        assert_eq!(default_mode, MatchMode::ProcessName);
+    }
+
+    #[test]
+    fn test_match_mode_clone() {
+        let mode = MatchMode::FullCommand;
+        let cloned = mode;
+        assert_eq!(mode, cloned);
+    }
+
+    // 测试 OutputFormat 枚举变体
+    #[test]
+    fn test_output_format_variants() {
+        let pid_only = OutputFormat::PidOnly;
+        let pid_and_name = OutputFormat::PidAndName;
+        let pid_and_command = OutputFormat::PidAndCommand;
+        let count = OutputFormat::Count;
+
+        assert_eq!(pid_only, OutputFormat::PidOnly);
+        assert_eq!(pid_and_name, OutputFormat::PidAndName);
+        assert_eq!(pid_and_command, OutputFormat::PidAndCommand);
+        assert_eq!(count, OutputFormat::Count);
+    }
+
+    #[test]
+    fn test_output_format_default() {
+        let default_format = OutputFormat::default();
+        assert_eq!(default_format, OutputFormat::PidOnly);
+    }
+
+    // 测试 SelectMode 枚举变体
+    #[test]
+    fn test_select_mode_variants() {
+        let all = SelectMode::All;
+        let newest = SelectMode::Newest;
+        let oldest = SelectMode::Oldest;
+
+        assert_eq!(all, SelectMode::All);
+        assert_eq!(newest, SelectMode::Newest);
+        assert_eq!(oldest, SelectMode::Oldest);
+    }
+
+    #[test]
+    fn test_select_mode_default() {
+        let default_mode = SelectMode::default();
+        assert_eq!(default_mode, SelectMode::All);
+    }
+
+    // 测试 ProcessFilter 结构
+    #[test]
+    fn test_process_filter_default() {
+        let filter = ProcessFilter::default();
+
+        assert!(filter.euids.is_empty());
+        assert!(filter.uids.is_empty());
+        assert!(filter.pgroups.is_empty());
+        assert!(filter.ttys.is_empty());
+        assert!(filter.ppids.is_empty());
+        assert!(filter.sids.is_empty());
+    }
+
+    #[test]
+    fn test_process_filter_with_values() {
+        let filter = ProcessFilter {
+            euids: vec![1000, 1001],
+            uids: vec![0],
+            pgroups: vec![100],
+            ttys: vec!["pts/0".to_string(), "tty1".to_string()],
+            ppids: vec![1, 2],
+            sids: vec![1000],
+        };
+
+        assert_eq!(filter.euids, vec![1000, 1001]);
+        assert_eq!(filter.uids, vec![0]);
+        assert_eq!(filter.pgroups, vec![100]);
+        assert_eq!(filter.ttys, vec!["pts/0".to_string(), "tty1".to_string()]);
+        assert_eq!(filter.ppids, vec![1, 2]);
+        assert_eq!(filter.sids, vec![1000]);
+    }
+
+    #[test]
+    fn test_process_filter_clone() {
+        let filter = ProcessFilter {
+            euids: vec![1000],
+            uids: vec![0],
+            pgroups: vec![100],
+            ttys: vec!["pts/0".to_string()],
+            ppids: vec![1],
+            sids: vec![1000],
+        };
+
+        let cloned = filter.clone();
+        assert_eq!(cloned.euids, filter.euids);
+        assert_eq!(cloned.uids, filter.uids);
+        assert_eq!(cloned.pgroups, filter.pgroups);
+        assert_eq!(cloned.ttys, filter.ttys);
+        assert_eq!(cloned.ppids, filter.ppids);
+        assert_eq!(cloned.sids, filter.sids);
+    }
+
+    // 测试 MatchResult 结构
+    #[test]
+    fn test_match_result_creation() {
+        let result = MatchResult {
+            pid: 1234,
+            name: "bash".to_string(),
+            cmdline: "/bin/bash -l".to_string(),
+            start_time: 1000000,
+        };
+
+        assert_eq!(result.pid, 1234);
+        assert_eq!(result.name, "bash");
+        assert_eq!(result.cmdline, "/bin/bash -l");
+        assert_eq!(result.start_time, 1000000);
+    }
+
+    #[test]
+    fn test_match_result_clone() {
+        let result = MatchResult {
+            pid: 5678,
+            name: "vim".to_string(),
+            cmdline: "vim test.txt".to_string(),
+            start_time: 2000000,
+        };
+
+        let cloned = result.clone();
+        assert_eq!(cloned.pid, result.pid);
+        assert_eq!(cloned.name, result.name);
+        assert_eq!(cloned.cmdline, result.cmdline);
+        assert_eq!(cloned.start_time, result.start_time);
+    }
+
+    #[test]
+    fn test_match_result_debug() {
+        let result = MatchResult {
+            pid: 1,
+            name: "init".to_string(),
+            cmdline: "/sbin/init".to_string(),
+            start_time: 0,
+        };
+
+        let debug_str = format!("{:?}", result);
+        assert!(debug_str.contains("pid: 1"));
+        assert!(debug_str.contains("init"));
+    }
+}
