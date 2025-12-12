@@ -13,15 +13,18 @@ pub struct VmstatFormatter {
     wide: bool,
     /// 是否显示时间戳
     timestamp: bool,
+    /// 是否显示活跃/非活跃内存
+    active: bool,
 }
 
 impl VmstatFormatter {
     /// 创建新的格式化器
-    pub fn new(mode: OutputMode, wide: bool, timestamp: bool) -> Self {
+    pub fn new(mode: OutputMode, wide: bool, timestamp: bool, active: bool) -> Self {
         Self {
             mode,
             wide,
             timestamp,
+            active,
         }
     }
 
@@ -51,7 +54,7 @@ impl VmstatFormatter {
             // 宽格式
             if show_active {
                 output.push_str(&format!(
-                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
                     stats.procs.running,
                     stats.procs.blocked,
                     stats.memory.swpd,
@@ -71,10 +74,11 @@ impl VmstatFormatter {
                     stats.cpu.id,
                     stats.cpu.wa,
                     stats.cpu.st,
+                    stats.cpu.gu,
                 ));
             } else {
                 output.push_str(&format!(
-                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
                     stats.procs.running,
                     stats.procs.blocked,
                     stats.memory.swpd,
@@ -92,13 +96,14 @@ impl VmstatFormatter {
                     stats.cpu.id,
                     stats.cpu.wa,
                     stats.cpu.st,
+                    stats.cpu.gu,
                 ));
             }
         } else {
             // 标准格式
             if show_active {
                 output.push_str(&format!(
-                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
                     stats.procs.running,
                     stats.procs.blocked,
                     stats.memory.swpd,
@@ -116,10 +121,11 @@ impl VmstatFormatter {
                     stats.cpu.id,
                     stats.cpu.wa,
                     stats.cpu.st,
+                    stats.cpu.gu,
                 ));
             } else {
                 output.push_str(&format!(
-                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    "{:>2} {:>2} {:>6} {:>6} {:>6} {:>6} {:>4} {:>4} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
                     stats.procs.running,
                     stats.procs.blocked,
                     stats.memory.swpd,
@@ -137,6 +143,7 @@ impl VmstatFormatter {
                     stats.cpu.id,
                     stats.cpu.wa,
                     stats.cpu.st,
+                    stats.cpu.gu,
                 ));
             }
         }
@@ -192,12 +199,22 @@ impl VmstatFormatter {
 
         if self.wide {
             // 宽格式标题
-            header.push_str("procs -----------------------memory---------------------- ---swap-- -----io---- -system-- --------cpu--------\n");
-            header.push_str(" r  b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st");
+            if self.active {
+                header.push_str("--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu----------\n");
+                header.push_str("   r    b         swpd         free        inact       active   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu");
+            } else {
+                header.push_str("procs -----------------------memory---------------------- ---swap-- -----io---- -system-- ---------cpu---------\n");
+                header.push_str(" r  b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu");
+            }
         } else {
             // 标准格式标题
-            header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n");
-            header.push_str(" r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st");
+            if self.active {
+                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n");
+                header.push_str(" r  b   swpd   free  inact active   si   so    bi    bo   in   cs us sy id wa st gu");
+            } else {
+                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n");
+                header.push_str(" r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu");
+            }
         }
 
         header
@@ -249,13 +266,14 @@ mod tests {
                 id: 80,
                 wa: 3,
                 st: 2,
+                gu: 0,
             },
         }
     }
 
     #[test]
     fn test_formatter_new() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false);
         assert_eq!(formatter.mode, OutputMode::Default);
         assert!(!formatter.wide);
         assert!(!formatter.timestamp);
@@ -263,7 +281,7 @@ mod tests {
 
     #[test]
     fn test_format_default_header() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false);
         let header = formatter.format_header();
         
         assert!(header.contains("procs"));
@@ -276,7 +294,7 @@ mod tests {
 
     #[test]
     fn test_format_default_header_wide() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, true, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, true, false, false);
         let header = formatter.format_header();
         
         assert!(header.contains("procs"));
@@ -287,7 +305,7 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_standard() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false);
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
         
@@ -298,7 +316,7 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_wide() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, true, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, true, false, false);
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
         
@@ -308,7 +326,7 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_with_active() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, true);
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, true);
         
@@ -318,7 +336,7 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_with_timestamp() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, true);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, true, false);
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
         
@@ -329,7 +347,7 @@ mod tests {
 
     #[test]
     fn test_format_memory_stats() {
-        let formatter = VmstatFormatter::new(OutputMode::MemoryStats, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::MemoryStats, false, false, false);
         let stats = vec![
             ("MemTotal".to_string(), 16000000),
             ("MemFree".to_string(), 4000000),
@@ -346,7 +364,7 @@ mod tests {
 
     #[test]
     fn test_format_disk_stats() {
-        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false, false);
         let stats = vec![DiskStats {
             device: "sda".to_string(),
             reads: 1000,
@@ -371,7 +389,7 @@ mod tests {
 
     #[test]
     fn test_format_disk_header() {
-        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false);
+        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false, false);
         let header = formatter.format_header();
         
         assert!(header.contains("disk"));
@@ -381,7 +399,7 @@ mod tests {
 
     #[test]
     fn test_format_timestamp() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, true);
+        let formatter = VmstatFormatter::new(OutputMode::Default, false, true, false);
         let timestamp = formatter.format_timestamp();
         
         // 时间戳应该包含日期和时间
@@ -402,7 +420,7 @@ mod tests {
         ];
         
         for mode in modes {
-            let formatter = VmstatFormatter::new(mode, false, false);
+            let formatter = VmstatFormatter::new(mode, false, false, false);
             let _header = formatter.format_header();
             // 确保每种模式都能生成标题
         }

@@ -106,6 +106,8 @@ pub struct CpuStats {
     pub wa: u64,
     /// 窃取时间百分比
     pub st: u64,
+    /// Guest 时间百分比（运行虚拟机的时间）
+    pub gu: u64,
 }
 
 /// 磁盘统计
@@ -179,6 +181,7 @@ mod tests {
         assert_eq!(stats.procs.blocked, 0);
         assert_eq!(stats.memory.free, 0);
         assert_eq!(stats.cpu.us, 0);
+        assert_eq!(stats.cpu.gu, 0);
     }
 
     #[test]
@@ -228,6 +231,7 @@ mod tests {
         assert_eq!(cpu.id, 0);
         assert_eq!(cpu.wa, 0);
         assert_eq!(cpu.st, 0);
+        assert_eq!(cpu.gu, 0);
     }
 
     #[test]
