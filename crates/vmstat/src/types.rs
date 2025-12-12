@@ -198,6 +198,34 @@ pub struct DiskStats {
     pub io_time_weighted: u64,
 }
 
+/// Slab 信息
+#[derive(Clone, Debug)]
+pub struct SlabInfo {
+    /// 缓存名称
+    pub name: String,
+    /// 活跃对象数
+    pub num_objs: u64,
+    /// 总对象数
+    pub total_objs: u64,
+    /// 对象大小（字节）
+    pub obj_size: u64,
+    /// 每个 slab 的对象数
+    pub objs_per_slab: u64,
+}
+
+impl SlabInfo {
+    /// 创建新的 SlabInfo 实例
+    pub fn new(name: String) -> Self {
+        Self {
+            name,
+            num_objs: 0,
+            total_objs: 0,
+            obj_size: 0,
+            objs_per_slab: 0,
+        }
+    }
+}
+
 impl DiskStats {
     /// 创建新的 DiskStats 实例
     pub fn new(device: String) -> Self {

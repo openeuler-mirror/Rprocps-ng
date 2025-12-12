@@ -308,8 +308,12 @@ impl Runner {
         let header = self.formatter.format_header();
         writeln!(writer, "{}", header)?;
 
-        // TODO: 实现 slab 信息读取
-        writeln!(writer, "Slab 信息功能尚未实现")?;
+        // 采集 slab 信息
+        let slabs = self.collector.collect_slab_info()?;
+
+        // 格式化输出
+        let output = self.formatter.format_slab_info(&slabs);
+        write!(writer, "{}", output)?;
 
         writer.flush()?;
         Ok(())

@@ -236,6 +236,49 @@ impl VmStatCollector {
         ))
     }
 
+    /// 读取 slab 信息
+    ///
+    /// 从 /proc/slabinfo 读取 slab 缓存信息
+    pub fn collect_slab_info(&self) -> Result<Vec<crate::types::SlabInfo>> {
+        let path = self.proc_path.join("slabinfo");
+        let content = fs::read_to_string(&path).map_err(|e| {
+            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
+        })?;
+
+        let mut slabs = Vec::new();
+
+        for line in content.lines() {
+            // 跳过注释行和标题行
+            if line.starts_with('#') || line.starts_with("slabinfo") {
+                continue;
+            }
+
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() < 5 {
+                continue;
+            }
+
+            let name = parts[0].to_string();
+            let num_objs = parts[1].parse().unwrap_or(0);
+            let total_objs = parts[2].parse().unwrap_or(0);
+            let obj_size = parts[3].parse().unwrap_or(0);
+            let objs_per_slab = parts[4].parse().unwrap_or(0);
+
+            slabs.push(crate::types::SlabInfo {
+                name,
+                num_objs,
+                total_objs,
+                obj_size,
+                objs_per_slab,
+            });
+        }
+
+        // 按名称排序（与原生 vmstat 一致）
+        slabs.sort_by(|a, b| a.name.cmp(&b.name));
+
+        Ok(slabs)
+    }
+
     /// 读取原始统计数据
     fn read_raw_stats(&self) -> Result<RawStats> {
         let stat_data = self.read_stat()?;

@@ -53,12 +53,6 @@ impl VmstatFormatter {
     pub fn format_vmstats(&self, stats: &VmStats, show_active: bool) -> String {
         let mut output = String::new();
 
-        // 添加时间戳（如果需要）
-        if self.timestamp {
-            output.push_str(&self.format_timestamp());
-            output.push(' ');
-        }
-
         // 转换内存值
         let swpd = self.convert_memory(stats.memory.swpd);
         let free = self.convert_memory(stats.memory.free);
@@ -71,15 +65,13 @@ impl VmstatFormatter {
             // 宽格式
             if show_active {
                 output.push_str(&format!(
-                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>11} {:>11} {:>9} {:>9} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
+                    "{:>2} {:>2} {:>11} {:>11} {:>11} {:>11} {:>4} {:>4} {:>5} {:>5} {:>5} {:>5} {:>2} {:>2} {:>2} {:>2} {:>2} {:>2}",
                     stats.procs.running,
                     stats.procs.blocked,
                     swpd,
                     free,
                     inactive,
                     active,
-                    buff,
-                    cache,
                     stats.swap.si,
                     stats.swap.so,
                     stats.io.bi,
@@ -165,6 +157,12 @@ impl VmstatFormatter {
             }
         }
 
+        // 添加时间戳（如果需要）- 放在行尾
+        if self.timestamp {
+            output.push(' ');
+            output.push_str(&self.format_timestamp());
+        }
+
         output
     }
 
@@ -210,6 +208,33 @@ impl VmstatFormatter {
         format!("{:>13} forks", forks)
     }
 
+    /// 格式化 slab 信息
+    ///
+    /// 显示 slab 缓存信息
+    pub fn format_slab_info(&self, slabs: &[SlabInfo]) -> String {
+        let mut output = String::new();
+        let header = "Cache                       Num  Total   Size  Pages";
+
+        for (i, slab) in slabs.iter().enumerate() {
+            // 每 22 行重复一次标题（与原生 vmstat 一致）
+            if i > 0 && i % 22 == 0 {
+                output.push_str(header);
+                output.push('\n');
+            }
+
+            output.push_str(&format!(
+                "{:<27} {:>4} {:>6} {:>6} {:>6}\n",
+                slab.name,
+                slab.num_objs,
+                slab.total_objs,
+                slab.obj_size,
+                slab.objs_per_slab,
+            ));
+        }
+
+        output
+    }
+
     /// 格式化时间戳
     pub fn format_timestamp(&self) -> String {
         let now = Local::now();
@@ -223,20 +248,48 @@ impl VmstatFormatter {
         if self.wide {
             // 宽格式标题
             if self.active {
-                header.push_str("--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu----------\n");
+                header.push_str("--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu----------");
+                if self.timestamp {
+                    header.push_str(" -----timestamp-----");
+                }
+                header.push('\n');
                 header.push_str("   r    b         swpd         free        inact       active   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu");
+                if self.timestamp {
+                    header.push_str("                 CST");
+                }
             } else {
-                header.push_str("procs -----------------------memory---------------------- ---swap-- -----io---- -system-- ---------cpu---------\n");
-                header.push_str(" r  b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu");
+                header.push_str("--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu----------");
+                if self.timestamp {
+                    header.push_str(" -----timestamp-----");
+                }
+                header.push('\n');
+                header.push_str("   r    b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu");
+                if self.timestamp {
+                    header.push_str("                 CST");
+                }
             }
         } else {
             // 标准格式标题
             if self.active {
-                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n");
+                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------");
+                if self.timestamp {
+                    header.push_str(" -----timestamp-----");
+                }
+                header.push('\n');
                 header.push_str(" r  b   swpd   free  inact active   si   so    bi    bo   in   cs us sy id wa st gu");
+                if self.timestamp {
+                    header.push_str("                 CST");
+                }
             } else {
-                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------\n");
+                header.push_str("procs -----------memory---------- ---swap-- -----io---- -system-- -------cpu-------");
+                if self.timestamp {
+                    header.push_str(" -----timestamp-----");
+                }
+                header.push('\n');
                 header.push_str(" r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st gu");
+                if self.timestamp {
+                    header.push_str("                 CST");
+                }
             }
         }
 
