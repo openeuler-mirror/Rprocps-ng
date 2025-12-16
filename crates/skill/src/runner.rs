@@ -294,7 +294,9 @@ mod tests {
     fn test_run_no_matching_command() {
         // 需求 3.2: 无匹配进程时返回适当退出码
         let mut criteria = SelectCriteria::new();
-        criteria.commands.push("nonexistent_command_xyz_12345".to_string());
+        criteria
+            .commands
+            .push("nonexistent_command_xyz_12345".to_string());
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
@@ -399,12 +401,7 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, &pid)| {
-                MatchedProcess::new(
-                    pid,
-                    "test".to_string(),
-                    None,
-                    format!("sleep_{}", i),
-                )
+                MatchedProcess::new(pid, "test".to_string(), None, format!("sleep_{}", i))
             })
             .collect();
 
@@ -439,12 +436,7 @@ mod tests {
                 Some("pts/1".to_string()),
                 "cmd2".to_string(),
             ),
-            MatchedProcess::new(
-                i32::MAX - 3,
-                "test3".to_string(),
-                None,
-                "cmd3".to_string(),
-            ),
+            MatchedProcess::new(i32::MAX - 3, "test3".to_string(), None, "cmd3".to_string()),
         ];
 
         let exit_code = runner.send_signals(&processes);
@@ -573,7 +565,9 @@ mod tests {
     fn test_exit_code_no_match_returns_0() {
         // 需求 5.1: 无匹配进程返回 0（与上游一致）
         let mut criteria = SelectCriteria::new();
-        criteria.users.push("nonexistent_user_xyz_99999".to_string());
+        criteria
+            .users
+            .push("nonexistent_user_xyz_99999".to_string());
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
