@@ -85,7 +85,6 @@ impl TopUI {
         })
     }
 
-
     /// 初始化终端（进入 raw 模式）
     ///
     /// 执行以下操作：
@@ -241,8 +240,8 @@ impl TopUI {
     /// - `Ok(())`: 处理成功
     /// - `Err(TopError)`: 处理失败
     pub fn handle_resize(&mut self) -> Result<(), TopError> {
-        let (width, height) = terminal::size()
-            .map_err(|e| TopError::Terminal(format!("获取终端大小失败: {}", e)))?;
+        let (width, height) =
+            terminal::size().map_err(|e| TopError::Terminal(format!("获取终端大小失败: {}", e)))?;
         self.width = width;
         self.height = height;
         self.formatter.set_width(width);
@@ -281,8 +280,8 @@ impl TopUI {
             if event::poll(Duration::from_millis(100))
                 .map_err(|e| TopError::Terminal(format!("轮询事件失败: {}", e)))?
             {
-                if let Event::Key(KeyEvent { code, .. }) = event::read()
-                    .map_err(|e| TopError::Terminal(format!("读取事件失败: {}", e)))?
+                if let Event::Key(KeyEvent { code, .. }) =
+                    event::read().map_err(|e| TopError::Terminal(format!("读取事件失败: {}", e)))?
                 {
                     match code {
                         KeyCode::Enter => break,
@@ -310,12 +309,11 @@ impl TopUI {
                         }
                         KeyCode::Char(c) => {
                             input.push(c);
-                            execute!(self.stdout, Print(c)).map_err(|e| {
-                                TopError::Terminal(format!("显示字符失败: {}", e))
-                            })?;
-                            self.stdout.flush().map_err(|e| {
-                                TopError::Terminal(format!("刷新输出失败: {}", e))
-                            })?;
+                            execute!(self.stdout, Print(c))
+                                .map_err(|e| TopError::Terminal(format!("显示字符失败: {}", e)))?;
+                            self.stdout
+                                .flush()
+                                .map_err(|e| TopError::Terminal(format!("刷新输出失败: {}", e)))?;
                         }
                         _ => {}
                     }
@@ -364,8 +362,8 @@ impl TopUI {
             if event::poll(Duration::from_millis(100))
                 .map_err(|e| TopError::Terminal(format!("轮询事件失败: {}", e)))?
             {
-                if let Event::Key(_) = event::read()
-                    .map_err(|e| TopError::Terminal(format!("读取事件失败: {}", e)))?
+                if let Event::Key(_) =
+                    event::read().map_err(|e| TopError::Terminal(format!("读取事件失败: {}", e)))?
                 {
                     break;
                 }
@@ -441,7 +439,6 @@ impl Drop for TopUI {
         let _ = self.cleanup();
     }
 }
-
 
 #[cfg(test)]
 mod tests {
