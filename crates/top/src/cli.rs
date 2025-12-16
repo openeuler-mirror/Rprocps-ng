@@ -134,8 +134,6 @@ pub fn print_help() {
     }
 }
 
-
-
 /// 打印所有可用字段名
 ///
 /// 格式完全对齐 procps-ng top -O 的输出
@@ -155,7 +153,6 @@ pub fn print_field_names() {
         println!("{field}");
     }
 }
-
 
 #[cfg(test)]
 mod tests {
