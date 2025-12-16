@@ -247,8 +247,7 @@ mod tests {
             Ok(()) => {
                 // 如果是 root，可能成功，这是可以接受的
             }
-            Err(SkillError::PermissionDenied { .. })
-            | Err(SkillError::NoSuchProcess { .. }) => {
+            Err(SkillError::PermissionDenied { .. }) | Err(SkillError::NoSuchProcess { .. }) => {
                 // 预期的错误
             }
             Err(e) => panic!("意外的错误类型: {:?}", e),
