@@ -577,4 +577,225 @@ mod tests {
     fn test_print_signal_table_no_panic() {
         print_signal_table();
     }
+
+    // === 选项组合测试 ===
+
+    #[test]
+    fn test_parse_from_multiple_users() {
+        let args = vec![
+            "skill".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-u".to_string(),
+            "user1".to_string(),
+            "-u".to_string(),
+            "user2".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.criteria.users,
+            vec!["root".to_string(), "user1".to_string(), "user2".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_parse_from_multiple_ttys() {
+        let args = vec![
+            "skill".to_string(),
+            "-t".to_string(),
+            "pts/0".to_string(),
+            "-t".to_string(),
+            "pts/1".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.criteria.ttys,
+            vec!["pts/0".to_string(), "pts/1".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_parse_from_multiple_commands() {
+        let args = vec![
+            "skill".to_string(),
+            "-c".to_string(),
+            "bash".to_string(),
+            "-c".to_string(),
+            "vim".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.criteria.commands,
+            vec!["bash".to_string(), "vim".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_parse_from_multiple_pids() {
+        let args = vec![
+            "skill".to_string(),
+            "-p".to_string(),
+            "1234".to_string(),
+            "-p".to_string(),
+            "5678".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.pids, vec![1234, 5678]);
+    }
+
+    #[test]
+    fn test_parse_from_mixed_options() {
+        let args = vec![
+            "skill".to_string(),
+            "-9".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-t".to_string(),
+            "pts/0".to_string(),
+            "-c".to_string(),
+            "bash".to_string(),
+            "-v".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
+        assert_eq!(config.criteria.commands, vec!["bash".to_string()]);
+        assert!(config.verbose);
+    }
+
+    #[test]
+    fn test_parse_from_user_tty_combination() {
+        let args = vec![
+            "skill".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-t".to_string(),
+            "0".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_signal_with_all_options() {
+        let args = vec![
+            "skill".to_string(),
+            "-s".to_string(),
+            "HUP".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-t".to_string(),
+            "pts/0".to_string(),
+            "-c".to_string(),
+            "bash".to_string(),
+            "-p".to_string(),
+            "1234".to_string(),
+            "-v".to_string(),
+            "-i".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 1);
+        assert_eq!(config.signal.name, "HUP");
+        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
+        assert_eq!(config.criteria.commands, vec!["bash".to_string()]);
+        assert_eq!(config.criteria.pids, vec![1234]);
+        assert!(config.verbose);
+        assert!(config.interactive);
+    }
+
+    #[test]
+    fn test_parse_from_invalid_signal() {
+        let args = vec![
+            "skill".to_string(),
+            "-s".to_string(),
+            "INVALID".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_from_tty_normalization_in_combination() {
+        let args = vec![
+            "skill".to_string(),
+            "-t".to_string(),
+            "/dev/pts/0".to_string(),
+            "-t".to_string(),
+            "1".to_string(),
+            "-t".to_string(),
+            "tty1".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(
+            config.criteria.ttys,
+            vec!["pts/0".to_string(), "pts/1".to_string(), "tty1".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_parse_from_verbose_interactive_combination() {
+        let args = vec![
+            "skill".to_string(),
+            "-v".to_string(),
+            "-i".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.verbose);
+        assert!(config.interactive);
+    }
+
+    #[test]
+    fn test_parse_from_sigkill_short_format() {
+        let args = vec![
+            "skill".to_string(),
+            "-SIGKILL".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.signal.name, "KILL");
+    }
+
+    #[test]
+    fn test_parse_from_sighup_short_format() {
+        let args = vec![
+            "skill".to_string(),
+            "-1".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+        ];
+        let result = parse_from(args);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 1);
+        assert_eq!(config.signal.name, "HUP");
+    }
 }
