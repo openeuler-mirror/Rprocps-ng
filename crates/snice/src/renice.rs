@@ -177,7 +177,8 @@ impl Renicer {
             return Err(SniceError::InvalidNice(nice_value));
         }
 
-        let result = unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, nice_value) };
+        let result =
+            unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, nice_value) };
 
         if result == -1 {
             let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
@@ -247,11 +248,7 @@ impl Renicer {
                     } else {
                         nice_value
                     };
-                    results.push(ReniceResult::success(
-                        pid,
-                        old_nice.unwrap_or(0),
-                        new_nice,
-                    ));
+                    results.push(ReniceResult::success(pid, old_nice.unwrap_or(0), new_nice));
                 }
                 Err(e) => {
                     results.push(ReniceResult::failure(pid, old_nice, e.to_string()));
@@ -298,7 +295,6 @@ impl Renicer {
         (NICE_MIN, NICE_MAX)
     }
 }
-
 
 #[cfg(test)]
 mod tests {
