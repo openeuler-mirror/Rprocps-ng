@@ -46,3 +46,88 @@ impl SniceError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 退出码测试
+
+    #[test]
+    fn test_exit_code_invalid_nice() {
+        let err = SniceError::InvalidNice(100);
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_invalid_user() {
+        let err = SniceError::InvalidUser("nonexistent".to_string());
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_permission_denied() {
+        let err = SniceError::PermissionDenied { pid: 1234 };
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_no_such_process() {
+        let err = SniceError::NoSuchProcess { pid: 9999 };
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_io_error() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
+        let err = SniceError::Io(io_err);
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    // 错误消息格式测试（对齐上游）
+
+    #[test]
+    fn test_error_display_invalid_nice() {
+        let err = SniceError::InvalidNice(100);
+        assert_eq!(err.to_string(), "snice: invalid nice value: 100");
+    }
+
+    #[test]
+    fn test_error_display_invalid_nice_negative() {
+        let err = SniceError::InvalidNice(-50);
+        assert_eq!(err.to_string(), "snice: invalid nice value: -50");
+    }
+
+    #[test]
+    fn test_error_display_invalid_user() {
+        let err = SniceError::InvalidUser("baduser".to_string());
+        assert_eq!(err.to_string(), "snice: invalid user name: baduser");
+    }
+
+    #[test]
+    fn test_error_display_permission_denied() {
+        let err = SniceError::PermissionDenied { pid: 1234 };
+        assert_eq!(err.to_string(), "snice: (1234) - Operation not permitted");
+    }
+
+    #[test]
+    fn test_error_display_no_such_process() {
+        let err = SniceError::NoSuchProcess { pid: 9999 };
+        assert_eq!(err.to_string(), "snice: (9999) - No such process");
+    }
+
+    #[test]
+    fn test_io_error_conversion() {
+        let io_err = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "access denied");
+        let err: SniceError = io_err.into();
+        assert!(matches!(err, SniceError::Io(_)));
+    }
+
+    #[test]
+    fn test_error_is_debug() {
+        let err = SniceError::InvalidNice(100);
+        let debug_str = format!("{:?}", err);
+        assert!(debug_str.contains("InvalidNice"));
+        assert!(debug_str.contains("100"));
+    }
+}
