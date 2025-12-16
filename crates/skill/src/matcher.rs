@@ -165,7 +165,10 @@ impl ProcessMatcher {
             }
 
             // 支持 filter 是简短名称的情况
-            if filter_stripped.ends_with(&format!("/{}", tty_stripped.rsplit('/').next().unwrap_or(""))) {
+            if filter_stripped.ends_with(&format!(
+                "/{}",
+                tty_stripped.rsplit('/').next().unwrap_or("")
+            )) {
                 return true;
             }
         }

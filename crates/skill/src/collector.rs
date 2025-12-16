@@ -93,7 +93,10 @@ impl ProcessCollector {
     /// - 需求 1.1: 按用户选择进程
     /// - 需求 2.1: 按终端选择进程
     /// - 需求 3.1: 按命令选择进程
-    pub fn find_matching(&self, matcher: &ProcessMatcher) -> Result<Vec<MatchedProcess>, SkillError> {
+    pub fn find_matching(
+        &self,
+        matcher: &ProcessMatcher,
+    ) -> Result<Vec<MatchedProcess>, SkillError> {
         let all_processes = self.collect_all()?;
         let mut matched = Vec::new();
 
