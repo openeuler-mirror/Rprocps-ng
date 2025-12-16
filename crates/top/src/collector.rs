@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use libproc::{
-    Cmdline, Comm, Cstime, Cutime, Euid, Nice, ProcInfo, Priority, RssBytes, State, Stime, SysInfo,
+    Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority, ProcInfo, RssBytes, State, Stime, SysInfo,
     Utime, VsizeBytes,
 };
 
@@ -184,7 +184,9 @@ impl SystemCollector {
             if line.starts_with("cpu ") {
                 let parts: Vec<&str> = line.split_whitespace().collect();
                 if parts.len() < 8 {
-                    return Err(TopError::Parse("cpu stats: insufficient fields".to_string()));
+                    return Err(TopError::Parse(
+                        "cpu stats: insufficient fields".to_string(),
+                    ));
                 }
 
                 return Ok(RawCpuStats {
@@ -564,7 +566,6 @@ impl Default for SystemCollector {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -735,7 +736,14 @@ mod tests {
             guest_nice: 0,
         };
         let result = collector.calculate_cpu_percent(&prev, &curr);
-        let sum = result.us + result.ni + result.sy + result.id + result.wa + result.hi + result.si + result.st;
+        let sum = result.us
+            + result.ni
+            + result.sy
+            + result.id
+            + result.wa
+            + result.hi
+            + result.si
+            + result.st;
         // 总和应该接近 100%
         assert!((sum - 100.0).abs() < 1.0);
     }
@@ -828,7 +836,7 @@ mod tests {
         let mut collector = SystemCollector::new();
         let config = Config::default();
         let processes = collector.collect_processes(&config).unwrap();
-        
+
         if let Some(process) = processes.first() {
             // 验证进程字段
             assert!(process.pid > 0);
@@ -843,15 +851,15 @@ mod tests {
     #[test]
     fn test_clear_cache() {
         let mut collector = SystemCollector::new();
-        
+
         // 先采集一次以填充缓存
         let _ = collector.collect_summary();
         let config = Config::default();
         let _ = collector.collect_processes(&config);
-        
+
         // 清除缓存
         collector.clear_cache();
-        
+
         // 验证缓存已清除
         assert!(collector.previous_cpu.is_none());
         assert!(collector.previous_processes.is_empty());
@@ -930,13 +938,13 @@ mod tests {
     #[test]
     fn test_consecutive_summary_collection() {
         let mut collector = SystemCollector::new();
-        
+
         // 第一次采集
         let summary1 = collector.collect_summary().unwrap();
-        
+
         // 第二次采集
         let summary2 = collector.collect_summary().unwrap();
-        
+
         // 运行时间应该增加或相等
         assert!(summary2.uptime >= summary1.uptime);
     }
@@ -945,13 +953,13 @@ mod tests {
     fn test_consecutive_process_collection() {
         let mut collector = SystemCollector::new();
         let config = Config::default();
-        
+
         // 第一次采集
         let processes1 = collector.collect_processes(&config).unwrap();
-        
+
         // 第二次采集
         let processes2 = collector.collect_processes(&config).unwrap();
-        
+
         // 两次采集都应该有进程
         assert!(!processes1.is_empty());
         assert!(!processes2.is_empty());
