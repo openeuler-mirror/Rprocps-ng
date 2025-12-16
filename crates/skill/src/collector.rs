@@ -387,4 +387,130 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn test_find_matching_by_tty() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+
+        // 先找一个有终端的进程
+        let all_processes = collector.collect_all().unwrap();
+        let process_with_tty = all_processes.iter().find(|p| p.tty.is_some());
+
+        if let Some(process) = process_with_tty {
+            let tty = process.tty.as_ref().unwrap();
+            let mut criteria = SelectCriteria::new();
+            criteria.ttys.push(tty.clone());
+            let matcher = ProcessMatcher::new(criteria);
+
+            let matched = collector.find_matching(&matcher).unwrap();
+            // 应该至少匹配一个进程
+            assert!(!matched.is_empty());
+
+            // 所有匹配的进程都应该有相同的终端
+            for p in &matched {
+                assert_eq!(p.tty.as_ref(), Some(tty));
+            }
+        }
+    }
+
+    #[test]
+    fn test_find_matching_nonexistent_user() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+        let mut criteria = SelectCriteria::new();
+        criteria.users.push("nonexistent_user_12345".to_string());
+        let matcher = ProcessMatcher::new(criteria);
+
+        let matched = collector.find_matching(&matcher).unwrap();
+        // 不存在的用户不应该匹配任何进程
+        assert!(matched.is_empty());
+    }
+
+    #[test]
+    fn test_find_matching_nonexistent_command() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+        let mut criteria = SelectCriteria::new();
+        criteria
+            .commands
+            .push("nonexistent_command_12345".to_string());
+        let matcher = ProcessMatcher::new(criteria);
+
+        let matched = collector.find_matching(&matcher).unwrap();
+        // 不存在的命令不应该匹配任何进程
+        assert!(matched.is_empty());
+    }
+
+    #[test]
+    fn test_find_matching_by_pid() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+
+        // 使用 PID 1 (init/systemd)
+        let mut criteria = SelectCriteria::new();
+        criteria.pids.push(1);
+        let matcher = ProcessMatcher::new(criteria);
+
+        let matched = collector.find_matching(&matcher).unwrap();
+        // 应该匹配 PID 1
+        assert!(!matched.is_empty());
+        assert!(matched.iter().any(|p| p.pid == 1));
+    }
+
+    #[test]
+    fn test_find_matching_multiple_criteria() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+        let mut criteria = SelectCriteria::new();
+        // 添加多个条件（OR 关系）
+        criteria.users.push("root".to_string());
+        criteria.pids.push(1);
+        let matcher = ProcessMatcher::new(criteria);
+
+        let matched = collector.find_matching(&matcher).unwrap();
+        // 应该匹配 root 用户的进程或 PID 1
+        assert!(!matched.is_empty());
+    }
+
+    // ==================== tty_nr_to_name 边界测试 ====================
+
+    #[test]
+    fn test_tty_nr_to_name_serial() {
+        // ttyS0 = major 4, minor 64 = (4 << 8) | 64 = 1088
+        assert_eq!(tty_nr_to_name(1088), Some("ttyS0".to_string()));
+        // ttyS1 = major 4, minor 65 = (4 << 8) | 65 = 1089
+        assert_eq!(tty_nr_to_name(1089), Some("ttyS1".to_string()));
+    }
+
+    #[test]
+    fn test_tty_nr_to_name_pts_high() {
+        // pts/256 = major 137, minor 0 = (137 << 8) | 0 = 35072
+        assert_eq!(tty_nr_to_name(35072), Some("pts/256".to_string()));
+    }
+
+    // ==================== MatchedProcess 测试 ====================
+
+    #[test]
+    fn test_matched_process_fields() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+        let mut criteria = SelectCriteria::new();
+        criteria.pids.push(1);
+        let matcher = ProcessMatcher::new(criteria);
+
+        let matched = collector.find_matching(&matcher).unwrap();
+        if let Some(process) = matched.first() {
+            // 验证 MatchedProcess 字段
+            assert_eq!(process.pid, 1);
+            assert!(!process.user.is_empty());
+            assert!(!process.command.is_empty());
+        }
+    }
 }
