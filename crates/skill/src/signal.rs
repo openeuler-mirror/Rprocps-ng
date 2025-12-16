@@ -149,6 +149,24 @@ impl Default for SignalSender {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::{Child, Command, Stdio};
+
+    /// 创建一个用于测试的子进程
+    /// 使用 sleep 命令创建一个长时间运行的进程
+    fn spawn_test_process() -> Child {
+        Command::new("sleep")
+            .arg("60")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("无法创建测试进程")
+    }
+
+    /// 获取无害信号 SIGCONT (18)
+    /// SIGCONT 用于恢复暂停的进程，对正常运行的进程无影响
+    fn harmless_signal() -> Signal {
+        Signal::from_number(18).expect("SIGCONT 应该是有效信号")
+    }
 
     #[test]
     fn test_signal_sender_new() {
@@ -168,23 +186,40 @@ mod tests {
         // 只是检查进程是否存在
         let sender = SignalSender::new();
         let pid = std::process::id() as i32;
-        let signal = Signal::from_number(0).unwrap_or(Signal {
+        let signal = Signal {
             number: 0,
             name: "NULL",
-        });
+        };
 
-        // 发送到自己应该成功（如果信号 0 有效）
-        // 注意：信号 0 在某些系统上可能不被支持
+        // 发送信号 0 到自己应该成功
         let result = sender.send(pid, signal);
-        // 不检查结果，因为信号 0 的行为可能因系统而异
-        let _ = result;
+        assert!(result.is_ok(), "发送信号 0 到自身应该成功");
+    }
+
+    #[test]
+    fn test_send_harmless_signal_to_test_process() {
+        // 创建专门的测试进程
+        let mut child = spawn_test_process();
+        let pid = child.id() as i32;
+        let sender = SignalSender::new();
+
+        // 使用无害信号 SIGCONT 测试
+        let signal = harmless_signal();
+        let result = sender.send(pid, signal);
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        assert!(result.is_ok(), "发送 SIGCONT 到测试进程应该成功");
     }
 
     #[test]
     fn test_send_to_nonexistent_process() {
         let sender = SignalSender::new();
         let nonexistent_pid = i32::MAX - 1;
-        let signal = Signal::default();
+        // 使用无害信号测试
+        let signal = harmless_signal();
 
         let result = sender.send(nonexistent_pid, signal);
 
@@ -198,33 +233,32 @@ mod tests {
     }
 
     #[test]
-    fn test_send_to_init_process() {
-        // 尝试发送信号到 init 进程（PID 1）
+    fn test_send_to_init_process_with_harmless_signal() {
+        // 尝试发送无害信号到 init 进程（PID 1）
         // 除非以 root 运行，否则应该失败
         let sender = SignalSender::new();
-        let signal = Signal::default();
+        let signal = harmless_signal();
 
         let result = sender.send(1, signal);
 
-        // 如果不是 root，应该返回 PermissionDenied 或 NoSuchProcess
-        if result.is_err() {
-            match result {
-                Err(SkillError::PermissionDenied { .. })
-                | Err(SkillError::NoSuchProcess { .. }) => {
-                    // 预期的错误
-                }
-                Err(e) => panic!("意外的错误类型: {:?}", e),
-                Ok(()) => {
-                    // 如果是 root，可能成功
-                }
+        // 如果不是 root，应该返回 PermissionDenied
+        // 如果是 root，SIGCONT 对 init 进程无害
+        match result {
+            Ok(()) => {
+                // 如果是 root，可能成功，这是可以接受的
             }
+            Err(SkillError::PermissionDenied { .. })
+            | Err(SkillError::NoSuchProcess { .. }) => {
+                // 预期的错误
+            }
+            Err(e) => panic!("意外的错误类型: {:?}", e),
         }
     }
 
     #[test]
     fn test_send_all_empty() {
         let sender = SignalSender::new();
-        let signal = Signal::default();
+        let signal = harmless_signal();
 
         let results = sender.send_all(&[], signal, false);
 
@@ -232,10 +266,33 @@ mod tests {
     }
 
     #[test]
+    fn test_send_all_to_test_processes() {
+        // 创建多个测试进程
+        let mut children: Vec<Child> = (0..3).map(|_| spawn_test_process()).collect();
+        let pids: Vec<i32> = children.iter().map(|c| c.id() as i32).collect();
+
+        let sender = SignalSender::new();
+        let signal = harmless_signal();
+
+        let results = sender.send_all(&pids, signal, false);
+
+        // 清理测试进程
+        for child in &mut children {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+
+        assert_eq!(results.len(), 3);
+        for result in &results {
+            assert!(result.is_success(), "发送 SIGCONT 到测试进程应该成功");
+        }
+    }
+
+    #[test]
     fn test_send_all_nonexistent_processes() {
         let sender = SignalSender::new();
         let pids = vec![i32::MAX - 1, i32::MAX - 2, i32::MAX - 3];
-        let signal = Signal::default();
+        let signal = harmless_signal();
 
         let results = sender.send_all(&pids, signal, false);
 
@@ -243,6 +300,48 @@ mod tests {
         for result in &results {
             assert!(result.is_failure());
         }
+    }
+
+    #[test]
+    fn test_send_all_mixed_processes() {
+        // 创建一个真实的测试进程
+        let mut child = spawn_test_process();
+        let real_pid = child.id() as i32;
+        let fake_pid = i32::MAX - 1;
+
+        let sender = SignalSender::new();
+        let signal = harmless_signal();
+
+        let results = sender.send_all(&[real_pid, fake_pid], signal, false);
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        assert_eq!(results.len(), 2);
+        // 第一个（真实进程）应该成功
+        assert!(results[0].is_success());
+        // 第二个（不存在的进程）应该失败
+        assert!(results[1].is_failure());
+    }
+
+    #[test]
+    fn test_send_all_with_verbose() {
+        let mut child = spawn_test_process();
+        let pid = child.id() as i32;
+
+        let sender = SignalSender::new();
+        let signal = harmless_signal();
+
+        // verbose 模式下测试
+        let results = sender.send_all(&[pid], signal, true);
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        assert_eq!(results.len(), 1);
+        assert!(results[0].is_success());
     }
 
     #[test]
@@ -292,5 +391,40 @@ mod tests {
             }
             _ => panic!("应该是 Io 错误"),
         }
+    }
+
+    #[test]
+    fn test_send_sigterm_to_test_process() {
+        // 测试发送 SIGTERM 到专门创建的测试进程
+        // 这是安全的，因为我们控制这个进程
+        let mut child = spawn_test_process();
+        let pid = child.id() as i32;
+
+        let sender = SignalSender::new();
+        let signal = Signal::default(); // SIGTERM
+
+        let result = sender.send(pid, signal);
+
+        // 等待进程终止
+        let _ = child.wait();
+
+        assert!(result.is_ok(), "发送 SIGTERM 到测试进程应该成功");
+    }
+
+    #[test]
+    fn test_send_sigkill_to_test_process() {
+        // 测试发送 SIGKILL 到专门创建的测试进程
+        let mut child = spawn_test_process();
+        let pid = child.id() as i32;
+
+        let sender = SignalSender::new();
+        let signal = Signal::from_number(9).expect("SIGKILL 应该有效");
+
+        let result = sender.send(pid, signal);
+
+        // 等待进程终止
+        let _ = child.wait();
+
+        assert!(result.is_ok(), "发送 SIGKILL 到测试进程应该成功");
     }
 }
