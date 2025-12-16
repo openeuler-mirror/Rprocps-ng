@@ -66,7 +66,12 @@ impl Config {
     /// * `nice_value` - 要设置的 nice 值
     /// * `verbose` - 是否详细输出
     /// * `interactive` - 是否交互确认
-    pub fn new(criteria: SelectCriteria, nice_value: i32, verbose: bool, interactive: bool) -> Self {
+    pub fn new(
+        criteria: SelectCriteria,
+        nice_value: i32,
+        verbose: bool,
+        interactive: bool,
+    ) -> Self {
         Self {
             criteria,
             nice_value,
@@ -159,7 +164,6 @@ impl Default for Config {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -235,16 +239,9 @@ mod tests {
 
         #[test]
         fn test_from_cli_default_nice() {
-            let config = Config::from_cli(
-                NICE_DEFAULT,
-                vec![],
-                vec![],
-                vec![],
-                vec![],
-                false,
-                false,
-            )
-            .unwrap();
+            let config =
+                Config::from_cli(NICE_DEFAULT, vec![], vec![], vec![], vec![], false, false)
+                    .unwrap();
 
             assert_eq!(config.nice_value, NICE_DEFAULT);
         }
@@ -303,16 +300,9 @@ mod tests {
 
         #[test]
         fn test_from_cli_with_pids() {
-            let config = Config::from_cli(
-                4,
-                vec![],
-                vec![],
-                vec![],
-                vec![1234, 5678],
-                false,
-                false,
-            )
-            .unwrap();
+            let config =
+                Config::from_cli(4, vec![], vec![], vec![], vec![1234, 5678], false, false)
+                    .unwrap();
 
             assert_eq!(config.criteria.pids.len(), 2);
             assert_eq!(config.criteria.pids[0], 1234);
@@ -377,8 +367,7 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_zero() {
-            let config =
-                Config::from_cli(0, vec![], vec![], vec![], vec![], false, false).unwrap();
+            let config = Config::from_cli(0, vec![], vec![], vec![], vec![], false, false).unwrap();
 
             assert_eq!(config.nice_value, 0);
         }
