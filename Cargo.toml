@@ -9,6 +9,7 @@ members = [
     "crates/pgrep",
     "crates/kill",
     "crates/skill",
+    "crates/snice",
     "crates/watch",
     "crates/tload",
     "crates/pmap",

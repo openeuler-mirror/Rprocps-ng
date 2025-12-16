@@ -1,0 +1,25 @@
+[package]
+name = "snice"
+version = "0.1.0"
+edition = "2021"
+authors = ["Rprocps-ng Contributors"]
+description = "Renice processes by user, terminal, or command"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "snice"
+path = "src/main.rs"
+
+[lib]
+name = "snice"
+path = "src/lib.rs"
+
+[dependencies]
+libproc = { path = "../libproc" }
+skill = { path = "../skill" }
+clap = { version = "4.5", features = ["derive"] }
+thiserror = "1.0"
+libc = "0.2"
+
+[dev-dependencies]
+# 用于集成测试
