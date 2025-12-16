@@ -208,3 +208,178 @@ impl Default for ProcessInfo {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // RunMode 测试
+    #[test]
+    fn test_run_mode_default() {
+        assert_eq!(RunMode::default(), RunMode::Interactive);
+    }
+
+    // SortKey 测试
+    #[test]
+    fn test_sort_key_default() {
+        assert_eq!(SortKey::default(), SortKey::Cpu);
+    }
+
+    #[test]
+    fn test_sort_key_from_field_name_valid() {
+        assert_eq!(SortKey::from_field_name("PID"), Some(SortKey::Pid));
+        assert_eq!(SortKey::from_field_name("USER"), Some(SortKey::User));
+        assert_eq!(SortKey::from_field_name("PR"), Some(SortKey::Priority));
+        assert_eq!(SortKey::from_field_name("NI"), Some(SortKey::Nice));
+        assert_eq!(SortKey::from_field_name("VIRT"), Some(SortKey::Virt));
+        assert_eq!(SortKey::from_field_name("RES"), Some(SortKey::Res));
+        assert_eq!(SortKey::from_field_name("SHR"), Some(SortKey::Shr));
+        assert_eq!(SortKey::from_field_name("S"), Some(SortKey::State));
+        assert_eq!(SortKey::from_field_name("%CPU"), Some(SortKey::Cpu));
+        assert_eq!(SortKey::from_field_name("%MEM"), Some(SortKey::Mem));
+        assert_eq!(SortKey::from_field_name("TIME+"), Some(SortKey::Time));
+        assert_eq!(SortKey::from_field_name("COMMAND"), Some(SortKey::Command));
+    }
+
+    #[test]
+    fn test_sort_key_from_field_name_case_insensitive() {
+        assert_eq!(SortKey::from_field_name("pid"), Some(SortKey::Pid));
+        assert_eq!(SortKey::from_field_name("user"), Some(SortKey::User));
+        assert_eq!(SortKey::from_field_name("command"), Some(SortKey::Command));
+    }
+
+    #[test]
+    fn test_sort_key_from_field_name_invalid() {
+        assert_eq!(SortKey::from_field_name("INVALID"), None);
+        assert_eq!(SortKey::from_field_name(""), None);
+        assert_eq!(SortKey::from_field_name("CPU"), None); // 需要 %CPU
+    }
+
+    #[test]
+    fn test_sort_key_all_field_names() {
+        let names = SortKey::all_field_names();
+        assert_eq!(names.len(), 12);
+        assert!(names.contains(&"PID"));
+        assert!(names.contains(&"USER"));
+        assert!(names.contains(&"%CPU"));
+        assert!(names.contains(&"%MEM"));
+        assert!(names.contains(&"COMMAND"));
+    }
+
+    // MemoryScale 测试
+    #[test]
+    fn test_memory_scale_default() {
+        assert_eq!(MemoryScale::default(), MemoryScale::Kibibytes);
+    }
+
+    #[test]
+    fn test_memory_scale_from_char_valid() {
+        assert_eq!(MemoryScale::from_char('k'), Some(MemoryScale::Kibibytes));
+        assert_eq!(MemoryScale::from_char('m'), Some(MemoryScale::Mebibytes));
+        assert_eq!(MemoryScale::from_char('g'), Some(MemoryScale::Gibibytes));
+        assert_eq!(MemoryScale::from_char('t'), Some(MemoryScale::Tebibytes));
+        assert_eq!(MemoryScale::from_char('p'), Some(MemoryScale::Pebibytes));
+        assert_eq!(MemoryScale::from_char('e'), Some(MemoryScale::Exbibytes));
+    }
+
+    #[test]
+    fn test_memory_scale_from_char_case_insensitive() {
+        assert_eq!(MemoryScale::from_char('K'), Some(MemoryScale::Kibibytes));
+        assert_eq!(MemoryScale::from_char('M'), Some(MemoryScale::Mebibytes));
+        assert_eq!(MemoryScale::from_char('G'), Some(MemoryScale::Gibibytes));
+    }
+
+    #[test]
+    fn test_memory_scale_from_char_invalid() {
+        assert_eq!(MemoryScale::from_char('x'), None);
+        assert_eq!(MemoryScale::from_char('0'), None);
+        assert_eq!(MemoryScale::from_char(' '), None);
+    }
+
+    #[test]
+    fn test_memory_scale_divisor() {
+        assert_eq!(MemoryScale::Kibibytes.divisor(), 1);
+        assert_eq!(MemoryScale::Mebibytes.divisor(), 1024);
+        assert_eq!(MemoryScale::Gibibytes.divisor(), 1024 * 1024);
+        assert_eq!(MemoryScale::Tebibytes.divisor(), 1024 * 1024 * 1024);
+        assert_eq!(MemoryScale::Pebibytes.divisor(), 1024 * 1024 * 1024 * 1024);
+        assert_eq!(
+            MemoryScale::Exbibytes.divisor(),
+            1024 * 1024 * 1024 * 1024 * 1024
+        );
+    }
+
+    // TaskStats 测试
+    #[test]
+    fn test_task_stats_default() {
+        let stats = TaskStats::default();
+        assert_eq!(stats.total, 0);
+        assert_eq!(stats.running, 0);
+        assert_eq!(stats.sleeping, 0);
+        assert_eq!(stats.stopped, 0);
+        assert_eq!(stats.zombie, 0);
+    }
+
+    // CpuStats 测试
+    #[test]
+    fn test_cpu_stats_default() {
+        let stats = CpuStats::default();
+        assert_eq!(stats.us, 0.0);
+        assert_eq!(stats.sy, 0.0);
+        assert_eq!(stats.ni, 0.0);
+        assert_eq!(stats.id, 0.0);
+        assert_eq!(stats.wa, 0.0);
+        assert_eq!(stats.hi, 0.0);
+        assert_eq!(stats.si, 0.0);
+        assert_eq!(stats.st, 0.0);
+    }
+
+    // MemoryStats 测试
+    #[test]
+    fn test_memory_stats_default() {
+        let stats = MemoryStats::default();
+        assert_eq!(stats.total, 0);
+        assert_eq!(stats.free, 0);
+        assert_eq!(stats.used, 0);
+        assert_eq!(stats.buff_cache, 0);
+    }
+
+    // SwapStats 测试
+    #[test]
+    fn test_swap_stats_default() {
+        let stats = SwapStats::default();
+        assert_eq!(stats.total, 0);
+        assert_eq!(stats.free, 0);
+        assert_eq!(stats.used, 0);
+        assert_eq!(stats.avail_mem, 0);
+    }
+
+    // SystemSummary 测试
+    #[test]
+    fn test_system_summary_default() {
+        let summary = SystemSummary::default();
+        assert_eq!(summary.current_time, "");
+        assert_eq!(summary.uptime, Duration::ZERO);
+        assert_eq!(summary.users, 0);
+        assert_eq!(summary.load_average, (0.0, 0.0, 0.0));
+    }
+
+    // ProcessInfo 测试
+    #[test]
+    fn test_process_info_default() {
+        let info = ProcessInfo::default();
+        assert_eq!(info.pid, 0);
+        assert_eq!(info.user, "");
+        assert_eq!(info.priority, 0);
+        assert_eq!(info.nice, 0);
+        assert_eq!(info.virt, 0);
+        assert_eq!(info.res, 0);
+        assert_eq!(info.shr, 0);
+        assert_eq!(info.state, 'S');
+        assert_eq!(info.cpu_percent, 0.0);
+        assert_eq!(info.mem_percent, 0.0);
+        assert_eq!(info.time, Duration::ZERO);
+        assert_eq!(info.command, "");
+        assert!(info.cmdline.is_empty());
+    }
+}
