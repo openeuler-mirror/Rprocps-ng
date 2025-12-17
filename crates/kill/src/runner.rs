@@ -61,7 +61,7 @@ fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
     let status_path = format!("/proc/{}/status", pid);
     let content = fs::read_to_string(&status_path)
         .map_err(|e| format!("cannot read {}: {}", status_path, e))?;
-    
+
     // 查找 SigCgt 行（caught signals 的位掩码）
     for line in content.lines() {
         if line.starts_with("SigCgt:") {
@@ -79,7 +79,7 @@ fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
             break;
         }
     }
-    
+
     // 如果找不到 SigCgt 行或解析失败，返回 false
     Ok(false)
 }
@@ -147,21 +147,25 @@ pub fn run(config: &Config) -> i32 {
         // 如果启用了 verbose，也输出 "sending signal" 消息（但实际不发送）
         for target in &config.targets {
             if config.verbose {
-                println!("sending signal {} to pid {}", config.signal.number(), target.as_pid());
+                println!(
+                    "sending signal {} to pid {}",
+                    config.signal.number(),
+                    target.as_pid()
+                );
             }
             println!("{}", target.as_pid());
         }
-        
+
         // 打印 PID 模式总是返回 0
         0
     } else {
         // 发送模式：向目标进程发送信号
-        
+
         // 如果启用了 require_handler，先检查信号处理器
         if config.require_handler {
             let mut filtered_targets = Vec::new();
             let mut has_error = false;
-            
+
             for target in &config.targets {
                 let pid = target.as_pid();
                 // 只检查正数 PID（单个进程）
@@ -196,15 +200,15 @@ pub fn run(config: &Config) -> i32 {
                     filtered_targets.push(*target);
                 }
             }
-            
+
             // 如果所有目标都被过滤掉了，返回错误码
             if filtered_targets.is_empty() {
                 return 1;
             }
-            
+
             // 使用过滤后的目标列表发送信号
             let sender = SignalSender::new();
-            
+
             // 根据是否有 queue_value 选择发送方式
             let results = if let Some(value) = config.queue_value {
                 // 使用 sigqueue 发送信号并传递值
@@ -216,35 +220,37 @@ pub fn run(config: &Config) -> i32 {
                 // 使用普通 kill 发送信号
                 sender.send_batch(&filtered_targets, config.signal)
             };
-            
+
             // 格式化结果
-            let (success_msgs, error_msgs) = formatter::format_batch_results(&results, config.verbose);
-            
+            let (success_msgs, error_msgs) =
+                formatter::format_batch_results(&results, config.verbose);
+
             // 输出成功消息到 stdout
             if !success_msgs.is_empty() {
                 formatter::print_to_stdout(&success_msgs);
             }
-            
+
             // 输出错误消息到 stderr
             if !error_msgs.is_empty() {
                 formatter::print_to_stderr(&error_msgs);
             }
-            
+
             // 如果有任何错误（包括被过滤的目标），返回 1
             if has_error || results.iter().any(|r| r.is_failure()) {
                 return 1;
             }
-            
+
             return 0;
         }
-        
+
         // 正常发送模式（不检查信号处理器）
         let sender = SignalSender::new();
-        
+
         // 根据是否有 queue_value 选择发送方式
         let results = if let Some(value) = config.queue_value {
             // 使用 sigqueue 发送信号并传递值
-            config.targets
+            config
+                .targets
                 .iter()
                 .map(|&target| sender.send_with_value(target, config.signal, value))
                 .collect()
@@ -357,9 +363,7 @@ pub fn run(config: &Config) -> i32 {
 fn process_exists(pid: i32) -> bool {
     // 使用 kill(pid, 0) 检查进程是否存在
     // 信号 0 不会实际发送信号，只检查权限和进程存在性
-    unsafe {
-        libc::kill(pid, 0) == 0
-    }
+    unsafe { libc::kill(pid, 0) == 0 }
 }
 
 #[cfg(test)]
