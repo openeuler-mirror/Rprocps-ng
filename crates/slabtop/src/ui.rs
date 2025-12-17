@@ -272,7 +272,6 @@ impl Drop for SlabtopUI {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
