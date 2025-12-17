@@ -16,7 +16,8 @@
 //!
 //! # 示例
 //!
-//! ```no_run
+//! ```ignore
+//! // 完整示例将在所有模块实现后可用
 //! use slabtop::{cli, Config, Runner};
 //!
 //! let cli = cli::parse();
@@ -25,12 +26,18 @@
 //! let exit_code = runner.run();
 //! ```
 
+// 已实现模块
+pub mod error;
+pub mod types;
+
 // 模块声明（后续任务中实现）
 // pub mod cli;
 // pub mod collector;
 // pub mod config;
-// pub mod error;
 // pub mod formatter;
 // pub mod runner;
-// pub mod types;
 // pub mod ui;
+
+// 重新导出常用类型
+pub use error::{Result, SlabtopError};
+pub use types::{RunMode, SlabSummary, SortKey};
