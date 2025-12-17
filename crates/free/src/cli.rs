@@ -169,6 +169,47 @@ pub fn print_upstream_help() {
     }
 }
 
+/// 打印与上游 procps-ng 格式一致的帮助信息到 stderr
+///
+/// 用于错误处理时输出帮助信息，与上游行为一致。
+pub fn print_upstream_help_to_stderr() {
+    let lines = [
+        "",
+        "Usage:",
+        " free [options]",
+        "",
+        "Options:",
+        " -b, --bytes         show output in bytes",
+        "     --kilo          show output in kilobytes",
+        "     --mega          show output in megabytes",
+        "     --giga          show output in gigabytes",
+        "     --tera          show output in terabytes",
+        "     --peta          show output in petabytes",
+        " -k, --kibi          show output in kibibytes",
+        " -m, --mebi          show output in mebibytes",
+        " -g, --gibi          show output in gibibytes",
+        "     --tebi          show output in tebibytes",
+        "     --pebi          show output in pebibytes",
+        " -h, --human         show human-readable output",
+        "     --si            use powers of 1000 not 1024",
+        " -l, --lohi          show detailed low and high memory statistics",
+        " -L, --line          show output on a single line",
+        " -t, --total         show total for RAM + swap",
+        " -v, --committed     show committed memory and commit limit",
+        " -s N, --seconds N   repeat printing every N seconds",
+        " -c N, --count N     repeat printing N times, then exit",
+        " -w, --wide          wide output",
+        "",
+        "     --help     display this help and exit",
+        " -V, --version  output version information and exit",
+        "",
+        "For more details see free(1).",
+    ];
+    for l in lines {
+        eprintln!("{l}");
+    }
+}
+
 /// 打印版本信息
 ///
 /// 使用 clap 默认格式输出版本信息：`<name> <version>`

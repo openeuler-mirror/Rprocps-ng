@@ -30,6 +30,25 @@ impl FreeFilterRules {
         ]
     }
 
+    /// 获取错误消息专用的过滤规则
+    ///
+    /// 用于错误处理测试，规范化程序路径差异
+    /// 将 `/path/to/free:` 或 `free:` 统一替换为 `<PROG>:`
+    pub fn error_rules() -> Vec<FilterRule> {
+        vec![Self::program_path_rule()]
+    }
+
+    /// 程序路径规范化规则
+    ///
+    /// 将错误消息中的程序路径（如 `/usr/bin/free:` 或 `/path/to/free:`）
+    /// 统一替换为 `<PROG>:`，以消除路径差异
+    pub fn program_path_rule() -> FilterRule {
+        // 匹配行首的路径或程序名，后跟冒号
+        // 例如: "/usr/bin/free:" 或 "free:" 或 "/home/user/target/debug/free:"
+        FilterRule::new("program_path", r"^[^\s:]+free:", "<PROG>:")
+            .expect("无效的程序路径模式")
+    }
+
     /// 数字过滤规则
     ///
     /// 匹配所有独立的数字序列
@@ -158,6 +177,83 @@ pub fn run_free_compat_test_with_log(
             // 如果测试失败，记录详细的 diff
             if !result.is_success() {
                 let _ = logger.log_diff(&our.stdout, &system.stdout);
+            }
+        }
+        Err(e) => {
+            eprintln!("警告: 无法创建日志记录器: {}", e);
+        }
+    }
+
+    assert!(
+        result.is_success(),
+        "{}",
+        result.error_message(test_name, args)
+    );
+}
+
+/// 创建 free 命令错误测试专用的对比器
+///
+/// 包含程序路径规范化规则，用于消除路径差异
+pub fn create_free_error_comparator() -> Comparator {
+    Comparator::builder()
+        .add_rules(FreeFilterRules::error_rules())
+        .build()
+}
+
+/// 运行 free 错误处理兼容性测试
+///
+/// 专门用于测试无效选项等错误处理场景。
+/// 由于系统 free 和我们的实现使用不同的 argv[0]，
+/// stderr 中的程序路径会不同，此函数会过滤掉 stderr 中的路径差异。
+/// stdout 为空，使用严格对比。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+///
+/// # 示例
+///
+/// ```ignore
+/// run_free_error_compat_test(
+///     "free_error",
+///     "test_invalid_option",
+///     &["--invalid"],
+/// );
+/// ```
+pub fn run_free_error_compat_test(log_name: &str, test_name: &str, args: &[&str]) {
+    let runner = get_free_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过兼容性测试 {}: 系统没有 free 命令", test_name);
+        return;
+    }
+
+    let our = runner.run_our(args);
+    let system = runner.run_system(args).expect("系统 free 命令执行失败");
+
+    // 使用错误测试专用的对比器（用于 stderr 路径过滤）
+    let comparator = create_free_error_comparator();
+
+    // stdout 为空，使用严格对比；stderr 包含路径，使用过滤对比
+    let modes = &[
+        CompareMode::ExitCode,
+        CompareMode::StdoutExact,
+        CompareMode::StderrFiltered,
+    ];
+
+    let result = comparator.compare(&our, &system, modes);
+
+    // 记录测试日志
+    match TestLogger::new(log_name) {
+        Ok(mut logger) => {
+            if let Err(e) = logger.log_comparison(test_name, args, &our, &system, &result) {
+                eprintln!("警告: 无法记录测试日志: {}", e);
+            }
+
+            if !result.is_success() {
+                let _ = logger.log_diff(&our.stderr, &system.stderr);
             }
         }
         Err(e) => {
