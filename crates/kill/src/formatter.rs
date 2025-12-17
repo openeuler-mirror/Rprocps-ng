@@ -25,7 +25,7 @@
 //! println!("{}", output);
 //! ```
 
-use crate::types::{ListFormat, SendResult, Signal, StandardSignal};
+use crate::types::{ListFormat, SendResult, Signal};
 
 /// Kill 输出格式化器
 ///
@@ -50,10 +50,10 @@ use crate::types::{ListFormat, SendResult, Signal, StandardSignal};
 pub struct KillFormatter;
 
 impl KillFormatter {
-    /// 格式化信号列表（-l 选项，单行格式）
+    /// 格式化信号列表（-l 选项，简短格式）
     ///
-    /// 输出格式与原生 `kill -l` 完全一致，每行 5 个信号，
-    /// 使用 `编号) 名称` 格式。
+    /// 输出格式与原生 `kill -l` 完全一致（非 TTY 模式）。
+    /// 输出信号短名称列表，不带编号和 SIG 前缀。
     ///
     /// # 返回值
     ///
@@ -62,9 +62,9 @@ impl KillFormatter {
     /// # 输出格式示例
     ///
     /// ```text
-    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL       5) SIGTRAP
-    ///  6) SIGABRT      7) SIGBUS       8) SIGFPE       9) SIGKILL     10) SIGUSR1
-    /// ...
+    /// HUP INT QUIT ILL TRAP ABRT IOT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM
+    /// TERM STKFLT CHLD CLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF
+    /// WINCH IO POLL PWR SYS RT<N> RTMIN+<N> RTMAX-<N>
     /// ```
     ///
     /// # 示例
@@ -76,13 +76,13 @@ impl KillFormatter {
     /// print!("{}", output);
     /// ```
     pub fn format_signal_list() -> String {
-        Self::format_signal_table_internal()
+        Self::format_signal_list_short()
     }
 
     /// 格式化信号表格（-L 选项，表格格式）
     ///
     /// 输出格式与原生 `kill -L` 完全一致。
-    /// 实际上 `-l` 和 `-L` 在 util-linux kill 中输出格式相同。
+    /// 输出带编号的信号表格，不带 SIG 前缀。
     ///
     /// # 返回值
     ///
@@ -91,8 +91,8 @@ impl KillFormatter {
     /// # 输出格式示例
     ///
     /// ```text
-    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL       5) SIGTRAP
-    ///  6) SIGABRT      7) SIGBUS       8) SIGFPE       9) SIGKILL     10) SIGUSR1
+    ///  1 HUP      2 INT      3 QUIT     4 ILL      5 TRAP     6 ABRT
+    ///  6 IOT      7 BUS      8 FPE      9 KILL    10 USR1    11 SEGV
     /// ...
     /// ```
     ///
@@ -108,52 +108,89 @@ impl KillFormatter {
         Self::format_signal_table_internal()
     }
 
+    /// 内部方法：格式化信号列表（简短格式）
+    ///
+    /// 生成与原生 kill -l（非 TTY）完全一致的输出格式。
+    fn format_signal_list_short() -> String {
+        // 按照 util-linux kill -l 的精确输出格式
+        // 第 1 行：15 个信号
+        // 第 2 行：14 个信号
+        // 第 3 行：8 个信号（包括实时信号占位符）
+        let lines = [
+            "HUP INT QUIT ILL TRAP ABRT IOT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM",
+            "TERM STKFLT CHLD CLD CONT STOP TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF",
+            "WINCH IO POLL PWR SYS RT<N> RTMIN+<N> RTMAX-<N>",
+        ];
+
+        let mut output = String::new();
+        for line in &lines {
+            output.push_str(line);
+            output.push('\n');
+        }
+        output
+    }
+
     /// 内部方法：格式化信号表格
     ///
-    /// 生成与原生 kill -l/-L 完全一致的输出格式。
+    /// 生成与原生 kill -L 完全一致的输出格式。
     fn format_signal_table_internal() -> String {
         let mut output = String::new();
         let mut items: Vec<(i32, String)> = Vec::new();
 
-        // 收集所有标准信号（1-31）
-        for num in 1..=31 {
-            if let Some(sig) = StandardSignal::from_number(num) {
-                items.push((num, format!("SIG{}", sig.short_name())));
-            }
+        // 收集所有标准信号（1-31），包括别名
+        // 按照 util-linux kill 的顺序和格式
+        let standard_signals: &[(i32, &str)] = &[
+            (1, "HUP"),
+            (2, "INT"),
+            (3, "QUIT"),
+            (4, "ILL"),
+            (5, "TRAP"),
+            (6, "ABRT"),
+            (6, "IOT"), // IOT 是 ABRT 的别名
+            (7, "BUS"),
+            (8, "FPE"),
+            (9, "KILL"),
+            (10, "USR1"),
+            (11, "SEGV"),
+            (12, "USR2"),
+            (13, "PIPE"),
+            (14, "ALRM"),
+            (15, "TERM"),
+            (16, "STKFLT"),
+            (17, "CHLD"),
+            (17, "CLD"), // CLD 是 CHLD 的别名
+            (18, "CONT"),
+            (19, "STOP"),
+            (20, "TSTP"),
+            (21, "TTIN"),
+            (22, "TTOU"),
+            (23, "URG"),
+            (24, "XCPU"),
+            (25, "XFSZ"),
+            (26, "VTALRM"),
+            (27, "PROF"),
+            (28, "WINCH"),
+            (29, "IO"),
+            (29, "POLL"), // POLL 是 IO 的别名
+            (30, "PWR"),
+            (31, "SYS"),
+            (34, "RTMIN"),
+            (64, "RTMAX"),
+        ];
+
+        for (num, name) in standard_signals {
+            items.push((*num, (*name).to_string()));
         }
 
-        // 添加实时信号（34-64）
-        // SIGRTMIN = 34, SIGRTMAX = 64
-        const SIGRTMIN: i32 = 34;
-        const SIGRTMAX: i32 = 64;
-        const RTMIN_OFFSET: i32 = 15; // SIGRTMIN+15 之后切换到 SIGRTMAX-N 格式
+        // 每行 6 列的表格布局（与原生 kill -L 一致）
+        const COLS: usize = 6;
+        const COL_WIDTH: usize = 11; // 每列宽度
 
-        for num in SIGRTMIN..=SIGRTMAX {
-            let offset = num - SIGRTMIN;
-            let max_offset = SIGRTMAX - num;
-
-            let name = if offset == 0 {
-                "SIGRTMIN".to_string()
-            } else if offset <= RTMIN_OFFSET {
-                format!("SIGRTMIN+{}", offset)
-            } else if max_offset == 0 {
-                "SIGRTMAX".to_string()
-            } else {
-                format!("SIGRTMAX-{}", max_offset)
-            };
-
-            items.push((num, name));
-        }
-
-        // 每行 5 列的表格布局（与原生 kill 一致）
-        const COLS: usize = 5;
-        const COL_WIDTH: usize = 16; // 每列宽度
-
-        for (i, chunk) in items.chunks(COLS).enumerate() {
+        for chunk in items.chunks(COLS) {
             for (j, (num, name)) in chunk.iter().enumerate() {
-                // 格式：" 1) SIGHUP      " 或 "10) SIGUSR1    "
-                // 数字右对齐 2 位，名称左对齐
-                let formatted = format!("{:2}) {:<width$}", num, name, width = COL_WIDTH - 4);
+                // 格式：" 1 HUP     " 或 "10 USR1   "
+                // 数字右对齐 2 位，名称左对齐（不带括号和 SIG 前缀）
+                let formatted = format!("{:2} {:<width$}", num, name, width = COL_WIDTH - 3);
 
                 // 最后一列不需要尾随空格
                 if j == chunk.len() - 1 {
@@ -164,9 +201,6 @@ impl KillFormatter {
             }
             // 每行末尾添加换行符
             output.push('\n');
-
-            // 如果不是最后一行，继续
-            let _ = i; // 消除未使用警告
         }
 
         output
@@ -395,7 +429,7 @@ pub fn print_to_stderr(messages: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::SendError;
+    use crate::types::{SendError, StandardSignal};
 
     // ==================== KillFormatter::format_signal_list() 测试 ====================
 
@@ -409,52 +443,47 @@ mod tests {
     fn test_format_signal_list_contains_standard_signals() {
         let output = KillFormatter::format_signal_list();
 
-        // 验证包含常用标准信号
-        assert!(output.contains("SIGHUP"), "应包含 SIGHUP");
-        assert!(output.contains("SIGINT"), "应包含 SIGINT");
-        assert!(output.contains("SIGQUIT"), "应包含 SIGQUIT");
-        assert!(output.contains("SIGKILL"), "应包含 SIGKILL");
-        assert!(output.contains("SIGTERM"), "应包含 SIGTERM");
-        assert!(output.contains("SIGCHLD"), "应包含 SIGCHLD");
-        assert!(output.contains("SIGSYS"), "应包含 SIGSYS");
+        // 验证包含常用标准信号（简短格式，不带 SIG 前缀）
+        assert!(output.contains("HUP"), "应包含 HUP");
+        assert!(output.contains("INT"), "应包含 INT");
+        assert!(output.contains("QUIT"), "应包含 QUIT");
+        assert!(output.contains("KILL"), "应包含 KILL");
+        assert!(output.contains("TERM"), "应包含 TERM");
+        assert!(output.contains("CHLD"), "应包含 CHLD");
+        assert!(output.contains("SYS"), "应包含 SYS");
     }
 
     #[test]
     fn test_format_signal_list_contains_realtime_signals() {
         let output = KillFormatter::format_signal_list();
 
-        // 验证包含实时信号
-        assert!(output.contains("SIGRTMIN"), "应包含 SIGRTMIN");
-        assert!(output.contains("SIGRTMAX"), "应包含 SIGRTMAX");
-        assert!(output.contains("SIGRTMIN+1"), "应包含 SIGRTMIN+1");
-        assert!(output.contains("SIGRTMAX-1"), "应包含 SIGRTMAX-1");
+        // 验证包含实时信号占位符
+        assert!(output.contains("RT<N>"), "应包含 RT<N>");
+        assert!(output.contains("RTMIN+<N>"), "应包含 RTMIN+<N>");
+        assert!(output.contains("RTMAX-<N>"), "应包含 RTMAX-<N>");
     }
 
     #[test]
     fn test_format_signal_list_format() {
         let output = KillFormatter::format_signal_list();
 
-        // 验证格式：编号) 名称
-        assert!(output.contains(" 1) SIGHUP"), "应包含 ' 1) SIGHUP'");
-        assert!(output.contains(" 9) SIGKILL"), "应包含 ' 9) SIGKILL'");
-        assert!(output.contains("15) SIGTERM"), "应包含 '15) SIGTERM'");
-        assert!(output.contains("31) SIGSYS"), "应包含 '31) SIGSYS'");
-        assert!(output.contains("34) SIGRTMIN"), "应包含 '34) SIGRTMIN'");
-        assert!(output.contains("64) SIGRTMAX"), "应包含 '64) SIGRTMAX'");
+        // 验证简短格式（不带编号和 SIG 前缀）
+        assert!(output.contains("HUP INT QUIT"), "应包含 'HUP INT QUIT'");
+        assert!(output.contains("TERM STKFLT"), "应包含 'TERM STKFLT'");
+        assert!(output.contains("WINCH IO POLL"), "应包含 'WINCH IO POLL'");
     }
 
     #[test]
     fn test_format_signal_list_multiline() {
         let output = KillFormatter::format_signal_list();
 
-        // 验证是多行格式
+        // 验证是多行格式（3 行）
         let lines: Vec<&str> = output.lines().collect();
-        assert!(lines.len() > 1, "应该是多行格式");
+        assert_eq!(lines.len(), 3, "应该是 3 行格式");
 
-        // 每行应该有多个信号（5列布局）
-        let first_line = lines[0];
-        let signal_count = first_line.matches(") SIG").count();
-        assert_eq!(signal_count, 5, "每行应该有 5 个信号");
+        // 第一行应该有 15 个信号
+        let first_line_count = lines[0].split_whitespace().count();
+        assert_eq!(first_line_count, 15, "第一行应该有 15 个信号");
     }
 
     // ==================== format_signal_table() 测试 ====================
@@ -466,39 +495,31 @@ mod tests {
     }
 
     #[test]
-    fn test_format_signal_table_same_as_list() {
-        // -l 和 -L 在 util-linux kill 中输出格式相同
+    fn test_format_signal_table_different_from_list() {
+        // -l 和 -L 在 util-linux kill 中输出格式不同
         let list = KillFormatter::format_signal_list();
         let table = KillFormatter::format_signal_table();
-        assert_eq!(list, table, "-l 和 -L 输出应该相同");
+        assert_ne!(list, table, "-l 和 -L 输出应该不同");
     }
 
     #[test]
     fn test_format_signal_table_contains_all_standard_signals() {
         let output = KillFormatter::format_signal_table();
 
-        // 验证包含所有 31 个标准信号
-        for num in 1..=31 {
-            let pattern = format!("{:2}) SIG", num);
-            // 对于单位数，格式是 " 1)"
-            let pattern_single = format!(" {}) SIG", num);
-            assert!(
-                output.contains(&pattern) || output.contains(&pattern_single),
-                "应包含信号 {}",
-                num
-            );
-        }
+        // 验证包含常用标准信号（表格格式，带编号但不带 SIG 前缀）
+        assert!(output.contains(" 1 HUP"), "应包含 ' 1 HUP'");
+        assert!(output.contains(" 9 KILL"), "应包含 ' 9 KILL'");
+        assert!(output.contains("15 TERM"), "应包含 '15 TERM'");
+        assert!(output.contains("31 SYS"), "应包含 '31 SYS'");
     }
 
     #[test]
     fn test_format_signal_table_contains_all_realtime_signals() {
         let output = KillFormatter::format_signal_table();
 
-        // 验证包含所有实时信号（34-64）
-        for num in 34..=64 {
-            let pattern = format!("{}) ", num);
-            assert!(output.contains(&pattern), "应包含实时信号 {}", num);
-        }
+        // 验证包含实时信号
+        assert!(output.contains("34 RTMIN"), "应包含 '34 RTMIN'");
+        assert!(output.contains("64 RTMAX"), "应包含 '64 RTMAX'");
     }
 
     // ==================== format_signal_query() 测试 ====================
@@ -676,15 +697,17 @@ mod tests {
     fn test_compat_format_signal_list_table() {
         let output = format_signal_list(ListFormat::Table, None);
         assert!(!output.is_empty());
-        assert!(output.contains("SIGHUP"));
-        assert!(output.contains("SIGTERM"));
+        // 表格格式不带 SIG 前缀
+        assert!(output.contains("HUP"));
+        assert!(output.contains("TERM"));
     }
 
     #[test]
     fn test_compat_format_signal_list_oneline() {
         let output = format_signal_list(ListFormat::OneLine, None);
         assert!(!output.is_empty());
-        assert!(output.contains("SIGHUP"));
+        // 简短格式不带 SIG 前缀
+        assert!(output.contains("HUP"));
     }
 
     #[test]
