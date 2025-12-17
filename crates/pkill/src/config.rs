@@ -66,6 +66,26 @@ impl Default for Config {
 
 
 impl Config {
+    /// 转换为 pgrep 配置
+    ///
+    /// 用于复用 pgrep 的 ProcessMatcher。
+    ///
+    /// # 返回
+    ///
+    /// pgrep 的运行时配置
+    pub fn to_pgrep_config(&self) -> pgrep::config::Config {
+        pgrep::config::Config {
+            pattern: self.pattern.clone(),
+            match_mode: self.match_mode,
+            exact: self.exact,
+            output_format: pgrep::types::OutputFormat::PidOnly,
+            select_mode: pgrep::types::SelectMode::All, // 选择在 pkill 中处理
+            filter: self.filter.clone(),
+            delimiter: "\n".to_string(),
+            invert: false,
+        }
+    }
+
     /// 从命令行参数构建配置
     ///
     /// # 参数
