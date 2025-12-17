@@ -135,7 +135,11 @@ impl Runner {
         // 如果是计数模式，只输出数量
         if self.config.count {
             println!("{}", selected.len());
-            return Ok(if selected.is_empty() { 0 } else { selected.len() });
+            return Ok(if selected.is_empty() {
+                0
+            } else {
+                selected.len()
+            });
         }
 
         // 如果没有匹配的进程
@@ -175,13 +179,11 @@ impl Runner {
 
             // 读取系统启动时间
             let uptime = match std::fs::read_to_string("/proc/uptime") {
-                Ok(content) => {
-                    content
-                        .split_whitespace()
-                        .next()
-                        .and_then(|s| s.parse::<f64>().ok())
-                        .unwrap_or(0.0)
-                }
+                Ok(content) => content
+                    .split_whitespace()
+                    .next()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .unwrap_or(0.0),
                 Err(_) => return true,
             };
 
@@ -255,8 +257,7 @@ impl Runner {
             // 发送信号
             let result = if let Some(value) = self.config.queue_value {
                 // 使用 sigqueue 发送信号并传递值（需求 4.2）
-                self.sender
-                    .send_with_value(pid, self.config.signal, value)
+                self.sender.send_with_value(pid, self.config.signal, value)
             } else {
                 // 普通信号发送
                 self.sender.send(pid, self.config.signal)
@@ -288,7 +289,6 @@ impl Runner {
         Ok(success_count)
     }
 }
-
 
 #[cfg(test)]
 mod tests {

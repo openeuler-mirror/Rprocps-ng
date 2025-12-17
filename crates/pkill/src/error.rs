@@ -132,7 +132,10 @@ mod tests {
     #[test]
     fn test_display_invalid_regex() {
         let err = PkillError::InvalidRegex("[invalid".to_string());
-        assert_eq!(err.to_string(), "pkill: invalid regular expression: [invalid");
+        assert_eq!(
+            err.to_string(),
+            "pkill: invalid regular expression: [invalid"
+        );
     }
 
     #[test]

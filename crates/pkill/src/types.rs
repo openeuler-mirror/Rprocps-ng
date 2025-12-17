@@ -224,7 +224,6 @@ impl std::fmt::Display for Signal {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

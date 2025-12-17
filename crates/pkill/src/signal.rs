@@ -64,7 +64,6 @@ impl SendResult {
     }
 }
 
-
 /// 信号发送器
 ///
 /// 封装 libc::kill() 和 libc::sigqueue() 系统调用，
@@ -263,7 +262,6 @@ fn get_process_name(pid: i32) -> String {
         .map(|s| s.trim().to_string())
         .unwrap_or_else(|_| "?".to_string())
 }
-
 
 #[cfg(test)]
 mod tests {
