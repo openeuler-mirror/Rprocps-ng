@@ -419,8 +419,10 @@ mod tests {
 
     #[test]
     fn test_runner_list_signals() {
-        let mut config = Config::default();
-        config.operation = Operation::ListSignals;
+        let config = Config {
+            operation: Operation::ListSignals,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -429,8 +431,10 @@ mod tests {
 
     #[test]
     fn test_runner_list_signals_table() {
-        let mut config = Config::default();
-        config.operation = Operation::ListSignalsTable;
+        let config = Config {
+            operation: Operation::ListSignalsTable,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -439,8 +443,10 @@ mod tests {
 
     #[test]
     fn test_runner_query_signal_number_to_name() {
-        let mut config = Config::default();
-        config.operation = Operation::QuerySignal("15".to_string());
+        let config = Config {
+            operation: Operation::QuerySignal("15".to_string()),
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -449,8 +455,10 @@ mod tests {
 
     #[test]
     fn test_runner_query_signal_name_to_number() {
-        let mut config = Config::default();
-        config.operation = Operation::QuerySignal("TERM".to_string());
+        let config = Config {
+            operation: Operation::QuerySignal("TERM".to_string()),
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -459,8 +467,10 @@ mod tests {
 
     #[test]
     fn test_runner_query_signal_invalid() {
-        let mut config = Config::default();
-        config.operation = Operation::QuerySignal("INVALID".to_string());
+        let config = Config {
+            operation: Operation::QuerySignal("INVALID".to_string()),
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -469,9 +479,11 @@ mod tests {
 
     #[test]
     fn test_runner_show_pids() {
-        let mut config = Config::default();
-        config.operation = Operation::ShowPid;
-        config.targets.push(Target::Process(1234));
+        let config = Config {
+            operation: Operation::ShowPid,
+            targets: vec![Target::Process(1234)],
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -480,10 +492,12 @@ mod tests {
 
     #[test]
     fn test_runner_show_pids_verbose() {
-        let mut config = Config::default();
-        config.operation = Operation::ShowPid;
-        config.targets.push(Target::Process(1234));
-        config.verbose = true;
+        let config = Config {
+            operation: Operation::ShowPid,
+            targets: vec![Target::Process(1234)],
+            verbose: true,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -492,8 +506,10 @@ mod tests {
 
     #[test]
     fn test_runner_send_signals_no_targets() {
-        let mut config = Config::default();
-        config.operation = Operation::SendSignal;
+        let config = Config {
+            operation: Operation::SendSignal,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let result = runner.execute();
@@ -502,10 +518,12 @@ mod tests {
 
     #[test]
     fn test_runner_send_signals_nonexistent_process() {
-        let mut config = Config::default();
-        config.operation = Operation::SendSignal;
-        config.targets.push(Target::Process(999999));
-        config.signal = Signal::Standard(StandardSignal::SIGTERM);
+        let config = Config {
+            operation: Operation::SendSignal,
+            targets: vec![Target::Process(999999)],
+            signal: Signal::Standard(StandardSignal::SIGTERM),
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         // 发送到不存在的进程应该失败
@@ -516,10 +534,12 @@ mod tests {
     #[test]
     fn test_runner_send_signals_to_self_null_signal() {
         let pid = std::process::id() as i32;
-        let mut config = Config::default();
-        config.operation = Operation::SendSignal;
-        config.targets.push(Target::Process(pid));
-        config.signal = Signal::Null;
+        let config = Config {
+            operation: Operation::SendSignal,
+            targets: vec![Target::Process(pid)],
+            signal: Signal::Null,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         // 发送信号 0 到自己应该成功
@@ -542,8 +562,10 @@ mod tests {
 
     #[test]
     fn test_runner_run_returns_zero_on_success() {
-        let mut config = Config::default();
-        config.operation = Operation::ListSignals;
+        let config = Config {
+            operation: Operation::ListSignals,
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
@@ -552,9 +574,11 @@ mod tests {
 
     #[test]
     fn test_runner_run_returns_nonzero_on_failure() {
-        let mut config = Config::default();
-        config.operation = Operation::SendSignal;
-        // 没有目标，应该失败
+        let config = Config {
+            operation: Operation::SendSignal,
+            // 没有目标，应该失败
+            ..Default::default()
+        };
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
