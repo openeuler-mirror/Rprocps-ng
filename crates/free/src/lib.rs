@@ -32,14 +32,11 @@ pub mod formatter;
 pub mod runner;
 pub mod types;
 
-// 保留旧模块以保持向后兼容性
-// 在清理任务（任务 9）中将被移除
-pub mod models;
-pub mod units;
-
 // 重新导出常用类型
 pub use cli::Cli;
+pub use collector::MemoryCollector;
 pub use config::Config;
 pub use error::FreeError;
+pub use formatter::FreeFormatter;
 pub use runner::Runner;
 pub use types::{CommitStats, LowHighStats, MemoryInfo, MemoryStats, RunMode, Unit, WideStats};
