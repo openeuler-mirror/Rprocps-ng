@@ -42,6 +42,7 @@ mod command;
 mod comparator;
 mod compare_mode;
 mod filter;
+mod logger;
 mod result;
 
 // 重新导出核心类型
@@ -49,6 +50,7 @@ pub use command::{CommandResult, CommandRunner};
 pub use comparator::{Comparator, ComparatorBuilder};
 pub use compare_mode::CompareMode;
 pub use filter::{CommonFilterRules, FilterRule, FilterRules, ToolFilterRules};
+pub use logger::TestLogger;
 pub use result::{CompareResult, SingleCompareResult};
 
 // 重新导出 regex crate 供工具使用
@@ -78,5 +80,8 @@ mod tests {
         let _ = CommonFilterRules::memory_rules();
 
         let _ = CommandRunner::new("test");
+
+        // 测试 TestLogger 可访问性
+        let _ = TestLogger::new("test_api");
     }
 }
