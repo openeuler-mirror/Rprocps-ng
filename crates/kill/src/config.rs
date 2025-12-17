@@ -239,11 +239,8 @@ impl Config {
     ///
     /// 如果 `all` 为 true，则不限制 UID 查找进程名称。
     fn parse_targets(cli: &Cli) -> Result<Vec<Target>> {
-        use crate::lookup::ProcessLookup;
-
         let mut targets = Vec::new();
         let parser = SignalParser::new();
-        let lookup = ProcessLookup::new();
 
         for arg in &cli.args {
             // 跳过以 - 开头的信号参数
@@ -264,8 +261,8 @@ impl Config {
                     }
                 }
             } else {
-                // 进程名称查找 - 使用 libproc 库
-                let pids = lookup.find_by_name(arg, cli.all)?;
+                // 进程名称查找 - 直接使用 libproc 库
+                let pids = Self::find_processes_by_name(arg, cli.all)?;
                 for pid in pids {
                     targets.push(Target::Process(pid));
                 }
@@ -273,6 +270,73 @@ impl Config {
         }
 
         Ok(targets)
+    }
+
+    /// 按进程名称查找 PID
+    ///
+    /// 遍历系统中的所有进程，查找名称（comm）匹配的进程。
+    ///
+    /// # 参数
+    ///
+    /// * `name` - 要查找的进程名称
+    /// * `all` - 是否不限制 UID（true 表示查找所有用户的进程）
+    ///
+    /// # 返回值
+    ///
+    /// * `Ok(Vec<i32>)` - 匹配的 PID 列表
+    /// * `Err(KillError)` - 查找失败或找不到进程
+    fn find_processes_by_name(name: &str, all: bool) -> Result<Vec<i32>> {
+        use libproc::{Comm, ProcInfo, Ruid};
+
+        let current_uid = if all {
+            None
+        } else {
+            Some(unsafe { libc::getuid() })
+        };
+
+        let mut pids = Vec::new();
+        let proc_info = ProcInfo::new();
+
+        // 遍历所有进程
+        let processes = proc_info
+            .processes()
+            .map_err(|e| KillError::Io(std::io::Error::other(e.to_string())))?;
+
+        for process in processes {
+            // 获取进程名称
+            let comm = match process.get::<Comm>() {
+                Ok(c) => c,
+                Err(_) => continue, // 无法读取进程名称，跳过
+            };
+
+            // 检查名称是否匹配
+            if comm != name {
+                continue;
+            }
+
+            // 如果需要限制 UID，检查进程的 UID
+            if let Some(uid) = current_uid {
+                let process_uid = match process.get::<Ruid>() {
+                    Ok(u) => u,
+                    Err(_) => continue, // 无法读取 UID，跳过
+                };
+
+                if process_uid != uid {
+                    continue;
+                }
+            }
+
+            pids.push(process.pid());
+        }
+
+        if pids.is_empty() {
+            return Err(KillError::invalid_pid(name));
+        }
+
+        // 按 PID 排序，保证输出顺序一致
+        pids.sort_unstable();
+
+        Ok(pids)
     }
 
     /// 解析队列值
