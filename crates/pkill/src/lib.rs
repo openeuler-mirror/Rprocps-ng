@@ -10,14 +10,16 @@
 //!
 //! # 模块
 //!
-//! - [`types`]: 核心类型定义（信号等）
-//! - [`error`]: 错误类型定义
+//! - [`types`]: 核心类型定义（信号、匹配模式、选择模式等）
+//! - [`error`]: 错误类型定义和退出码常量
 //! - [`config`]: 运行时配置
 //! - [`cli`]: 命令行参数解析
 //! - [`signal`]: 信号发送功能
 //! - [`runner`]: 程序运行器
 //!
 //! # 示例
+//!
+//! ## 基本用法
 //!
 //! ```no_run
 //! use pkill::cli;
@@ -31,10 +33,56 @@
 //! let exit_code = runner.run();
 //! ```
 //!
+//! ## 使用信号类型
+//!
+//! ```rust
+//! use pkill::types::Signal;
+//!
+//! // 从名称解析信号
+//! let sig = Signal::from_name("TERM").unwrap();
+//! assert_eq!(sig.number, 15);
+//!
+//! // 从编号解析信号
+//! let sig = Signal::from_number(9).unwrap();
+//! assert_eq!(sig.name, "KILL");
+//!
+//! // 解析信号规范（名称或编号）
+//! let sig = Signal::parse("SIGKILL").unwrap();
+//! assert_eq!(sig.number, 9);
+//! ```
+//!
+//! ## 使用信号发送器
+//!
+//! ```no_run
+//! use pkill::signal::SignalSender;
+//! use pkill::types::Signal;
+//!
+//! let sender = SignalSender::new();
+//! let signal = Signal::from_name("TERM").unwrap();
+//!
+//! // 发送信号到指定进程
+//! match sender.send(1234, signal) {
+//!     Ok(()) => println!("信号发送成功"),
+//!     Err(e) => eprintln!("发送失败: {}", e),
+//! }
+//! ```
+//!
+//! # 退出码
+//!
+//! pkill 使用以下退出码：
+//!
+//! | 退出码 | 含义 |
+//! |--------|------|
+//! | 0 | 成功发送信号 |
+//! | 1 | 未找到匹配进程 |
+//! | 2 | 语法错误或无效参数 |
+//! | 3 | 致命错误 |
+//!
 //! # 依赖关系
 //!
 //! - `pgrep`: 复用进程匹配逻辑（types, matcher, collector）
 //! - `libproc`: 进程信息采集（通过 pgrep）
+//! - `libc`: 系统调用（kill, sigqueue）
 
 pub mod cli;
 pub mod config;
@@ -42,3 +90,10 @@ pub mod error;
 pub mod runner;
 pub mod signal;
 pub mod types;
+
+// 重新导出常用类型，方便外部使用
+pub use config::Config;
+pub use error::{PkillError, Result};
+pub use runner::Runner;
+pub use signal::SignalSender;
+pub use types::Signal;

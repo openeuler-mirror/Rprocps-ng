@@ -320,10 +320,21 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     let processed_args = preprocess_args(args);
 
     // 使用 clap 解析
-    let cli = Cli::try_parse_from(processed_args)
-        .map_err(|e| PkillError::InvalidArgument(e.to_string()))?;
+    let cli = match Cli::try_parse_from(processed_args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 处理 --version 选项（需求 7.2）
+            // clap 会将 --version 作为特殊错误返回
+            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+                // 输出版本信息并正常退出
+                print!("{}", e);
+                std::process::exit(0);
+            }
+            return Err(PkillError::InvalidArgument(e.to_string()));
+        }
+    };
 
-    // 处理帮助请求
+    // 处理帮助请求（需求 7.1）
     if cli.help {
         print_help();
         std::process::exit(0);
