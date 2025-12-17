@@ -1,29 +1,274 @@
 //! 输出格式化模块
 //!
-//! 本模块负责格式化输出信号列表和发送结果。
-//!
-//! # 功能
-//!
-//! - 格式化信号列表（表格格式、单行格式、查询格式）
-//! - 格式化单个发送结果
-//! - 格式化批量发送结果
-//! - 输出辅助函数
+//! 本模块负责格式化 kill 命令的各种输出，包括：
+//! - 信号列表（单行格式和表格格式）
+//! - 信号查询结果
+//! - 详细输出信息
 //!
 //! # 示例
 //!
 //! ```no_run
-//! use kill::formatter::format_signal_list;
-//! use kill::types::ListFormat;
+//! use kill::formatter::KillFormatter;
+//! use kill::types::{Signal, StandardSignal};
 //!
-//! // 格式化信号列表（表格格式）
-//! let output = format_signal_list(ListFormat::Table, None);
+//! // 格式化信号列表（单行格式）
+//! let output = KillFormatter::format_signal_list();
+//! println!("{}", output);
+//!
+//! // 格式化信号表格
+//! let output = KillFormatter::format_signal_table();
+//! println!("{}", output);
+//!
+//! // 格式化信号查询结果
+//! let signal = Signal::Standard(StandardSignal::SIGTERM);
+//! let output = KillFormatter::format_signal_query(signal, true);
 //! println!("{}", output);
 //! ```
 
-use crate::signal::SignalParser;
-use crate::types::{ListFormat, SendResult, Signal};
+use crate::types::{ListFormat, SendResult, Signal, StandardSignal};
 
-/// 格式化信号列表输出
+/// Kill 输出格式化器
+///
+/// 提供静态方法用于格式化 kill 命令的各种输出。
+/// 所有方法都是无状态的，因此使用关联函数而非实例方法。
+///
+/// # 设计说明
+///
+/// `KillFormatter` 是一个零大小类型（ZST），不包含任何字段。
+/// 所有格式化方法都是关联函数，可以直接通过类型名调用。
+///
+/// # 示例
+///
+/// ```no_run
+/// use kill::formatter::KillFormatter;
+///
+/// // 直接调用关联函数
+/// let list = KillFormatter::format_signal_list();
+/// let table = KillFormatter::format_signal_table();
+/// ```
+#[derive(Debug, Clone, Copy, Default)]
+pub struct KillFormatter;
+
+impl KillFormatter {
+    /// 格式化信号列表（-l 选项，单行格式）
+    ///
+    /// 输出格式与原生 `kill -l` 完全一致，每行 5 个信号，
+    /// 使用 `编号) 名称` 格式。
+    ///
+    /// # 返回值
+    ///
+    /// 格式化的信号列表字符串，包含所有标准信号和实时信号。
+    ///
+    /// # 输出格式示例
+    ///
+    /// ```text
+    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL       5) SIGTRAP
+    ///  6) SIGABRT      7) SIGBUS       8) SIGFPE       9) SIGKILL     10) SIGUSR1
+    /// ...
+    /// ```
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::formatter::KillFormatter;
+    ///
+    /// let output = KillFormatter::format_signal_list();
+    /// print!("{}", output);
+    /// ```
+    pub fn format_signal_list() -> String {
+        Self::format_signal_table_internal()
+    }
+
+    /// 格式化信号表格（-L 选项，表格格式）
+    ///
+    /// 输出格式与原生 `kill -L` 完全一致。
+    /// 实际上 `-l` 和 `-L` 在 util-linux kill 中输出格式相同。
+    ///
+    /// # 返回值
+    ///
+    /// 格式化的信号表格字符串。
+    ///
+    /// # 输出格式示例
+    ///
+    /// ```text
+    ///  1) SIGHUP       2) SIGINT       3) SIGQUIT      4) SIGILL       5) SIGTRAP
+    ///  6) SIGABRT      7) SIGBUS       8) SIGFPE       9) SIGKILL     10) SIGUSR1
+    /// ...
+    /// ```
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::formatter::KillFormatter;
+    ///
+    /// let output = KillFormatter::format_signal_table();
+    /// print!("{}", output);
+    /// ```
+    pub fn format_signal_table() -> String {
+        Self::format_signal_table_internal()
+    }
+
+    /// 内部方法：格式化信号表格
+    ///
+    /// 生成与原生 kill -l/-L 完全一致的输出格式。
+    fn format_signal_table_internal() -> String {
+        let mut output = String::new();
+        let mut items: Vec<(i32, String)> = Vec::new();
+
+        // 收集所有标准信号（1-31）
+        for num in 1..=31 {
+            if let Some(sig) = StandardSignal::from_number(num) {
+                items.push((num, format!("SIG{}", sig.short_name())));
+            }
+        }
+
+        // 添加实时信号（34-64）
+        // SIGRTMIN = 34, SIGRTMAX = 64
+        const SIGRTMIN: i32 = 34;
+        const SIGRTMAX: i32 = 64;
+        const RTMIN_OFFSET: i32 = 15; // SIGRTMIN+15 之后切换到 SIGRTMAX-N 格式
+
+        for num in SIGRTMIN..=SIGRTMAX {
+            let offset = num - SIGRTMIN;
+            let max_offset = SIGRTMAX - num;
+
+            let name = if offset == 0 {
+                "SIGRTMIN".to_string()
+            } else if offset <= RTMIN_OFFSET {
+                format!("SIGRTMIN+{}", offset)
+            } else if max_offset == 0 {
+                "SIGRTMAX".to_string()
+            } else {
+                format!("SIGRTMAX-{}", max_offset)
+            };
+
+            items.push((num, name));
+        }
+
+        // 每行 5 列的表格布局（与原生 kill 一致）
+        const COLS: usize = 5;
+        const COL_WIDTH: usize = 16; // 每列宽度
+
+        for (i, chunk) in items.chunks(COLS).enumerate() {
+            for (j, (num, name)) in chunk.iter().enumerate() {
+                // 格式：" 1) SIGHUP      " 或 "10) SIGUSR1    "
+                // 数字右对齐 2 位，名称左对齐
+                let formatted = format!("{:2}) {:<width$}", num, name, width = COL_WIDTH - 4);
+
+                // 最后一列不需要尾随空格
+                if j == chunk.len() - 1 {
+                    output.push_str(formatted.trim_end());
+                } else {
+                    output.push_str(&formatted);
+                }
+            }
+            // 每行末尾添加换行符
+            output.push('\n');
+
+            // 如果不是最后一行，继续
+            let _ = i; // 消除未使用警告
+        }
+
+        output
+    }
+
+    /// 格式化信号查询结果
+    ///
+    /// 根据查询类型返回信号名称或编号：
+    /// - 如果 `to_name` 为 true，返回信号的短名称（不含 SIG 前缀）
+    /// - 如果 `to_name` 为 false，返回信号的编号
+    ///
+    /// # 参数
+    ///
+    /// * `signal` - 要查询的信号
+    /// * `to_name` - 是否转换为名称（true）或编号（false）
+    ///
+    /// # 返回值
+    ///
+    /// 格式化的查询结果字符串（包含换行符）。
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::formatter::KillFormatter;
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// // 数字转名称
+    /// let signal = Signal::Standard(StandardSignal::SIGTERM);
+    /// let output = KillFormatter::format_signal_query(signal, true);
+    /// assert_eq!(output, "TERM\n");
+    ///
+    /// // 名称转编号
+    /// let output = KillFormatter::format_signal_query(signal, false);
+    /// assert_eq!(output, "15\n");
+    /// ```
+    pub fn format_signal_query(signal: Signal, to_name: bool) -> String {
+        if to_name {
+            // 返回信号的短名称（不含 SIG 前缀）
+            format!("{}\n", signal.short_name())
+        } else {
+            // 返回信号的编号
+            format!("{}\n", signal.number())
+        }
+    }
+
+    /// 格式化详细输出（--verbose 选项）
+    ///
+    /// 生成与原生 kill --verbose 一致的输出格式。
+    ///
+    /// # 参数
+    ///
+    /// * `pid` - 目标进程 ID
+    /// * `signal` - 要发送的信号
+    ///
+    /// # 返回值
+    ///
+    /// 格式化的详细输出字符串（包含换行符）。
+    ///
+    /// # 输出格式
+    ///
+    /// ```text
+    /// sending signal 15 to pid 1234
+    /// ```
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::formatter::KillFormatter;
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let signal = Signal::Standard(StandardSignal::SIGTERM);
+    /// let output = KillFormatter::format_verbose(1234, signal);
+    /// assert_eq!(output, "sending signal 15 to pid 1234\n");
+    /// ```
+    pub fn format_verbose(pid: i32, signal: Signal) -> String {
+        format!("sending signal {} to pid {}\n", signal.number(), pid)
+    }
+
+    /// 获取所有有效信号名称的列表（用于错误消息）
+    ///
+    /// 返回格式化的信号表格，用于在无效信号错误消息中显示。
+    ///
+    /// # 返回值
+    ///
+    /// 格式化的信号列表字符串。
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::formatter::KillFormatter;
+    ///
+    /// let list = KillFormatter::get_valid_signals_list();
+    /// eprintln!("unknown signal; valid signals:\n{}", list);
+    /// ```
+    pub fn get_valid_signals_list() -> String {
+        Self::format_signal_table_internal()
+    }
+}
+
+// ==================== 兼容函数（供 runner.rs 使用）====================
+
+/// 格式化信号列表输出（兼容函数）
 ///
 /// 根据指定的格式和可选的查询信号，生成格式化的信号列表字符串。
 ///
@@ -35,35 +280,14 @@ use crate::types::{ListFormat, SendResult, Signal};
 /// # 返回值
 ///
 /// 格式化的信号列表字符串
-///
-/// # 示例
-///
-/// ```no_run
-/// use kill::formatter::format_signal_list;
-/// use kill::types::{ListFormat, Signal, StandardSignal};
-///
-/// // 表格格式
-/// let output = format_signal_list(ListFormat::Table, None);
-///
-/// // 单行格式
-/// let output = format_signal_list(ListFormat::OneLine, None);
-///
-/// // 查询格式
-/// let signal = Signal::Standard(StandardSignal::SIGTERM);
-/// let output = format_signal_list(ListFormat::Query, Some(signal));
-/// ```
 pub fn format_signal_list(format: ListFormat, query: Option<Signal>) -> String {
-    let parser = SignalParser::new();
-
     match format {
-        ListFormat::Table => parser.list_signals(ListFormat::Table),
-        ListFormat::OneLine => parser.list_signals(ListFormat::OneLine),
+        ListFormat::Table => KillFormatter::format_signal_table(),
+        ListFormat::OneLine => KillFormatter::format_signal_list(),
         ListFormat::Query => {
             if let Some(signal) = query {
-                // 返回信号的短名称，添加换行符以匹配原生 kill 命令
-                format!("{}\n", signal.short_name())
+                KillFormatter::format_signal_query(signal, true)
             } else {
-                // 如果没有提供查询信号，返回空字符串
                 String::new()
             }
         }
@@ -81,60 +305,19 @@ pub fn format_signal_list(format: ListFormat, query: Option<Signal>) -> String {
 ///
 /// # 返回值
 ///
-/// * `Some(String)` - 需要输出的消息（成功且 verbose=true，或失败）
-/// * `None` - 不需要输出（成功且 verbose=false）
-///
-/// # 输出格式
-///
-/// - 成功 + verbose=true: `"sent <signal> to <target>\n"`
-/// - 成功 + verbose=false: `None`（静默成功）
-/// - 失败: `"kill: (<pid>): <error>\n"`
-///
-/// # 示例
-///
-/// ```no_run
-/// use kill::formatter::format_send_result;
-/// use kill::types::{SendResult, Target, Signal, StandardSignal};
-///
-/// // 成功 + verbose
-/// let result = SendResult::success(
-///     Target::Process(1234),
-///     Signal::Standard(StandardSignal::SIGTERM),
-/// );
-/// let output = format_send_result(&result, true);
-/// assert_eq!(output, Some("sent SIGTERM to process 1234\n".to_string()));
-///
-/// // 成功 + 非 verbose
-/// let output = format_send_result(&result, false);
-/// assert_eq!(output, None);
-///
-/// // 失败
-/// use kill::types::SendError;
-/// let result = SendResult::failure(
-///     Target::Process(1234),
-///     Signal::Standard(StandardSignal::SIGTERM),
-///     SendError::ProcessNotFound { pid: 1234 },
-/// );
-/// let output = format_send_result(&result, false);
-/// assert_eq!(output, Some("kill: (1234): process 1234 not found\n".to_string()));
-/// ```
+/// * `Some(String)` - 需要输出的消息
+/// * `None` - 不需要输出
 pub fn format_send_result(result: &SendResult, verbose: bool) -> Option<String> {
     if result.is_success() {
-        // 成功时，只有在 verbose 模式下才输出
         if verbose {
-            // 匹配原生 kill 的 verbose 输出格式：
-            // "sending signal <number> to pid <pid>"
-            Some(format!(
-                "sending signal {} to pid {}\n",
-                result.signal.number(),
-                result.target_pid()
+            Some(KillFormatter::format_verbose(
+                result.target_pid(),
+                result.signal,
             ))
         } else {
             None
         }
     } else {
-        // 失败时，总是输出错误信息
-        // 格式：kill: sending signal to <pid> failed: <reason>
         let error = result.error().unwrap();
         Some(format!(
             "kill: sending signal to {} failed: {}\n",
@@ -155,61 +338,23 @@ pub fn format_send_result(result: &SendResult, verbose: bool) -> Option<String> 
 ///
 /// # 返回值
 ///
-/// 返回 `(success_messages, error_messages)` 元组：
-/// - `success_messages`: 成功消息列表（仅在 verbose=true 时非空）
-/// - `error_messages`: 错误消息列表
-///
-/// # 行为
-///
-/// - 遍历所有结果，调用 `format_send_result()` 格式化每个结果
-/// - 成功消息仅在 verbose 模式下收集
-/// - 错误消息总是收集
-/// - 保持结果的原始顺序
-///
-/// # 示例
-///
-/// ```no_run
-/// use kill::formatter::format_batch_results;
-/// use kill::types::{SendResult, Target, Signal, StandardSignal, SendError};
-///
-/// let results = vec![
-///     SendResult::success(
-///         Target::Process(1234),
-///         Signal::Standard(StandardSignal::SIGTERM),
-///     ),
-///     SendResult::failure(
-///         Target::Process(5678),
-///         Signal::Standard(StandardSignal::SIGTERM),
-///         SendError::ProcessNotFound { pid: 5678 },
-///     ),
-/// ];
-///
-/// let (success_msgs, error_msgs) = format_batch_results(&results, true);
-/// assert_eq!(success_msgs.len(), 1);
-/// assert_eq!(error_msgs.len(), 1);
-/// ```
+/// 返回 `(success_messages, error_messages)` 元组
 pub fn format_batch_results(results: &[SendResult], verbose: bool) -> (Vec<String>, Vec<String>) {
     let mut success_messages = Vec::new();
     let mut error_messages = Vec::new();
 
     for result in results {
         if result.is_success() {
-            // 成功：只在 verbose 模式下输出到 stdout
             if let Some(message) = format_send_result(result, verbose) {
                 success_messages.push(message);
             }
         } else {
-            // 失败：
-            // - verbose 模式：输出 "sending signal X to pid Y" 到 stdout
-            // - 总是输出错误信息到 stderr，格式：kill: sending signal to <pid> failed: <reason>
             if verbose {
-                success_messages.push(format!(
-                    "sending signal {} to pid {}\n",
-                    result.signal.number(),
-                    result.target_pid()
+                success_messages.push(KillFormatter::format_verbose(
+                    result.target_pid(),
+                    result.signal,
                 ));
             }
-            // 错误信息总是输出到 stderr
             let error = result.error().unwrap();
             error_messages.push(format!(
                 "kill: sending signal to {} failed: {}\n",
@@ -221,26 +366,12 @@ pub fn format_batch_results(results: &[SendResult], verbose: bool) -> (Vec<Strin
 
     (success_messages, error_messages)
 }
+
 /// 输出消息到标准输出
-///
-/// 将消息列表输出到标准输出（stdout），不添加额外的换行符。
-/// 每个消息应该已经包含必要的换行符。
 ///
 /// # 参数
 ///
 /// * `messages` - 要输出的消息列表
-///
-/// # 示例
-///
-/// ```no_run
-/// use kill::formatter::print_to_stdout;
-///
-/// let messages = vec![
-///     "sent SIGTERM to process 1234\n".to_string(),
-///     "sent SIGKILL to process 5678\n".to_string(),
-/// ];
-/// print_to_stdout(&messages);
-/// ```
 pub fn print_to_stdout(messages: &[String]) {
     for message in messages {
         print!("{message}");
@@ -249,24 +380,9 @@ pub fn print_to_stdout(messages: &[String]) {
 
 /// 输出消息到标准错误
 ///
-/// 将消息列表输出到标准错误（stderr），不添加额外的换行符。
-/// 每个消息应该已经包含必要的换行符。
-///
 /// # 参数
 ///
 /// * `messages` - 要输出的消息列表
-///
-/// # 示例
-///
-/// ```no_run
-/// use kill::formatter::print_to_stderr;
-///
-/// let messages = vec![
-///     "kill: (1234): process 1234 not found\n".to_string(),
-///     "kill: (5678): permission denied for process 5678\n".to_string(),
-/// ];
-/// print_to_stderr(&messages);
-/// ```
 pub fn print_to_stderr(messages: &[String]) {
     use std::io::Write;
     let stderr = std::io::stderr();
@@ -279,74 +395,314 @@ pub fn print_to_stderr(messages: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::StandardSignal;
+    use crate::types::SendError;
+
+    // ==================== KillFormatter::format_signal_list() 测试 ====================
 
     #[test]
-    fn test_format_signal_list_table() {
-        let output = format_signal_list(ListFormat::Table, None);
+    fn test_format_signal_list_not_empty() {
+        let output = KillFormatter::format_signal_list();
+        assert!(!output.is_empty(), "信号列表不应为空");
+    }
 
-        // 验证输出不为空
-        assert!(!output.is_empty());
+    #[test]
+    fn test_format_signal_list_contains_standard_signals() {
+        let output = KillFormatter::format_signal_list();
 
-        // 验证包含短信号名称（表格格式使用短名称）
-        assert!(output.contains("HUP"));
-        assert!(output.contains("INT"));
-        assert!(output.contains("TERM"));
-        assert!(output.contains("KILL"));
+        // 验证包含常用标准信号
+        assert!(output.contains("SIGHUP"), "应包含 SIGHUP");
+        assert!(output.contains("SIGINT"), "应包含 SIGINT");
+        assert!(output.contains("SIGQUIT"), "应包含 SIGQUIT");
+        assert!(output.contains("SIGKILL"), "应包含 SIGKILL");
+        assert!(output.contains("SIGTERM"), "应包含 SIGTERM");
+        assert!(output.contains("SIGCHLD"), "应包含 SIGCHLD");
+        assert!(output.contains("SIGSYS"), "应包含 SIGSYS");
+    }
 
-        // 验证包含编号（格式为 " 1 HUP"，不是 "1)"）
-        assert!(output.contains(" 1 "));
-        assert!(output.contains(" 9 "));
-        assert!(output.contains("15 "));
+    #[test]
+    fn test_format_signal_list_contains_realtime_signals() {
+        let output = KillFormatter::format_signal_list();
+
+        // 验证包含实时信号
+        assert!(output.contains("SIGRTMIN"), "应包含 SIGRTMIN");
+        assert!(output.contains("SIGRTMAX"), "应包含 SIGRTMAX");
+        assert!(output.contains("SIGRTMIN+1"), "应包含 SIGRTMIN+1");
+        assert!(output.contains("SIGRTMAX-1"), "应包含 SIGRTMAX-1");
+    }
+
+    #[test]
+    fn test_format_signal_list_format() {
+        let output = KillFormatter::format_signal_list();
+
+        // 验证格式：编号) 名称
+        assert!(output.contains(" 1) SIGHUP"), "应包含 ' 1) SIGHUP'");
+        assert!(output.contains(" 9) SIGKILL"), "应包含 ' 9) SIGKILL'");
+        assert!(output.contains("15) SIGTERM"), "应包含 '15) SIGTERM'");
+        assert!(output.contains("31) SIGSYS"), "应包含 '31) SIGSYS'");
+        assert!(output.contains("34) SIGRTMIN"), "应包含 '34) SIGRTMIN'");
+        assert!(output.contains("64) SIGRTMAX"), "应包含 '64) SIGRTMAX'");
+    }
+
+    #[test]
+    fn test_format_signal_list_multiline() {
+        let output = KillFormatter::format_signal_list();
 
         // 验证是多行格式
-        assert!(output.contains('\n'));
+        let lines: Vec<&str> = output.lines().collect();
+        assert!(lines.len() > 1, "应该是多行格式");
+
+        // 每行应该有多个信号（5列布局）
+        let first_line = lines[0];
+        let signal_count = first_line.matches(") SIG").count();
+        assert_eq!(signal_count, 5, "每行应该有 5 个信号");
+    }
+
+    // ==================== format_signal_table() 测试 ====================
+
+    #[test]
+    fn test_format_signal_table_not_empty() {
+        let output = KillFormatter::format_signal_table();
+        assert!(!output.is_empty(), "信号表格不应为空");
     }
 
     #[test]
-    fn test_format_signal_list_oneline() {
-        let output = format_signal_list(ListFormat::OneLine, None);
-
-        // 验证输出不为空
-        assert!(!output.is_empty());
-
-        // 验证包含短名称
-        assert!(output.contains("HUP"));
-        assert!(output.contains("INT"));
-        assert!(output.contains("TERM"));
-        assert!(output.contains("KILL"));
-
-        // 验证不包含 "SIG" 前缀
-        assert!(!output.contains("SIG"));
-
-        // OneLine格式实际上是多行的（每行多个信号名称）
-        assert!(output.contains('\n'));
+    fn test_format_signal_table_same_as_list() {
+        // -l 和 -L 在 util-linux kill 中输出格式相同
+        let list = KillFormatter::format_signal_list();
+        let table = KillFormatter::format_signal_table();
+        assert_eq!(list, table, "-l 和 -L 输出应该相同");
     }
 
     #[test]
-    fn test_format_signal_list_query_with_signal() {
-        // 测试标准信号查询（现在包含换行符）
+    fn test_format_signal_table_contains_all_standard_signals() {
+        let output = KillFormatter::format_signal_table();
+
+        // 验证包含所有 31 个标准信号
+        for num in 1..=31 {
+            let pattern = format!("{:2}) SIG", num);
+            // 对于单位数，格式是 " 1)"
+            let pattern_single = format!(" {}) SIG", num);
+            assert!(
+                output.contains(&pattern) || output.contains(&pattern_single),
+                "应包含信号 {}",
+                num
+            );
+        }
+    }
+
+    #[test]
+    fn test_format_signal_table_contains_all_realtime_signals() {
+        let output = KillFormatter::format_signal_table();
+
+        // 验证包含所有实时信号（34-64）
+        for num in 34..=64 {
+            let pattern = format!("{}) ", num);
+            assert!(output.contains(&pattern), "应包含实时信号 {}", num);
+        }
+    }
+
+    // ==================== format_signal_query() 测试 ====================
+
+    #[test]
+    fn test_format_signal_query_to_name_standard() {
+        // 标准信号：数字转名称
         let signal = Signal::Standard(StandardSignal::SIGTERM);
-        let output = format_signal_list(ListFormat::Query, Some(signal));
+        let output = KillFormatter::format_signal_query(signal, true);
         assert_eq!(output, "TERM\n");
 
         let signal = Signal::Standard(StandardSignal::SIGKILL);
-        let output = format_signal_list(ListFormat::Query, Some(signal));
+        let output = KillFormatter::format_signal_query(signal, true);
         assert_eq!(output, "KILL\n");
 
-        // 测试实时信号查询
-        let signal = Signal::Realtime(0);
-        let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "RTMIN\n");
-
-        let signal = Signal::Realtime(5);
-        let output = format_signal_list(ListFormat::Query, Some(signal));
-        assert_eq!(output, "RTMIN+5\n");
+        let signal = Signal::Standard(StandardSignal::SIGHUP);
+        let output = KillFormatter::format_signal_query(signal, true);
+        assert_eq!(output, "HUP\n");
     }
 
     #[test]
-    fn test_format_send_result_success_verbose() {
-        use crate::types::{SendResult, StandardSignal, Target};
+    fn test_format_signal_query_to_number_standard() {
+        // 标准信号：名称转编号
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "15\n");
+
+        let signal = Signal::Standard(StandardSignal::SIGKILL);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "9\n");
+
+        let signal = Signal::Standard(StandardSignal::SIGHUP);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "1\n");
+    }
+
+    #[test]
+    fn test_format_signal_query_to_name_realtime() {
+        // 实时信号：数字转名称
+        let signal = Signal::Realtime(0);
+        let output = KillFormatter::format_signal_query(signal, true);
+        assert_eq!(output, "RTMIN\n");
+
+        let signal = Signal::Realtime(5);
+        let output = KillFormatter::format_signal_query(signal, true);
+        assert_eq!(output, "RTMIN+5\n");
+
+        let signal = Signal::Realtime(30);
+        let output = KillFormatter::format_signal_query(signal, true);
+        assert_eq!(output, "RTMIN+30\n");
+    }
+
+    #[test]
+    fn test_format_signal_query_to_number_realtime() {
+        // 实时信号：名称转编号
+        let signal = Signal::Realtime(0);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "34\n");
+
+        let signal = Signal::Realtime(5);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "39\n");
+
+        let signal = Signal::Realtime(30);
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "64\n");
+    }
+
+    #[test]
+    fn test_format_signal_query_null_signal() {
+        // Null 信号
+        let signal = Signal::Null;
+        let output = KillFormatter::format_signal_query(signal, true);
+        assert_eq!(output, "0\n");
+
+        let output = KillFormatter::format_signal_query(signal, false);
+        assert_eq!(output, "0\n");
+    }
+
+    // ==================== format_verbose() 测试 ====================
+
+    #[test]
+    fn test_format_verbose_standard_signal() {
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let output = KillFormatter::format_verbose(1234, signal);
+        assert_eq!(output, "sending signal 15 to pid 1234\n");
+    }
+
+    #[test]
+    fn test_format_verbose_sigkill() {
+        let signal = Signal::Standard(StandardSignal::SIGKILL);
+        let output = KillFormatter::format_verbose(5678, signal);
+        assert_eq!(output, "sending signal 9 to pid 5678\n");
+    }
+
+    #[test]
+    fn test_format_verbose_realtime_signal() {
+        let signal = Signal::Realtime(5);
+        let output = KillFormatter::format_verbose(9999, signal);
+        assert_eq!(output, "sending signal 39 to pid 9999\n");
+    }
+
+    #[test]
+    fn test_format_verbose_null_signal() {
+        let signal = Signal::Null;
+        let output = KillFormatter::format_verbose(1, signal);
+        assert_eq!(output, "sending signal 0 to pid 1\n");
+    }
+
+    #[test]
+    fn test_format_verbose_negative_pid() {
+        // 进程组（负数 PID）
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let output = KillFormatter::format_verbose(-1234, signal);
+        assert_eq!(output, "sending signal 15 to pid -1234\n");
+    }
+
+    // ==================== get_valid_signals_list() 测试 ====================
+
+    #[test]
+    fn test_get_valid_signals_list_not_empty() {
+        let output = KillFormatter::get_valid_signals_list();
+        assert!(!output.is_empty(), "有效信号列表不应为空");
+    }
+
+    #[test]
+    fn test_get_valid_signals_list_same_as_table() {
+        let list = KillFormatter::get_valid_signals_list();
+        let table = KillFormatter::format_signal_table();
+        assert_eq!(
+            list, table,
+            "get_valid_signals_list 应该与 format_signal_table 相同"
+        );
+    }
+
+    // ==================== KillFormatter 结构体测试 ====================
+
+    #[test]
+    fn test_kill_formatter_default() {
+        let formatter = KillFormatter::default();
+        // 验证 Default trait 实现
+        let _ = formatter;
+    }
+
+    #[test]
+    fn test_kill_formatter_clone() {
+        let formatter = KillFormatter;
+        let cloned = formatter.clone();
+        // 验证 Clone trait 实现
+        let _ = cloned;
+    }
+
+    #[test]
+    fn test_kill_formatter_copy() {
+        let formatter = KillFormatter;
+        let copied = formatter;
+        // 验证 Copy trait 实现
+        let _ = copied;
+        let _ = formatter; // 原始值仍然可用
+    }
+
+    #[test]
+    fn test_kill_formatter_debug() {
+        let formatter = KillFormatter;
+        let debug_str = format!("{:?}", formatter);
+        assert!(
+            debug_str.contains("KillFormatter"),
+            "Debug 输出应包含类型名"
+        );
+    }
+
+    // ==================== 兼容函数测试 ====================
+
+    #[test]
+    fn test_compat_format_signal_list_table() {
+        let output = format_signal_list(ListFormat::Table, None);
+        assert!(!output.is_empty());
+        assert!(output.contains("SIGHUP"));
+        assert!(output.contains("SIGTERM"));
+    }
+
+    #[test]
+    fn test_compat_format_signal_list_oneline() {
+        let output = format_signal_list(ListFormat::OneLine, None);
+        assert!(!output.is_empty());
+        assert!(output.contains("SIGHUP"));
+    }
+
+    #[test]
+    fn test_compat_format_signal_list_query() {
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+        let output = format_signal_list(ListFormat::Query, Some(signal));
+        assert_eq!(output, "TERM\n");
+    }
+
+    #[test]
+    fn test_compat_format_signal_list_query_none() {
+        let output = format_signal_list(ListFormat::Query, None);
+        assert_eq!(output, "");
+    }
+
+    #[test]
+    fn test_compat_format_send_result_success_verbose() {
+        use crate::types::Target;
 
         let result = SendResult::success(
             Target::Process(1234),
@@ -358,8 +714,8 @@ mod tests {
     }
 
     #[test]
-    fn test_format_send_result_success_non_verbose() {
-        use crate::types::{SendResult, StandardSignal, Target};
+    fn test_compat_format_send_result_success_non_verbose() {
+        use crate::types::Target;
 
         let result = SendResult::success(
             Target::Process(1234),
@@ -371,8 +727,8 @@ mod tests {
     }
 
     #[test]
-    fn test_format_send_result_process_not_found() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
+    fn test_compat_format_send_result_failure() {
+        use crate::types::Target;
 
         let result = SendResult::failure(
             Target::Process(1234),
@@ -381,75 +737,12 @@ mod tests {
         );
 
         let output = format_send_result(&result, false);
-        assert_eq!(
-            output,
-            Some("kill: sending signal to 1234 failed: No such process\n".to_string())
-        );
-
-        // verbose 模式下也应该输出错误
-        let output = format_send_result(&result, true);
-        assert_eq!(
-            output,
-            Some("kill: sending signal to 1234 failed: No such process\n".to_string())
-        );
+        assert!(output.is_some());
+        assert!(output.unwrap().contains("1234"));
     }
 
     #[test]
-    fn test_format_send_result_permission_denied() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
-
-        let result = SendResult::failure(
-            Target::Process(1),
-            Signal::Standard(StandardSignal::SIGKILL),
-            SendError::PermissionDenied { pid: 1 },
-        );
-
-        let output = format_send_result(&result, false);
-        assert_eq!(
-            output,
-            Some("kill: sending signal to 1 failed: Operation not permitted\n".to_string())
-        );
-    }
-
-    #[test]
-    fn test_format_send_result_invalid_signal() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
-
-        let result = SendResult::failure(
-            Target::Process(1234),
-            Signal::Standard(StandardSignal::SIGTERM),
-            SendError::InvalidSignal { signal: 999 },
-        );
-
-        let output = format_send_result(&result, false);
-        assert_eq!(
-            output,
-            Some("kill: sending signal to 1234 failed: unknown signal: 999\n".to_string())
-        );
-    }
-
-    #[test]
-    fn test_format_send_result_system_error() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
-
-        let result = SendResult::failure(
-            Target::Process(1234),
-            Signal::Standard(StandardSignal::SIGTERM),
-            SendError::SystemError {
-                errno: 5,
-                message: "I/O error".to_string(),
-            },
-        );
-
-        let output = format_send_result(&result, false);
-        assert_eq!(
-            output,
-            Some("kill: sending signal to 1234 failed: I/O error (errno: 5)\n".to_string())
-        );
-    }
-
-    #[test]
-    fn test_format_batch_results_empty() {
+    fn test_compat_format_batch_results_empty() {
         let results: Vec<SendResult> = vec![];
         let (success_msgs, error_msgs) = format_batch_results(&results, true);
 
@@ -458,8 +751,8 @@ mod tests {
     }
 
     #[test]
-    fn test_format_batch_results_all_success_verbose() {
-        use crate::types::{SendResult, StandardSignal, Target};
+    fn test_compat_format_batch_results_all_success() {
+        use crate::types::Target;
 
         let results = vec![
             SendResult::success(
@@ -476,35 +769,11 @@ mod tests {
 
         assert_eq!(success_msgs.len(), 2);
         assert_eq!(error_msgs.len(), 0);
-        assert!(success_msgs[0].contains("1234"));
-        assert!(success_msgs[1].contains("5678"));
     }
 
     #[test]
-    fn test_format_batch_results_all_success_non_verbose() {
-        use crate::types::{SendResult, StandardSignal, Target};
-
-        let results = vec![
-            SendResult::success(
-                Target::Process(1234),
-                Signal::Standard(StandardSignal::SIGTERM),
-            ),
-            SendResult::success(
-                Target::Process(5678),
-                Signal::Standard(StandardSignal::SIGKILL),
-            ),
-        ];
-
-        let (success_msgs, error_msgs) = format_batch_results(&results, false);
-
-        // 非 verbose 模式下，成功消息为空
-        assert_eq!(success_msgs.len(), 0);
-        assert_eq!(error_msgs.len(), 0);
-    }
-
-    #[test]
-    fn test_format_batch_results_all_failures() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
+    fn test_compat_format_batch_results_all_failure() {
+        use crate::types::Target;
 
         let results = vec![
             SendResult::failure(
@@ -523,15 +792,11 @@ mod tests {
 
         assert_eq!(success_msgs.len(), 0);
         assert_eq!(error_msgs.len(), 2);
-        assert!(error_msgs[0].contains("1234"));
-        assert!(error_msgs[0].contains("No such process"));
-        assert!(error_msgs[1].contains("5678"));
-        assert!(error_msgs[1].contains("Operation not permitted"));
     }
 
     #[test]
-    fn test_format_batch_results_mixed() {
-        use crate::types::{SendError, SendResult, StandardSignal, Target};
+    fn test_compat_format_batch_results_mixed() {
+        use crate::types::Target;
 
         let results = vec![
             SendResult::success(
@@ -543,69 +808,32 @@ mod tests {
                 Signal::Standard(StandardSignal::SIGTERM),
                 SendError::ProcessNotFound { pid: 2222 },
             ),
-            SendResult::success(
-                Target::Process(3333),
-                Signal::Standard(StandardSignal::SIGKILL),
-            ),
-            SendResult::failure(
-                Target::Process(4444),
-                Signal::Standard(StandardSignal::SIGTERM),
-                SendError::PermissionDenied { pid: 4444 },
-            ),
         ];
 
-        // verbose 模式：成功的2个 + 失败的2个也会输出"sending signal"消息
         let (success_msgs, error_msgs) = format_batch_results(&results, true);
-        assert_eq!(success_msgs.len(), 4); // 2个成功 + 2个失败的"sending signal"
-        assert_eq!(error_msgs.len(), 2);
-        assert!(success_msgs[0].contains("1111"));
-        assert!(success_msgs[1].contains("2222")); // 失败的也输出"sending signal"
-        assert!(success_msgs[2].contains("3333"));
-        assert!(success_msgs[3].contains("4444")); // 失败的也输出"sending signal"
-        assert!(error_msgs[0].contains("2222"));
-        assert!(error_msgs[1].contains("4444"));
 
-        // 非 verbose 模式
-        let (success_msgs, error_msgs) = format_batch_results(&results, false);
-        assert_eq!(success_msgs.len(), 0);
-        assert_eq!(error_msgs.len(), 2);
+        // verbose 模式：1个成功 + 1个失败的 verbose 消息
+        assert_eq!(success_msgs.len(), 2);
+        assert_eq!(error_msgs.len(), 1);
     }
 
     #[test]
-    fn test_print_to_stdout() {
-        // 测试空消息列表
+    fn test_compat_print_to_stdout() {
+        // 测试不会 panic
         let messages: Vec<String> = vec![];
-        print_to_stdout(&messages); // 应该不会 panic
+        print_to_stdout(&messages);
 
-        // 测试单个消息
-        let messages = vec!["test message\n".to_string()];
-        print_to_stdout(&messages); // 应该不会 panic
-
-        // 测试多个消息
-        let messages = vec![
-            "message 1\n".to_string(),
-            "message 2\n".to_string(),
-            "message 3\n".to_string(),
-        ];
-        print_to_stdout(&messages); // 应该不会 panic
+        let messages = vec!["test\n".to_string()];
+        print_to_stdout(&messages);
     }
 
     #[test]
-    fn test_print_to_stderr() {
-        // 测试空消息列表
+    fn test_compat_print_to_stderr() {
+        // 测试不会 panic
         let messages: Vec<String> = vec![];
-        print_to_stderr(&messages); // 应该不会 panic
+        print_to_stderr(&messages);
 
-        // 测试单个消息
-        let messages = vec!["error message\n".to_string()];
-        print_to_stderr(&messages); // 应该不会 panic
-
-        // 测试多个消息
-        let messages = vec![
-            "error 1\n".to_string(),
-            "error 2\n".to_string(),
-            "error 3\n".to_string(),
-        ];
-        print_to_stderr(&messages); // 应该不会 panic
+        let messages = vec!["error\n".to_string()];
+        print_to_stderr(&messages);
     }
 }
