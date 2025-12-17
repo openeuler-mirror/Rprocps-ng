@@ -390,6 +390,7 @@ dependencies = [
 name = "kill"
 version = "0.1.0"
 dependencies = [
+ "compat-test",
  "libc",
  "libproc",
 ]
