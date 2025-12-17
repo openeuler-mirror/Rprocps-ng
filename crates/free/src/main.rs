@@ -1,8 +1,11 @@
 mod cli;
 mod collector;
+mod config;
+mod error;
 mod formatter;
 mod models;
 mod runner;
+mod types;
 mod units;
 
 use clap::Parser;

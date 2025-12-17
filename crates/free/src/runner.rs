@@ -40,7 +40,7 @@ pub fn run(cli: &Cli) -> io::Result<()> {
 
 /// 单次执行
 fn run_once(collector: &MemoryCollector, formatter: &Formatter, cli: &Cli) -> io::Result<()> {
-    let info = collector.collect(cli).map_err(io::Error::other)?;
+    let info = collector.collect_with_cli(cli).map_err(io::Error::other)?;
 
     let stdout = io::stdout();
     let mut writer = stdout.lock();
@@ -69,7 +69,7 @@ fn run_loop_with_count(
         // 清除缓存以获取最新数据
         collector.clear_cache();
 
-        let info = collector.collect(cli).map_err(io::Error::other)?;
+        let info = collector.collect_with_cli(cli).map_err(io::Error::other)?;
 
         if cli.line {
             formatter.format_line(&mut writer, &info)?;
@@ -105,7 +105,7 @@ fn run_loop_infinite(
         // 清除缓存以获取最新数据
         collector.clear_cache();
 
-        let info = collector.collect(cli).map_err(io::Error::other)?;
+        let info = collector.collect_with_cli(cli).map_err(io::Error::other)?;
 
         if cli.line {
             formatter.format_line(&mut writer, &info)?;
@@ -150,7 +150,7 @@ mod tests {
         let formatter = Formatter::new(&cli);
 
         // 收集数据
-        let info = collector.collect(&cli).unwrap();
+        let info = collector.collect_with_cli(&cli).unwrap();
 
         // 格式化输出
         let mut output = Vec::new();
