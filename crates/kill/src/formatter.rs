@@ -187,17 +187,12 @@ impl KillFormatter {
         const COL_WIDTH: usize = 11; // 每列宽度
 
         for chunk in items.chunks(COLS) {
-            for (j, (num, name)) in chunk.iter().enumerate() {
+            for (num, name) in chunk.iter() {
                 // 格式：" 1 HUP     " 或 "10 USR1   "
                 // 数字右对齐 2 位，名称左对齐（不带括号和 SIG 前缀）
+                // 每列固定宽度，包括最后一列（与原生 kill -L 一致）
                 let formatted = format!("{:2} {:<width$}", num, name, width = COL_WIDTH - 3);
-
-                // 最后一列不需要尾随空格
-                if j == chunk.len() - 1 {
-                    output.push_str(formatted.trim_end());
-                } else {
-                    output.push_str(&formatted);
-                }
+                output.push_str(&formatted);
             }
             // 每行末尾添加换行符
             output.push('\n');
