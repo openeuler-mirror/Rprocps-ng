@@ -1,18 +1,28 @@
 //! 测试日志记录器
 //!
 //! 为每个工具创建单独的日志文件，记录兼容性测试的详细信息。
-//! 每次测试运行时覆盖旧日志文件，只保留最新内容。
+//! 同一个日志文件中可以保存多个测试的结果，每个测试只保留最新一次的结果。
 
 use crate::{CommandResult, CompareResult};
 use chrono::Local;
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::PathBuf;
+
+/// 测试日志分隔符
+const TEST_SEPARATOR: &str = "================================================================================";
+/// 测试开始标记
+const TEST_START_MARKER: &str = ">>> TEST_START: ";
+/// 测试结束标记
+const TEST_END_MARKER: &str = "<<< TEST_END: ";
 
 /// 测试日志记录器
 ///
 /// 为每个工具创建单独的日志文件，记录兼容性测试的详细信息。
 /// 日志文件路径: `target/compat-logs/{tool_name}_compat.log`
+///
+/// 同一个日志文件中可以保存多个测试的结果，每个测试只保留最新一次的结果。
 ///
 /// # 示例
 ///
@@ -23,19 +33,23 @@ use std::path::PathBuf;
 /// // 使用 logger 记录测试结果...
 /// ```
 pub struct TestLogger {
-    /// 日志文件
-    file: File,
     /// 日志文件路径
     path: PathBuf,
     /// 工具名称
     tool_name: String,
+    /// 已有的测试结果（测试名称 -> 日志内容）
+    existing_tests: HashMap<String, String>,
+    /// 当前测试名称
+    current_test: Option<String>,
+    /// 当前测试的日志内容
+    current_content: String,
 }
 
 impl TestLogger {
     /// 创建新的日志记录器
     ///
     /// 日志文件路径: `target/compat-logs/{tool_name}_compat.log`
-    /// 如果日志文件已存在，将被覆盖。
+    /// 如果日志文件已存在，会读取并解析已有的测试结果。
     ///
     /// # 参数
     ///
@@ -52,14 +66,73 @@ impl TestLogger {
         // 创建日志文件路径
         let path = log_dir.join(format!("{}_compat.log", tool_name));
 
-        // 创建或覆盖日志文件
-        let file = File::create(&path)?;
+        // 读取已有的测试结果
+        let existing_tests = if path.exists() {
+            Self::parse_existing_log(&path)?
+        } else {
+            HashMap::new()
+        };
 
         Ok(Self {
-            file,
             path,
             tool_name: tool_name.to_string(),
+            existing_tests,
+            current_test: None,
+            current_content: String::new(),
         })
+    }
+
+    /// 解析已有的日志文件，提取各个测试的结果
+    fn parse_existing_log(path: &PathBuf) -> io::Result<HashMap<String, String>> {
+        let content = fs::read_to_string(path)?;
+        let mut tests = HashMap::new();
+        let mut current_test_name: Option<String> = None;
+        let mut current_content = String::new();
+
+        for line in content.lines() {
+            if let Some(name) = line.strip_prefix(TEST_START_MARKER) {
+                // 开始新的测试
+                current_test_name = Some(name.to_string());
+                current_content.clear();
+                current_content.push_str(line);
+                current_content.push('\n');
+            } else if let Some(name) = line.strip_prefix(TEST_END_MARKER) {
+                // 结束当前测试
+                current_content.push_str(line);
+                current_content.push('\n');
+                if let Some(ref test_name) = current_test_name {
+                    if test_name == name {
+                        tests.insert(test_name.clone(), current_content.clone());
+                    }
+                }
+                current_test_name = None;
+                current_content.clear();
+            } else if current_test_name.is_some() {
+                // 在测试内容中
+                current_content.push_str(line);
+                current_content.push('\n');
+            }
+        }
+
+        Ok(tests)
+    }
+
+    /// 保存所有测试结果到日志文件
+    fn save_all(&self) -> io::Result<()> {
+        let mut file = File::create(&self.path)?;
+
+        // 按测试名称排序输出
+        let mut test_names: Vec<&String> = self.existing_tests.keys().collect();
+        test_names.sort();
+
+        for test_name in test_names {
+            if let Some(content) = self.existing_tests.get(test_name) {
+                write!(file, "{}", content)?;
+            }
+        }
+
+        file.flush()?;
+        Ok(())
     }
 
     /// 获取日志文件路径
@@ -75,6 +148,7 @@ impl TestLogger {
     /// 记录对比结果
     ///
     /// 记录测试名称、参数、时间、重构版本输出、原生版本输出和对比结果。
+    /// 如果同名测试已存在，会替换为最新的结果。
     ///
     /// # 参数
     ///
@@ -92,53 +166,70 @@ impl TestLogger {
         compare_result: &CompareResult,
     ) -> io::Result<()> {
         let timestamp = Local::now().format("%Y-%m-%d %H:%M:%S");
-        let separator = "=".repeat(80);
 
-        writeln!(self.file, "{}", separator)?;
-        writeln!(self.file, "测试: {}", test_name)?;
-        writeln!(self.file, "参数: {:?}", args)?;
-        writeln!(self.file, "时间: {}", timestamp)?;
-        writeln!(self.file, "{}", separator)?;
-        writeln!(self.file)?;
+        // 构建测试日志内容
+        let mut content = String::new();
+        content.push_str(&format!("{}{}\n", TEST_START_MARKER, test_name));
+        content.push_str(&format!("{}\n", TEST_SEPARATOR));
+        content.push_str(&format!("测试: {}\n", test_name));
+        content.push_str(&format!("参数: {:?}\n", args));
+        content.push_str(&format!("时间: {}\n", timestamp));
+        content.push_str(&format!("{}\n", TEST_SEPARATOR));
+        content.push('\n');
 
         // 记录重构版本输出
-        writeln!(self.file, "--- 重构版本输出 ---")?;
-        writeln!(self.file, "退出码: {}", our_result.exit_code)?;
-        writeln!(self.file, "标准输出:")?;
-        writeln!(self.file, "{}", our_result.stdout)?;
-        if !our_result.stderr.is_empty() {
-            writeln!(self.file, "标准错误:")?;
-            writeln!(self.file, "{}", our_result.stderr)?;
+        content.push_str("--- 重构版本输出 ---\n");
+        content.push_str(&format!("退出码: {}\n", our_result.exit_code));
+        content.push_str("标准输出:\n");
+        content.push_str(&our_result.stdout);
+        if !our_result.stdout.ends_with('\n') {
+            content.push('\n');
         }
-        writeln!(self.file)?;
+        if !our_result.stderr.is_empty() {
+            content.push_str("标准错误:\n");
+            content.push_str(&our_result.stderr);
+            if !our_result.stderr.ends_with('\n') {
+                content.push('\n');
+            }
+        }
+        content.push('\n');
 
         // 记录原生版本输出
-        writeln!(self.file, "--- 原生版本输出 ---")?;
-        writeln!(self.file, "退出码: {}", system_result.exit_code)?;
-        writeln!(self.file, "标准输出:")?;
-        writeln!(self.file, "{}", system_result.stdout)?;
-        if !system_result.stderr.is_empty() {
-            writeln!(self.file, "标准错误:")?;
-            writeln!(self.file, "{}", system_result.stderr)?;
+        content.push_str("--- 原生版本输出 ---\n");
+        content.push_str(&format!("退出码: {}\n", system_result.exit_code));
+        content.push_str("标准输出:\n");
+        content.push_str(&system_result.stdout);
+        if !system_result.stdout.ends_with('\n') {
+            content.push('\n');
         }
-        writeln!(self.file)?;
+        if !system_result.stderr.is_empty() {
+            content.push_str("标准错误:\n");
+            content.push_str(&system_result.stderr);
+            if !system_result.stderr.ends_with('\n') {
+                content.push('\n');
+            }
+        }
+        content.push('\n');
 
         // 记录对比结果
-        writeln!(self.file, "--- 对比结果 ---")?;
+        content.push_str("--- 对比结果 ---\n");
         for result in &compare_result.results {
             let status = if result.matched {
                 "✓ 匹配"
             } else {
                 "✗ 不匹配"
             };
-            writeln!(self.file, "{}: {}", result.mode, status)?;
+            content.push_str(&format!("{}: {}\n", result.mode, status));
             if let Some(ref diff) = result.diff {
-                writeln!(self.file, "  差异: {}", diff)?;
+                content.push_str(&format!("  差异: {}\n", diff));
             }
         }
-        writeln!(self.file)?;
+        content.push('\n');
 
-        self.file.flush()?;
+        // 设置当前测试
+        self.current_test = Some(test_name.to_string());
+        self.current_content = content;
+
         Ok(())
     }
 
@@ -157,14 +248,21 @@ impl TestLogger {
         original: &str,
         filtered: &str,
     ) -> io::Result<()> {
-        writeln!(self.file, "--- 过滤前输出（{}）---", label)?;
-        writeln!(self.file, "{}", original)?;
-        writeln!(self.file)?;
-        writeln!(self.file, "--- 过滤后输出（{}）---", label)?;
-        writeln!(self.file, "{}", filtered)?;
-        writeln!(self.file)?;
+        self.current_content
+            .push_str(&format!("--- 过滤前输出（{}）---\n", label));
+        self.current_content.push_str(original);
+        if !original.ends_with('\n') {
+            self.current_content.push('\n');
+        }
+        self.current_content.push('\n');
+        self.current_content
+            .push_str(&format!("--- 过滤后输出（{}）---\n", label));
+        self.current_content.push_str(filtered);
+        if !filtered.ends_with('\n') {
+            self.current_content.push('\n');
+        }
+        self.current_content.push('\n');
 
-        self.file.flush()?;
         Ok(())
     }
 
@@ -177,10 +275,10 @@ impl TestLogger {
     /// * `our_output` - 重构版本的输出
     /// * `system_output` - 原生版本的输出
     pub fn log_diff(&mut self, our_output: &str, system_output: &str) -> io::Result<()> {
-        writeln!(self.file, "--- 差异报告 ---")?;
-        writeln!(self.file, "--- 重构版本")?;
-        writeln!(self.file, "+++ 原生版本")?;
-        writeln!(self.file)?;
+        self.current_content.push_str("--- 差异报告 ---\n");
+        self.current_content.push_str("--- 重构版本\n");
+        self.current_content.push_str("+++ 原生版本\n");
+        self.current_content.push('\n');
 
         let our_lines: Vec<&str> = our_output.lines().collect();
         let system_lines: Vec<&str> = system_output.lines().collect();
@@ -193,33 +291,64 @@ impl TestLogger {
 
             if our_line != system_line {
                 if i < our_lines.len() {
-                    writeln!(self.file, "-{}", our_line)?;
+                    self.current_content.push_str(&format!("-{}\n", our_line));
                 }
                 if i < system_lines.len() {
-                    writeln!(self.file, "+{}", system_line)?;
+                    self.current_content.push_str(&format!("+{}\n", system_line));
                 }
             } else {
-                writeln!(self.file, " {}", our_line)?;
+                self.current_content.push_str(&format!(" {}\n", our_line));
             }
         }
 
-        writeln!(self.file)?;
-        self.file.flush()?;
+        self.current_content.push('\n');
         Ok(())
     }
 
-    /// 写入原始内容到日志
+    /// 完成当前测试的日志记录并保存
+    ///
+    /// 将当前测试的日志内容添加到已有测试结果中，并保存到文件。
+    /// 如果同名测试已存在，会替换为最新的结果。
+    pub fn finish(&mut self) -> io::Result<()> {
+        if let Some(ref test_name) = self.current_test {
+            // 添加测试结束标记
+            self.current_content
+                .push_str(&format!("{}{}\n", TEST_END_MARKER, test_name));
+
+            // 更新或添加测试结果
+            self.existing_tests
+                .insert(test_name.clone(), self.current_content.clone());
+
+            // 保存所有测试结果
+            self.save_all()?;
+
+            // 清理当前状态
+            self.current_test = None;
+            self.current_content.clear();
+        }
+        Ok(())
+    }
+
+    /// 写入原始内容到当前测试日志
     pub fn write(&mut self, content: &str) -> io::Result<()> {
-        write!(self.file, "{}", content)?;
-        self.file.flush()?;
+        self.current_content.push_str(content);
         Ok(())
     }
 
-    /// 写入一行内容到日志
+    /// 写入一行内容到当前测试日志
     pub fn writeln(&mut self, content: &str) -> io::Result<()> {
-        writeln!(self.file, "{}", content)?;
-        self.file.flush()?;
+        self.current_content.push_str(content);
+        self.current_content.push('\n');
         Ok(())
+    }
+}
+
+impl Drop for TestLogger {
+    fn drop(&mut self) {
+        // 如果有未完成的测试，自动完成并保存
+        if self.current_test.is_some() {
+            let _ = self.finish();
+        }
     }
 }
 
@@ -241,33 +370,135 @@ mod tests {
 
         let logger = TestLogger::new(tool_name).unwrap();
         assert_eq!(logger.tool_name(), tool_name);
-        assert!(logger.path().exists());
 
         cleanup_test_log(tool_name);
     }
 
     #[test]
-    fn test_logger_overwrites_file() {
-        let tool_name = "test_logger_overwrite";
+    fn test_logger_preserves_other_tests() {
+        let tool_name = "test_logger_preserve";
         cleanup_test_log(tool_name);
 
-        // 创建第一个 logger 并写入内容
+        // 创建第一个测试
         {
             let mut logger = TestLogger::new(tool_name).unwrap();
-            logger.writeln("first content").unwrap();
+            let our_result = CommandResult::new("first stdout".to_string(), "".to_string(), 0);
+            let system_result =
+                CommandResult::new("first system stdout".to_string(), "".to_string(), 0);
+            let mut compare_result = CompareResult::new();
+            compare_result.add(SingleCompareResult::success(
+                CompareMode::ExitCode,
+                "0".to_string(),
+                "0".to_string(),
+            ));
+            logger
+                .log_comparison(
+                    "test_first",
+                    &["-a"],
+                    &our_result,
+                    &system_result,
+                    &compare_result,
+                )
+                .unwrap();
+            logger.finish().unwrap();
         }
 
-        // 创建第二个 logger，应该覆盖文件
+        // 创建第二个测试
         {
             let mut logger = TestLogger::new(tool_name).unwrap();
-            logger.writeln("second content").unwrap();
+            let our_result = CommandResult::new("second stdout".to_string(), "".to_string(), 0);
+            let system_result =
+                CommandResult::new("second system stdout".to_string(), "".to_string(), 0);
+            let mut compare_result = CompareResult::new();
+            compare_result.add(SingleCompareResult::success(
+                CompareMode::ExitCode,
+                "0".to_string(),
+                "0".to_string(),
+            ));
+            logger
+                .log_comparison(
+                    "test_second",
+                    &["-b"],
+                    &our_result,
+                    &system_result,
+                    &compare_result,
+                )
+                .unwrap();
+            logger.finish().unwrap();
         }
 
-        // 读取文件内容，应该只有第二次写入的内容
+        // 读取文件内容，应该包含两个测试的内容
         let content =
             fs::read_to_string(format!("target/compat-logs/{}_compat.log", tool_name)).unwrap();
-        assert!(content.contains("second content"));
-        assert!(!content.contains("first content"));
+        assert!(content.contains("test_first"), "应该包含第一个测试");
+        assert!(content.contains("test_second"), "应该包含第二个测试");
+        assert!(content.contains("first stdout"), "应该包含第一个测试的输出");
+        assert!(
+            content.contains("second stdout"),
+            "应该包含第二个测试的输出"
+        );
+
+        cleanup_test_log(tool_name);
+    }
+
+    #[test]
+    fn test_logger_updates_same_test() {
+        let tool_name = "test_logger_update";
+        cleanup_test_log(tool_name);
+
+        // 创建第一次测试
+        {
+            let mut logger = TestLogger::new(tool_name).unwrap();
+            let our_result = CommandResult::new("old stdout".to_string(), "".to_string(), 0);
+            let system_result =
+                CommandResult::new("old system stdout".to_string(), "".to_string(), 0);
+            let mut compare_result = CompareResult::new();
+            compare_result.add(SingleCompareResult::success(
+                CompareMode::ExitCode,
+                "0".to_string(),
+                "0".to_string(),
+            ));
+            logger
+                .log_comparison(
+                    "test_same",
+                    &["-a"],
+                    &our_result,
+                    &system_result,
+                    &compare_result,
+                )
+                .unwrap();
+            logger.finish().unwrap();
+        }
+
+        // 更新同一个测试
+        {
+            let mut logger = TestLogger::new(tool_name).unwrap();
+            let our_result = CommandResult::new("new stdout".to_string(), "".to_string(), 0);
+            let system_result =
+                CommandResult::new("new system stdout".to_string(), "".to_string(), 0);
+            let mut compare_result = CompareResult::new();
+            compare_result.add(SingleCompareResult::success(
+                CompareMode::ExitCode,
+                "0".to_string(),
+                "0".to_string(),
+            ));
+            logger
+                .log_comparison(
+                    "test_same",
+                    &["-a"],
+                    &our_result,
+                    &system_result,
+                    &compare_result,
+                )
+                .unwrap();
+            logger.finish().unwrap();
+        }
+
+        // 读取文件内容，应该只有最新的内容
+        let content =
+            fs::read_to_string(format!("target/compat-logs/{}_compat.log", tool_name)).unwrap();
+        assert!(content.contains("new stdout"), "应该包含新的输出");
+        assert!(!content.contains("old stdout"), "不应该包含旧的输出");
 
         cleanup_test_log(tool_name);
     }
@@ -298,6 +529,7 @@ mod tests {
                 &compare_result,
             )
             .unwrap();
+        logger.finish().unwrap();
 
         let content = fs::read_to_string(logger.path()).unwrap();
         assert!(content.contains("测试: test_example"));
@@ -316,9 +548,29 @@ mod tests {
 
         let mut logger = TestLogger::new(tool_name).unwrap();
 
+        // 需要先调用 log_comparison 来设置当前测试
+        let our_result = CommandResult::new("our stdout".to_string(), "".to_string(), 0);
+        let system_result = CommandResult::new("system stdout".to_string(), "".to_string(), 0);
+        let mut compare_result = CompareResult::new();
+        compare_result.add(SingleCompareResult::success(
+            CompareMode::ExitCode,
+            "0".to_string(),
+            "0".to_string(),
+        ));
+        logger
+            .log_comparison(
+                "test_filtered",
+                &[],
+                &our_result,
+                &system_result,
+                &compare_result,
+            )
+            .unwrap();
+
         logger
             .log_filtered_output("重构版本", "original 123", "original <NUM>")
             .unwrap();
+        logger.finish().unwrap();
 
         let content = fs::read_to_string(logger.path()).unwrap();
         assert!(content.contains("过滤前输出"));
@@ -336,14 +588,75 @@ mod tests {
 
         let mut logger = TestLogger::new(tool_name).unwrap();
 
+        // 需要先调用 log_comparison 来设置当前测试
+        let our_result = CommandResult::new("our stdout".to_string(), "".to_string(), 0);
+        let system_result = CommandResult::new("system stdout".to_string(), "".to_string(), 0);
+        let mut compare_result = CompareResult::new();
+        compare_result.add(SingleCompareResult::success(
+            CompareMode::ExitCode,
+            "0".to_string(),
+            "0".to_string(),
+        ));
+        logger
+            .log_comparison(
+                "test_diff",
+                &[],
+                &our_result,
+                &system_result,
+                &compare_result,
+            )
+            .unwrap();
+
         logger
             .log_diff("line1\nline2\nline3", "line1\nmodified\nline3")
             .unwrap();
+        logger.finish().unwrap();
 
         let content = fs::read_to_string(logger.path()).unwrap();
         assert!(content.contains("差异报告"));
         assert!(content.contains("-line2"));
         assert!(content.contains("+modified"));
+
+        cleanup_test_log(tool_name);
+    }
+
+    #[test]
+    fn test_drop_auto_finish() {
+        let tool_name = "test_drop_finish";
+        cleanup_test_log(tool_name);
+
+        // 创建 logger 但不显式调用 finish
+        {
+            let mut logger = TestLogger::new(tool_name).unwrap();
+            let our_result = CommandResult::new("drop test stdout".to_string(), "".to_string(), 0);
+            let system_result =
+                CommandResult::new("drop test system stdout".to_string(), "".to_string(), 0);
+            let mut compare_result = CompareResult::new();
+            compare_result.add(SingleCompareResult::success(
+                CompareMode::ExitCode,
+                "0".to_string(),
+                "0".to_string(),
+            ));
+            logger
+                .log_comparison(
+                    "test_drop",
+                    &[],
+                    &our_result,
+                    &system_result,
+                    &compare_result,
+                )
+                .unwrap();
+            // 不调用 finish，让 Drop 自动处理
+        }
+
+        // 读取文件内容，应该包含测试内容（由 Drop 自动保存）
+        let content =
+            fs::read_to_string(format!("target/compat-logs/{}_compat.log", tool_name)).unwrap();
+        assert!(content.contains("test_drop"), "Drop 应该自动保存测试内容");
+        assert!(
+            content.contains("drop test stdout"),
+            "Drop 应该自动保存测试输出"
+        );
 
         cleanup_test_log(tool_name);
     }
