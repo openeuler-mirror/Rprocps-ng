@@ -62,6 +62,7 @@ pub mod cli;
 pub mod config;
 pub mod error;
 pub mod formatter;
+pub mod lookup;
 pub mod runner;
 pub mod signal;
 pub mod types;
