@@ -16,7 +16,7 @@ use crate::types::{MatchMode, ProcessFilter, SelectMode, Signal};
 /// - 需求 1.1-1.5: 基本信号发送选项
 /// - 需求 2.1-2.6: 匹配选项
 /// - 需求 3.1-3.15: 过滤选项
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Config {
     /// 匹配模式（正则表达式）
     pub pattern: String,
@@ -43,27 +43,6 @@ pub struct Config {
     /// 启动时间过滤（秒）（需求 2.6）
     pub older_than: Option<u64>,
 }
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            pattern: String::new(),
-            match_mode: MatchMode::default(),
-            exact: false,
-            ignore_case: false,
-            select_mode: SelectMode::default(),
-            filter: ProcessFilter::default(),
-            signal: Signal::default(),
-            echo: false,
-            count: false,
-            queue_value: None,
-            require_handler: false,
-            older_than: None,
-        }
-    }
-}
-
-
 
 impl Config {
     /// 转换为 pgrep 配置
@@ -297,7 +276,6 @@ impl Config {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -159,7 +159,6 @@ pub struct Cli {
     pub pattern: Option<String>,
 }
 
-
 /// 打印帮助信息
 ///
 /// 输出格式与原生 pkill --help 完全一致。
@@ -344,7 +343,6 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     Config::from_cli(&cli)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,20 +401,12 @@ mod tests {
 
     #[test]
     fn test_preprocess_args_no_signal() {
-        let args = vec![
-            "pkill".to_string(),
-            "-f".to_string(),
-            "bash".to_string(),
-        ];
+        let args = vec!["pkill".to_string(), "-f".to_string(), "bash".to_string()];
         let result = preprocess_args(args);
         // -f 不是信号，应该保持不变
         assert_eq!(
             result,
-            vec![
-                "pkill".to_string(),
-                "-f".to_string(),
-                "bash".to_string()
-            ]
+            vec!["pkill".to_string(), "-f".to_string(), "bash".to_string()]
         );
     }
 
