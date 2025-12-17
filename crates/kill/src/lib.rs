@@ -44,3 +44,4 @@ pub mod types;
 pub use cli::Cli;
 pub use config::Config;
 pub use error::{KillError, Result};
+pub use runner::Runner;
