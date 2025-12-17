@@ -71,6 +71,18 @@ impl CompareResult {
         }
     }
 
+    /// 创建带错误信息的对比结果
+    pub fn with_error(error: String) -> Self {
+        let mut result = Self::new();
+        result.add(SingleCompareResult::failure(
+            CompareMode::Interactive,
+            String::new(),
+            String::new(),
+            error,
+        ));
+        result
+    }
+
     /// 添加单项对比结果
     pub fn add(&mut self, result: SingleCompareResult) {
         if !result.matched {

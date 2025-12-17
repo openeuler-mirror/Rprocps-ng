@@ -228,6 +228,7 @@ name = "compat-test"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "libc",
  "proptest",
  "regex",
  "thiserror 1.0.69",

@@ -42,6 +42,7 @@ mod command;
 mod comparator;
 mod compare_mode;
 mod filter;
+mod interactive;
 mod logger;
 mod result;
 
@@ -50,6 +51,7 @@ pub use command::{CommandResult, CommandRunner};
 pub use comparator::{Comparator, ComparatorBuilder};
 pub use compare_mode::CompareMode;
 pub use filter::{CommonFilterRules, FilterRule, FilterRules, ToolFilterRules};
+pub use interactive::{InteractiveRunner, KeyEvent, KeySequence, SpecialKey};
 pub use logger::TestLogger;
 pub use result::{CompareResult, SingleCompareResult};
 
@@ -59,6 +61,7 @@ pub use regex;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn test_public_api() {
@@ -83,5 +86,13 @@ mod tests {
 
         // 测试 TestLogger 可访问性
         let _ = TestLogger::new("test_api");
+
+        // 测试交互模式 API 可访问性
+        let _ = InteractiveRunner::new();
+        let _ = KeyEvent::char('q');
+        let _ = KeyEvent::special(SpecialKey::Enter);
+        let _ = KeyEvent::wait(Duration::from_millis(100));
+        let _ = SpecialKey::Up;
+        let _ = SpecialKey::Down;
     }
 }
