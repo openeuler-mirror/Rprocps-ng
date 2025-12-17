@@ -32,10 +32,10 @@ pub mod collector;
 pub mod config;
 pub mod error;
 pub mod formatter;
+pub mod runner;
 pub mod types;
 
 // 模块声明（后续任务中实现）
-// pub mod runner;
 // pub mod ui;
 
 // 重新导出常用类型

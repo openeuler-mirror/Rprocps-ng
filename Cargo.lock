@@ -860,6 +860,7 @@ dependencies = [
  "crossterm",
  "libproc",
  "tempfile",
+ "terminal_size",
  "thiserror 1.0.69",
 ]
 
