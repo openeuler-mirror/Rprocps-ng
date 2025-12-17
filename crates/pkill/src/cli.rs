@@ -1,22 +1,172 @@
 //! 命令行参数解析
 //!
 //! 使用 clap 解析命令行参数，完全对齐原生 pkill。
-//! 将在任务 7 中完善实现。
+//!
+//! # 支持的选项
+//!
+//! - `-<sig>`: 短格式信号（如 `-9`, `-TERM`）
+//! - `--signal <sig>`: 指定要发送的信号
+//! - `-H, --require-handler`: 仅向有信号处理器的进程发送信号
+//! - `-q, --queue <value>`: 使用 sigqueue 发送信号并传递整数值
+//! - `-e, --echo`: 显示被信号影响的进程
+//! - `-c, --count`: 输出匹配进程数量
+//! - `-f, --full`: 匹配完整命令行
+//! - `-g, --pgroup`: 按进程组过滤
+//! - `-G, --group`: 按真实组 ID 过滤
+//! - `-i, --ignore-case`: 大小写不敏感匹配
+//! - `-n, --newest`: 仅选择最新进程
+//! - `-o, --oldest`: 仅选择最旧进程
+//! - `-O, --older`: 仅选择启动超过指定秒数的进程
+//! - `-P, --parent`: 按父进程 ID 过滤
+//! - `-s, --session`: 按会话 ID 过滤
+//! - `-t, --terminal`: 按终端过滤
+//! - `-u, --euid`: 按有效用户 ID 过滤
+//! - `-U, --uid`: 按真实用户 ID 过滤
+//! - `-x, --exact`: 精确匹配进程名
+//! - `-F, --pidfile`: 从文件读取 PID
+//! - `-L, --logpidfile`: PID 文件未锁定时失败
+//! - `-r, --runstates`: 按运行状态过滤
+//! - `-A, --ignore-ancestors`: 排除祖先进程
+//! - `--cgroup`: 按 cgroup v2 名称过滤
+//! - `--ns`: 按命名空间过滤
+//! - `--nslist`: 指定 --ns 检查的命名空间类型
+//! - `-h, --help`: 显示帮助信息
+//! - `-V, --version`: 显示版本信息
+
+use clap::Parser;
 
 use crate::config::Config;
 use crate::error::{PkillError, Result};
+use crate::types::Signal;
 
-/// 解析命令行参数
+/// pkill 命令行参数
 ///
-/// 返回运行时配置或错误。
-pub fn parse() -> Result<Config> {
-    // 临时实现，将在任务 7 中完善
-    Err(PkillError::InvalidArgument("not implemented yet".to_string()))
+/// 根据名称和其他属性向进程发送信号。
+#[derive(Parser, Debug, Default)]
+#[command(
+    name = "pkill",
+    version,
+    disable_help_flag = true,    // 禁用默认 help，使用自定义格式对齐原生 pkill
+    disable_version_flag = false, // 保留默认 version
+)]
+pub struct Cli {
+    /// 显示帮助信息
+    #[arg(short = 'h', long = "help")]
+    pub help: bool,
+
+    /// 要发送的信号（数字或名称）
+    #[arg(long = "signal", value_name = "sig")]
+    pub signal: Option<String>,
+
+    /// 仅向有信号处理器的进程发送信号（需求 4.1）
+    #[arg(short = 'H', long = "require-handler")]
+    pub require_handler: bool,
+
+    /// 使用 sigqueue 发送信号并传递整数值（需求 4.2）
+    #[arg(short = 'q', long = "queue", value_name = "value")]
+    pub queue: Option<i32>,
+
+    /// 显示被信号影响的进程（需求 1.4）
+    #[arg(short = 'e', long = "echo")]
+    pub echo: bool,
+
+    /// 输出匹配进程数量（需求 1.5）
+    #[arg(short = 'c', long = "count")]
+    pub count: bool,
+
+    /// 匹配完整命令行（需求 2.1）
+    #[arg(short = 'f', long = "full")]
+    pub full: bool,
+
+    /// 按进程组过滤（需求 3.3）
+    #[arg(short = 'g', long = "pgroup", value_name = "PGID,...")]
+    pub pgroup: Option<String>,
+
+    /// 按真实组 ID 过滤（需求 3.4）
+    #[arg(short = 'G', long = "group", value_name = "GID,...")]
+    pub group: Option<String>,
+
+    /// 大小写不敏感匹配（需求 2.5）
+    #[arg(short = 'i', long = "ignore-case")]
+    pub ignore_case: bool,
+
+    /// 仅选择最新进程（需求 2.3）
+    #[arg(short = 'n', long = "newest")]
+    pub newest: bool,
+
+    /// 仅选择最旧进程（需求 2.4）
+    #[arg(short = 'o', long = "oldest")]
+    pub oldest: bool,
+
+    /// 仅选择启动超过指定秒数的进程（需求 2.6）
+    #[arg(short = 'O', long = "older", value_name = "seconds")]
+    pub older: Option<u64>,
+
+    /// 按父进程 ID 过滤（需求 3.6）
+    #[arg(short = 'P', long = "parent", value_name = "PPID,...")]
+    pub parent: Option<String>,
+
+    /// 按会话 ID 过滤（需求 3.7）
+    #[arg(short = 's', long = "session", value_name = "SID,...")]
+    pub session: Option<String>,
+
+    /// 按终端过滤（需求 3.5）
+    #[arg(short = 't', long = "terminal", value_name = "tty,...")]
+    pub terminal: Option<String>,
+
+    /// 按有效用户 ID 过滤（需求 3.1）
+    #[arg(short = 'u', long = "euid", value_name = "ID,...")]
+    pub euid: Option<String>,
+
+    /// 按真实用户 ID 过滤（需求 3.2）
+    #[arg(short = 'U', long = "uid", value_name = "ID,...")]
+    pub uid: Option<String>,
+
+    /// 精确匹配进程名（需求 2.2）
+    #[arg(short = 'x', long = "exact")]
+    pub exact: bool,
+
+    /// 从文件读取 PID（需求 3.9）
+    #[arg(short = 'F', long = "pidfile", value_name = "file")]
+    pub pidfile: Option<String>,
+
+    /// PID 文件未锁定时失败（需求 3.10）
+    #[arg(short = 'L', long = "logpidfile")]
+    pub logpidfile: bool,
+
+    /// 按运行状态过滤（需求 3.8）
+    #[arg(short = 'r', long = "runstates", value_name = "state")]
+    pub runstates: Option<String>,
+
+    /// 排除祖先进程（需求 3.11）
+    #[arg(short = 'A', long = "ignore-ancestors")]
+    pub ignore_ancestors: bool,
+
+    /// 按 cgroup v2 名称过滤（需求 3.12）
+    #[arg(long = "cgroup", value_name = "name,...")]
+    pub cgroup: Option<String>,
+
+    /// 按命名空间过滤（需求 3.13）
+    #[arg(long = "ns", value_name = "PID")]
+    pub ns: Option<i32>,
+
+    /// 指定 --ns 检查的命名空间类型（需求 3.14）
+    #[arg(long = "nslist", value_name = "ns,...")]
+    pub nslist: Option<String>,
+
+    /// 匹配模式
+    #[arg(value_name = "pattern")]
+    pub pattern: Option<String>,
 }
+
 
 /// 打印帮助信息
 ///
 /// 输出格式与原生 pkill --help 完全一致。
+///
+/// # 需求
+///
+/// - 需求 7.1: 显示完整的使用说明
 pub fn print_help() {
     println!();
     println!("Usage:");
@@ -60,6 +210,735 @@ pub fn print_help() {
 }
 
 /// 打印版本信息
+///
+/// # 需求
+///
+/// - 需求 7.2: 显示版本信息
 pub fn print_version() {
     println!("pkill from procps-ng {}", env!("CARGO_PKG_VERSION"));
+}
+
+/// 预处理命令行参数，将传统信号格式转换为标准格式
+///
+/// 例如：`-9` -> `--signal 9`，`-TERM` -> `--signal TERM`
+///
+/// # 参数
+///
+/// * `args` - 原始命令行参数
+///
+/// # 返回
+///
+/// 处理后的参数列表
+fn preprocess_args(args: Vec<String>) -> Vec<String> {
+    let mut result = Vec::new();
+
+    for arg in args {
+        if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
+            let rest = &arg[1..];
+
+            // 检查是否是传统信号格式（如 -9, -TERM, -SIGKILL）
+            if is_signal_format(rest) {
+                // 转换为 --signal <signal> 格式
+                result.push("--signal".to_string());
+                result.push(rest.to_string());
+                continue;
+            }
+        }
+        result.push(arg);
+    }
+
+    result
+}
+
+/// 检查字符串是否是信号格式（数字或信号名称）
+///
+/// # 参数
+///
+/// * `s` - 要检查的字符串
+///
+/// # 返回
+///
+/// 如果是有效的信号格式返回 true
+fn is_signal_format(s: &str) -> bool {
+    // 纯数字（1-31）
+    if let Ok(num) = s.parse::<i32>() {
+        return (1..=31).contains(&num);
+    }
+
+    // 信号名称（如 TERM, KILL, SIGTERM, SIGKILL）
+    Signal::from_name(s).is_some()
+}
+
+/// 解析命令行参数
+///
+/// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
+///
+/// # 返回值
+///
+/// - `Ok(Config)`: 成功解析的配置
+/// - `Err(PkillError)`: 解析错误
+///
+/// # 需求
+///
+/// - 需求 1.2, 1.3: 信号解析
+/// - 需求 7.1: 帮助信息处理
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use pkill::cli;
+///
+/// match cli::parse() {
+///     Ok(config) => {
+///         println!("Pattern: {}", config.pattern);
+///     }
+///     Err(e) => {
+///         eprintln!("{}", e);
+///         std::process::exit(2);
+///     }
+/// }
+/// ```
+pub fn parse() -> Result<Config> {
+    let args: Vec<String> = std::env::args().collect();
+    parse_from(args)
+}
+
+/// 从给定参数解析配置
+///
+/// 用于测试和自定义参数来源。
+///
+/// # 参数
+///
+/// * `args` - 参数列表
+///
+/// # 返回值
+///
+/// - `Ok(Config)`: 成功解析的配置
+/// - `Err(PkillError)`: 解析错误
+pub fn parse_from(args: Vec<String>) -> Result<Config> {
+    // 预处理参数，转换传统信号格式
+    let processed_args = preprocess_args(args);
+
+    // 使用 clap 解析
+    let cli = Cli::try_parse_from(processed_args)
+        .map_err(|e| PkillError::InvalidArgument(e.to_string()))?;
+
+    // 处理帮助请求
+    if cli.help {
+        print_help();
+        std::process::exit(0);
+    }
+
+    // 从 Cli 构建 Config
+    Config::from_cli(&cli)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{MatchMode, SelectMode};
+
+    // ==================== preprocess_args 测试 ====================
+
+    #[test]
+    fn test_preprocess_args_signal_number() {
+        let args = vec!["pkill".to_string(), "-9".to_string(), "bash".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "9".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_name() {
+        let args = vec!["pkill".to_string(), "-TERM".to_string(), "bash".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "TERM".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_with_sig_prefix() {
+        let args = vec![
+            "pkill".to_string(),
+            "-SIGKILL".to_string(),
+            "bash".to_string(),
+        ];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "SIGKILL".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_no_signal() {
+        let args = vec![
+            "pkill".to_string(),
+            "-f".to_string(),
+            "bash".to_string(),
+        ];
+        let result = preprocess_args(args);
+        // -f 不是信号，应该保持不变
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "-f".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_long_option() {
+        let args = vec![
+            "pkill".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+        ];
+        let result = preprocess_args(args);
+        // 长选项不应被修改
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "KILL".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_15() {
+        let args = vec!["pkill".to_string(), "-15".to_string(), "bash".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "15".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_signal_hup() {
+        let args = vec!["pkill".to_string(), "-HUP".to_string(), "bash".to_string()];
+        let result = preprocess_args(args);
+        assert_eq!(
+            result,
+            vec![
+                "pkill".to_string(),
+                "--signal".to_string(),
+                "HUP".to_string(),
+                "bash".to_string()
+            ]
+        );
+    }
+
+    // ==================== is_signal_format 测试 ====================
+
+    #[test]
+    fn test_is_signal_format_number() {
+        assert!(is_signal_format("9"));
+        assert!(is_signal_format("15"));
+        assert!(is_signal_format("1"));
+        assert!(is_signal_format("31"));
+        assert!(!is_signal_format("0"));
+        assert!(!is_signal_format("32"));
+        assert!(!is_signal_format("100"));
+    }
+
+    #[test]
+    fn test_is_signal_format_name() {
+        assert!(is_signal_format("TERM"));
+        assert!(is_signal_format("KILL"));
+        assert!(is_signal_format("HUP"));
+        assert!(is_signal_format("SIGTERM"));
+        assert!(is_signal_format("SIGKILL"));
+        assert!(!is_signal_format("INVALID"));
+        assert!(!is_signal_format("foo"));
+    }
+
+    #[test]
+    fn test_is_signal_format_short_options() {
+        // 这些是短选项，不是信号
+        assert!(!is_signal_format("f"));
+        assert!(!is_signal_format("e"));
+        assert!(!is_signal_format("c"));
+        assert!(!is_signal_format("x"));
+    }
+
+    // ==================== parse_from 测试 ====================
+
+    #[test]
+    fn test_parse_from_pattern_only() {
+        let result = parse_from(vec!["pkill".to_string(), "bash".to_string()]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.pattern, "bash");
+        assert_eq!(config.signal.number, 15); // 默认 SIGTERM
+    }
+
+    #[test]
+    fn test_parse_from_signal_number() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-9".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.signal.name, "KILL");
+    }
+
+    #[test]
+    fn test_parse_from_signal_name() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-TERM".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 15);
+        assert_eq!(config.signal.name, "TERM");
+    }
+
+    #[test]
+    fn test_parse_from_signal_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+    }
+
+    #[test]
+    fn test_parse_from_full_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-f".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.match_mode, MatchMode::FullCommand);
+    }
+
+    #[test]
+    fn test_parse_from_exact_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-x".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.exact);
+    }
+
+    #[test]
+    fn test_parse_from_ignore_case_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-i".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.ignore_case);
+    }
+
+    #[test]
+    fn test_parse_from_newest_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-n".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.select_mode, SelectMode::Newest);
+    }
+
+    #[test]
+    fn test_parse_from_oldest_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-o".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.select_mode, SelectMode::Oldest);
+    }
+
+    #[test]
+    fn test_parse_from_echo_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-e".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.echo);
+    }
+
+    #[test]
+    fn test_parse_from_count_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-c".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.count);
+    }
+
+    #[test]
+    fn test_parse_from_queue_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-q".to_string(),
+            "42".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.queue_value, Some(42));
+    }
+
+    #[test]
+    fn test_parse_from_require_handler_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-H".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert!(config.require_handler);
+    }
+
+    #[test]
+    fn test_parse_from_older_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-O".to_string(),
+            "60".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.older_than, Some(60));
+    }
+
+    // ==================== 过滤选项测试 ====================
+
+    #[test]
+    fn test_parse_from_euid_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-u".to_string(),
+            "1000".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_from_uid_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-U".to_string(),
+            "0".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.uids, vec![0]);
+    }
+
+    #[test]
+    fn test_parse_from_pgroup_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-g".to_string(),
+            "100".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.pgroups, vec![100]);
+    }
+
+    #[test]
+    fn test_parse_from_terminal_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-t".to_string(),
+            "pts/0".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.ttys, vec!["pts/0".to_string()]);
+    }
+
+    #[test]
+    fn test_parse_from_parent_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-P".to_string(),
+            "1".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.ppids, vec![1]);
+    }
+
+    #[test]
+    fn test_parse_from_session_option() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-s".to_string(),
+            "1000".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.sids, vec![1000]);
+    }
+
+    // ==================== 组合选项测试 ====================
+
+    #[test]
+    fn test_parse_from_multiple_options() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-9".to_string(),
+            "-f".to_string(),
+            "-x".to_string(),
+            "-i".to_string(),
+            "-e".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.match_mode, MatchMode::FullCommand);
+        assert!(config.exact);
+        assert!(config.ignore_case);
+        assert!(config.echo);
+    }
+
+    #[test]
+    fn test_parse_from_multiple_filters() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-u".to_string(),
+            "1000".to_string(),
+            "-P".to_string(),
+            "1".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.euids, vec![1000]);
+        assert_eq!(config.filter.ppids, vec![1]);
+    }
+
+    #[test]
+    fn test_parse_from_comma_separated_uids() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-u".to_string(),
+            "1000,1001".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.euids, vec![1000, 1001]);
+    }
+
+    #[test]
+    fn test_parse_from_comma_separated_ppids() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-P".to_string(),
+            "1,2,3".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.filter.ppids, vec![1, 2, 3]);
+    }
+
+    // ==================== 长选项测试 ====================
+
+    #[test]
+    fn test_parse_from_long_options() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "--signal".to_string(),
+            "KILL".to_string(),
+            "--full".to_string(),
+            "--exact".to_string(),
+            "--ignore-case".to_string(),
+            "--newest".to_string(),
+            "--echo".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 9);
+        assert_eq!(config.match_mode, MatchMode::FullCommand);
+        assert!(config.exact);
+        assert!(config.ignore_case);
+        assert_eq!(config.select_mode, SelectMode::Newest);
+        assert!(config.echo);
+    }
+
+    // ==================== 错误处理测试 ====================
+
+    #[test]
+    fn test_parse_from_invalid_signal() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "--signal".to_string(),
+            "INVALID".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_from_invalid_uid() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-u".to_string(),
+            "nonexistent_user_xyz".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_from_invalid_pgroup() {
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-g".to_string(),
+            "abc".to_string(),
+            "bash".to_string(),
+        ]);
+        assert!(result.is_err());
+    }
+
+    // ==================== 默认值测试 ====================
+
+    #[test]
+    fn test_parse_from_default_signal() {
+        let result = parse_from(vec!["pkill".to_string(), "bash".to_string()]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.signal.number, 15);
+        assert_eq!(config.signal.name, "TERM");
+    }
+
+    #[test]
+    fn test_parse_from_default_match_mode() {
+        let result = parse_from(vec!["pkill".to_string(), "bash".to_string()]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.match_mode, MatchMode::ProcessName);
+    }
+
+    #[test]
+    fn test_parse_from_default_select_mode() {
+        let result = parse_from(vec!["pkill".to_string(), "bash".to_string()]);
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.select_mode, SelectMode::All);
+    }
+
+    // ==================== Cli 结构测试 ====================
+
+    #[test]
+    fn test_cli_default() {
+        let cli = Cli::default();
+        assert!(!cli.help);
+        assert!(cli.signal.is_none());
+        assert!(!cli.require_handler);
+        assert!(cli.queue.is_none());
+        assert!(!cli.echo);
+        assert!(!cli.count);
+        assert!(!cli.full);
+        assert!(cli.pgroup.is_none());
+        assert!(cli.group.is_none());
+        assert!(!cli.ignore_case);
+        assert!(!cli.newest);
+        assert!(!cli.oldest);
+        assert!(cli.older.is_none());
+        assert!(cli.parent.is_none());
+        assert!(cli.session.is_none());
+        assert!(cli.terminal.is_none());
+        assert!(cli.euid.is_none());
+        assert!(cli.uid.is_none());
+        assert!(!cli.exact);
+        assert!(cli.pidfile.is_none());
+        assert!(!cli.logpidfile);
+        assert!(cli.runstates.is_none());
+        assert!(!cli.ignore_ancestors);
+        assert!(cli.cgroup.is_none());
+        assert!(cli.ns.is_none());
+        assert!(cli.nslist.is_none());
+        assert!(cli.pattern.is_none());
+    }
+
+    // ==================== print_help 和 print_version 测试 ====================
+
+    #[test]
+    fn test_print_help_no_panic() {
+        // 只测试不会 panic
+        print_help();
+    }
+
+    #[test]
+    fn test_print_version_no_panic() {
+        // 只测试不会 panic
+        print_version();
+    }
 }

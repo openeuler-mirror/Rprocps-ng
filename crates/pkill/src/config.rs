@@ -2,6 +2,7 @@
 //!
 //! 定义 pkill 的运行时配置。
 
+use crate::cli::Cli;
 use crate::error::{PkillError, Result};
 use crate::types::{MatchMode, ProcessFilter, SelectMode, Signal};
 
@@ -62,50 +63,7 @@ impl Default for Config {
     }
 }
 
-/// 临时 CLI 结构，用于 from_cli 方法
-///
-/// 将在任务 7 中被正式的 Cli 结构替代。
-#[derive(Debug, Default)]
-pub struct Cli {
-    /// 匹配模式
-    pub pattern: Option<String>,
-    /// 信号规范
-    pub signal: Option<String>,
-    /// 是否要求信号处理器
-    pub require_handler: bool,
-    /// sigqueue 值
-    pub queue: Option<i32>,
-    /// 是否回显
-    pub echo: bool,
-    /// 是否计数
-    pub count: bool,
-    /// 匹配完整命令行
-    pub full: bool,
-    /// 进程组过滤
-    pub pgroup: Option<String>,
-    /// 真实组过滤
-    pub group: Option<String>,
-    /// 大小写不敏感
-    pub ignore_case: bool,
-    /// 最新进程
-    pub newest: bool,
-    /// 最旧进程
-    pub oldest: bool,
-    /// 启动时间过滤
-    pub older: Option<u64>,
-    /// 父进程过滤
-    pub parent: Option<String>,
-    /// 会话过滤
-    pub session: Option<String>,
-    /// 终端过滤
-    pub terminal: Option<String>,
-    /// 有效用户过滤
-    pub euid: Option<String>,
-    /// 真实用户过滤
-    pub uid: Option<String>,
-    /// 精确匹配
-    pub exact: bool,
-}
+
 
 impl Config {
     /// 从命令行参数构建配置
