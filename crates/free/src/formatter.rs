@@ -98,14 +98,15 @@ impl FreeFormatter {
         // 打印 Swap 行
         output.push_str(&self.format_swap_row(&info.memory));
 
+        // 打印 Total 行（如果需要）
+        // 注意：Total 行必须在 Commit 行之前，以匹配原生 free 命令的输出顺序
+        if self.config.total {
+            output.push_str(&self.format_total_row(&info.memory));
+        }
+
         // 打印 Commit 行（如果有）
         if let Some(ref commit) = info.commit {
             output.push_str(&self.format_commit_row(commit));
-        }
-
-        // 打印 Total 行（如果需要）
-        if self.config.total {
-            output.push_str(&self.format_total_row(&info.memory));
         }
 
         output
