@@ -33,16 +33,16 @@ use std::path::{Path, PathBuf};
 pub struct SysctlEntry {
     /// 参数名（点分格式，如 `kernel.hostname`）
     pub name: String,
-    
+
     /// 参数值
     pub value: String,
-    
+
     /// 是否已弃用
     pub deprecated: bool,
-    
+
     /// 是否可写
     pub writable: bool,
-    
+
     /// 文件路径（如 `/proc/sys/kernel/hostname`）
     pub path: String,
 }
@@ -86,19 +86,19 @@ impl SysctlEntry {
 pub fn read_sysctl(name: &str) -> Result<SysctlEntry> {
     // 转换参数名为文件路径
     let path = name_to_path(name);
-    
+
     // 读取文件内容
     let value = fs::read_to_string(&path)
         .map_err(Error::Io)?
         .trim()
         .to_string();
-    
+
     // 检查文件是否可写
     let writable = is_writable(&path);
-    
+
     // 检查是否已弃用
     let deprecated = is_deprecated(name);
-    
+
     // 构建 SysctlEntry 对象
     Ok(SysctlEntry {
         name: name.to_string(),
@@ -136,18 +136,15 @@ pub fn read_sysctl(name: &str) -> Result<SysctlEntry> {
 pub fn write_sysctl(name: &str, value: &str) -> Result<()> {
     // 转换参数名为文件路径
     let path = name_to_path(name);
-    
+
     // 检查文件是否可写
     if !is_writable(&path) {
-        return Err(Error::Other(format!(
-            "Parameter '{}' is read-only",
-            name
-        )));
+        return Err(Error::Other(format!("Parameter '{}' is read-only", name)));
     }
-    
+
     // 写入值到文件
     fs::write(&path, value).map_err(Error::Io)?;
-    
+
     Ok(())
 }
 
@@ -175,10 +172,10 @@ pub fn write_sysctl(name: &str, value: &str) -> Result<()> {
 pub fn list_all_sysctls() -> Result<Vec<SysctlEntry>> {
     let mut entries = Vec::new();
     let proc_sys_path = Path::new("/proc/sys");
-    
+
     // 递归遍历 /proc/sys 目录
     walk_sysctl_dir(proc_sys_path, &mut entries)?;
-    
+
     Ok(entries)
 }
 
@@ -197,18 +194,18 @@ fn walk_sysctl_dir(dir: &Path, entries: &mut Vec<SysctlEntry>) -> Result<()> {
     if !dir.is_dir() {
         return Ok(());
     }
-    
+
     // 读取目录内容
     let read_dir = fs::read_dir(dir).map_err(Error::Io)?;
-    
+
     for entry in read_dir {
         let entry = match entry {
             Ok(e) => e,
             Err(_) => continue, // 跳过无法读取的条目
         };
-        
+
         let path = entry.path();
-        
+
         // 递归处理子目录
         if path.is_dir() {
             // 忽略递归遍历中的错误，继续处理其他目录
@@ -216,7 +213,7 @@ fn walk_sysctl_dir(dir: &Path, entries: &mut Vec<SysctlEntry>) -> Result<()> {
         } else if path.is_file() {
             // 尝试读取文件作为 sysctl 参数
             let name = path_to_name(&path);
-            
+
             // 尝试读取参数，忽略无法读取的参数
             if let Ok(entry) = read_sysctl(&name) {
                 entries.push(entry);
@@ -224,7 +221,7 @@ fn walk_sysctl_dir(dir: &Path, entries: &mut Vec<SysctlEntry>) -> Result<()> {
         }
         // 跳过符号链接和其他特殊文件
     }
-    
+
     Ok(())
 }
 
@@ -318,36 +315,36 @@ pub fn path_to_name(path: &Path) -> String {
 pub fn is_writable(path: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     use std::os::unix::fs::PermissionsExt;
-    
+
     let metadata = match fs::metadata(path) {
         Ok(m) => m,
         Err(_) => return false,
     };
-    
+
     let mode = metadata.permissions().mode();
     let file_uid = metadata.uid();
     let file_gid = metadata.gid();
-    
+
     // 获取当前用户的 uid 和 gid
     let current_uid = unsafe { libc::getuid() };
     let current_gid = unsafe { libc::getgid() };
-    
+
     // root 用户可以写入任何有写权限的文件
     if current_uid == 0 {
         // 检查是否有任何写权限（所有者、组或其他）
         return mode & 0o222 != 0;
     }
-    
+
     // 检查所有者写权限
     if current_uid == file_uid {
         return mode & 0o200 != 0;
     }
-    
+
     // 检查组写权限
     if current_gid == file_gid || is_user_in_group(current_uid, file_gid) {
         return mode & 0o020 != 0;
     }
-    
+
     // 检查其他用户写权限
     mode & 0o002 != 0
 }
@@ -365,14 +362,12 @@ pub fn is_writable(path: &Path) -> bool {
 fn is_user_in_group(_uid: u32, target_gid: u32) -> bool {
     // 获取当前进程的所有附加组
     let mut groups: Vec<libc::gid_t> = vec![0; 64];
-    let ngroups = unsafe {
-        libc::getgroups(groups.len() as i32, groups.as_mut_ptr())
-    };
-    
+    let ngroups = unsafe { libc::getgroups(groups.len() as i32, groups.as_mut_ptr()) };
+
     if ngroups < 0 {
         return false;
     }
-    
+
     groups.truncate(ngroups as usize);
     groups.contains(&target_gid)
 }
@@ -387,18 +382,14 @@ const DEPRECATED_PARAMS: &[&str] = &[
     "net.ipv4.netfilter.ip_conntrack_max",
     "net.ipv4.netfilter.ip_conntrack_tcp_timeout_established",
     "net.ipv4.netfilter.ip_conntrack_tcp_timeout_time_wait",
-    
     // 内核相关已弃用参数
     "kernel.sched_compat_yield",
     "kernel.sched_child_runs_first",
-    
     // 虚拟内存相关已弃用参数
     "vm.nr_pdflush_threads",
     "vm.legacy_va_layout",
-    
     // 文件系统相关已弃用参数
     "fs.dir-notify-enable",
-    
     // 安全相关已弃用参数
     "kernel.exec-shield",
     "kernel.exec-shield-randomize",
@@ -450,7 +441,10 @@ mod tests {
     #[test]
     fn test_name_to_path_deep_nested() {
         let path = name_to_path("net.ipv4.conf.all.forwarding");
-        assert_eq!(path.to_str().unwrap(), "/proc/sys/net/ipv4/conf/all/forwarding");
+        assert_eq!(
+            path.to_str().unwrap(),
+            "/proc/sys/net/ipv4/conf/all/forwarding"
+        );
     }
 
     #[test]
@@ -532,7 +526,7 @@ mod tests {
         // kernel.hostname 应该在所有 Linux 系统上存在
         let result = read_sysctl("kernel.hostname");
         assert!(result.is_ok(), "Failed to read kernel.hostname");
-        
+
         let entry = result.unwrap();
         assert_eq!(entry.name, "kernel.hostname");
         assert!(!entry.value.is_empty(), "hostname should not be empty");
@@ -544,7 +538,7 @@ mod tests {
         // kernel.ostype 应该返回 "Linux"
         let result = read_sysctl("kernel.ostype");
         assert!(result.is_ok(), "Failed to read kernel.ostype");
-        
+
         let entry = result.unwrap();
         assert_eq!(entry.name, "kernel.ostype");
         assert_eq!(entry.value, "Linux");
@@ -563,7 +557,7 @@ mod tests {
     fn test_read_sysctl_entry_fields() {
         let result = read_sysctl("kernel.hostname");
         assert!(result.is_ok());
-        
+
         let entry = result.unwrap();
         // 验证所有字段都被正确设置
         assert!(!entry.name.is_empty());
@@ -606,7 +600,10 @@ mod tests {
     #[test]
     fn test_is_writable_nonexistent() {
         let path = Path::new("/proc/sys/nonexistent/path/12345");
-        assert!(!is_writable(path), "Non-existent path should not be writable");
+        assert!(
+            !is_writable(path),
+            "Non-existent path should not be writable"
+        );
     }
 
     // ==================== is_deprecated 测试 ====================
@@ -640,44 +637,62 @@ mod tests {
     fn test_list_all_sysctls() {
         let result = list_all_sysctls();
         assert!(result.is_ok(), "Failed to list all sysctls");
-        
+
         let entries = result.unwrap();
         // 应该至少有一些参数
-        assert!(!entries.is_empty(), "Should have at least some sysctl entries");
+        assert!(
+            !entries.is_empty(),
+            "Should have at least some sysctl entries"
+        );
         // 通常 Linux 系统有数百个 sysctl 参数
-        assert!(entries.len() > 10, "Should have more than 10 sysctl entries");
+        assert!(
+            entries.len() > 10,
+            "Should have more than 10 sysctl entries"
+        );
     }
 
     #[test]
     fn test_list_all_sysctls_contains_common_params() {
         let result = list_all_sysctls();
         assert!(result.is_ok());
-        
+
         let entries = result.unwrap();
         let names: Vec<&str> = entries.iter().map(|e| e.name.as_str()).collect();
-        
+
         // 检查一些常见的参数是否存在
-        assert!(names.contains(&"kernel.hostname"), "Should contain kernel.hostname");
-        assert!(names.contains(&"kernel.ostype"), "Should contain kernel.ostype");
+        assert!(
+            names.contains(&"kernel.hostname"),
+            "Should contain kernel.hostname"
+        );
+        assert!(
+            names.contains(&"kernel.ostype"),
+            "Should contain kernel.ostype"
+        );
     }
 
     #[test]
     fn test_list_all_sysctls_entry_validity() {
         let result = list_all_sysctls();
         assert!(result.is_ok());
-        
+
         let entries = result.unwrap();
-        
+
         // 验证每个条目的基本有效性
         for entry in entries.iter().take(10) {
             // 名称不应为空
             assert!(!entry.name.is_empty(), "Entry name should not be empty");
             // 路径应该以 /proc/sys/ 开头
-            assert!(entry.path.starts_with("/proc/sys/"), 
-                    "Path should start with /proc/sys/: {}", entry.path);
+            assert!(
+                entry.path.starts_with("/proc/sys/"),
+                "Path should start with /proc/sys/: {}",
+                entry.path
+            );
             // 名称不应包含斜杠
-            assert!(!entry.name.contains('/'), 
-                    "Name should not contain slash: {}", entry.name);
+            assert!(
+                !entry.name.contains('/'),
+                "Name should not contain slash: {}",
+                entry.name
+            );
         }
     }
 
@@ -691,7 +706,7 @@ mod tests {
             true,
             "/proc/sys/test/param".to_string(),
         );
-        
+
         assert_eq!(entry.name, "test.param");
         assert_eq!(entry.value, "test_value");
         assert!(entry.writable);
@@ -707,7 +722,7 @@ mod tests {
             true,
             "/proc/sys/test/param".to_string(),
         );
-        
+
         let cloned = entry.clone();
         assert_eq!(entry.name, cloned.name);
         assert_eq!(entry.value, cloned.value);
@@ -724,7 +739,7 @@ mod tests {
             true,
             "/proc/sys/test/param".to_string(),
         );
-        
+
         let debug_str = format!("{:?}", entry);
         assert!(debug_str.contains("test.param"));
         assert!(debug_str.contains("test_value"));

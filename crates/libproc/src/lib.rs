@@ -115,6 +115,9 @@ mod sysinfo;
 // 公开 sysctl 模块
 pub mod sysctl;
 
+// 公开 slabinfo 模块
+pub mod slabinfo;
+
 // 公开 items 模块
 pub mod items;
 
@@ -144,6 +147,9 @@ pub use sysctl::{
     is_deprecated, is_writable, list_all_sysctls, name_to_path, path_to_name, read_sysctl,
     write_sysctl, SysctlEntry,
 };
+
+// 公开 slabinfo 模块的核心类型和函数
+pub use slabinfo::{read_slabinfo, read_slabinfo_from, SlabInfo};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
