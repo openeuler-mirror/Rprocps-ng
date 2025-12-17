@@ -5,8 +5,8 @@
 //!
 //! # 核心类型
 //!
-//! - [`Config`]: kill 命令的运行时配置
-//! - [`TimeoutConfig`]: 超时配置
+//! - [`Config`] - kill 命令的运行时配置
+//! - [`TimeoutConfig`] - 超时配置
 //!
 //! # 设计原则
 //!
@@ -14,7 +14,9 @@
 //! - 使用 `Option` 表示可选字段，避免使用魔法值
 //! - 字段名称清晰表达其用途
 
+use crate::cli::Cli;
 use crate::error::{KillError, Result};
+use crate::signal::SignalParser;
 use crate::types::{Operation, Signal, StandardSignal, Target};
 
 /// 超时配置
@@ -131,8 +133,177 @@ impl Config {
         Self::default()
     }
 
-    // from_cli() 方法将在任务 2.1 重构 cli.rs 后实现
-    // 届时将接收 clap derive 生成的 Cli 结构体作为参数
+    /// 从命令行参数构建配置
+    ///
+    /// # 参数
+    ///
+    /// * `cli` - 解析后的命令行参数
+    ///
+    /// # 返回值
+    ///
+    /// * `Ok(Config)` - 成功构建的配置
+    /// * `Err(KillError)` - 参数错误
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::cli;
+    /// use kill::config::Config;
+    ///
+    /// let cli_args = cli::parse();
+    /// let config = Config::from_cli(&cli_args).unwrap();
+    /// ```
+    pub fn from_cli(cli: &Cli) -> Result<Self> {
+        let parser = SignalParser::new();
+
+        // 1. 确定操作类型
+        let operation = Self::determine_operation(cli);
+
+        // 2. 解析信号（仅在发送信号或显示 PID 模式下需要）
+        let signal = if operation.is_send_signal() || operation.is_show_pid() {
+            Self::parse_signal(cli, &parser)?
+        } else {
+            Signal::default()
+        };
+
+        // 3. 解析目标（仅在发送信号或显示 PID 模式下需要）
+        let targets = if operation.is_send_signal() || operation.is_show_pid() {
+            Self::parse_targets(cli)?
+        } else {
+            Vec::new()
+        };
+
+        // 4. 解析队列值
+        let queue_value = Self::parse_queue_value(cli)?;
+
+        // 5. 解析超时配置
+        let timeout = Self::parse_timeout(cli, &parser)?;
+
+        Ok(Self {
+            operation,
+            signal,
+            targets,
+            verbose: cli.verbose,
+            queue_value,
+            timeout,
+            require_handler: cli.require_handler,
+            all: cli.all,
+        })
+    }
+
+    /// 确定操作类型
+    fn determine_operation(cli: &Cli) -> Operation {
+        if cli.table {
+            Operation::ListSignalsTable
+        } else if cli.list {
+            // 如果有参数，则是查询模式
+            if let Some(arg) = cli.args.first() {
+                Operation::QuerySignal(arg.clone())
+            } else {
+                Operation::ListSignals
+            }
+        } else if cli.pid_only {
+            Operation::ShowPid
+        } else {
+            Operation::SendSignal
+        }
+    }
+
+    /// 解析信号
+    fn parse_signal(cli: &Cli, parser: &SignalParser) -> Result<Signal> {
+        // 优先使用 -s/--signal 选项
+        if let Some(ref sig_str) = cli.signal {
+            return parser.parse(sig_str).map_err(|_| {
+                let valid_signals = parser.get_valid_signals_list();
+                KillError::invalid_signal(sig_str, valid_signals)
+            });
+        }
+
+        // 检查 args 中是否有以 - 开头的信号（如 -9, -TERM）
+        // 这需要在解析目标之前处理
+        for arg in &cli.args {
+            if arg.starts_with('-') && arg.len() > 1 {
+                let sig_part = &arg[1..];
+                // 尝试解析为信号
+                if let Ok(signal) = parser.parse(sig_part) {
+                    return Ok(signal);
+                }
+            }
+        }
+
+        // 默认信号为 SIGTERM
+        Ok(Signal::Standard(StandardSignal::SIGTERM))
+    }
+
+    /// 解析目标
+    fn parse_targets(cli: &Cli) -> Result<Vec<Target>> {
+        let mut targets = Vec::new();
+        let parser = SignalParser::new();
+
+        for arg in &cli.args {
+            // 跳过以 - 开头的信号参数
+            if arg.starts_with('-') && arg.len() > 1 {
+                let sig_part = &arg[1..];
+                // 如果能解析为信号，则跳过
+                if parser.parse(sig_part).is_ok() {
+                    continue;
+                }
+            }
+
+            // 尝试解析为 PID
+            if let Ok(pid) = arg.parse::<i32>() {
+                match Target::parse(pid) {
+                    Ok(target) => targets.push(target),
+                    Err(_) => {
+                        return Err(KillError::invalid_pid(arg));
+                    }
+                }
+            } else {
+                // 进程名称查找将在任务 7 中实现
+                // 目前返回错误
+                return Err(KillError::invalid_pid(arg));
+            }
+        }
+
+        Ok(targets)
+    }
+
+    /// 解析队列值
+    fn parse_queue_value(cli: &Cli) -> Result<Option<i32>> {
+        if let Some(ref value_str) = cli.queue {
+            let value: i32 = value_str.parse().map_err(|_| KillError::ArgumentError {
+                argument: value_str.clone(),
+            })?;
+            Ok(Some(value))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// 解析超时配置
+    fn parse_timeout(cli: &Cli, parser: &SignalParser) -> Result<Option<TimeoutConfig>> {
+        if let Some(ref timeout_args) = cli.timeout {
+            if timeout_args.len() >= 2 {
+                let milliseconds: u64 =
+                    timeout_args[0]
+                        .parse()
+                        .map_err(|_| KillError::ArgumentError {
+                            argument: timeout_args[0].clone(),
+                        })?;
+
+                let signal = parser.parse(&timeout_args[1]).map_err(|_| {
+                    let valid_signals = parser.get_valid_signals_list();
+                    KillError::invalid_signal(&timeout_args[1], valid_signals)
+                })?;
+
+                Ok(Some(TimeoutConfig::new(milliseconds, signal)))
+            } else {
+                Err(KillError::NotEnoughArguments)
+            }
+        } else {
+            Ok(None)
+        }
+    }
 
     /// 检查是否为发送信号操作
     ///

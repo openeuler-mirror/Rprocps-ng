@@ -27,11 +27,11 @@
 
 use std::process::ExitCode;
 
-use kill::cli;
+use kill::{cli, Config, Runner};
 
 /// 程序入口点
 ///
-/// 解析命令行参数，执行相应操作，并返回适当的退出码。
+/// 遵循统一入口模式：解析参数 → 处理帮助/版本 → 构建配置 → 运行器执行
 ///
 /// # 退出码
 ///
@@ -39,7 +39,6 @@ use kill::cli;
 /// - `1`: 失败（解析错误、信号发送失败等）
 fn main() -> ExitCode {
     // 1. 解析命令行参数
-    // 注意：-V/--version 由 clap 自动处理
     let cli_args = cli::parse();
 
     // 2. 处理 -h/--help 选项
@@ -48,14 +47,18 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    // 3. 构建配置并运行
-    // TODO: 在后续任务中实现 Config::from_cli() 和 Runner
-    // 目前先输出一个占位消息
-    eprintln!("kill: 功能实现中...");
-    eprintln!("  list: {}", cli_args.list);
-    eprintln!("  table: {}", cli_args.table);
-    eprintln!("  signal: {:?}", cli_args.signal);
-    eprintln!("  args: {:?}", cli_args.args);
+    // 3. 构建配置
+    let config = match Config::from_cli(&cli_args) {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("kill: {}", e);
+            return ExitCode::from(e.exit_code() as u8);
+        }
+    };
 
-    ExitCode::SUCCESS
+    // 4. 创建并运行 Runner
+    let runner = Runner::new(config);
+    let exit_code = runner.run();
+
+    ExitCode::from(exit_code as u8)
 }
