@@ -46,6 +46,9 @@ mod interactive;
 mod logger;
 mod result;
 
+// 工具专用模块
+pub mod tools;
+
 // 重新导出核心类型
 pub use command::{CommandResult, CommandRunner};
 pub use comparator::{Comparator, ComparatorBuilder};
