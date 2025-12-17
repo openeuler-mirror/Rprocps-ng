@@ -191,13 +191,14 @@ impl Runner {
                 slabs.sort_by(|a, b| {
                     let use_a = SlabtopFormatter::use_percent(a);
                     let use_b = SlabtopFormatter::use_percent(b);
-                    use_b.partial_cmp(&use_a).unwrap_or(std::cmp::Ordering::Equal)
+                    use_b
+                        .partial_cmp(&use_a)
+                        .unwrap_or(std::cmp::Ordering::Equal)
                 });
             }
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -409,7 +410,7 @@ mod tests {
 
         // 验证降序排序
         assert_eq!(slabs[0].name, "kmalloc-256"); // 2
-        // 其他都是 1，顺序取决于稳定排序
+                                                  // 其他都是 1，顺序取决于稳定排序
     }
 
     // ==================== sort_slabs 测试 - 按对象大小排序 ====================
@@ -448,7 +449,7 @@ mod tests {
         // buffer_head: 200/400 = 50%
         assert_eq!(slabs[0].name, "inode_cache"); // 83.3%
         assert_eq!(slabs[1].name, "dentry"); // 66.7%
-        // 后面三个都是 50%，顺序取决于稳定排序
+                                             // 后面三个都是 50%，顺序取决于稳定排序
     }
 
     #[test]

@@ -7,13 +7,36 @@
 
 use std::process::ExitCode;
 
-fn main() -> ExitCode {
-    // TODO: 后续任务中实现完整逻辑
-    // 1. 解析命令行参数
-    // 2. 处理 -h/--help 选项
-    // 3. 处理 -V/--version 选项
-    // 4. 构建配置
-    // 5. 创建并运行 Runner
+use slabtop::{cli, Config, Runner};
 
-    ExitCode::SUCCESS
+fn main() -> ExitCode {
+    // 1. 解析命令行参数
+    let cli_args = cli::parse();
+
+    // 2. 处理 -h/--help 选项
+    if cli_args.help {
+        cli::print_help();
+        return ExitCode::SUCCESS;
+    }
+
+    // 3. 处理 -V/--version 选项
+    if cli_args.version {
+        cli::print_version();
+        return ExitCode::SUCCESS;
+    }
+
+    // 4. 构建配置
+    let config = match Config::from_cli(&cli_args) {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("slabtop: {}", e);
+            return ExitCode::from(e.exit_code() as u8);
+        }
+    };
+
+    // 5. 创建并运行 Runner
+    let mut runner = Runner::new(config);
+    let exit_code = runner.run();
+
+    ExitCode::from(exit_code as u8)
 }
