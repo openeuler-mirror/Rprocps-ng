@@ -14,10 +14,8 @@
 //! println!("Total: {} KiB", info.memory.total);
 //! ```
 
-use crate::cli::Cli;
 use crate::config::Config;
 use crate::error::FreeError;
-use crate::models;
 use crate::types::{CommitStats, LowHighStats, MemoryInfo, MemoryStats, WideStats};
 use libproc::{MemInfoData, SysInfo};
 
@@ -251,89 +249,6 @@ impl MemoryCollector {
     /// 在循环模式下调用此方法以获取最新的内存信息。
     pub fn clear_cache(&self) {
         self.sysinfo.clear_cache();
-    }
-
-    // ========== 兼容旧接口（供 runner.rs 使用，待后续任务重构） ==========
-
-    /// 使用 Cli 收集内存信息（兼容旧接口）
-    ///
-    /// 此方法为向后兼容而保留，待 runner.rs 和 formatter.rs 重构后移除。
-    #[doc(hidden)]
-    pub fn collect_with_cli(&self, cli: &Cli) -> Result<models::MemoryInfo, String> {
-        // 获取原始内存信息
-        let meminfo = self
-            .sysinfo
-            .meminfo()
-            .map_err(|e| format!("Failed to read memory info: {e}"))?;
-
-        // 计算基本内存统计
-        let memory = self.compute_memory_stats_legacy(&meminfo);
-
-        // 创建 MemoryInfo
-        let mut info = models::MemoryInfo::new(memory);
-
-        // 根据选项添加额外统计
-        if cli.lohi {
-            info = info.with_lowhigh(self.compute_lowhigh_stats_legacy(&meminfo));
-        }
-
-        if cli.committed {
-            info = info.with_commit(self.compute_commit_stats_legacy(&meminfo));
-        }
-
-        if cli.wide {
-            info = info.with_wide(self.compute_wide_stats_legacy(&meminfo));
-        }
-
-        Ok(info)
-    }
-
-    /// 计算基本内存统计（兼容旧接口）
-    fn compute_memory_stats_legacy(&self, meminfo: &MemInfoData) -> models::MemoryStats {
-        let stats = self.compute_memory_stats(meminfo);
-        models::MemoryStats {
-            total: stats.total,
-            used: stats.used,
-            free: stats.free,
-            shared: stats.shared,
-            buff_cache: stats.buff_cache,
-            available: stats.available,
-            swap_total: stats.swap_total,
-            swap_used: stats.swap_used,
-            swap_free: stats.swap_free,
-        }
-    }
-
-    /// 计算 Low/High 内存统计（兼容旧接口）
-    fn compute_lowhigh_stats_legacy(&self, meminfo: &MemInfoData) -> models::LowHighStats {
-        let stats = self.compute_lowhigh_stats(meminfo);
-        models::LowHighStats {
-            low_total: stats.low_total,
-            low_used: stats.low_used,
-            low_free: stats.low_free,
-            high_total: stats.high_total,
-            high_used: stats.high_used,
-            high_free: stats.high_free,
-        }
-    }
-
-    /// 计算提交内存统计（兼容旧接口）
-    fn compute_commit_stats_legacy(&self, meminfo: &MemInfoData) -> models::CommitStats {
-        let stats = self.compute_commit_stats(meminfo);
-        models::CommitStats {
-            limit: stats.limit,
-            committed: stats.committed,
-            free: stats.free,
-        }
-    }
-
-    /// 计算 Wide 模式统计（兼容旧接口）
-    fn compute_wide_stats_legacy(&self, meminfo: &MemInfoData) -> models::WideStats {
-        let stats = self.compute_wide_stats(meminfo);
-        models::WideStats {
-            buffers: stats.buffers,
-            cache: stats.cache,
-        }
     }
 }
 
