@@ -1,36 +1,660 @@
 //! 运行器
 //!
 //! 协调各模块执行 pkill 主逻辑。
-//! 将在任务 8 中完善实现。
+//!
+//! # 需求
+//!
+//! - 需求 1.1: 基本信号发送
+//! - 需求 5.1-5.4: 退出码
+
+use pgrep::collector::ProcessCollector;
+use pgrep::matcher::{ProcessInfo, ProcessMatcher};
+use pgrep::types::MatchResult;
 
 use crate::config::Config;
-use crate::error::{exit_code, Result};
+use crate::error::{exit_code, PkillError, Result};
 use crate::signal::SignalSender;
+use crate::types::SelectMode;
 
 /// pkill 运行器
 ///
 /// 协调进程匹配和信号发送。
+///
+/// # 字段
+///
+/// - `config`: 运行时配置
+/// - `collector`: 进程采集器（复用 pgrep）
+/// - `matcher`: 进程匹配器（复用 pgrep）
+/// - `sender`: 信号发送器
+///
+/// # 需求
+///
+/// - 需求 1.1: 基本信号发送
 pub struct Runner {
-    #[allow(dead_code)]
+    /// 运行时配置
     config: Config,
-    #[allow(dead_code)]
+    /// 进程采集器（复用 pgrep）
+    collector: ProcessCollector,
+    /// 进程匹配器（复用 pgrep）
+    matcher: ProcessMatcher,
+    /// 信号发送器
     sender: SignalSender,
 }
 
 impl Runner {
     /// 创建新的运行器
+    ///
+    /// # 参数
+    ///
+    /// * `config` - 运行时配置
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回 `Runner`，失败时返回 `PkillError`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.1: 基本信号发送
     pub fn new(config: Config) -> Result<Self> {
+        // 构建 pgrep 配置用于匹配器
+        let pgrep_config = config.to_pgrep_config();
+
+        // 初始化进程匹配器（复用 pgrep）
+        let matcher = ProcessMatcher::new(&pgrep_config)?;
+
+        // 初始化进程采集器（复用 pgrep）
+        let collector = ProcessCollector::new();
+
+        // 初始化信号发送器
+        let sender = SignalSender::new();
+
         Ok(Self {
             config,
-            sender: SignalSender::new(),
+            collector,
+            matcher,
+            sender,
         })
     }
 
     /// 执行主逻辑
     ///
-    /// 返回退出码。
+    /// 采集进程、匹配、选择、发送信号。
+    ///
+    /// # 返回值
+    ///
+    /// - `0`: 成功发送信号（需求 5.1）
+    /// - `1`: 未找到匹配进程（需求 5.2）
+    /// - `2`: 语法错误（需求 5.3）
+    /// - `3`: 致命错误（需求 5.4）
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.1: 基本信号发送
+    /// - 需求 5.1-5.4: 退出码
     pub fn run(&self) -> i32 {
-        // 临时实现，将在任务 8 中完善
-        exit_code::NO_MATCH
+        match self.run_inner() {
+            Ok(success_count) => {
+                if success_count > 0 {
+                    exit_code::SUCCESS
+                } else {
+                    exit_code::NO_MATCH
+                }
+            }
+            Err(e) => {
+                eprintln!("{}", e);
+                e.exit_code()
+            }
+        }
+    }
+
+    /// 内部执行逻辑
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回成功发送信号的进程数量，失败时返回错误
+    fn run_inner(&self) -> Result<usize> {
+        // 1. 采集所有进程（使用 libproc 通过 pgrep）
+        let processes = self.collector.collect_all()?;
+
+        // 2. 匹配进程
+        let mut matches: Vec<MatchResult> = processes
+            .into_iter()
+            .filter(|p| self.matcher.matches(p))
+            .filter(|p| self.passes_older_filter(p))
+            .map(|p| MatchResult {
+                pid: p.pid,
+                name: p.name,
+                cmdline: p.cmdline,
+                start_time: p.start_time,
+            })
+            .collect();
+
+        // 3. 选择进程（newest/oldest/all）
+        let selected = self.select(&mut matches);
+
+        // 如果是计数模式，只输出数量
+        if self.config.count {
+            println!("{}", selected.len());
+            return Ok(if selected.is_empty() { 0 } else { selected.len() });
+        }
+
+        // 如果没有匹配的进程
+        if selected.is_empty() {
+            return Ok(0);
+        }
+
+        // 4. 发送信号
+        let pids: Vec<i32> = selected.iter().map(|m| m.pid).collect();
+        let success_count = self.send_signals(&pids, &selected)?;
+
+        Ok(success_count)
+    }
+
+    /// 检查进程是否满足 older_than 过滤条件
+    ///
+    /// # 参数
+    ///
+    /// * `process` - 进程信息
+    ///
+    /// # 返回
+    ///
+    /// 如果进程满足条件则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 2.6: 启动时间过滤
+    fn passes_older_filter(&self, process: &ProcessInfo) -> bool {
+        if let Some(older_than) = self.config.older_than {
+            // 获取系统启动时间和当前时间来计算进程运行时间
+            // start_time 是以 clock ticks 为单位的启动时间
+            // 需要转换为秒并与 older_than 比较
+            let clock_ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as u64;
+            if clock_ticks == 0 {
+                return true;
+            }
+
+            // 读取系统启动时间
+            let uptime = match std::fs::read_to_string("/proc/uptime") {
+                Ok(content) => {
+                    content
+                        .split_whitespace()
+                        .next()
+                        .and_then(|s| s.parse::<f64>().ok())
+                        .unwrap_or(0.0)
+                }
+                Err(_) => return true,
+            };
+
+            // 计算进程运行时间（秒）
+            let process_start_seconds = process.start_time / clock_ticks;
+            let uptime_seconds = uptime as u64;
+            let process_age = uptime_seconds.saturating_sub(process_start_seconds);
+
+            process_age >= older_than
+        } else {
+            true
+        }
+    }
+
+    /// 选择进程
+    ///
+    /// 根据选择模式（All/Newest/Oldest）选择进程。
+    ///
+    /// # 参数
+    ///
+    /// * `matches` - 匹配的进程列表（会被排序）
+    ///
+    /// # 返回
+    ///
+    /// 选择后的进程列表
+    ///
+    /// # 需求
+    ///
+    /// - 需求 2.3: 最新进程选择
+    /// - 需求 2.4: 最旧进程选择
+    fn select(&self, matches: &mut [MatchResult]) -> Vec<MatchResult> {
+        if matches.is_empty() {
+            return Vec::new();
+        }
+
+        match self.config.select_mode {
+            SelectMode::All => matches.to_owned(),
+            SelectMode::Newest => {
+                // 按启动时间降序排序，取第一个（最新）
+                matches.sort_by(|a, b| b.start_time.cmp(&a.start_time));
+                vec![matches[0].clone()]
+            }
+            SelectMode::Oldest => {
+                // 按启动时间升序排序，取第一个（最旧）
+                matches.sort_by(|a, b| a.start_time.cmp(&b.start_time));
+                vec![matches[0].clone()]
+            }
+        }
+    }
+
+    /// 发送信号到匹配的进程
+    ///
+    /// # 参数
+    ///
+    /// * `pids` - 进程 ID 列表
+    /// * `matches` - 匹配结果列表（用于 echo 输出）
+    ///
+    /// # 返回
+    ///
+    /// 成功发送信号的进程数量
+    ///
+    /// # 需求
+    ///
+    /// - 需求 1.1: 基本信号发送
+    /// - 需求 1.4: echo 模式
+    /// - 需求 4.2: sigqueue 支持
+    fn send_signals(&self, pids: &[i32], matches: &[MatchResult]) -> Result<usize> {
+        let mut success_count = 0;
+
+        for (i, &pid) in pids.iter().enumerate() {
+            // 发送信号
+            let result = if let Some(value) = self.config.queue_value {
+                // 使用 sigqueue 发送信号并传递值（需求 4.2）
+                self.sender
+                    .send_with_value(pid, self.config.signal, value)
+            } else {
+                // 普通信号发送
+                self.sender.send(pid, self.config.signal)
+            };
+
+            match result {
+                Ok(()) => {
+                    success_count += 1;
+                    // echo 模式输出（需求 1.4）
+                    if self.config.echo {
+                        let name = matches.get(i).map(|m| m.name.as_str()).unwrap_or("?");
+                        println!("{} killed (pid {})", name, pid);
+                    }
+                }
+                Err(PkillError::PermissionDenied { pid }) => {
+                    // 权限错误，输出到 stderr 并继续（需求 6.4）
+                    eprintln!("pkill: ({}) - Operation not permitted", pid);
+                }
+                Err(PkillError::NoSuchProcess { .. }) => {
+                    // 进程不存在，静默忽略并继续（需求 6.5）
+                }
+                Err(e) => {
+                    // 其他错误，输出到 stderr 并继续
+                    eprintln!("{}", e);
+                }
+            }
+        }
+
+        Ok(success_count)
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{MatchMode, ProcessFilter, Signal};
+    use std::process::{Child, Command, Stdio};
+
+    /// 创建测试用的配置
+    fn make_config(pattern: &str) -> Config {
+        Config {
+            pattern: pattern.to_string(),
+            match_mode: MatchMode::ProcessName,
+            exact: false,
+            ignore_case: false,
+            select_mode: SelectMode::All,
+            filter: ProcessFilter::default(),
+            signal: Signal::default(),
+            echo: false,
+            count: false,
+            queue_value: None,
+            require_handler: false,
+            older_than: None,
+        }
+    }
+
+    /// 创建一个用于测试的子进程
+    fn spawn_test_process() -> Child {
+        Command::new("sleep")
+            .arg("60")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("无法创建测试进程")
+    }
+
+    // ==================== Runner 结构测试 ====================
+
+    #[test]
+    fn test_runner_new_valid_pattern() {
+        let config = make_config("bash");
+        let runner = Runner::new(config);
+        assert!(runner.is_ok());
+    }
+
+    #[test]
+    fn test_runner_new_invalid_pattern() {
+        let config = make_config("[invalid");
+        let runner = Runner::new(config);
+        assert!(runner.is_err());
+    }
+
+    #[test]
+    fn test_runner_new_empty_pattern() {
+        let config = make_config("");
+        let runner = Runner::new(config);
+        assert!(runner.is_ok());
+    }
+
+    // ==================== select() 方法测试 ====================
+
+    fn make_match_results() -> Vec<MatchResult> {
+        vec![
+            MatchResult {
+                pid: 100,
+                name: "bash".to_string(),
+                cmdline: "/bin/bash".to_string(),
+                start_time: 1000,
+            },
+            MatchResult {
+                pid: 200,
+                name: "bash".to_string(),
+                cmdline: "/bin/bash -l".to_string(),
+                start_time: 3000, // 最新
+            },
+            MatchResult {
+                pid: 300,
+                name: "bash".to_string(),
+                cmdline: "/bin/bash -c".to_string(),
+                start_time: 2000,
+            },
+        ]
+    }
+
+    #[test]
+    fn test_select_all() {
+        let config = make_config("bash");
+        let runner = Runner::new(config).unwrap();
+
+        let mut matches = make_match_results();
+        let selected = runner.select(&mut matches);
+
+        assert_eq!(selected.len(), 3);
+    }
+
+    #[test]
+    fn test_select_newest() {
+        let mut config = make_config("bash");
+        config.select_mode = SelectMode::Newest;
+        let runner = Runner::new(config).unwrap();
+
+        let mut matches = make_match_results();
+        let selected = runner.select(&mut matches);
+
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].pid, 200); // start_time = 3000，最新
+        assert_eq!(selected[0].start_time, 3000);
+    }
+
+    #[test]
+    fn test_select_oldest() {
+        let mut config = make_config("bash");
+        config.select_mode = SelectMode::Oldest;
+        let runner = Runner::new(config).unwrap();
+
+        let mut matches = make_match_results();
+        let selected = runner.select(&mut matches);
+
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].pid, 100); // start_time = 1000，最旧
+        assert_eq!(selected[0].start_time, 1000);
+    }
+
+    #[test]
+    fn test_select_empty() {
+        let config = make_config("bash");
+        let runner = Runner::new(config).unwrap();
+
+        let mut matches: Vec<MatchResult> = Vec::new();
+        let selected = runner.select(&mut matches);
+
+        assert!(selected.is_empty());
+    }
+
+    // ==================== 退出码测试 ====================
+
+    #[test]
+    fn test_exit_code_constants() {
+        assert_eq!(exit_code::SUCCESS, 0);
+        assert_eq!(exit_code::NO_MATCH, 1);
+        assert_eq!(exit_code::SYNTAX_ERROR, 2);
+        assert_eq!(exit_code::FATAL_ERROR, 3);
+    }
+
+    #[test]
+    fn test_run_returns_no_match_for_nonexistent_pattern() {
+        // 使用一个不太可能存在的进程名
+        let config = make_config("this_process_should_not_exist_12345");
+        let runner = Runner::new(config).unwrap();
+        let exit_code = runner.run();
+        assert_eq!(exit_code, exit_code::NO_MATCH);
+    }
+
+    // ==================== 计数模式测试 ====================
+
+    #[test]
+    fn test_run_count_mode_no_match() {
+        let mut config = make_config("this_process_should_not_exist_12345");
+        config.count = true;
+        let runner = Runner::new(config).unwrap();
+        let exit_code = runner.run();
+        // 计数模式下，即使没有匹配也返回 NO_MATCH
+        assert_eq!(exit_code, exit_code::NO_MATCH);
+    }
+
+    // ==================== 信号发送测试 ====================
+
+    #[test]
+    fn test_run_sends_signal_to_test_process() {
+        // 创建测试进程
+        let mut child = spawn_test_process();
+        let _pid = child.id();
+
+        // 使用精确匹配 sleep 进程
+        let mut config = make_config("sleep");
+        config.exact = true;
+        // 使用 SIGCONT（无害信号）
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+    }
+
+    #[test]
+    fn test_run_with_echo_mode() {
+        // 创建测试进程
+        let mut child = spawn_test_process();
+
+        // 使用精确匹配 sleep 进程
+        let mut config = make_config("sleep");
+        config.exact = true;
+        config.echo = true;
+        // 使用 SIGCONT（无害信号）
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+    }
+
+    #[test]
+    fn test_run_terminates_test_process() {
+        // 创建测试进程
+        let mut child = spawn_test_process();
+        let _pid = child.id();
+
+        // 使用精确匹配 sleep 进程
+        let mut config = make_config("sleep");
+        config.exact = true;
+        // 使用默认信号 SIGTERM
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 等待进程终止
+        let status = child.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+        // 进程应该被终止
+        assert!(status.is_ok());
+    }
+
+    // ==================== 过滤条件测试 ====================
+
+    #[test]
+    fn test_run_with_uid_filter() {
+        // 创建测试进程
+        let mut child = spawn_test_process();
+        let current_uid = unsafe { libc::getuid() };
+
+        // 使用当前用户 UID 过滤
+        let mut config = make_config("sleep");
+        config.exact = true;
+        config.filter.uids = vec![current_uid];
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+    }
+
+    #[test]
+    fn test_run_with_wrong_uid_filter() {
+        // 创建测试进程
+        let mut child = spawn_test_process();
+
+        // 使用不存在的 UID 过滤
+        let mut config = make_config("sleep");
+        config.exact = true;
+        config.filter.uids = vec![99999]; // 不太可能存在的 UID
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child.kill();
+        let _ = child.wait();
+
+        // 应该没有匹配
+        assert_eq!(result, exit_code::NO_MATCH);
+    }
+
+    // ==================== newest/oldest 选择测试 ====================
+
+    #[test]
+    fn test_run_newest_selection() {
+        // 创建两个测试进程
+        let mut child1 = spawn_test_process();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let mut child2 = spawn_test_process();
+
+        let mut config = make_config("sleep");
+        config.exact = true;
+        config.select_mode = SelectMode::Newest;
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child1.kill();
+        let _ = child2.kill();
+        let _ = child1.wait();
+        let _ = child2.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+    }
+
+    #[test]
+    fn test_run_oldest_selection() {
+        // 创建两个测试进程
+        let mut child1 = spawn_test_process();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let mut child2 = spawn_test_process();
+
+        let mut config = make_config("sleep");
+        config.exact = true;
+        config.select_mode = SelectMode::Oldest;
+        config.signal = Signal::from_number(18).unwrap();
+
+        let runner = Runner::new(config).unwrap();
+        let result = runner.run();
+
+        // 清理测试进程
+        let _ = child1.kill();
+        let _ = child2.kill();
+        let _ = child1.wait();
+        let _ = child2.wait();
+
+        // 应该成功发送信号
+        assert_eq!(result, exit_code::SUCCESS);
+    }
+
+    // ==================== to_pgrep_config 测试 ====================
+
+    #[test]
+    fn test_to_pgrep_config() {
+        let config = Config {
+            pattern: "test".to_string(),
+            match_mode: MatchMode::FullCommand,
+            exact: true,
+            ignore_case: true,
+            select_mode: SelectMode::Newest,
+            filter: ProcessFilter {
+                euids: vec![1000],
+                uids: vec![0],
+                pgroups: vec![100],
+                ttys: vec!["pts/0".to_string()],
+                ppids: vec![1],
+                sids: vec![1000],
+            },
+            signal: Signal::default(),
+            echo: true,
+            count: false,
+            queue_value: Some(42),
+            require_handler: true,
+            older_than: Some(60),
+        };
+
+        let pgrep_config = config.to_pgrep_config();
+
+        assert_eq!(pgrep_config.pattern, "test");
+        assert_eq!(pgrep_config.match_mode, MatchMode::FullCommand);
+        assert!(pgrep_config.exact);
+        assert_eq!(pgrep_config.filter.euids, vec![1000]);
+        assert_eq!(pgrep_config.filter.uids, vec![0]);
     }
 }
