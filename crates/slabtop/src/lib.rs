@@ -41,6 +41,7 @@ pub mod error;
 pub mod formatter;
 pub mod runner;
 pub mod types;
+pub mod ui;
 
 // 重新导出常用类型
 pub use config::Config;
