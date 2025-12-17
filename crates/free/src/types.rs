@@ -5,20 +5,15 @@
 /// 运行模式
 ///
 /// 定义 free 命令的执行模式。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RunMode {
     /// 单次执行
+    #[default]
     Once,
     /// 循环执行（带计数）
     LoopWithCount(usize),
     /// 无限循环
     LoopInfinite,
-}
-
-impl Default for RunMode {
-    fn default() -> Self {
-        Self::Once
-    }
 }
 
 /// 单位类型

@@ -537,8 +537,10 @@ mod tests {
     #[test]
     fn test_collect_with_lohi() {
         let collector = MemoryCollector::new();
-        let mut config = Config::default();
-        config.lohi = true;
+        let config = Config {
+            lohi: true,
+            ..Default::default()
+        };
 
         let info = collector.collect(&config).unwrap();
 
@@ -551,8 +553,10 @@ mod tests {
     #[test]
     fn test_collect_with_committed() {
         let collector = MemoryCollector::new();
-        let mut config = Config::default();
-        config.committed = true;
+        let config = Config {
+            committed: true,
+            ..Default::default()
+        };
 
         let info = collector.collect(&config).unwrap();
 
@@ -565,8 +569,10 @@ mod tests {
     #[test]
     fn test_collect_with_wide() {
         let collector = MemoryCollector::new();
-        let mut config = Config::default();
-        config.wide = true;
+        let config = Config {
+            wide: true,
+            ..Default::default()
+        };
 
         let info = collector.collect(&config).unwrap();
 
@@ -579,10 +585,12 @@ mod tests {
     #[test]
     fn test_collect_with_all_options() {
         let collector = MemoryCollector::new();
-        let mut config = Config::default();
-        config.lohi = true;
-        config.committed = true;
-        config.wide = true;
+        let config = Config {
+            lohi: true,
+            committed: true,
+            wide: true,
+            ..Default::default()
+        };
 
         let info = collector.collect(&config).unwrap();
 

@@ -2,7 +2,7 @@
 //!
 //! 提供 free 命令专用的过滤规则和测试辅助函数
 
-use crate::{CommandRunner, Comparator, CompareMode, FilterRule};
+use crate::{CommandRunner, Comparator, CompareMode, FilterRule, TestLogger};
 
 #[cfg(test)]
 use crate::FilterRules;
@@ -79,13 +79,17 @@ pub fn has_system_free() -> bool {
 
 /// 运行 free 兼容性测试
 ///
-/// 自动处理系统命令检查、命令执行、对比和断言
+/// 自动处理系统命令检查、命令执行、对比、日志记录和断言
 ///
 /// # 参数
 ///
-/// * `test_name` - 测试名称（用于错误消息）
+/// * `test_name` - 测试名称（用于错误消息和日志）
 /// * `args` - 命令行参数
 /// * `modes` - 对比模式列表
+///
+/// # 日志
+///
+/// 测试日志保存在 `target/compat-logs/free_compat.log`
 ///
 /// # 示例
 ///
@@ -97,6 +101,40 @@ pub fn has_system_free() -> bool {
 /// );
 /// ```
 pub fn run_free_compat_test(test_name: &str, args: &[&str], modes: &[CompareMode]) {
+    run_free_compat_test_with_log("free", test_name, args, modes);
+}
+
+/// 运行 free 兼容性测试（指定日志名称）
+///
+/// 自动处理系统命令检查、命令执行、对比、日志记录和断言
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称（不含后缀，如 "free_default" 生成 "free_default_compat.log"）
+/// * `test_name` - 测试名称（用于错误消息和日志）
+/// * `args` - 命令行参数
+/// * `modes` - 对比模式列表
+///
+/// # 日志
+///
+/// 测试日志保存在 `target/compat-logs/{log_name}_compat.log`
+///
+/// # 示例
+///
+/// ```ignore
+/// run_free_compat_test_with_log(
+///     "free_mebi",
+///     "test_mebi_option",
+///     &["-m"],
+///     &[CompareMode::ExitCode, CompareMode::StdoutFiltered],
+/// );
+/// ```
+pub fn run_free_compat_test_with_log(
+    log_name: &str,
+    test_name: &str,
+    args: &[&str],
+    modes: &[CompareMode],
+) {
     let runner = get_free_runner();
 
     if !runner.has_system_command() {
@@ -109,6 +147,23 @@ pub fn run_free_compat_test(test_name: &str, args: &[&str], modes: &[CompareMode
 
     let comparator = create_free_comparator();
     let result = comparator.compare(&our, &system, modes);
+
+    // 记录测试日志
+    match TestLogger::new(log_name) {
+        Ok(mut logger) => {
+            if let Err(e) = logger.log_comparison(test_name, args, &our, &system, &result) {
+                eprintln!("警告: 无法记录测试日志: {}", e);
+            }
+
+            // 如果测试失败，记录详细的 diff
+            if !result.is_success() {
+                let _ = logger.log_diff(&our.stdout, &system.stdout);
+            }
+        }
+        Err(e) => {
+            eprintln!("警告: 无法创建日志记录器: {}", e);
+        }
+    }
 
     assert!(
         result.is_success(),
