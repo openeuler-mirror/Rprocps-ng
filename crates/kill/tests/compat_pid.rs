@@ -2,10 +2,10 @@
 //!
 //! 测试 PID 显示选项的兼容性
 //! -p/--pid 选项仅显示 PID 而不发送信号
-//! 由于输出中的 PID 值是动态的，使用过滤对比模式
+//! 由于两个版本使用相同的 PID 参数，输出完全一致，使用严格对比模式
 //!
 //! **Property 1: 退出码一致性**
-//! **Property 2: 标准输出一致性（过滤后）**
+//! **Property 2: 标准输出一致性**
 //! **Property 3: 标准错误一致性**
 //! **Validates: Requirements 6.1, 6.2**
 
@@ -14,10 +14,10 @@ use compat_test::CompareMode;
 
 /// 测试 -p 选项和有效 PID
 /// 使用当前进程的 PID 作为测试目标
-/// 使用过滤对比模式：ExitCode + StdoutFiltered + StderrExact
+/// 严格对比退出码、标准输出和标准错误
 ///
 /// **Feature: kill-compat-test, Property 1: 退出码一致性**
-/// **Feature: kill-compat-test, Property 2: 标准输出一致性（过滤后）**
+/// **Feature: kill-compat-test, Property 2: 标准输出一致性**
 /// **Feature: kill-compat-test, Property 3: 标准错误一致性**
 /// **Validates: Requirements 6.1**
 #[test]
@@ -29,7 +29,7 @@ fn test_pid_short_option() {
         &["-p", &pid],
         &[
             CompareMode::ExitCode,
-            CompareMode::StdoutFiltered,
+            CompareMode::StdoutExact,
             CompareMode::StderrExact,
         ],
     );
@@ -37,10 +37,10 @@ fn test_pid_short_option() {
 
 /// 测试 --pid 选项和有效 PID
 /// 使用当前进程的 PID 作为测试目标
-/// 使用过滤对比模式：ExitCode + StdoutFiltered + StderrExact
+/// 严格对比退出码、标准输出和标准错误
 ///
 /// **Feature: kill-compat-test, Property 1: 退出码一致性**
-/// **Feature: kill-compat-test, Property 2: 标准输出一致性（过滤后）**
+/// **Feature: kill-compat-test, Property 2: 标准输出一致性**
 /// **Feature: kill-compat-test, Property 3: 标准错误一致性**
 /// **Validates: Requirements 6.2**
 #[test]
@@ -52,7 +52,7 @@ fn test_pid_long_option() {
         &["--pid", &pid],
         &[
             CompareMode::ExitCode,
-            CompareMode::StdoutFiltered,
+            CompareMode::StdoutExact,
             CompareMode::StderrExact,
         ],
     );
@@ -60,10 +60,10 @@ fn test_pid_long_option() {
 
 /// 测试 -p 选项和多个 PID
 /// 使用当前进程的 PID 和 PID 1 作为测试目标
-/// 使用过滤对比模式：ExitCode + StdoutFiltered + StderrExact
+/// 严格对比退出码、标准输出和标准错误
 ///
 /// **Feature: kill-compat-test, Property 1: 退出码一致性**
-/// **Feature: kill-compat-test, Property 2: 标准输出一致性（过滤后）**
+/// **Feature: kill-compat-test, Property 2: 标准输出一致性**
 /// **Feature: kill-compat-test, Property 3: 标准错误一致性**
 /// **Validates: Requirements 6.1**
 #[test]
@@ -75,7 +75,7 @@ fn test_pid_multiple_pids() {
         &["-p", &pid, "1"],
         &[
             CompareMode::ExitCode,
-            CompareMode::StdoutFiltered,
+            CompareMode::StdoutExact,
             CompareMode::StderrExact,
         ],
     );
