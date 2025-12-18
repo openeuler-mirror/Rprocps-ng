@@ -289,6 +289,11 @@ impl FreeFormatter {
     ///
     /// 转换后的整数值。
     fn scale(&self, value_kib: u64) -> u64 {
+        // 如果启用了 --si 选项且使用默认单位（Kibi），则转换为 KB
+        if self.config.si && self.config.unit == Unit::Kibi {
+            return value_kib.saturating_mul(1024) / 1000;
+        }
+
         match self.config.unit {
             Unit::Bytes => value_kib.saturating_mul(1024),
             Unit::Kibi => value_kib,
