@@ -131,7 +131,7 @@ impl FreeFormatter {
         let mem_free = self.convert(stats.free);
 
         format!(
-            "SwapUse {swap_use:>11} CachUse {cach_use:>11}  MemUse {mem_use:>11} MemFree {mem_free:>11}\n"
+            "SwapUse {swap_use:>11} CachUse {cach_use:>11}  MemUse {mem_use:>11} MemFree {mem_free:>11} \n"
         )
     }
 
@@ -383,12 +383,16 @@ impl FreeFormatter {
     /// 格式化人类可读值
     ///
     /// 根据值的大小决定显示格式：
-    /// - 值小于 10：显示一位小数
-    /// - 值大于等于 10：显示整数
+    /// - 值小于 10：显示一位小数（使用标准舍入）
+    /// - 值大于等于 10：显示整数（使用向下取整）
+    ///
+    /// 注意：原生 free 命令在显示整数时使用向下取整（floor），
+    /// 而在显示一位小数时使用标准舍入。
     fn format_human_value(value: f64, suffix: &str) -> String {
         if value < 10.0 {
-            format!("{:.1}{}", (value * 10.0).round() / 10.0, suffix)
+            format!("{:.1}{}", value, suffix)
         } else {
+            // 使用 floor 向下取整以匹配原生 free 的行为
             format!("{:.0}{}", value.floor(), suffix)
         }
     }
