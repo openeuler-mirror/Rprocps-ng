@@ -345,40 +345,25 @@ impl Runner {
 
     /// 查询信号
     ///
-    /// 解析信号参数，数字转名称，名称转编号。
+    /// 解析信号参数，总是输出信号名称（与 util-linux kill -l 一致）。
     ///
     /// # 参数
     ///
-    /// * `signal_spec` - 信号规范字符串
+    /// * `signal_spec` - 信号规范字符串（数字或名称）
     fn query_signal(&self, signal_spec: &str) -> Result<()> {
         let parser = SignalParser::new();
 
-        // 尝试解析为数字
-        if let Ok(num) = signal_spec.parse::<i32>() {
-            // 数字转名称
-            match parser.parse(&num.to_string()) {
-                Ok(signal) => {
-                    // 输出信号的短名称（不含 SIG 前缀）
-                    println!("{}", signal.short_name());
-                    Ok(())
-                }
-                Err(_) => {
-                    let valid_signals = parser.get_valid_signals_list();
-                    Err(KillError::invalid_signal(signal_spec, valid_signals))
-                }
+        // 解析信号（无论是数字还是名称）
+        match parser.parse(signal_spec) {
+            Ok(signal) => {
+                // 总是输出信号的短名称（不含 SIG 前缀）
+                // 与 util-linux kill -l 行为一致
+                println!("{}", signal.short_name());
+                Ok(())
             }
-        } else {
-            // 名称转编号
-            match parser.parse(signal_spec) {
-                Ok(signal) => {
-                    // 输出信号编号
-                    println!("{}", signal.number());
-                    Ok(())
-                }
-                Err(_) => {
-                    let valid_signals = parser.get_valid_signals_list();
-                    Err(KillError::invalid_signal(signal_spec, valid_signals))
-                }
+            Err(_) => {
+                let valid_signals = parser.get_valid_signals_list();
+                Err(KillError::invalid_signal(signal_spec, valid_signals))
             }
         }
     }
