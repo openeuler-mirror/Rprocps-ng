@@ -27,7 +27,7 @@
 //! assert_eq!(sig, Signal::Standard(kill::types::StandardSignal::SIGTERM));
 //! ```
 
-use crate::types::{ListFormat, SendError, Signal, StandardSignal};
+use crate::types::{ListFormat, SendError, Signal, StandardSignal, Target};
 use std::collections::HashMap;
 
 /// 信号解析器，用于将字符串规范转换为 Signal 类型
@@ -393,12 +393,12 @@ impl SignalParser {
     fn format_table(&self) -> String {
         let mut output = String::new();
         let mut items: Vec<(i32, String)> = Vec::new();
-        
+
         // 收集所有标准信号及其别名
         for num in 1..=31 {
             if let Some(sig) = StandardSignal::from_number(num) {
                 items.push((num, sig.short_name().to_string()));
-                
+
                 // 在特定信号后添加别名（使用相同的编号）
                 match num {
                     6 => items.push((6, "IOT".to_string())),    // SIGABRT 的别名
@@ -408,19 +408,24 @@ impl SignalParser {
                 }
             }
         }
-        
+
         // 添加实时信号
         items.push((34, "RTMIN".to_string()));
         items.push((64, "RTMAX".to_string()));
-        
+
         // 每行6列的表格布局
         const COLS: usize = 6;
         const COL_WIDTH: usize = 11; // 每列宽度：2位数字 + 1空格 + 最多7字符名称 + 1空格
-        
+
         for chunk in items.chunks(COLS) {
             for (num, name) in chunk {
                 // 格式：" 1 HUP     " (右对齐数字，左对齐名称)
-                output.push_str(&format!("{:2} {:<width$}", num, name, width = COL_WIDTH - 3));
+                output.push_str(&format!(
+                    "{:2} {:<width$}",
+                    num,
+                    name,
+                    width = COL_WIDTH - 3
+                ));
             }
             // 填充剩余列为空格（如果这一行不满6列）
             let remaining_cols = COLS - chunk.len();
@@ -429,7 +434,7 @@ impl SignalParser {
             }
             output.push('\n');
         }
-        
+
         output
     }
 
@@ -454,33 +459,33 @@ impl SignalParser {
     #[allow(dead_code)]
     fn format_oneline(&self) -> String {
         let mut names: Vec<String> = Vec::new();
-        
+
         // 获取所有标准信号的短名称，并在特定位置插入别名
         for num in 1..=31 {
             if let Some(sig) = StandardSignal::from_number(num) {
                 names.push(sig.short_name().to_string());
-                
+
                 // 在特定信号后添加别名
                 match num {
-                    6 => names.push("IOT".to_string()),    // SIGABRT 的别名
-                    17 => names.push("CLD".to_string()),   // SIGCHLD 的别名
-                    29 => names.push("POLL".to_string()),  // SIGIO 的别名
+                    6 => names.push("IOT".to_string()),   // SIGABRT 的别名
+                    17 => names.push("CLD".to_string()),  // SIGCHLD 的别名
+                    29 => names.push("POLL".to_string()), // SIGIO 的别名
                     _ => {}
                 }
             }
         }
-        
+
         // 添加实时信号描述
         names.push("RT<N>".to_string());
         names.push("RTMIN+<N>".to_string());
         names.push("RTMAX-<N>".to_string());
-        
+
         // 格式化为多行，匹配原生 kill 的分行方式
         // 第1行：15个信号（索引 0-14）
         // 第2行：14个信号（索引 15-28）
         // 第3行：剩余信号（索引 29-）
         let mut lines = Vec::new();
-        
+
         if names.len() > 15 {
             lines.push(names[0..15].join(" "));
             if names.len() > 29 {
@@ -492,7 +497,7 @@ impl SignalParser {
         } else {
             lines.push(names.join(" "));
         }
-        
+
         // 用换行符连接所有行，并在末尾添加换行符
         lines.join("\n") + "\n"
     }
@@ -521,12 +526,396 @@ impl SignalParser {
             }
         }
     }
+
+    /// 获取信号的名称
+    ///
+    /// 返回信号的完整名称（包含 SIG 前缀）。
+    ///
+    /// # 参数
+    ///
+    /// * `signal` - 要获取名称的信号
+    ///
+    /// # 返回值
+    ///
+    /// 信号的名称字符串
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::signal::SignalParser;
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// // 标准信号
+    /// let name = SignalParser::signal_name(Signal::Standard(StandardSignal::SIGTERM));
+    /// assert_eq!(name, "SIGTERM");
+    ///
+    /// // 实时信号
+    /// let name = SignalParser::signal_name(Signal::Realtime(0));
+    /// assert_eq!(name, "SIGRTMIN");
+    ///
+    /// let name = SignalParser::signal_name(Signal::Realtime(5));
+    /// assert_eq!(name, "SIGRTMIN+5");
+    ///
+    /// // Null 信号
+    /// let name = SignalParser::signal_name(Signal::Null);
+    /// assert_eq!(name, "0");
+    /// ```
+    pub fn signal_name(signal: Signal) -> String {
+        signal.name()
+    }
+
+    /// 获取信号的编号
+    ///
+    /// 返回信号的数值编号。
+    ///
+    /// # 参数
+    ///
+    /// * `signal` - 要获取编号的信号
+    ///
+    /// # 返回值
+    ///
+    /// 信号的编号（i32）
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::signal::SignalParser;
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// // 标准信号
+    /// let num = SignalParser::signal_number(Signal::Standard(StandardSignal::SIGTERM));
+    /// assert_eq!(num, 15);
+    ///
+    /// let num = SignalParser::signal_number(Signal::Standard(StandardSignal::SIGKILL));
+    /// assert_eq!(num, 9);
+    ///
+    /// // 实时信号
+    /// let num = SignalParser::signal_number(Signal::Realtime(0));
+    /// assert_eq!(num, 34);  // SIGRTMIN
+    ///
+    /// let num = SignalParser::signal_number(Signal::Realtime(5));
+    /// assert_eq!(num, 39);  // SIGRTMIN + 5
+    ///
+    /// // Null 信号
+    /// let num = SignalParser::signal_number(Signal::Null);
+    /// assert_eq!(num, 0);
+    /// ```
+    pub fn signal_number(signal: Signal) -> i32 {
+        signal.number()
+    }
 }
 
 impl Default for SignalParser {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// 信号发送器
+///
+/// 该结构体提供了向进程发送信号的功能，封装了底层的 `libc::kill()` 和
+/// `libc::sigqueue()` 系统调用。
+///
+/// # 设计说明
+///
+/// `SignalSender` 是一个零大小类型（ZST），不包含任何字段。这样设计的原因是：
+/// - 信号发送是无状态的操作，不需要存储任何数据
+/// - 零大小类型在编译后不占用任何内存空间
+/// - 可以被编译器完全优化掉，实现零成本抽象
+///
+/// # 线程安全
+///
+/// `SignalSender` 是线程安全的，可以在多线程环境中使用。底层的 `kill()` 系统调用
+/// 本身就是线程安全的。
+///
+/// # 示例
+///
+/// ```ignore
+/// use kill::signal::SignalSender;
+/// use kill::types::{Signal, StandardSignal, Target};
+///
+/// let sender = SignalSender::new();
+/// let result = sender.send(
+///     Target::Process(1234),
+///     Signal::Standard(StandardSignal::SIGTERM),
+/// );
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SignalSender;
+
+impl SignalSender {
+    /// 创建一个新的信号发送器
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::signal::SignalSender;
+    ///
+    /// let sender = SignalSender::new();
+    /// ```
+    #[inline]
+    pub const fn new() -> Self {
+        Self
+    }
+
+    /// 发送信号到指定目标
+    ///
+    /// 这是发送信号的主要方法，向指定的目标（进程、进程组或所有进程）发送信号。
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程
+    ///   - `Target::Process(pid)`: 发送到指定进程
+    ///   - `Target::ProcessGroup(pgid)`: 发送到进程组
+    ///   - `Target::AllProcesses`: 发送到所有有权限的进程
+    /// - `signal`: 要发送的信号
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 信号发送成功
+    /// - `Err(SendError)`: 信号发送失败
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::signal::SignalSender;
+    /// use kill::types::{Signal, StandardSignal, Target};
+    ///
+    /// let sender = SignalSender::new();
+    /// let result = sender.send(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGTERM),
+    /// );
+    /// ```
+    pub fn send(&self, target: Target, signal: Signal) -> Result<(), SendError> {
+        let pid = target.as_pid();
+        let signal_number = signal.number();
+
+        // 调用 libc::kill() 系统调用
+        let result = unsafe { libc::kill(pid, signal_number) };
+
+        if result == 0 {
+            Ok(())
+        } else {
+            let errno = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EINVAL);
+            Err(Self::map_errno(errno, pid, signal_number))
+        }
+    }
+
+    /// 使用 sigqueue 发送信号并传递数据
+    ///
+    /// 此方法使用 `sigqueue(2)` 系统调用发送信号，并可以传递一个整数值给目标进程。
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程（必须是单个进程，不支持进程组）
+    /// - `signal`: 要发送的信号
+    /// - `value`: 要传递给目标进程的整数值
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 信号发送成功
+    /// - `Err(SendError)`: 信号发送失败
+    ///
+    /// # 注意
+    ///
+    /// - sigqueue 只支持单个进程（Target::Process），不支持进程组或所有进程
+    /// - 如果 target 不是单个进程，将返回 InvalidPid 错误
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::signal::SignalSender;
+    /// use kill::types::{Signal, StandardSignal, Target};
+    ///
+    /// let sender = SignalSender::new();
+    /// let result = sender.send_queue(
+    ///     Target::Process(1234),
+    ///     Signal::Standard(StandardSignal::SIGUSR1),
+    ///     42,
+    /// );
+    /// ```
+    pub fn send_queue(&self, target: Target, signal: Signal, value: i32) -> Result<(), SendError> {
+        let pid = target.as_pid();
+
+        // sigqueue 只支持正数 PID
+        if pid <= 0 {
+            return Err(SendError::InvalidPid { pid });
+        }
+
+        let signal_number = signal.number();
+
+        // 构造 sigval 联合体
+        let sigval: libc::sigval = unsafe {
+            let mut sv: libc::sigval = std::mem::zeroed();
+            sv.sival_ptr = value as *mut libc::c_void;
+            sv
+        };
+
+        // 调用 libc::sigqueue() 系统调用
+        let result = unsafe { libc::sigqueue(pid, signal_number, sigval) };
+
+        if result == 0 {
+            Ok(())
+        } else {
+            let errno = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EINVAL);
+            Err(Self::map_errno(errno, pid, signal_number))
+        }
+    }
+
+    /// 检查进程是否存在
+    ///
+    /// 使用信号 0 检测进程是否存在，而不实际发送信号。
+    ///
+    /// # 参数
+    ///
+    /// - `target`: 目标进程
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(true)`: 进程存在且有权限发送信号
+    /// - `Ok(false)`: 进程存在但没有权限发送信号
+    /// - `Err(SendError::ProcessNotFound)`: 进程不存在
+    ///
+    /// # 示例
+    ///
+    /// ```ignore
+    /// use kill::signal::SignalSender;
+    /// use kill::types::Target;
+    ///
+    /// let sender = SignalSender::new();
+    /// match sender.check_exists(Target::Process(1234)) {
+    ///     Ok(true) => println!("进程存在且有权限"),
+    ///     Ok(false) => println!("进程存在但没有权限"),
+    ///     Err(_) => println!("进程不存在"),
+    /// }
+    /// ```
+    pub fn check_exists(&self, target: Target) -> Result<bool, SendError> {
+        let pid = target.as_pid();
+
+        // 使用信号 0 检测进程是否存在
+        let result = unsafe { libc::kill(pid, 0) };
+
+        if result == 0 {
+            // 进程存在且有权限
+            Ok(true)
+        } else {
+            let errno = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EINVAL);
+
+            match errno {
+                libc::ESRCH => {
+                    // 进程不存在
+                    Err(SendError::ProcessNotFound { pid })
+                }
+                libc::EPERM => {
+                    // 进程存在但没有权限
+                    Ok(false)
+                }
+                _ => {
+                    // 其他错误
+                    Err(SendError::SystemError {
+                        errno,
+                        message: std::io::Error::from_raw_os_error(errno).to_string(),
+                    })
+                }
+            }
+        }
+    }
+
+    /// 将 errno 错误码映射为 SendError
+    fn map_errno(errno: i32, pid: i32, signal: i32) -> SendError {
+        match errno {
+            libc::ESRCH => SendError::ProcessNotFound { pid },
+            libc::EPERM => SendError::PermissionDenied { pid },
+            libc::EINVAL => SendError::InvalidSignal { signal },
+            _ => SendError::SystemError {
+                errno,
+                message: std::io::Error::from_raw_os_error(errno).to_string(),
+            },
+        }
+    }
+}
+
+impl Default for SignalSender {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// 获取所有标准信号
+///
+/// 返回一个包含所有 31 个标准信号的切片。
+///
+/// # 示例
+///
+/// ```
+/// use kill::signal::standard_signals;
+///
+/// let signals = standard_signals();
+/// assert_eq!(signals.len(), 31);
+/// ```
+pub fn standard_signals() -> &'static [StandardSignal] {
+    &[
+        StandardSignal::SIGHUP,
+        StandardSignal::SIGINT,
+        StandardSignal::SIGQUIT,
+        StandardSignal::SIGILL,
+        StandardSignal::SIGTRAP,
+        StandardSignal::SIGABRT,
+        StandardSignal::SIGBUS,
+        StandardSignal::SIGFPE,
+        StandardSignal::SIGKILL,
+        StandardSignal::SIGUSR1,
+        StandardSignal::SIGSEGV,
+        StandardSignal::SIGUSR2,
+        StandardSignal::SIGPIPE,
+        StandardSignal::SIGALRM,
+        StandardSignal::SIGTERM,
+        StandardSignal::SIGSTKFLT,
+        StandardSignal::SIGCHLD,
+        StandardSignal::SIGCONT,
+        StandardSignal::SIGSTOP,
+        StandardSignal::SIGTSTP,
+        StandardSignal::SIGTTIN,
+        StandardSignal::SIGTTOU,
+        StandardSignal::SIGURG,
+        StandardSignal::SIGXCPU,
+        StandardSignal::SIGXFSZ,
+        StandardSignal::SIGVTALRM,
+        StandardSignal::SIGPROF,
+        StandardSignal::SIGWINCH,
+        StandardSignal::SIGIO,
+        StandardSignal::SIGPWR,
+        StandardSignal::SIGSYS,
+    ]
+}
+
+/// 获取实时信号范围
+///
+/// 返回实时信号的最小和最大编号。
+/// 在 Linux 系统上，SIGRTMIN 通常是 34，SIGRTMAX 通常是 64。
+///
+/// # 返回值
+///
+/// 返回一个元组 `(min, max)`，表示实时信号的范围。
+///
+/// # 示例
+///
+/// ```
+/// use kill::signal::realtime_signal_range;
+///
+/// let (min, max) = realtime_signal_range();
+/// assert_eq!(min, 34);
+/// assert_eq!(max, 64);
+/// ```
+pub fn realtime_signal_range() -> (i32, i32) {
+    (34, 64)
 }
 
 #[cfg(test)]
@@ -1672,6 +2061,174 @@ mod tests {
 
         let result = parser.format_query("");
         assert!(result.is_err());
+    }
+
+    // Task 3.3: standard_signals() 和 realtime_signal_range() 测试
+
+    #[test]
+    fn test_standard_signals_count() {
+        let signals = super::standard_signals();
+        assert_eq!(signals.len(), 31, "应该有 31 个标准信号");
+    }
+
+    #[test]
+    fn test_standard_signals_order() {
+        let signals = super::standard_signals();
+
+        // 验证信号按编号顺序排列
+        for (i, sig) in signals.iter().enumerate() {
+            assert_eq!(
+                sig.number(),
+                (i + 1) as i32,
+                "信号 {} 的编号应该是 {}",
+                sig.name(),
+                i + 1
+            );
+        }
+    }
+
+    #[test]
+    fn test_standard_signals_contains_common_signals() {
+        let signals = super::standard_signals();
+
+        // 验证包含常用信号
+        assert!(signals.contains(&StandardSignal::SIGHUP));
+        assert!(signals.contains(&StandardSignal::SIGINT));
+        assert!(signals.contains(&StandardSignal::SIGQUIT));
+        assert!(signals.contains(&StandardSignal::SIGKILL));
+        assert!(signals.contains(&StandardSignal::SIGTERM));
+        assert!(signals.contains(&StandardSignal::SIGSTOP));
+        assert!(signals.contains(&StandardSignal::SIGCONT));
+    }
+
+    #[test]
+    fn test_standard_signals_first_and_last() {
+        let signals = super::standard_signals();
+
+        // 验证第一个和最后一个信号
+        assert_eq!(signals[0], StandardSignal::SIGHUP);
+        assert_eq!(signals[0].number(), 1);
+
+        assert_eq!(signals[30], StandardSignal::SIGSYS);
+        assert_eq!(signals[30].number(), 31);
+    }
+
+    #[test]
+    fn test_realtime_signal_range_values() {
+        let (min, max) = super::realtime_signal_range();
+
+        assert_eq!(min, 34, "SIGRTMIN 应该是 34");
+        assert_eq!(max, 64, "SIGRTMAX 应该是 64");
+    }
+
+    #[test]
+    fn test_realtime_signal_range_count() {
+        let (min, max) = super::realtime_signal_range();
+
+        // 实时信号数量应该是 31 个（34 到 64，包含两端）
+        let count = max - min + 1;
+        assert_eq!(count, 31, "应该有 31 个实时信号");
+    }
+
+    #[test]
+    fn test_realtime_signal_range_no_overlap_with_standard() {
+        let (rt_min, _rt_max) = super::realtime_signal_range();
+        let signals = super::standard_signals();
+
+        // 实时信号范围不应该与标准信号重叠
+        for sig in signals {
+            assert!(
+                sig.number() < rt_min,
+                "标准信号 {} ({}) 不应该在实时信号范围内",
+                sig.name(),
+                sig.number()
+            );
+        }
+    }
+
+    // Task 3.4: SignalSender 单元测试
+
+    #[test]
+    fn test_signal_sender_new() {
+        let sender = super::SignalSender::new();
+        assert_eq!(sender, super::SignalSender);
+    }
+
+    #[test]
+    fn test_signal_sender_default() {
+        let sender = super::SignalSender::default();
+        assert_eq!(sender, super::SignalSender::new());
+    }
+
+    #[test]
+    fn test_signal_sender_check_exists_self() {
+        let sender = super::SignalSender::new();
+        let pid = std::process::id() as i32;
+        let target = Target::Process(pid);
+
+        // 检查当前进程应该成功
+        let result = sender.check_exists(target);
+        assert!(result.is_ok());
+        assert!(result.unwrap()); // 应该有权限
+    }
+
+    #[test]
+    fn test_signal_sender_check_exists_nonexistent() {
+        let sender = super::SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+
+        // 检查不存在的进程应该失败
+        let result = sender.check_exists(target);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::ProcessNotFound { pid: 999999 }
+        ));
+    }
+
+    #[test]
+    fn test_signal_sender_send_to_nonexistent() {
+        let sender = super::SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGTERM);
+
+        // 发送到不存在的进程应该失败
+        let result = sender.send(target, signal);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::ProcessNotFound { pid: 999999 }
+        ));
+    }
+
+    #[test]
+    fn test_signal_sender_send_queue_invalid_pid() {
+        let sender = super::SignalSender::new();
+        let target = Target::ProcessGroup(1234); // sigqueue 不支持进程组
+        let signal = Signal::Standard(StandardSignal::SIGUSR1);
+
+        // sigqueue 不支持进程组，应该返回 InvalidPid 错误
+        let result = sender.send_queue(target, signal, 42);
+        assert!(result.is_err());
+        assert!(matches!(result.unwrap_err(), SendError::InvalidPid { .. }));
+    }
+
+    #[test]
+    fn test_signal_sender_send_queue_to_nonexistent() {
+        let sender = super::SignalSender::new();
+        let nonexistent_pid = 999999;
+        let target = Target::Process(nonexistent_pid);
+        let signal = Signal::Standard(StandardSignal::SIGUSR1);
+
+        // 发送到不存在的进程应该失败
+        let result = sender.send_queue(target, signal, 42);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            SendError::ProcessNotFound { pid: 999999 }
+        ));
     }
 
     // 更多测试将在后续任务中添加
