@@ -5,6 +5,7 @@
 //!
 //! # 核心类型
 //!
+//! - [`Operation`][]: 操作类型（发送信号、列出信号等）
 //! - [`Signal`][]: 信号类型（标准信号和实时信号）
 //! - [`StandardSignal`]: 标准 POSIX 信号枚举
 //! - [`Target`][]: 目标进程（单个进程、进程组、所有进程）
@@ -16,6 +17,145 @@
 #![allow(dead_code)]
 
 use std::fmt;
+
+/// 操作类型
+///
+/// 该枚举定义了 kill 命令支持的所有操作类型。
+///
+/// # 变体
+///
+/// - [`SendSignal`](Operation::SendSignal): 发送信号到进程
+/// - [`ListSignals`](Operation::ListSignals): 列出所有信号（单行格式，`-l` 选项）
+/// - [`ListSignalsTable`](Operation::ListSignalsTable): 以表格格式列出信号（`-L` 选项）
+/// - [`QuerySignal`](Operation::QuerySignal): 查询信号（名称<->编号转换）
+/// - [`ShowPid`](Operation::ShowPid): 仅显示 PID，不发送信号（`-p` 选项）
+///
+/// # 示例
+///
+/// ```
+/// use kill::types::Operation;
+///
+/// // 发送信号操作
+/// let op = Operation::SendSignal;
+///
+/// // 列出信号操作
+/// let op = Operation::ListSignals;
+///
+/// // 查询信号操作
+/// let op = Operation::QuerySignal("TERM".to_string());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Operation {
+    /// 发送信号到进程
+    ///
+    /// 这是 kill 命令的默认操作，向指定的进程发送信号。
+    SendSignal,
+
+    /// 列出所有信号（单行格式）
+    ///
+    /// 对应 `-l` 选项（无参数时），以空格分隔的格式列出所有信号名称。
+    ListSignals,
+
+    /// 以表格格式列出信号
+    ///
+    /// 对应 `-L` 或 `--table` 选项，以表格格式显示信号编号和名称。
+    ListSignalsTable,
+
+    /// 查询信号（名称<->编号转换）
+    ///
+    /// 对应 `-l SIGNAL` 格式，查询特定信号的名称或编号。
+    /// 如果参数是数字，返回对应的信号名称；
+    /// 如果参数是名称，返回对应的信号编号。
+    QuerySignal(String),
+
+    /// 仅显示 PID，不发送信号
+    ///
+    /// 对应 `-p` 或 `--pid` 选项，仅显示目标进程的 PID，
+    /// 而不实际发送信号。
+    ShowPid,
+}
+
+impl Operation {
+    /// 检查是否为发送信号操作
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Operation;
+    ///
+    /// assert!(Operation::SendSignal.is_send_signal());
+    /// assert!(!Operation::ListSignals.is_send_signal());
+    /// ```
+    #[inline]
+    pub const fn is_send_signal(&self) -> bool {
+        matches!(self, Self::SendSignal)
+    }
+
+    /// 检查是否为列出信号操作
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Operation;
+    ///
+    /// assert!(Operation::ListSignals.is_list_signals());
+    /// assert!(Operation::ListSignalsTable.is_list_signals());
+    /// assert!(!Operation::SendSignal.is_list_signals());
+    /// ```
+    #[inline]
+    pub const fn is_list_signals(&self) -> bool {
+        matches!(self, Self::ListSignals | Self::ListSignalsTable)
+    }
+
+    /// 检查是否为查询信号操作
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Operation;
+    ///
+    /// assert!(Operation::QuerySignal("TERM".to_string()).is_query_signal());
+    /// assert!(!Operation::SendSignal.is_query_signal());
+    /// ```
+    #[inline]
+    pub const fn is_query_signal(&self) -> bool {
+        matches!(self, Self::QuerySignal(_))
+    }
+
+    /// 检查是否为显示 PID 操作
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::Operation;
+    ///
+    /// assert!(Operation::ShowPid.is_show_pid());
+    /// assert!(!Operation::SendSignal.is_show_pid());
+    /// ```
+    #[inline]
+    pub const fn is_show_pid(&self) -> bool {
+        matches!(self, Self::ShowPid)
+    }
+}
+
+impl Default for Operation {
+    /// 返回默认操作（发送信号）
+    fn default() -> Self {
+        Self::SendSignal
+    }
+}
+
+impl fmt::Display for Operation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SendSignal => write!(f, "send signal"),
+            Self::ListSignals => write!(f, "list signals"),
+            Self::ListSignalsTable => write!(f, "list signals (table)"),
+            Self::QuerySignal(s) => write!(f, "query signal: {}", s),
+            Self::ShowPid => write!(f, "show PID"),
+        }
+    }
+}
 
 /// 标准 POSIX 信号枚举
 ///
@@ -722,6 +862,23 @@ impl fmt::Display for Signal {
 impl From<StandardSignal> for Signal {
     fn from(sig: StandardSignal) -> Self {
         Self::Standard(sig)
+    }
+}
+
+impl Default for Signal {
+    /// 返回默认信号 SIGTERM
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::types::{Signal, StandardSignal};
+    ///
+    /// let sig = Signal::default();
+    /// assert_eq!(sig, Signal::Standard(StandardSignal::SIGTERM));
+    /// assert_eq!(sig.number(), 15);
+    /// ```
+    fn default() -> Self {
+        Self::Standard(StandardSignal::SIGTERM)
     }
 }
 
@@ -1673,6 +1830,94 @@ impl fmt::Display for SendResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Operation 枚举测试
+    #[test]
+    fn test_operation_default() {
+        let op = Operation::default();
+        assert_eq!(op, Operation::SendSignal);
+    }
+
+    #[test]
+    fn test_operation_is_send_signal() {
+        assert!(Operation::SendSignal.is_send_signal());
+        assert!(!Operation::ListSignals.is_send_signal());
+        assert!(!Operation::ListSignalsTable.is_send_signal());
+        assert!(!Operation::QuerySignal("TERM".to_string()).is_send_signal());
+        assert!(!Operation::ShowPid.is_send_signal());
+    }
+
+    #[test]
+    fn test_operation_is_list_signals() {
+        assert!(!Operation::SendSignal.is_list_signals());
+        assert!(Operation::ListSignals.is_list_signals());
+        assert!(Operation::ListSignalsTable.is_list_signals());
+        assert!(!Operation::QuerySignal("TERM".to_string()).is_list_signals());
+        assert!(!Operation::ShowPid.is_list_signals());
+    }
+
+    #[test]
+    fn test_operation_is_query_signal() {
+        assert!(!Operation::SendSignal.is_query_signal());
+        assert!(!Operation::ListSignals.is_query_signal());
+        assert!(!Operation::ListSignalsTable.is_query_signal());
+        assert!(Operation::QuerySignal("TERM".to_string()).is_query_signal());
+        assert!(!Operation::ShowPid.is_query_signal());
+    }
+
+    #[test]
+    fn test_operation_is_show_pid() {
+        assert!(!Operation::SendSignal.is_show_pid());
+        assert!(!Operation::ListSignals.is_show_pid());
+        assert!(!Operation::ListSignalsTable.is_show_pid());
+        assert!(!Operation::QuerySignal("TERM".to_string()).is_show_pid());
+        assert!(Operation::ShowPid.is_show_pid());
+    }
+
+    #[test]
+    fn test_operation_display() {
+        assert_eq!(format!("{}", Operation::SendSignal), "send signal");
+        assert_eq!(format!("{}", Operation::ListSignals), "list signals");
+        assert_eq!(
+            format!("{}", Operation::ListSignalsTable),
+            "list signals (table)"
+        );
+        assert_eq!(
+            format!("{}", Operation::QuerySignal("TERM".to_string())),
+            "query signal: TERM"
+        );
+        assert_eq!(format!("{}", Operation::ShowPid), "show PID");
+    }
+
+    #[test]
+    fn test_operation_equality() {
+        assert_eq!(Operation::SendSignal, Operation::SendSignal);
+        assert_eq!(Operation::ListSignals, Operation::ListSignals);
+        assert_eq!(
+            Operation::QuerySignal("TERM".to_string()),
+            Operation::QuerySignal("TERM".to_string())
+        );
+        assert_ne!(Operation::SendSignal, Operation::ListSignals);
+        assert_ne!(
+            Operation::QuerySignal("TERM".to_string()),
+            Operation::QuerySignal("KILL".to_string())
+        );
+    }
+
+    #[test]
+    fn test_operation_clone() {
+        let op1 = Operation::QuerySignal("TERM".to_string());
+        let op2 = op1.clone();
+        assert_eq!(op1, op2);
+    }
+
+    // Signal::default 测试
+    #[test]
+    fn test_signal_default() {
+        let sig = Signal::default();
+        assert_eq!(sig, Signal::Standard(StandardSignal::SIGTERM));
+        assert_eq!(sig.number(), 15);
+    }
 
     #[test]
     fn test_signal_numbers() {
