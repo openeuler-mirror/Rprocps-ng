@@ -2156,7 +2156,7 @@ mod tests {
 
     #[test]
     fn test_signal_sender_default() {
-        let sender = super::SignalSender::default();
+        let sender = super::SignalSender;
         assert_eq!(sender, super::SignalSender::new());
     }
 

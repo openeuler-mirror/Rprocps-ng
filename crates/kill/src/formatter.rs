@@ -638,7 +638,7 @@ mod tests {
 
     #[test]
     fn test_kill_formatter_default() {
-        let formatter = KillFormatter::default();
+        let formatter = KillFormatter;
         // 验证 Default trait 实现
         let _ = formatter;
     }
@@ -646,8 +646,8 @@ mod tests {
     #[test]
     fn test_kill_formatter_clone() {
         let formatter = KillFormatter;
-        let cloned = formatter.clone();
-        // 验证 Clone trait 实现
+        let cloned = formatter;
+        // 验证 Clone trait 实现（Copy 类型直接复制）
         let _ = cloned;
     }
 

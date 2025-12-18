@@ -581,8 +581,10 @@ mod tests {
         let config = Config::default();
         assert!(config.is_send_signal());
 
-        let mut config = Config::default();
-        config.operation = Operation::ListSignals;
+        let config = Config {
+            operation: Operation::ListSignals,
+            ..Default::default()
+        };
         assert!(!config.is_send_signal());
     }
 
@@ -591,12 +593,16 @@ mod tests {
         let config = Config::default();
         assert!(!config.is_list_signals());
 
-        let mut config = Config::default();
-        config.operation = Operation::ListSignals;
+        let config = Config {
+            operation: Operation::ListSignals,
+            ..Default::default()
+        };
         assert!(config.is_list_signals());
 
-        let mut config = Config::default();
-        config.operation = Operation::ListSignalsTable;
+        let config = Config {
+            operation: Operation::ListSignalsTable,
+            ..Default::default()
+        };
         assert!(config.is_list_signals());
     }
 
@@ -605,8 +611,10 @@ mod tests {
         let config = Config::default();
         assert!(!config.is_query_signal());
 
-        let mut config = Config::default();
-        config.operation = Operation::QuerySignal("TERM".to_string());
+        let config = Config {
+            operation: Operation::QuerySignal("TERM".to_string()),
+            ..Default::default()
+        };
         assert!(config.is_query_signal());
     }
 
@@ -615,8 +623,10 @@ mod tests {
         let config = Config::default();
         assert!(!config.is_show_pid());
 
-        let mut config = Config::default();
-        config.operation = Operation::ShowPid;
+        let config = Config {
+            operation: Operation::ShowPid,
+            ..Default::default()
+        };
         assert!(config.is_show_pid());
     }
 
@@ -647,16 +657,20 @@ mod tests {
 
     #[test]
     fn test_config_validate_list_mode_no_targets() {
-        let mut config = Config::default();
-        config.operation = Operation::ListSignals;
+        let config = Config {
+            operation: Operation::ListSignals,
+            ..Default::default()
+        };
         let result = config.validate();
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_config_validate_query_mode_no_targets() {
-        let mut config = Config::default();
-        config.operation = Operation::QuerySignal("TERM".to_string());
+        let config = Config {
+            operation: Operation::QuerySignal("TERM".to_string()),
+            ..Default::default()
+        };
         let result = config.validate();
         assert!(result.is_ok());
     }
@@ -678,12 +692,14 @@ mod tests {
 
     #[test]
     fn test_config_with_timeout() {
-        let mut config = Config::default();
-        config.timeout = Some(TimeoutConfig::new(
-            5000,
-            Signal::Standard(StandardSignal::SIGKILL),
-        ));
-        config.targets.push(Target::Process(1234));
+        let config = Config {
+            timeout: Some(TimeoutConfig::new(
+                5000,
+                Signal::Standard(StandardSignal::SIGKILL),
+            )),
+            targets: vec![Target::Process(1234)],
+            ..Default::default()
+        };
 
         assert!(config.timeout.is_some());
         let timeout = config.timeout.as_ref().unwrap();
@@ -693,19 +709,19 @@ mod tests {
 
     #[test]
     fn test_config_with_all_options() {
-        let mut config = Config::default();
-        config.operation = Operation::SendSignal;
-        config.signal = Signal::Standard(StandardSignal::SIGKILL);
-        config.targets.push(Target::Process(1234));
-        config.targets.push(Target::ProcessGroup(5678));
-        config.verbose = true;
-        config.queue_value = Some(42);
-        config.timeout = Some(TimeoutConfig::new(
-            5000,
-            Signal::Standard(StandardSignal::SIGTERM),
-        ));
-        config.require_handler = true;
-        config.all = true;
+        let config = Config {
+            operation: Operation::SendSignal,
+            signal: Signal::Standard(StandardSignal::SIGKILL),
+            targets: vec![Target::Process(1234), Target::ProcessGroup(5678)],
+            verbose: true,
+            queue_value: Some(42),
+            timeout: Some(TimeoutConfig::new(
+                5000,
+                Signal::Standard(StandardSignal::SIGTERM),
+            )),
+            require_handler: true,
+            all: true,
+        };
 
         assert!(config.is_send_signal());
         assert_eq!(config.signal.number(), 9);
