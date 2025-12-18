@@ -45,8 +45,7 @@ impl FreeFilterRules {
     pub fn program_path_rule() -> FilterRule {
         // 匹配行首的路径或程序名，后跟冒号
         // 例如: "/usr/bin/free:" 或 "free:" 或 "/home/user/target/debug/free:"
-        FilterRule::new("program_path", r"^[^\s:]+free:", "<PROG>:")
-            .expect("无效的程序路径模式")
+        FilterRule::new("program_path", r"^[^\s:]+free:", "<PROG>:").expect("无效的程序路径模式")
     }
 
     /// 数字过滤规则

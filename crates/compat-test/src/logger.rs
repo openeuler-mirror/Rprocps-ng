@@ -11,7 +11,8 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 /// 测试日志分隔符
-const TEST_SEPARATOR: &str = "================================================================================";
+const TEST_SEPARATOR: &str =
+    "================================================================================";
 /// 测试开始标记
 const TEST_START_MARKER: &str = ">>> TEST_START: ";
 /// 测试结束标记
@@ -294,7 +295,8 @@ impl TestLogger {
                     self.current_content.push_str(&format!("-{}\n", our_line));
                 }
                 if i < system_lines.len() {
-                    self.current_content.push_str(&format!("+{}\n", system_line));
+                    self.current_content
+                        .push_str(&format!("+{}\n", system_line));
                 }
             } else {
                 self.current_content.push_str(&format!(" {}\n", our_line));
