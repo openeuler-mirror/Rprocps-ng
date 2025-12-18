@@ -236,9 +236,14 @@ impl Config {
     }
 
     /// 解析目标
+    ///
+    /// 如果 `all` 为 true，则不限制 UID 查找进程名称。
     fn parse_targets(cli: &Cli) -> Result<Vec<Target>> {
+        use crate::lookup::ProcessLookup;
+
         let mut targets = Vec::new();
         let parser = SignalParser::new();
+        let lookup = ProcessLookup::new();
 
         for arg in &cli.args {
             // 跳过以 - 开头的信号参数
@@ -259,9 +264,11 @@ impl Config {
                     }
                 }
             } else {
-                // 进程名称查找将在任务 7 中实现
-                // 目前返回错误
-                return Err(KillError::invalid_pid(arg));
+                // 进程名称查找 - 使用 libproc 库
+                let pids = lookup.find_by_name(arg, cli.all)?;
+                for pid in pids {
+                    targets.push(Target::Process(pid));
+                }
             }
         }
 
