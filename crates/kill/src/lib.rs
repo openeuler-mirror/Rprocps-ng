@@ -4,13 +4,15 @@
 //!
 //! # 模块
 //!
-//! - [`types`][]: 核心类型定义（信号、目标、配置等）
+//! - [`cli`][]: 命令行参数解析（使用 clap derive 宏）
+//! - [`config`][]: 运行时配置管理
+//! - [`types`][]: 核心类型定义（信号、目标、操作等）
 //! - [`error`][]: 错误类型定义
 //! - [`signal`][]: 信号处理和解析功能
-//! - [`cli`][]: 命令行参数解析
-//! - [`sender`][]: 信号发送功能
 //! - [`formatter`][]: 输出格式化功能
 //! - [`runner`][]: 程序运行器
+//! - [`sender`][]: 信号发送功能
+//! - [`lookup`][]: 进程名称查找功能
 //!
 //! # 示例
 //!
@@ -39,5 +41,6 @@ pub mod sender;
 pub mod signal;
 pub mod types;
 
+pub use cli::Cli;
 pub use config::Config;
 pub use error::{KillError, Result};
