@@ -93,7 +93,7 @@ pub enum KillError {
     /// 缺少参数
     ///
     /// 当必需的参数未提供时返回此错误。
-    #[error("not enough arguments")]
+    #[error("kill: not enough arguments")]
     NotEnoughArguments,
 
     /// I/O 错误
@@ -325,7 +325,7 @@ mod tests {
     #[test]
     fn test_not_enough_arguments_error() {
         let err = KillError::NotEnoughArguments;
-        assert_eq!(format!("{}", err), "not enough arguments");
+        assert_eq!(format!("{}", err), "kill: not enough arguments");
         assert_eq!(err.exit_code(), 1);
     }
 
