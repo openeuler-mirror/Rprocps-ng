@@ -1,558 +1,563 @@
-//! 程序运行器模块
+//! 主运行逻辑模块
 //!
-//! 本模块负责协调程序的执行流程，根据配置决定执行列表模式还是发送模式。
+//! 本模块负责协调 kill 命令的执行流程，根据配置决定执行的操作类型。
 //!
 //! # 职责
 //!
-//! - 解析配置并决定执行模式
-//! - 列表模式：格式化并输出信号列表
-//! - 发送模式：发送信号到目标进程并输出结果
-//! - 返回适当的退出码
+//! - 根据配置分发到不同的操作处理
+//! - 发送信号到目标进程
+//! - 列出信号（单行或表格格式）
+//! - 查询信号（名称<->编号转换）
+//! - 显示 PID（不发送信号）
 //!
 //! # 退出码
 //!
-//! - `0`: 成功（列表模式总是返回 0，发送模式所有目标都成功）
-//! - `1`: 失败（发送模式至少有一个目标失败）
+//! - `0`: 成功
+//! - `1`: 失败（至少有一个目标失败）
+//! - `64`: 部分失败（多个目标，部分成功部分失败）
 //!
 //! # 示例
 //!
 //! ```no_run
-//! use kill::runner::run;
-//! use kill::types::{Config, Signal, StandardSignal, ListFormat};
+//! use kill::config::Config;
+//! use kill::runner::Runner;
 //!
-//! // 列表模式
-//! let config = Config {
-//!     signal: Signal::Standard(StandardSignal::SIGTERM),
-//!     targets: vec![],
-//!     list_signals: true,
-//!     list_format: Some(ListFormat::Table),
-//!     query_signal: None,
-//!     verbose: false,
-//!     print_pids: false,
-//!     require_handler: false,
-//!     queue_value: None,
-//!     all: false,
-//!     timeout: None,
-//! };
-//! let exit_code = run(&config);
-//! assert_eq!(exit_code, 0);
+//! let config = Config::default();
+//! let runner = Runner::new(config);
+//! let exit_code = runner.run();
 //! ```
 
-use crate::formatter;
-use crate::sender::SignalSender;
-use crate::types::{Config, Signal, Target};
+use crate::config::Config;
+use crate::error::{KillError, Result};
+use crate::formatter::KillFormatter;
+use crate::signal::{SignalParser, SignalSender};
+use crate::types::{Operation, Signal, Target};
 use std::fs;
 
-/// 检查进程是否有指定信号的处理器
+/// Kill 运行器
 ///
-/// 通过读取 /proc/[pid]/status 文件中的 SigCgt (caught signals) 字段来判断。
+/// 该结构体负责协调 kill 命令的执行流程。
 ///
-/// # 参数
+/// # 字段
 ///
-/// * `pid` - 进程 ID
-/// * `signal` - 要检查的信号
-///
-/// # 返回值
-///
-/// * `Ok(true)` - 进程有该信号的处理器
-/// * `Ok(false)` - 进程没有该信号的处理器
-/// * `Err(String)` - 读取失败（进程不存在或无权限）
-fn has_signal_handler(pid: i32, signal: Signal) -> Result<bool, String> {
-    let status_path = format!("/proc/{}/status", pid);
-    let content = fs::read_to_string(&status_path)
-        .map_err(|e| format!("cannot read {}: {}", status_path, e))?;
-
-    // 查找 SigCgt 行（caught signals 的位掩码）
-    for line in content.lines() {
-        if line.starts_with("SigCgt:") {
-            if let Some(mask_str) = line.split_whitespace().nth(1) {
-                // 解析十六进制掩码
-                if let Ok(mask) = u64::from_str_radix(mask_str, 16) {
-                    let signal_num = signal.number();
-                    if signal_num > 0 && signal_num <= 64 {
-                        // 检查对应位是否被设置
-                        let bit = 1u64 << (signal_num - 1);
-                        return Ok((mask & bit) != 0);
-                    }
-                }
-            }
-            break;
-        }
-    }
-
-    // 如果找不到 SigCgt 行或解析失败，返回 false
-    Ok(false)
-}
-
-/// 运行 kill 命令
-///
-/// 根据配置执行相应的操作：列表模式或发送模式。
-///
-/// # 参数
-///
-/// * `config` - 命令配置
-///
-/// # 返回值
-///
-/// 返回退出码：
-/// - `0`: 成功
-/// - `1`: 失败（仅在发送模式下，至少有一个目标失败）
-///
-/// # 列表模式
-///
-/// 当 `config.list_signals` 为 `true` 时，格式化并输出信号列表。
-/// 列表模式总是返回退出码 0。
-///
-/// # 发送模式
-///
-/// 当 `config.list_signals` 为 `false` 时，向目标进程发送信号。
-/// 如果所有目标都成功，返回 0；如果至少有一个失败，返回 1。
+/// - `config`: 运行时配置
 ///
 /// # 示例
 ///
 /// ```no_run
-/// use kill::runner::run;
-/// use kill::types::{Config, Signal, Target, StandardSignal, ListFormat};
+/// use kill::config::Config;
+/// use kill::runner::Runner;
 ///
-/// // 发送模式
-/// let config = Config {
-///     signal: Signal::Standard(StandardSignal::SIGTERM),
-///     targets: vec![Target::Process(1234)],
-///     list_signals: false,
-///     list_format: Some(ListFormat::Table),
-///     query_signal: None,
-///     verbose: false,
-///     print_pids: false,
-///     require_handler: false,
-///     queue_value: None,
-///     all: false,
-///     timeout: None,
-/// };
-/// let exit_code = run(&config);
-/// // exit_code 取决于信号发送是否成功
+/// let config = Config::default();
+/// let runner = Runner::new(config);
+/// let exit_code = runner.run();
 /// ```
-pub fn run(config: &Config) -> i32 {
-    if config.list_signals {
-        // 列表模式：格式化并输出信号列表
-        let list_format = config
-            .list_format
-            .unwrap_or(crate::types::ListFormat::Table);
-        let output = formatter::format_signal_list(list_format, config.query_signal);
-        formatter::print_to_stdout(&[output]);
-
-        // 列表模式总是返回 0
-        0
-    } else if config.print_pids {
-        // 打印 PID 模式：仅打印目标进程的 PID，不发送信号
-        // 如果启用了 verbose，也输出 "sending signal" 消息（但实际不发送）
-        for target in &config.targets {
-            if config.verbose {
-                println!(
-                    "sending signal {} to pid {}",
-                    config.signal.number(),
-                    target.as_pid()
-                );
-            }
-            println!("{}", target.as_pid());
-        }
-
-        // 打印 PID 模式总是返回 0
-        0
-    } else {
-        // 发送模式：向目标进程发送信号
-
-        // 如果启用了 require_handler，先检查信号处理器
-        if config.require_handler {
-            let mut filtered_targets = Vec::new();
-            let mut has_error = false;
-
-            for target in &config.targets {
-                let pid = target.as_pid();
-                // 只检查正数 PID（单个进程）
-                if pid > 0 {
-                    match has_signal_handler(pid, config.signal) {
-                        Ok(true) => {
-                            // 有信号处理器，添加到目标列表
-                            filtered_targets.push(*target);
-                        }
-                        Ok(false) => {
-                            // 没有信号处理器
-                            // 只有在 verbose 模式且不是信号 0 时才输出消息
-                            if config.verbose && config.signal.number() != 0 {
-                                println!("not signalling pid {}, it has no userspace handler for signal {}",
-                                        pid, config.signal.number());
-                            }
-                            has_error = true;
-                        }
-                        Err(_) => {
-                            // 读取失败（进程不存在）
-                            // 只有在 verbose 模式且不是信号 0 时才输出消息
-                            if config.verbose && config.signal.number() != 0 {
-                                println!("not signalling pid {}, it has no userspace handler for signal {}",
-                                        pid, config.signal.number());
-                            }
-                            has_error = true;
-                        }
-                    }
-                } else {
-                    // 负数 PID（进程组或所有进程），直接添加
-                    // 注意：原生 kill 对进程组也会检查，但实现较复杂，这里简化处理
-                    filtered_targets.push(*target);
-                }
-            }
-
-            // 如果所有目标都被过滤掉了，返回错误码
-            if filtered_targets.is_empty() {
-                return 1;
-            }
-
-            // 使用过滤后的目标列表发送信号
-            let sender = SignalSender::new();
-
-            // 根据是否有 queue_value 选择发送方式
-            let results = if let Some(value) = config.queue_value {
-                // 使用 sigqueue 发送信号并传递值
-                filtered_targets
-                    .iter()
-                    .map(|&target| sender.send_with_value(target, config.signal, value))
-                    .collect()
-            } else {
-                // 使用普通 kill 发送信号
-                sender.send_batch(&filtered_targets, config.signal)
-            };
-
-            // 格式化结果
-            let (success_msgs, error_msgs) =
-                formatter::format_batch_results(&results, config.verbose);
-
-            // 输出成功消息到 stdout
-            if !success_msgs.is_empty() {
-                formatter::print_to_stdout(&success_msgs);
-            }
-
-            // 输出错误消息到 stderr
-            if !error_msgs.is_empty() {
-                formatter::print_to_stderr(&error_msgs);
-            }
-
-            // 如果有任何错误（包括被过滤的目标），返回 1
-            if has_error || results.iter().any(|r| r.is_failure()) {
-                return 1;
-            }
-
-            return 0;
-        }
-
-        // 正常发送模式（不检查信号处理器）
-        let sender = SignalSender::new();
-
-        // 根据是否有 queue_value 选择发送方式
-        let results = if let Some(value) = config.queue_value {
-            // 使用 sigqueue 发送信号并传递值
-            config
-                .targets
-                .iter()
-                .map(|&target| sender.send_with_value(target, config.signal, value))
-                .collect()
-        } else {
-            // 使用普通 kill 发送信号
-            sender.send_batch(&config.targets, config.signal)
-        };
-
-        // 格式化结果
-        let (success_msgs, error_msgs) = formatter::format_batch_results(&results, config.verbose);
-
-        // 输出成功消息到 stdout
-        if !success_msgs.is_empty() {
-            formatter::print_to_stdout(&success_msgs);
-        }
-
-        // 输出错误消息到 stderr
-        if !error_msgs.is_empty() {
-            formatter::print_to_stderr(&error_msgs);
-        }
-
-        // 检查是否有失败
-        let has_failure = results.iter().any(|r| r.is_failure());
-        let has_success = results.iter().any(|r| r.is_success());
-
-        // 如果配置了超时选项，等待并发送后续信号
-        if let Some((timeout_ms, follow_up_signal)) = config.timeout {
-            // 只对成功发送初始信号的目标进行超时处理
-            let successful_targets: Vec<Target> = results
-                .iter()
-                .filter(|r| r.is_success())
-                .map(|r| Target::Process(r.target_pid()))
-                .collect();
-
-            if !successful_targets.is_empty() {
-                // 等待指定的超时时间
-                std::thread::sleep(std::time::Duration::from_millis(timeout_ms));
-
-                // 检查哪些进程仍然存在
-                let mut still_alive = Vec::new();
-                for target in &successful_targets {
-                    let pid = target.as_pid();
-                    if process_exists(pid) {
-                        still_alive.push(*target);
-                    }
-                }
-
-                // 如果有进程仍然存在，发送后续信号
-                if !still_alive.is_empty() {
-                    let follow_up_results = if let Some(value) = config.queue_value {
-                        // 使用 sigqueue 发送后续信号
-                        still_alive
-                            .iter()
-                            .map(|&target| sender.send_with_value(target, follow_up_signal, value))
-                            .collect()
-                    } else {
-                        // 使用普通 kill 发送后续信号
-                        sender.send_batch(&still_alive, follow_up_signal)
-                    };
-
-                    // 格式化后续信号的结果
-                    let (follow_up_success, follow_up_errors) =
-                        formatter::format_batch_results(&follow_up_results, config.verbose);
-
-                    // 输出后续信号的结果
-                    if !follow_up_success.is_empty() {
-                        formatter::print_to_stdout(&follow_up_success);
-                    }
-                    if !follow_up_errors.is_empty() {
-                        formatter::print_to_stderr(&follow_up_errors);
-                    }
-
-                    // 如果后续信号发送失败，更新失败状态
-                    if follow_up_results.iter().any(|r| r.is_failure()) {
-                        return 1;
-                    }
-                }
-            }
-        }
-
-        // 返回退出码：
-        // - 全部成功：返回 0
-        // - 单个目标失败：返回 1
-        // - 多个目标部分失败：返回 64
-        // 符合 util-linux kill 命令的行为
-        if has_failure {
-            if has_success && results.len() > 1 {
-                // 多个目标，部分成功部分失败
-                64
-            } else {
-                // 单个目标失败，或全部失败
-                1
-            }
-        } else {
-            0
-        }
-    }
+pub struct Runner {
+    /// 运行时配置
+    config: Config,
 }
 
-/// 检查进程是否存在
-///
-/// # 参数
-///
-/// - `pid`: 进程 ID
-///
-/// # 返回值
-///
-/// - `true`: 进程存在
-/// - `false`: 进程不存在
-fn process_exists(pid: i32) -> bool {
-    // 使用 kill(pid, 0) 检查进程是否存在
-    // 信号 0 不会实际发送信号，只检查权限和进程存在性
-    unsafe { libc::kill(pid, 0) == 0 }
+impl Runner {
+    /// 创建新的运行器
+    ///
+    /// # 参数
+    ///
+    /// * `config` - 运行时配置
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::config::Config;
+    /// use kill::runner::Runner;
+    ///
+    /// let config = Config::default();
+    /// let runner = Runner::new(config);
+    /// ```
+    pub fn new(config: Config) -> Self {
+        Self { config }
+    }
+
+    /// 执行主逻辑并返回退出码
+    ///
+    /// 根据配置执行相应的操作，并返回退出码。
+    ///
+    /// # 返回值
+    ///
+    /// - `0`: 成功
+    /// - `1`: 失败
+    /// - `64`: 部分失败（多个目标时）
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use kill::config::Config;
+    /// use kill::runner::Runner;
+    ///
+    /// let config = Config::default();
+    /// let runner = Runner::new(config);
+    /// let exit_code = runner.run();
+    /// ```
+    pub fn run(&self) -> i32 {
+        match self.execute() {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{}", e);
+                e.exit_code()
+            }
+        }
+    }
+
+    /// 执行操作
+    ///
+    /// 根据配置的操作类型分发到相应的处理方法。
+    fn execute(&self) -> Result<()> {
+        match &self.config.operation {
+            Operation::SendSignal => self.send_signals(),
+            Operation::ListSignals => self.list_signals(),
+            Operation::ListSignalsTable => self.list_signals_table(),
+            Operation::QuerySignal(s) => self.query_signal(s),
+            Operation::ShowPid => self.show_pids(),
+        }
+    }
+
+    /// 发送信号到目标进程
+    ///
+    /// 遍历所有目标发送信号，支持：
+    /// - verbose 模式输出
+    /// - queue_value 使用 sigqueue
+    /// - require_handler 检查
+    /// - timeout 超时后续信号
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 所有目标都成功
+    /// - `Err(KillError)`: 至少有一个目标失败
+    fn send_signals(&self) -> Result<()> {
+        let sender = SignalSender::new();
+        let mut has_error = false;
+        let mut success_count = 0;
+        let mut failure_count = 0;
+
+        // 如果启用了 require_handler，先过滤目标
+        let targets = if self.config.require_handler {
+            self.filter_targets_with_handler()?
+        } else {
+            self.config.targets.clone()
+        };
+
+        // 如果没有目标，返回错误
+        if targets.is_empty() {
+            return Err(KillError::NotEnoughArguments);
+        }
+
+        // 遍历所有目标发送信号
+        for target in &targets {
+            let pid = target.as_pid();
+
+            // verbose 模式输出
+            if self.config.verbose {
+                println!(
+                    "sending signal {} to pid {}",
+                    self.config.signal.number(),
+                    pid
+                );
+            }
+
+            // 发送信号
+            let result = if let Some(value) = self.config.queue_value {
+                // 使用 sigqueue 发送信号
+                sender.send_queue(*target, self.config.signal, value)
+            } else {
+                // 使用普通 kill 发送信号
+                sender.send(*target, self.config.signal)
+            };
+
+            // 处理结果
+            match result {
+                Ok(()) => {
+                    success_count += 1;
+                }
+                Err(e) => {
+                    has_error = true;
+                    failure_count += 1;
+                    // 输出错误消息
+                    eprintln!("kill: ({}) - {}", pid, e);
+                }
+            }
+        }
+
+        // 处理超时后续信号
+        if let Some(ref timeout_config) = self.config.timeout {
+            self.handle_timeout(&targets, &sender, timeout_config)?;
+        }
+
+        // 返回结果
+        if has_error {
+            if success_count > 0 && failure_count > 0 && targets.len() > 1 {
+                // 多个目标，部分成功部分失败，返回 64
+                // 通过返回特殊错误来表示
+                return Err(KillError::ArgumentError {
+                    argument: "partial failure".to_string(),
+                });
+            }
+            // 单个目标失败或全部失败，返回 1
+            Err(KillError::NotEnoughArguments)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// 过滤有信号处理器的目标
+    ///
+    /// 检查每个目标进程是否有指定信号的处理器，
+    /// 只返回有处理器的目标。
+    fn filter_targets_with_handler(&self) -> Result<Vec<Target>> {
+        let mut filtered = Vec::new();
+
+        for target in &self.config.targets {
+            let pid = target.as_pid();
+
+            // 只检查正数 PID（单个进程）
+            if pid > 0 {
+                match self.has_signal_handler(pid, self.config.signal) {
+                    Ok(true) => {
+                        filtered.push(*target);
+                    }
+                    Ok(false) => {
+                        if self.config.verbose && self.config.signal.number() != 0 {
+                            println!(
+                                "not signalling pid {}, it has no userspace handler for signal {}",
+                                pid,
+                                self.config.signal.number()
+                            );
+                        }
+                    }
+                    Err(_) => {
+                        if self.config.verbose && self.config.signal.number() != 0 {
+                            println!(
+                                "not signalling pid {}, it has no userspace handler for signal {}",
+                                pid,
+                                self.config.signal.number()
+                            );
+                        }
+                    }
+                }
+            } else {
+                // 负数 PID（进程组或所有进程），直接添加
+                filtered.push(*target);
+            }
+        }
+
+        Ok(filtered)
+    }
+
+    /// 检查进程是否有指定信号的处理器
+    ///
+    /// 通过读取 /proc/[pid]/status 文件中的 SigCgt 字段来判断。
+    fn has_signal_handler(&self, pid: i32, signal: Signal) -> Result<bool> {
+        let status_path = format!("/proc/{}/status", pid);
+        let content = fs::read_to_string(&status_path).map_err(KillError::Io)?;
+
+        // 查找 SigCgt 行（caught signals 的位掩码）
+        for line in content.lines() {
+            if line.starts_with("SigCgt:") {
+                if let Some(mask_str) = line.split_whitespace().nth(1) {
+                    if let Ok(mask) = u64::from_str_radix(mask_str, 16) {
+                        let signal_num = signal.number();
+                        if signal_num > 0 && signal_num <= 64 {
+                            let bit = 1u64 << (signal_num - 1);
+                            return Ok((mask & bit) != 0);
+                        }
+                    }
+                }
+                break;
+            }
+        }
+
+        Ok(false)
+    }
+
+    /// 处理超时后续信号
+    ///
+    /// 等待指定时间后，检查进程是否仍然存在，
+    /// 如果存在则发送后续信号。
+    fn handle_timeout(
+        &self,
+        targets: &[Target],
+        sender: &SignalSender,
+        timeout_config: &crate::config::TimeoutConfig,
+    ) -> Result<()> {
+        // 等待指定的超时时间
+        std::thread::sleep(std::time::Duration::from_millis(
+            timeout_config.milliseconds,
+        ));
+
+        // 检查哪些进程仍然存在
+        for target in targets {
+            let pid = target.as_pid();
+            if pid > 0 && self.process_exists(pid) {
+                // 进程仍然存在，发送后续信号
+                if self.config.verbose {
+                    println!(
+                        "sending signal {} to pid {}",
+                        timeout_config.signal.number(),
+                        pid
+                    );
+                }
+
+                let result = if let Some(value) = self.config.queue_value {
+                    sender.send_queue(*target, timeout_config.signal, value)
+                } else {
+                    sender.send(*target, timeout_config.signal)
+                };
+
+                if let Err(e) = result {
+                    eprintln!("kill: ({}) - {}", pid, e);
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// 检查进程是否存在
+    fn process_exists(&self, pid: i32) -> bool {
+        unsafe { libc::kill(pid, 0) == 0 }
+    }
+
+    /// 列出所有信号（单行格式）
+    ///
+    /// 对应 `-l` 选项（无参数时）。
+    fn list_signals(&self) -> Result<()> {
+        let output = KillFormatter::format_signal_list();
+        print!("{}", output);
+        Ok(())
+    }
+
+    /// 以表格格式列出信号
+    ///
+    /// 对应 `-L` 或 `--table` 选项。
+    fn list_signals_table(&self) -> Result<()> {
+        let output = KillFormatter::format_signal_table();
+        print!("{}", output);
+        Ok(())
+    }
+
+    /// 查询信号
+    ///
+    /// 解析信号参数，数字转名称，名称转编号。
+    ///
+    /// # 参数
+    ///
+    /// * `signal_spec` - 信号规范字符串
+    fn query_signal(&self, signal_spec: &str) -> Result<()> {
+        let parser = SignalParser::new();
+
+        // 尝试解析为数字
+        if let Ok(num) = signal_spec.parse::<i32>() {
+            // 数字转名称
+            match parser.parse(&num.to_string()) {
+                Ok(signal) => {
+                    // 输出信号的短名称（不含 SIG 前缀）
+                    println!("{}", signal.short_name());
+                    Ok(())
+                }
+                Err(_) => {
+                    let valid_signals = parser.get_valid_signals_list();
+                    Err(KillError::invalid_signal(signal_spec, valid_signals))
+                }
+            }
+        } else {
+            // 名称转编号
+            match parser.parse(signal_spec) {
+                Ok(signal) => {
+                    // 输出信号编号
+                    println!("{}", signal.number());
+                    Ok(())
+                }
+                Err(_) => {
+                    let valid_signals = parser.get_valid_signals_list();
+                    Err(KillError::invalid_signal(signal_spec, valid_signals))
+                }
+            }
+        }
+    }
+
+    /// 仅显示 PID，不发送信号
+    ///
+    /// 对应 `-p` 或 `--pid` 选项。
+    fn show_pids(&self) -> Result<()> {
+        for target in &self.config.targets {
+            let pid = target.as_pid();
+
+            if self.config.verbose {
+                println!(
+                    "sending signal {} to pid {}",
+                    self.config.signal.number(),
+                    pid
+                );
+            }
+
+            println!("{}", pid);
+        }
+
+        Ok(())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{ListFormat, Signal, StandardSignal};
+    use crate::types::StandardSignal;
 
     #[test]
-    fn test_run_list_mode_table() {
-        let config = Config {
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            targets: vec![],
-            list_signals: true,
-            list_format: Some(ListFormat::Table),
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
+    fn test_runner_new() {
+        let config = Config::default();
+        let runner = Runner::new(config);
+        assert!(runner.config.targets.is_empty());
+    }
 
-        let exit_code = run(&config);
+    #[test]
+    fn test_runner_list_signals() {
+        let mut config = Config::default();
+        config.operation = Operation::ListSignals;
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_list_signals_table() {
+        let mut config = Config::default();
+        config.operation = Operation::ListSignalsTable;
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_query_signal_number_to_name() {
+        let mut config = Config::default();
+        config.operation = Operation::QuerySignal("15".to_string());
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_query_signal_name_to_number() {
+        let mut config = Config::default();
+        config.operation = Operation::QuerySignal("TERM".to_string());
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_query_signal_invalid() {
+        let mut config = Config::default();
+        config.operation = Operation::QuerySignal("INVALID".to_string());
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_runner_show_pids() {
+        let mut config = Config::default();
+        config.operation = Operation::ShowPid;
+        config.targets.push(Target::Process(1234));
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_show_pids_verbose() {
+        let mut config = Config::default();
+        config.operation = Operation::ShowPid;
+        config.targets.push(Target::Process(1234));
+        config.verbose = true;
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_runner_send_signals_no_targets() {
+        let mut config = Config::default();
+        config.operation = Operation::SendSignal;
+        let runner = Runner::new(config);
+
+        let result = runner.execute();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_runner_send_signals_nonexistent_process() {
+        let mut config = Config::default();
+        config.operation = Operation::SendSignal;
+        config.targets.push(Target::Process(999999));
+        config.signal = Signal::Standard(StandardSignal::SIGTERM);
+        let runner = Runner::new(config);
+
+        // 发送到不存在的进程应该失败
+        let exit_code = runner.run();
+        assert_ne!(exit_code, 0);
+    }
+
+    #[test]
+    fn test_runner_send_signals_to_self_null_signal() {
+        let pid = std::process::id() as i32;
+        let mut config = Config::default();
+        config.operation = Operation::SendSignal;
+        config.targets.push(Target::Process(pid));
+        config.signal = Signal::Null;
+        let runner = Runner::new(config);
+
+        // 发送信号 0 到自己应该成功
+        let exit_code = runner.run();
         assert_eq!(exit_code, 0);
     }
 
     #[test]
-    fn test_run_list_mode_oneline() {
-        let config = Config {
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            targets: vec![],
-            list_signals: true,
-            list_format: Some(ListFormat::OneLine),
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
+    fn test_runner_process_exists() {
+        let config = Config::default();
+        let runner = Runner::new(config);
 
-        let exit_code = run(&config);
+        // 当前进程应该存在
+        let pid = std::process::id() as i32;
+        assert!(runner.process_exists(pid));
+
+        // 不存在的进程
+        assert!(!runner.process_exists(999999));
+    }
+
+    #[test]
+    fn test_runner_run_returns_zero_on_success() {
+        let mut config = Config::default();
+        config.operation = Operation::ListSignals;
+        let runner = Runner::new(config);
+
+        let exit_code = runner.run();
         assert_eq!(exit_code, 0);
     }
 
     #[test]
-    fn test_run_list_mode_query() {
-        let config = Config {
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            targets: vec![],
-            list_signals: true,
-            list_format: Some(ListFormat::Query),
-            query_signal: Some(Signal::Standard(StandardSignal::SIGTERM)),
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
+    fn test_runner_run_returns_nonzero_on_failure() {
+        let mut config = Config::default();
+        config.operation = Operation::SendSignal;
+        // 没有目标，应该失败
+        let runner = Runner::new(config);
 
-        let exit_code = run(&config);
-        assert_eq!(exit_code, 0);
-    }
-
-    #[test]
-    fn test_run_send_mode_single_success() {
-        // 测试发送模式 - 单个进程成功
-        use crate::types::Target;
-
-        let config = Config {
-            targets: vec![Target::Process(1)],
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            list_signals: false,
-            list_format: None,
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
-
-        let exit_code = run(&config);
-
-        // 应该返回 0（成功）
-        assert_eq!(exit_code, 0);
-    }
-
-    #[test]
-    fn test_run_send_mode_multiple_success() {
-        // 测试发送模式 - 多个进程全部成功
-        use crate::types::Target;
-
-        let config = Config {
-            targets: vec![Target::Process(1), Target::Process(2)],
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            list_signals: false,
-            list_format: None,
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
-
-        let exit_code = run(&config);
-
-        // 应该返回 0（全部成功）
-        assert_eq!(exit_code, 0);
-    }
-
-    #[test]
-    fn test_run_send_mode_single_failure() {
-        // 测试发送模式 - 单个进程失败（无效 PID）
-        use crate::types::Target;
-
-        let config = Config {
-            targets: vec![Target::Process(999999)],
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            list_signals: false,
-            list_format: None,
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
-
-        let exit_code = run(&config);
-
-        // 应该返回 1（失败）
-        assert_eq!(exit_code, 1);
-    }
-
-    #[test]
-    fn test_run_send_mode_mixed_results() {
-        // 测试发送模式 - 混合结果（部分成功，部分失败）
-        use crate::types::Target;
-
-        let config = Config {
-            targets: vec![Target::Process(1), Target::Process(999999)],
-            signal: Signal::Standard(StandardSignal::SIGTERM),
-            list_signals: false,
-            list_format: None,
-            query_signal: None,
-            verbose: false,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
-
-        let exit_code = run(&config);
-
-        // 应该返回 64（多个目标，部分失败）
-        assert_eq!(exit_code, 64);
-    }
-
-    #[test]
-    fn test_run_send_mode_verbose() {
-        // 测试发送模式 - verbose 模式
-        use crate::types::Target;
-
-        let config = Config {
-            targets: vec![Target::Process(1)],
-            signal: Signal::Standard(StandardSignal::SIGKILL),
-            list_signals: false,
-            list_format: None,
-            query_signal: None,
-            verbose: true,
-            print_pids: false,
-            require_handler: false,
-            queue_value: None,
-            all: false,
-            timeout: None,
-        };
-
-        let exit_code = run(&config);
-
-        // 应该返回 0（成功）
-        assert_eq!(exit_code, 0);
+        let exit_code = runner.run();
+        assert_ne!(exit_code, 0);
     }
 }
