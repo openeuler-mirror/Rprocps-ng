@@ -101,6 +101,13 @@ impl Runner {
         match self.execute() {
             Ok(()) => 0,
             Err(e) => {
+                // 检查是否是信号发送失败的特殊错误（错误消息已经输出）
+                if let KillError::Io(ref io_err) = e {
+                    if io_err.kind() == std::io::ErrorKind::Other && io_err.to_string().is_empty() {
+                        // 信号发送失败，错误消息已经输出，只返回退出码
+                        return 1;
+                    }
+                }
                 eprintln!("{}", e);
                 e.exit_code()
             }
@@ -135,8 +142,6 @@ impl Runner {
     fn send_signals(&self) -> Result<()> {
         let sender = SignalSender::new();
         let mut has_error = false;
-        let mut success_count = 0;
-        let mut failure_count = 0;
 
         // 如果启用了 require_handler，先过滤目标
         let targets = if self.config.require_handler {
@@ -173,16 +178,10 @@ impl Runner {
             };
 
             // 处理结果
-            match result {
-                Ok(()) => {
-                    success_count += 1;
-                }
-                Err(e) => {
-                    has_error = true;
-                    failure_count += 1;
-                    // 输出错误消息
-                    eprintln!("kill: ({}) - {}", pid, e);
-                }
+            if let Err(e) = result {
+                has_error = true;
+                // 输出错误消息，格式与 util-linux kill 一致
+                eprintln!("kill: sending signal to {} failed: {}", pid, e);
             }
         }
 
@@ -192,16 +191,11 @@ impl Runner {
         }
 
         // 返回结果
+        // 注意：错误消息已经在循环中输出，这里只需要返回适当的错误类型
+        // 以便 run() 方法返回正确的退出码，但不再输出额外的错误消息
         if has_error {
-            if success_count > 0 && failure_count > 0 && targets.len() > 1 {
-                // 多个目标，部分成功部分失败，返回 64
-                // 通过返回特殊错误来表示
-                return Err(KillError::ArgumentError {
-                    argument: "partial failure".to_string(),
-                });
-            }
-            // 单个目标失败或全部失败，返回 1
-            Err(KillError::NotEnoughArguments)
+            // 返回一个特殊的错误，run() 方法会检测到并只返回退出码
+            Err(KillError::Io(std::io::Error::other("")))
         } else {
             Ok(())
         }
