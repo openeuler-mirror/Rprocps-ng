@@ -39,11 +39,15 @@ pub struct Cli {
     #[arg(short = 'x', long = "exact")]
     pub exact: bool,
 
-    /// 仅选择最新的匹配进程（需求 3.3）
+    /// 忽略大小写匹配（需求 3.3）
+    #[arg(short = 'i', long = "ignore-case")]
+    pub ignore_case: bool,
+
+    /// 仅选择最新的匹配进程（需求 3.4）
     #[arg(short = 'n', long = "newest")]
     pub newest: bool,
 
-    /// 仅选择最旧的匹配进程（需求 3.4）
+    /// 仅选择最旧的匹配进程（需求 3.5）
     #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
 
@@ -243,6 +247,7 @@ mod tests {
         assert!(cli.delimiter.is_none());
         assert!(!cli.full);
         assert!(!cli.exact);
+        assert!(!cli.ignore_case);
         assert!(!cli.newest);
         assert!(!cli.oldest);
         assert!(!cli.count);
@@ -532,5 +537,39 @@ mod tests {
     fn test_parse_help_long() {
         let result = parse_from(["pgrep", "--help"]);
         assert!(matches!(result, Ok(ParseResult::Help)));
+    }
+
+    // ==================== 忽略大小写选项测试 ====================
+
+    #[test]
+    fn test_parse_ignore_case_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-i", "bash"]));
+        assert!(config.ignore_case);
+    }
+
+    #[test]
+    fn test_parse_ignore_case_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--ignore-case", "bash"]));
+        assert!(config.ignore_case);
+    }
+
+    #[test]
+    fn test_parse_ignore_case_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(!config.ignore_case);
+    }
+
+    #[test]
+    fn test_parse_ignore_case_with_exact() {
+        let config = unwrap_config(parse_from(["pgrep", "-i", "-x", "BASH"]));
+        assert!(config.ignore_case);
+        assert!(config.exact);
+    }
+
+    #[test]
+    fn test_parse_ignore_case_with_full() {
+        let config = unwrap_config(parse_from(["pgrep", "-i", "-f", "BASH"]));
+        assert!(config.ignore_case);
+        assert_eq!(config.match_mode, MatchMode::FullCommand);
     }
 }
