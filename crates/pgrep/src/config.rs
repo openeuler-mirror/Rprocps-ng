@@ -160,7 +160,37 @@ impl Config {
         // 设置启动时间阈值（需求 3.6）
         filter.older_than = cli.older;
 
+        // 解析运行状态（需求 4.8）
+        if let Some(ref runstates_str) = cli.runstates {
+            filter.runstates = Self::parse_runstates(runstates_str)?;
+        }
+
         Ok(filter)
+    }
+
+    /// 解析运行状态列表
+    ///
+    /// 有效状态：D（不可中断睡眠）、I（空闲）、R（运行）、S（可中断睡眠）、
+    /// T（停止）、t（跟踪停止）、W（分页）、X（死亡）、Z（僵尸）
+    fn parse_runstates(s: &str) -> Result<Vec<char>> {
+        let valid_states = ['D', 'I', 'R', 'S', 'T', 't', 'W', 'X', 'Z'];
+        let mut states = Vec::new();
+
+        for c in s.chars() {
+            // 跳过逗号分隔符
+            if c == ',' {
+                continue;
+            }
+            if valid_states.contains(&c) {
+                if !states.contains(&c) {
+                    states.push(c);
+                }
+            } else {
+                return Err(PgrepError::InvalidRunstate(c.to_string()));
+            }
+        }
+
+        Ok(states)
     }
 
     /// 解析用户 ID 列表

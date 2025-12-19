@@ -26,6 +26,10 @@ pub enum PgrepError {
     #[error("pgrep: {0}")]
     InvalidArgument(String),
 
+    /// 无效的运行状态（需求 4.8）
+    #[error("pgrep: invalid runstate: {0}")]
+    InvalidRunstate(String),
+
     /// I/O 错误
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -81,6 +85,12 @@ mod tests {
     }
 
     #[test]
+    fn test_exit_code_invalid_runstate() {
+        let err = PgrepError::InvalidRunstate("Q".to_string());
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    #[test]
     fn test_exit_code_io_error() {
         let io_err = io::Error::new(io::ErrorKind::NotFound, "file not found");
         let err = PgrepError::Io(io_err);
@@ -114,6 +124,12 @@ mod tests {
     fn test_display_invalid_argument() {
         let err = PgrepError::InvalidArgument("missing pattern".to_string());
         assert_eq!(err.to_string(), "pgrep: missing pattern");
+    }
+
+    #[test]
+    fn test_display_invalid_runstate() {
+        let err = PgrepError::InvalidRunstate("Q".to_string());
+        assert_eq!(err.to_string(), "pgrep: invalid runstate: Q");
     }
 
     #[test]

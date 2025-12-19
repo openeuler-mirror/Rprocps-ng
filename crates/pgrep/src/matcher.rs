@@ -46,6 +46,10 @@ pub struct ProcessInfo {
     pub ppid: i32,
     /// 会话 ID
     pub sid: i32,
+    /// 进程状态（需求 4.8）
+    /// D: 不可中断睡眠, I: 空闲, R: 运行, S: 可中断睡眠,
+    /// T: 停止, t: 跟踪停止, W: 分页, X: 死亡, Z: 僵尸
+    pub state: char,
 }
 
 /// 进程匹配器
@@ -58,6 +62,7 @@ pub struct ProcessInfo {
 /// - 需求 3.1: 匹配完整命令行
 /// - 需求 3.2: 精确匹配
 /// - 需求 3.3: 忽略大小写匹配
+/// - 需求 4.8: 运行状态过滤
 #[derive(Debug)]
 pub struct ProcessMatcher {
     /// 编译后的正则表达式
@@ -242,6 +247,7 @@ impl ProcessMatcher {
     /// - 需求 4.4: 按真实组 ID 过滤
     /// - 需求 4.5: 按终端过滤
     /// - 需求 4.6: 按父进程过滤
+    /// - 需求 4.8: 按运行状态过滤
     fn passes_filter(&self, process: &ProcessInfo) -> bool {
         // 检查有效用户（需求 4.1）
         if !self.filter.euids.is_empty() && !self.filter.euids.contains(&process.euid) {
@@ -275,6 +281,11 @@ impl ProcessMatcher {
 
         // 检查会话
         if !self.filter.sids.is_empty() && !self.filter.sids.contains(&process.sid) {
+            return false;
+        }
+
+        // 检查运行状态（需求 4.8）
+        if !self.filter.runstates.is_empty() && !self.filter.runstates.contains(&process.state) {
             return false;
         }
 
@@ -405,6 +416,7 @@ mod tests {
             tty: "pts/0".to_string(),
             ppid: 1,
             sid: 1000,
+            state: 'S', // 默认为可中断睡眠状态
         }
     }
 
@@ -898,6 +910,138 @@ mod tests {
 
         // 不满足 euid 条件
         process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
+
+    // ==================== 运行状态过滤测试 ====================
+
+    #[test]
+    fn test_filter_runstates_single() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['S'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'S';
+        assert!(matcher.matches(&process));
+
+        process.state = 'R';
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_multiple() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['R', 'S'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'R';
+        assert!(matcher.matches(&process));
+
+        process.state = 'S';
+        assert!(matcher.matches(&process));
+
+        process.state = 'D';
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_all_valid() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['D', 'I', 'R', 'S', 'T', 't', 'W', 'X', 'Z'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+
+        // 测试所有有效状态
+        for state in ['D', 'I', 'R', 'S', 'T', 't', 'W', 'X', 'Z'] {
+            process.state = state;
+            assert!(matcher.matches(&process), "State {} should match", state);
+        }
+    }
+
+    #[test]
+    fn test_filter_runstates_empty() {
+        // 空的 runstates 列表不应该过滤任何进程
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'R';
+        assert!(matcher.matches(&process));
+
+        process.state = 'S';
+        assert!(matcher.matches(&process));
+
+        process.state = 'Z';
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_with_other_filters() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['S'];
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'S';
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        // 不满足 state 条件
+        process.state = 'R';
+        assert!(!matcher.matches(&process));
+
+        // 不满足 euid 条件
+        process.state = 'S';
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_zombie() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['Z'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'Z';
+        assert!(matcher.matches(&process));
+
+        process.state = 'S';
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_running() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['R'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'R';
+        assert!(matcher.matches(&process));
+
+        process.state = 'S';
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_runstates_stopped() {
+        let mut config = make_config("bash");
+        config.filter.runstates = vec!['T', 't'];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.state = 'T';
+        assert!(matcher.matches(&process));
+
+        process.state = 't';
+        assert!(matcher.matches(&process));
+
+        process.state = 'S';
         assert!(!matcher.matches(&process));
     }
 }

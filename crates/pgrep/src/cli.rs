@@ -95,6 +95,10 @@ pub struct Cli {
     #[arg(short = 's', long = "session", value_name = "SID")]
     pub session: Option<String>,
 
+    /// 按运行状态过滤（需求 4.8）
+    #[arg(short = 'r', long = "runstates", value_name = "STATE")]
+    pub runstates: Option<String>,
+
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
@@ -273,6 +277,7 @@ mod tests {
         assert!(cli.terminal.is_none());
         assert!(cli.parent.is_none());
         assert!(cli.session.is_none());
+        assert!(cli.runstates.is_none());
         assert!(cli.pattern.is_none());
         assert!(!cli.help);
     }
@@ -677,5 +682,66 @@ mod tests {
     fn test_parse_older_zero() {
         let config = unwrap_config(parse_from(["pgrep", "-O", "0", "bash"]));
         assert_eq!(config.filter.older_than, Some(0));
+    }
+
+    // ==================== runstates 选项测试 ====================
+
+    #[test]
+    fn test_parse_runstates_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-r", "R", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['R']);
+    }
+
+    #[test]
+    fn test_parse_runstates_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--runstates", "S", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['S']);
+    }
+
+    #[test]
+    fn test_parse_runstates_multiple() {
+        let config = unwrap_config(parse_from(["pgrep", "-r", "RS", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['R', 'S']);
+    }
+
+    #[test]
+    fn test_parse_runstates_with_comma() {
+        let config = unwrap_config(parse_from(["pgrep", "-r", "R,S,D", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['R', 'S', 'D']);
+    }
+
+    #[test]
+    fn test_parse_runstates_all_valid() {
+        let config = unwrap_config(parse_from(["pgrep", "-r", "DIRSTtWXZ", "bash"]));
+        assert_eq!(
+            config.filter.runstates,
+            vec!['D', 'I', 'R', 'S', 'T', 't', 'W', 'X', 'Z']
+        );
+    }
+
+    #[test]
+    fn test_parse_runstates_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(config.filter.runstates.is_empty());
+    }
+
+    #[test]
+    fn test_parse_runstates_invalid() {
+        let result = parse_from(["pgrep", "-r", "Q", "bash"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_runstates_with_other_filters() {
+        let config = unwrap_config(parse_from(["pgrep", "-r", "RS", "-u", "1000", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['R', 'S']);
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_runstates_duplicate() {
+        // 重复的状态应该只保留一个
+        let config = unwrap_config(parse_from(["pgrep", "-r", "RRR", "bash"]));
+        assert_eq!(config.filter.runstates, vec!['R']);
     }
 }
