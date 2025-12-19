@@ -99,6 +99,10 @@ pub struct Cli {
     #[arg(short = 'r', long = "runstates", value_name = "STATE")]
     pub runstates: Option<String>,
 
+    /// 排除祖先进程（需求 4.9）
+    #[arg(short = 'A', long = "ignore-ancestors")]
+    pub ignore_ancestors: bool,
+
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
@@ -114,7 +118,7 @@ pub struct Cli {
 #[derive(Debug)]
 pub enum ParseResult {
     /// 正常配置
-    Config(Config),
+    Config(Box<Config>),
     /// 显示帮助信息
     Help,
 }
@@ -155,7 +159,7 @@ pub fn parse() -> Result<ParseResult, PgrepError> {
         return Ok(ParseResult::Help);
     }
 
-    Config::from_cli(&cli).map(ParseResult::Config)
+    Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
 }
 
 /// 从参数迭代器解析命令行参数
@@ -182,7 +186,7 @@ where
         return Ok(ParseResult::Help);
     }
 
-    Config::from_cli(&cli).map(ParseResult::Config)
+    Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
 }
 
 /// 打印帮助信息到标准输出
@@ -247,7 +251,7 @@ mod tests {
     /// 辅助函数：从 ParseResult 中提取 Config
     fn unwrap_config(result: Result<ParseResult, PgrepError>) -> Config {
         match result {
-            Ok(ParseResult::Config(config)) => config,
+            Ok(ParseResult::Config(config)) => *config,
             Ok(ParseResult::Help) => panic!("Expected Config, got Help"),
             Err(e) => panic!("Expected Config, got error: {}", e),
         }
@@ -278,6 +282,7 @@ mod tests {
         assert!(cli.parent.is_none());
         assert!(cli.session.is_none());
         assert!(cli.runstates.is_none());
+        assert!(!cli.ignore_ancestors);
         assert!(cli.pattern.is_none());
         assert!(!cli.help);
     }
@@ -743,5 +748,39 @@ mod tests {
         // 重复的状态应该只保留一个
         let config = unwrap_config(parse_from(["pgrep", "-r", "RRR", "bash"]));
         assert_eq!(config.filter.runstates, vec!['R']);
+    }
+
+    // ==================== ignore-ancestors 选项测试 ====================
+
+    #[test]
+    fn test_parse_ignore_ancestors_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-A", "bash"]));
+        assert!(config.filter.ignore_ancestors);
+    }
+
+    #[test]
+    fn test_parse_ignore_ancestors_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--ignore-ancestors", "bash"]));
+        assert!(config.filter.ignore_ancestors);
+    }
+
+    #[test]
+    fn test_parse_ignore_ancestors_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(!config.filter.ignore_ancestors);
+    }
+
+    #[test]
+    fn test_parse_ignore_ancestors_with_other_filters() {
+        let config = unwrap_config(parse_from(["pgrep", "-A", "-u", "1000", "bash"]));
+        assert!(config.filter.ignore_ancestors);
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_ignore_ancestors_with_runstates() {
+        let config = unwrap_config(parse_from(["pgrep", "-A", "-r", "RS", "bash"]));
+        assert!(config.filter.ignore_ancestors);
+        assert_eq!(config.filter.runstates, vec!['R', 'S']);
     }
 }

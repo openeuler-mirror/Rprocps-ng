@@ -61,6 +61,8 @@ pub struct ProcessFilter {
     /// 有效状态：D（不可中断睡眠）、I（空闲）、R（运行）、S（可中断睡眠）、
     /// T（停止）、t（跟踪停止）、W（分页）、X（死亡）、Z（僵尸）
     pub runstates: Vec<char>,
+    /// 是否排除祖先进程（需求 4.9）
+    pub ignore_ancestors: bool,
 }
 
 /// 匹配结果
@@ -156,6 +158,7 @@ mod tests {
         assert!(filter.sids.is_empty());
         assert!(filter.older_than.is_none());
         assert!(filter.runstates.is_empty());
+        assert!(!filter.ignore_ancestors);
     }
 
     #[test]
@@ -170,6 +173,7 @@ mod tests {
             sids: vec![1000],
             older_than: Some(60),
             runstates: vec!['R', 'S'],
+            ignore_ancestors: true,
         };
 
         assert_eq!(filter.euids, vec![1000, 1001]);
@@ -181,6 +185,7 @@ mod tests {
         assert_eq!(filter.sids, vec![1000]);
         assert_eq!(filter.older_than, Some(60));
         assert_eq!(filter.runstates, vec!['R', 'S']);
+        assert!(filter.ignore_ancestors);
     }
 
     #[test]
@@ -195,6 +200,7 @@ mod tests {
             sids: vec![1000],
             older_than: Some(120),
             runstates: vec!['R'],
+            ignore_ancestors: true,
         };
 
         let cloned = filter.clone();
@@ -207,6 +213,7 @@ mod tests {
         assert_eq!(cloned.sids, filter.sids);
         assert_eq!(cloned.older_than, filter.older_than);
         assert_eq!(cloned.runstates, filter.runstates);
+        assert_eq!(cloned.ignore_ancestors, filter.ignore_ancestors);
     }
 
     // 测试 MatchResult 结构
