@@ -156,6 +156,9 @@ impl Config {
     pub fn from_cli(cli: &Cli) -> Result<Self> {
         let parser = SignalParser::new();
 
+        // 0. 验证选项互斥性
+        Self::validate_mutual_exclusion(cli)?;
+
         // 1. 确定操作类型
         let operation = Self::determine_operation(cli);
 
@@ -195,9 +198,13 @@ impl Config {
     fn determine_operation(cli: &Cli) -> Operation {
         if cli.table {
             Operation::ListSignalsTable
-        } else if cli.list {
-            // 如果有参数，则是查询模式
-            if let Some(arg) = cli.args.first() {
+        } else if let Some(ref list_opt) = cli.list {
+            // -l 选项被使用
+            // 如果 -l 有直接参数（如 -l 15 或 -l=15），使用该参数
+            if let Some(ref signal) = list_opt {
+                Operation::QuerySignal(signal.clone())
+            } else if let Some(arg) = cli.args.first() {
+                // 如果 -l 没有直接参数，但 args 中有参数，使用第一个参数
                 Operation::QuerySignal(arg.clone())
             } else {
                 Operation::ListSignals
@@ -207,6 +214,20 @@ impl Config {
         } else {
             Operation::SendSignal
         }
+    }
+
+    /// 验证选项互斥性
+    ///
+    /// 检查 --pid 和 --signal 是否同时使用，这在 util-linux kill 中是互斥的
+    fn validate_mutual_exclusion(cli: &Cli) -> Result<()> {
+        // --pid 和 --signal 是互斥的
+        if cli.pid_only && cli.signal.is_some() {
+            return Err(KillError::MutuallyExclusive {
+                option1: "--pid".to_string(),
+                option2: "--signal".to_string(),
+            });
+        }
+        Ok(())
     }
 
     /// 解析信号

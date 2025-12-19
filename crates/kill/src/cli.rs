@@ -79,8 +79,10 @@ pub struct Cli {
     ///
     /// 不带参数时，以单行格式列出所有信号名称。
     /// 带参数时，查询特定信号的名称或编号。
-    #[arg(short = 'l', long = "list")]
-    pub list: bool,
+    /// 注意：-l 选项会将后面的参数作为信号查询参数，
+    /// 与 util-linux kill 行为一致。
+    #[arg(short = 'l', long = "list", num_args = 0..=1, value_name = "signal", allow_hyphen_values = true)]
+    pub list: Option<Option<String>>,
 
     /// 以表格格式列出信号
     ///
@@ -183,7 +185,7 @@ pub fn try_parse() -> Result<Cli, clap::Error> {
 /// use kill::cli;
 ///
 /// let cli = cli::try_parse_from(["kill", "-l"]).unwrap();
-/// assert!(cli.list);
+/// assert!(cli.list.is_some());
 /// ```
 pub fn try_parse_from<I, T>(args: I) -> Result<Cli, clap::Error>
 where
@@ -268,7 +270,7 @@ mod tests {
         assert!(cli.signal.is_none());
         assert!(cli.queue.is_none());
         assert!(!cli.pid_only);
-        assert!(!cli.list);
+        assert!(cli.list.is_none());
         assert!(!cli.table);
         assert!(!cli.require_handler);
         assert!(cli.timeout.is_none());
@@ -379,13 +381,15 @@ mod tests {
     #[test]
     fn test_parse_list_short_option() {
         let cli = try_parse_from(["kill", "-l"]).unwrap();
-        assert!(cli.list);
+        assert!(cli.list.is_some());
+        assert!(cli.list.unwrap().is_none()); // -l 无参数
     }
 
     #[test]
     fn test_parse_list_long_option() {
         let cli = try_parse_from(["kill", "--list"]).unwrap();
-        assert!(cli.list);
+        assert!(cli.list.is_some());
+        assert!(cli.list.unwrap().is_none()); // --list 无参数
     }
 
     // ========================================
@@ -588,15 +592,15 @@ mod tests {
     #[test]
     fn test_parse_list_with_signal_arg() {
         let cli = try_parse_from(["kill", "-l", "15"]).unwrap();
-        assert!(cli.list);
-        assert_eq!(cli.args, vec!["15"]);
+        assert!(cli.list.is_some());
+        assert_eq!(cli.list.unwrap(), Some("15".to_string()));
     }
 
     #[test]
     fn test_parse_list_with_signal_name() {
         let cli = try_parse_from(["kill", "-l", "TERM"]).unwrap();
-        assert!(cli.list);
-        assert_eq!(cli.args, vec!["TERM"]);
+        assert!(cli.list.is_some());
+        assert_eq!(cli.list.unwrap(), Some("TERM".to_string()));
     }
 
     // ========================================

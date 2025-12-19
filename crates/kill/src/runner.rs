@@ -108,7 +108,7 @@ impl Runner {
                         return 1;
                     }
                 }
-                eprintln!("{}", e);
+                eprintln!("kill: {}", e);
                 e.exit_code()
             }
         }
@@ -356,8 +356,8 @@ impl Runner {
                 Ok(())
             }
             Err(_) => {
-                let valid_signals = parser.get_valid_signals_list();
-                Err(KillError::invalid_signal(signal_spec, valid_signals))
+                // 使用与 util-linux kill 一致的错误消息格式
+                Err(KillError::unknown_signal(signal_spec))
             }
         }
     }
