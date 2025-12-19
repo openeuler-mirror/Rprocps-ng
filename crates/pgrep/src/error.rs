@@ -159,7 +159,7 @@ mod tests {
         let fatal_errors: Vec<PgrepError> = vec![
             PgrepError::PidfileNotLocked,
             PgrepError::InvalidPidfile("test".to_string()),
-            PgrepError::Io(io::Error::new(io::ErrorKind::Other, "test")),
+            PgrepError::Io(io::Error::other("test")),
         ];
 
         for err in fatal_errors {
