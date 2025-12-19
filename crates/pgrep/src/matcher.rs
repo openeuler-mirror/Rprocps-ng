@@ -690,6 +690,7 @@ mod tests {
             lightweight: false,
             pidfile_options: crate::types::PidFileOptions::default(),
             ns_filter: crate::types::NamespaceFilter::default(),
+            signal: None,
         }
     }
 

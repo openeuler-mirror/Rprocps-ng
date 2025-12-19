@@ -39,6 +39,8 @@ pub struct Config {
     pub pidfile_options: PidFileOptions,
     /// 命名空间过滤条件（需求 6.1, 6.2, 6.3）
     pub ns_filter: NamespaceFilter,
+    /// 信号（需求 7.1，供 pkill 使用）
+    pub signal: Option<String>,
 }
 
 impl Default for Config {
@@ -56,6 +58,7 @@ impl Default for Config {
             lightweight: false,
             pidfile_options: PidFileOptions::default(),
             ns_filter: NamespaceFilter::default(),
+            signal: None,
         }
     }
 }
@@ -135,6 +138,7 @@ impl Config {
             lightweight: cli.lightweight,
             pidfile_options,
             ns_filter,
+            signal: cli.signal.clone(),
         })
     }
 

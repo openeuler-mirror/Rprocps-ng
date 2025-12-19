@@ -123,6 +123,10 @@ pub struct Cli {
     #[arg(long = "nslist", value_name = "ns,...")]
     pub nslist: Option<String>,
 
+    /// 指定信号（需求 7.1，供 pkill 使用）
+    #[arg(long = "signal", value_name = "sig")]
+    pub signal: Option<String>,
+
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
@@ -305,6 +309,7 @@ mod tests {
         assert!(!cli.ignore_ancestors);
         assert!(cli.pidfile.is_none());
         assert!(!cli.logpidfile);
+        assert!(cli.signal.is_none());
         assert!(cli.pattern.is_none());
         assert!(!cli.help);
     }
@@ -995,5 +1000,46 @@ mod tests {
         let config = unwrap_config(parse_from(["pgrep", "--ns", "1", "-u", "1000", "bash"]));
         assert_eq!(config.ns_filter.ns_pid, Some(1));
         assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    // ==================== signal 选项测试 ====================
+
+    #[test]
+    fn test_parse_signal_by_name() {
+        let config = unwrap_config(parse_from(["pgrep", "--signal", "TERM", "bash"]));
+        assert_eq!(config.signal, Some("TERM".to_string()));
+    }
+
+    #[test]
+    fn test_parse_signal_by_number() {
+        let config = unwrap_config(parse_from(["pgrep", "--signal", "15", "bash"]));
+        assert_eq!(config.signal, Some("15".to_string()));
+    }
+
+    #[test]
+    fn test_parse_signal_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(config.signal.is_none());
+    }
+
+    #[test]
+    fn test_parse_signal_with_other_options() {
+        let config = unwrap_config(parse_from([
+            "pgrep", "--signal", "HUP", "-u", "1000", "bash",
+        ]));
+        assert_eq!(config.signal, Some("HUP".to_string()));
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_signal_kill() {
+        let config = unwrap_config(parse_from(["pgrep", "--signal", "KILL", "bash"]));
+        assert_eq!(config.signal, Some("KILL".to_string()));
+    }
+
+    #[test]
+    fn test_parse_signal_with_sig_prefix() {
+        let config = unwrap_config(parse_from(["pgrep", "--signal", "SIGTERM", "bash"]));
+        assert_eq!(config.signal, Some("SIGTERM".to_string()));
     }
 }
