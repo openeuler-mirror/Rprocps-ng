@@ -74,6 +74,26 @@ pub struct PidFileOptions {
     pub check_lock: bool,
 }
 
+/// 命名空间过滤条件（需求 6.1, 6.2, 6.3）
+///
+/// 用于按命名空间和 cgroup 过滤进程。
+#[derive(Clone, Debug, Default)]
+pub struct NamespaceFilter {
+    /// 目标进程 PID（用于命名空间比较）
+    pub ns_pid: Option<i32>,
+    /// 要比较的命名空间类型列表
+    /// 有效值：ipc, mnt, net, pid, user, uts
+    pub ns_list: Vec<String>,
+    /// cgroup v2 名称列表
+    pub cgroups: Vec<String>,
+}
+
+/// 有效的命名空间类型
+pub const VALID_NAMESPACES: &[&str] = &["ipc", "mnt", "net", "pid", "user", "uts"];
+
+/// 默认的命名空间类型列表（当 --nslist 未指定时使用）
+pub const DEFAULT_NAMESPACES: &[&str] = &["ipc", "mnt", "net", "pid", "user", "uts"];
+
 /// 匹配结果
 #[derive(Clone, Debug)]
 pub struct MatchResult {
@@ -313,5 +333,73 @@ mod tests {
         assert!(debug_str.contains("pidfile"));
         assert!(debug_str.contains("/var/run/test.pid"));
         assert!(debug_str.contains("check_lock"));
+    }
+
+    // ==================== NamespaceFilter 测试 ====================
+
+    #[test]
+    fn test_namespace_filter_default() {
+        let filter = NamespaceFilter::default();
+        assert!(filter.ns_pid.is_none());
+        assert!(filter.ns_list.is_empty());
+        assert!(filter.cgroups.is_empty());
+    }
+
+    #[test]
+    fn test_namespace_filter_with_values() {
+        let filter = NamespaceFilter {
+            ns_pid: Some(1),
+            ns_list: vec!["net".to_string(), "pid".to_string()],
+            cgroups: vec!["/user.slice".to_string()],
+        };
+
+        assert_eq!(filter.ns_pid, Some(1));
+        assert_eq!(filter.ns_list, vec!["net", "pid"]);
+        assert_eq!(filter.cgroups, vec!["/user.slice"]);
+    }
+
+    #[test]
+    fn test_namespace_filter_clone() {
+        let filter = NamespaceFilter {
+            ns_pid: Some(100),
+            ns_list: vec!["ipc".to_string(), "mnt".to_string()],
+            cgroups: vec!["/system.slice".to_string()],
+        };
+
+        let cloned = filter.clone();
+        assert_eq!(cloned.ns_pid, filter.ns_pid);
+        assert_eq!(cloned.ns_list, filter.ns_list);
+        assert_eq!(cloned.cgroups, filter.cgroups);
+    }
+
+    #[test]
+    fn test_namespace_filter_debug() {
+        let filter = NamespaceFilter {
+            ns_pid: Some(1),
+            ns_list: vec!["net".to_string()],
+            cgroups: vec!["/user.slice".to_string()],
+        };
+
+        let debug_str = format!("{:?}", filter);
+        assert!(debug_str.contains("ns_pid"));
+        assert!(debug_str.contains("ns_list"));
+        assert!(debug_str.contains("cgroups"));
+    }
+
+    #[test]
+    fn test_valid_namespaces_constant() {
+        assert_eq!(VALID_NAMESPACES.len(), 6);
+        assert!(VALID_NAMESPACES.contains(&"ipc"));
+        assert!(VALID_NAMESPACES.contains(&"mnt"));
+        assert!(VALID_NAMESPACES.contains(&"net"));
+        assert!(VALID_NAMESPACES.contains(&"pid"));
+        assert!(VALID_NAMESPACES.contains(&"user"));
+        assert!(VALID_NAMESPACES.contains(&"uts"));
+    }
+
+    #[test]
+    fn test_default_namespaces_constant() {
+        assert_eq!(DEFAULT_NAMESPACES.len(), 6);
+        assert_eq!(VALID_NAMESPACES, DEFAULT_NAMESPACES);
     }
 }

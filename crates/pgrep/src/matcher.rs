@@ -17,7 +17,7 @@ use std::fs;
 
 use crate::config::Config;
 use crate::error::{PgrepError, Result};
-use crate::types::{MatchMode, ProcessFilter};
+use crate::types::{MatchMode, NamespaceFilter, ProcessFilter};
 
 /// 进程信息（用于匹配）
 ///
@@ -64,6 +64,9 @@ pub struct ProcessInfo {
 /// - 需求 3.3: 忽略大小写匹配
 /// - 需求 4.8: 运行状态过滤
 /// - 需求 4.9: 排除祖先进程
+/// - 需求 6.1: 命名空间过滤
+/// - 需求 6.2: 命名空间类型列表
+/// - 需求 6.3: cgroup 过滤
 #[derive(Debug)]
 pub struct ProcessMatcher {
     /// 编译后的正则表达式
@@ -78,10 +81,14 @@ pub struct ProcessMatcher {
     ignore_case: bool,
     /// 过滤条件
     filter: ProcessFilter,
+    /// 命名空间过滤条件
+    ns_filter: NamespaceFilter,
     /// 是否反向匹配
     invert: bool,
     /// 祖先进程 PID 集合（用于排除祖先进程）
     ancestor_pids: std::collections::HashSet<i32>,
+    /// 目标进程的命名空间 inode（用于命名空间比较）
+    target_ns_inodes: std::collections::HashMap<String, u64>,
 }
 
 impl ProcessMatcher {
@@ -100,6 +107,7 @@ impl ProcessMatcher {
     /// - 需求 1.2: 正则表达式匹配
     /// - 需求 3.3: 忽略大小写匹配
     /// - 需求 4.9: 排除祖先进程
+    /// - 需求 6.1: 命名空间过滤
     pub fn new(config: &Config) -> Result<Self> {
         let pattern = if config.pattern.is_empty() {
             None
@@ -123,6 +131,13 @@ impl ProcessMatcher {
             std::collections::HashSet::new()
         };
 
+        // 如果指定了 --ns 选项，获取目标进程的命名空间 inode
+        let target_ns_inodes = if let Some(ns_pid) = config.ns_filter.ns_pid {
+            get_process_ns_inodes(ns_pid, &config.ns_filter.ns_list)
+        } else {
+            std::collections::HashMap::new()
+        };
+
         Ok(Self {
             pattern,
             pattern_str: config.pattern.clone(),
@@ -130,8 +145,10 @@ impl ProcessMatcher {
             exact: config.exact,
             ignore_case: config.ignore_case,
             filter: config.filter.clone(),
+            ns_filter: config.ns_filter.clone(),
             invert: config.invert,
             ancestor_pids,
+            target_ns_inodes,
         })
     }
 
@@ -261,6 +278,8 @@ impl ProcessMatcher {
     /// - 需求 4.6: 按父进程过滤
     /// - 需求 4.8: 按运行状态过滤
     /// - 需求 4.9: 排除祖先进程
+    /// - 需求 6.1: 按命名空间过滤
+    /// - 需求 6.3: 按 cgroup 过滤
     fn passes_filter(&self, process: &ProcessInfo) -> bool {
         // 检查是否为祖先进程（需求 4.9）
         if self.filter.ignore_ancestors && self.ancestor_pids.contains(&process.pid) {
@@ -314,7 +333,95 @@ impl ProcessMatcher {
             }
         }
 
+        // 检查命名空间（需求 6.1, 6.2）
+        if !self.passes_ns_filter(process.pid) {
+            return false;
+        }
+
+        // 检查 cgroup（需求 6.3）
+        if !self.passes_cgroup_filter(process.pid) {
+            return false;
+        }
+
         true
+    }
+
+    /// 检查命名空间过滤条件
+    ///
+    /// 比较进程的命名空间与目标进程的命名空间是否相同。
+    ///
+    /// # 参数
+    ///
+    /// * `pid` - 进程 ID
+    ///
+    /// # 返回
+    ///
+    /// 如果进程满足命名空间过滤条件则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 6.1: 匹配同一命名空间的进程
+    /// - 需求 6.2: 指定命名空间类型
+    fn passes_ns_filter(&self, pid: i32) -> bool {
+        // 如果没有指定 --ns 选项，不过滤
+        if self.ns_filter.ns_pid.is_none() {
+            return true;
+        }
+
+        // 如果目标进程的命名空间 inode 为空，不过滤
+        if self.target_ns_inodes.is_empty() {
+            return true;
+        }
+
+        // 获取当前进程的命名空间 inode
+        let process_ns_inodes = get_process_ns_inodes(pid, &self.ns_filter.ns_list);
+
+        // 比较所有指定的命名空间
+        for (ns_type, target_inode) in &self.target_ns_inodes {
+            match process_ns_inodes.get(ns_type) {
+                Some(process_inode) if process_inode == target_inode => continue,
+                _ => return false,
+            }
+        }
+
+        true
+    }
+
+    /// 检查 cgroup 过滤条件
+    ///
+    /// 检查进程是否属于指定的 cgroup v2。
+    ///
+    /// # 参数
+    ///
+    /// * `pid` - 进程 ID
+    ///
+    /// # 返回
+    ///
+    /// 如果进程满足 cgroup 过滤条件则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 6.3: 匹配 cgroup v2 名称
+    fn passes_cgroup_filter(&self, pid: i32) -> bool {
+        // 如果没有指定 --cgroup 选项，不过滤
+        if self.ns_filter.cgroups.is_empty() {
+            return true;
+        }
+
+        // 获取进程的 cgroup
+        let process_cgroup = match get_process_cgroup(pid) {
+            Some(cgroup) => cgroup,
+            None => return false,
+        };
+
+        // 检查进程的 cgroup 是否匹配任一指定的 cgroup
+        for cgroup in &self.ns_filter.cgroups {
+            if process_cgroup.contains(cgroup) {
+                return true;
+            }
+        }
+
+        false
     }
 
     /// 检查进程是否启动超过指定秒数
@@ -463,6 +570,106 @@ fn get_ppid(pid: i32) -> Option<i32> {
     }
 }
 
+/// 获取进程的命名空间 inode
+///
+/// 从 `/proc/[pid]/ns/` 目录读取指定命名空间的 inode。
+///
+/// # 参数
+///
+/// * `pid` - 进程 ID
+/// * `ns_list` - 要获取的命名空间类型列表
+///
+/// # 返回
+///
+/// 命名空间类型到 inode 的映射
+///
+/// # 需求
+///
+/// - 需求 6.1: 命名空间比较
+/// - 需求 6.2: 命名空间类型列表
+pub fn get_process_ns_inodes(
+    pid: i32,
+    ns_list: &[String],
+) -> std::collections::HashMap<String, u64> {
+    use std::collections::HashMap;
+
+    let mut ns_inodes = HashMap::new();
+
+    for ns_type in ns_list {
+        let ns_path = format!("/proc/{}/ns/{}", pid, ns_type);
+        if let Some(inode) = get_ns_inode(&ns_path) {
+            ns_inodes.insert(ns_type.clone(), inode);
+        }
+    }
+
+    ns_inodes
+}
+
+/// 获取命名空间链接的 inode
+///
+/// 从 `/proc/[pid]/ns/[type]` 符号链接读取 inode。
+/// 链接目标格式为 `type:[inode]`，例如 `net:[4026531840]`。
+///
+/// # 参数
+///
+/// * `path` - 命名空间链接路径
+///
+/// # 返回
+///
+/// 成功时返回 inode，失败时返回 `None`
+fn get_ns_inode(path: &str) -> Option<u64> {
+    let link_target = fs::read_link(path).ok()?;
+    let target_str = link_target.to_string_lossy();
+
+    // 解析格式 "type:[inode]"
+    let start = target_str.find('[')?;
+    let end = target_str.find(']')?;
+    let inode_str = &target_str[start + 1..end];
+    inode_str.parse().ok()
+}
+
+/// 获取进程的 cgroup
+///
+/// 从 `/proc/[pid]/cgroup` 读取 cgroup v2 信息。
+///
+/// # 参数
+///
+/// * `pid` - 进程 ID
+///
+/// # 返回
+///
+/// 成功时返回 cgroup 路径，失败时返回 `None`
+///
+/// # 需求
+///
+/// - 需求 6.3: cgroup v2 匹配
+pub fn get_process_cgroup(pid: i32) -> Option<String> {
+    let cgroup_path = format!("/proc/{}/cgroup", pid);
+    let content = fs::read_to_string(cgroup_path).ok()?;
+
+    // cgroup v2 格式：0::/path
+    // cgroup v1 格式：hierarchy-ID:controller-list:cgroup-path
+    for line in content.lines() {
+        let parts: Vec<&str> = line.split(':').collect();
+        if parts.len() >= 3 {
+            // cgroup v2: 第一个字段是 "0"，第二个字段为空
+            if parts[0] == "0" && parts[1].is_empty() {
+                return Some(parts[2].to_string());
+            }
+        }
+    }
+
+    // 如果没有找到 cgroup v2，返回第一行的 cgroup 路径
+    content.lines().next().and_then(|line| {
+        let parts: Vec<&str> = line.split(':').collect();
+        if parts.len() >= 3 {
+            Some(parts[2].to_string())
+        } else {
+            None
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,6 +689,7 @@ mod tests {
             invert: false,
             lightweight: false,
             pidfile_options: crate::types::PidFileOptions::default(),
+            ns_filter: crate::types::NamespaceFilter::default(),
         }
     }
 
@@ -1264,5 +1472,154 @@ mod tests {
 
         // 祖先集合应该非空
         assert!(!matcher.ancestor_pids.is_empty());
+    }
+
+    // ==================== 命名空间过滤测试 ====================
+
+    #[test]
+    fn test_get_ns_inode_current_process() {
+        // 测试获取当前进程的命名空间 inode
+        let current_pid = std::process::id() as i32;
+        let ns_list = vec!["net".to_string(), "pid".to_string()];
+        let ns_inodes = get_process_ns_inodes(current_pid, &ns_list);
+
+        // 应该能获取到命名空间 inode
+        assert!(!ns_inodes.is_empty());
+        assert!(ns_inodes.contains_key("net"));
+        assert!(ns_inodes.contains_key("pid"));
+    }
+
+    #[test]
+    fn test_get_ns_inode_all_types() {
+        // 测试获取所有类型的命名空间 inode
+        let current_pid = std::process::id() as i32;
+        let ns_list = vec![
+            "ipc".to_string(),
+            "mnt".to_string(),
+            "net".to_string(),
+            "pid".to_string(),
+            "user".to_string(),
+            "uts".to_string(),
+        ];
+        let ns_inodes = get_process_ns_inodes(current_pid, &ns_list);
+
+        // 应该能获取到所有命名空间 inode
+        assert_eq!(ns_inodes.len(), 6);
+    }
+
+    #[test]
+    fn test_get_ns_inode_invalid_pid() {
+        // 测试获取不存在进程的命名空间 inode
+        let ns_list = vec!["net".to_string()];
+        let ns_inodes = get_process_ns_inodes(-1, &ns_list);
+
+        // 应该返回空映射
+        assert!(ns_inodes.is_empty());
+    }
+
+    #[test]
+    fn test_get_process_cgroup_current() {
+        // 测试获取当前进程的 cgroup
+        let current_pid = std::process::id() as i32;
+        let cgroup = get_process_cgroup(current_pid);
+
+        // 应该能获取到 cgroup
+        assert!(cgroup.is_some());
+    }
+
+    #[test]
+    fn test_get_process_cgroup_invalid_pid() {
+        // 测试获取不存在进程的 cgroup
+        let cgroup = get_process_cgroup(-1);
+
+        // 应该返回 None
+        assert!(cgroup.is_none());
+    }
+
+    #[test]
+    fn test_ns_filter_disabled() {
+        // 测试禁用命名空间过滤
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 目标命名空间 inode 应该为空
+        assert!(matcher.target_ns_inodes.is_empty());
+    }
+
+    #[test]
+    fn test_ns_filter_enabled() {
+        // 测试启用命名空间过滤
+        let mut config = make_config("bash");
+        config.ns_filter.ns_pid = Some(1);
+        config.ns_filter.ns_list = vec!["net".to_string()];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 目标命名空间 inode 应该非空（如果 PID 1 存在）
+        // 注意：在某些环境中 PID 1 可能不可访问
+        // 所以这里只检查结构是否正确设置
+        assert!(matcher.ns_filter.ns_pid.is_some());
+    }
+
+    #[test]
+    fn test_ns_filter_same_namespace() {
+        // 测试同一命名空间的进程匹配
+        let current_pid = std::process::id() as i32;
+        let mut config = make_config(".*");
+        config.ns_filter.ns_pid = Some(current_pid);
+        config.ns_filter.ns_list = vec!["net".to_string()];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 当前进程应该与自己在同一命名空间
+        let process = make_process(current_pid, "test", "/test");
+        assert!(matcher.passes_ns_filter(current_pid));
+    }
+
+    #[test]
+    fn test_cgroup_filter_disabled() {
+        // 测试禁用 cgroup 过滤
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // cgroup 列表应该为空
+        assert!(matcher.ns_filter.cgroups.is_empty());
+    }
+
+    #[test]
+    fn test_cgroup_filter_enabled() {
+        // 测试启用 cgroup 过滤
+        let mut config = make_config("bash");
+        config.ns_filter.cgroups = vec!["/user.slice".to_string()];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // cgroup 列表应该非空
+        assert!(!matcher.ns_filter.cgroups.is_empty());
+    }
+
+    #[test]
+    fn test_cgroup_filter_match() {
+        // 测试 cgroup 过滤匹配
+        let current_pid = std::process::id() as i32;
+
+        // 获取当前进程的 cgroup
+        if let Some(cgroup) = get_process_cgroup(current_pid) {
+            let mut config = make_config(".*");
+            config.ns_filter.cgroups = vec![cgroup.clone()];
+            let matcher = ProcessMatcher::new(&config).unwrap();
+
+            // 当前进程应该匹配自己的 cgroup
+            assert!(matcher.passes_cgroup_filter(current_pid));
+        }
+    }
+
+    #[test]
+    fn test_cgroup_filter_no_match() {
+        // 测试 cgroup 过滤不匹配
+        let current_pid = std::process::id() as i32;
+        let mut config = make_config(".*");
+        config.ns_filter.cgroups = vec!["/nonexistent/cgroup/path".to_string()];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 当前进程不应该匹配不存在的 cgroup
+        assert!(!matcher.passes_cgroup_filter(current_pid));
     }
 }

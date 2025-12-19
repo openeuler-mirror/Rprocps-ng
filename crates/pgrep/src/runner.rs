@@ -214,7 +214,9 @@ impl Runner {
 mod tests {
     use super::*;
     use crate::error::PgrepError;
-    use crate::types::{MatchMode, OutputFormat, PidFileOptions, ProcessFilter, SelectMode};
+    use crate::types::{
+        MatchMode, NamespaceFilter, OutputFormat, PidFileOptions, ProcessFilter, SelectMode,
+    };
 
     /// 创建测试用的配置
     fn make_config(pattern: &str) -> Config {
@@ -230,6 +232,7 @@ mod tests {
             invert: false,
             lightweight: false,
             pidfile_options: PidFileOptions::default(),
+            ns_filter: NamespaceFilter::default(),
         }
     }
 

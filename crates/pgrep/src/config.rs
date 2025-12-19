@@ -4,7 +4,10 @@
 
 use crate::cli::Cli;
 use crate::error::{PgrepError, Result};
-use crate::types::{MatchMode, OutputFormat, PidFileOptions, ProcessFilter, SelectMode};
+use crate::types::{
+    MatchMode, NamespaceFilter, OutputFormat, PidFileOptions, ProcessFilter, SelectMode,
+    DEFAULT_NAMESPACES, VALID_NAMESPACES,
+};
 
 /// 运行时配置
 ///
@@ -34,6 +37,8 @@ pub struct Config {
     pub lightweight: bool,
     /// PID 文件选项（需求 5.1, 5.2）
     pub pidfile_options: PidFileOptions,
+    /// 命名空间过滤条件（需求 6.1, 6.2, 6.3）
+    pub ns_filter: NamespaceFilter,
 }
 
 impl Default for Config {
@@ -50,6 +55,7 @@ impl Default for Config {
             invert: false,
             lightweight: false,
             pidfile_options: PidFileOptions::default(),
+            ns_filter: NamespaceFilter::default(),
         }
     }
 }
@@ -113,6 +119,9 @@ impl Config {
             check_lock: cli.logpidfile,
         };
 
+        // 构建命名空间过滤条件（需求 6.1, 6.2, 6.3）
+        let ns_filter = Self::build_ns_filter(cli)?;
+
         Ok(Self {
             pattern,
             match_mode,
@@ -125,6 +134,7 @@ impl Config {
             invert: cli.inverse,
             lightweight: cli.lightweight,
             pidfile_options,
+            ns_filter,
         })
     }
 
@@ -325,5 +335,69 @@ impl Config {
                 Some((*grp).gr_gid)
             }
         }
+    }
+
+    /// 构建命名空间过滤条件
+    ///
+    /// # 需求
+    ///
+    /// - 需求 6.1: --ns 选项
+    /// - 需求 6.2: --nslist 选项
+    /// - 需求 6.3: --cgroup 选项
+    fn build_ns_filter(cli: &Cli) -> Result<NamespaceFilter> {
+        // 解析 --nslist 选项（需求 6.2）
+        let ns_list = if let Some(ref nslist_str) = cli.nslist {
+            Self::parse_nslist(nslist_str)?
+        } else if cli.ns.is_some() {
+            // 如果指定了 --ns 但没有 --nslist，使用默认命名空间列表
+            DEFAULT_NAMESPACES.iter().map(|s| s.to_string()).collect()
+        } else {
+            Vec::new()
+        };
+
+        // 解析 --cgroup 选项（需求 6.3）
+        let cgroups = if let Some(ref cgroup_str) = cli.cgroup {
+            Self::parse_cgroups(cgroup_str)
+        } else {
+            Vec::new()
+        };
+
+        Ok(NamespaceFilter {
+            ns_pid: cli.ns,
+            ns_list,
+            cgroups,
+        })
+    }
+
+    /// 解析命名空间类型列表
+    ///
+    /// 有效值：ipc, mnt, net, pid, user, uts
+    fn parse_nslist(s: &str) -> Result<Vec<String>> {
+        let mut ns_list = Vec::new();
+        for part in s.split(',') {
+            let part = part.trim().to_lowercase();
+            if part.is_empty() {
+                continue;
+            }
+            if VALID_NAMESPACES.contains(&part.as_str()) {
+                if !ns_list.contains(&part) {
+                    ns_list.push(part);
+                }
+            } else {
+                return Err(PgrepError::InvalidArgument(format!(
+                    "invalid namespace: {}",
+                    part
+                )));
+            }
+        }
+        Ok(ns_list)
+    }
+
+    /// 解析 cgroup 名称列表
+    fn parse_cgroups(s: &str) -> Vec<String> {
+        s.split(',')
+            .map(|part| part.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
     }
 }
