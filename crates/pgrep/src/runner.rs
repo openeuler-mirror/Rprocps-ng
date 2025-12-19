@@ -199,6 +199,7 @@ mod tests {
             pattern: pattern.to_string(),
             match_mode: MatchMode::ProcessName,
             exact: false,
+            ignore_case: false,
             output_format: OutputFormat::PidOnly,
             select_mode: SelectMode::All,
             filter: ProcessFilter::default(),

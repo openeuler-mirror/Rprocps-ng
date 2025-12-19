@@ -18,9 +18,11 @@ pub struct Config {
     pub match_mode: MatchMode,
     /// 是否精确匹配（需求 3.2）
     pub exact: bool,
+    /// 是否忽略大小写（需求 3.3）
+    pub ignore_case: bool,
     /// 输出格式（需求 2.1, 2.2）
     pub output_format: OutputFormat,
-    /// 选择模式：全部、最新或最旧（需求 3.3, 3.4）
+    /// 选择模式：全部、最新或最旧（需求 3.4, 3.5）
     pub select_mode: SelectMode,
     /// 过滤条件（需求 4.1-4.5）
     pub filter: ProcessFilter,
@@ -36,6 +38,7 @@ impl Default for Config {
             pattern: String::new(),
             match_mode: MatchMode::default(),
             exact: false,
+            ignore_case: false,
             output_format: OutputFormat::default(),
             select_mode: SelectMode::default(),
             filter: ProcessFilter::default(),
@@ -102,6 +105,7 @@ impl Config {
             pattern,
             match_mode,
             exact: cli.exact,
+            ignore_case: cli.ignore_case,
             output_format,
             select_mode,
             filter,

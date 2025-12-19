@@ -8,9 +8,10 @@
 //! - 需求 1.2: 基本匹配功能
 //! - 需求 3.1: 匹配完整命令行
 //! - 需求 3.2: 精确匹配
+//! - 需求 3.3: 忽略大小写匹配
 //! - 需求 4.1-4.5: 过滤条件
 
-use regex::Regex;
+use regex::{Regex, RegexBuilder};
 
 use crate::config::Config;
 use crate::error::{PgrepError, Result};
@@ -52,6 +53,7 @@ pub struct ProcessInfo {
 /// - 需求 1.2: 正则表达式匹配
 /// - 需求 3.1: 匹配完整命令行
 /// - 需求 3.2: 精确匹配
+/// - 需求 3.3: 忽略大小写匹配
 #[derive(Debug)]
 pub struct ProcessMatcher {
     /// 编译后的正则表达式
@@ -62,6 +64,8 @@ pub struct ProcessMatcher {
     match_mode: MatchMode,
     /// 是否精确匹配
     exact: bool,
+    /// 是否忽略大小写
+    ignore_case: bool,
     /// 过滤条件
     filter: ProcessFilter,
     /// 是否反向匹配
@@ -82,6 +86,7 @@ impl ProcessMatcher {
     /// # 需求
     ///
     /// - 需求 1.2: 正则表达式匹配
+    /// - 需求 3.3: 忽略大小写匹配
     pub fn new(config: &Config) -> Result<Self> {
         let pattern = if config.pattern.is_empty() {
             None
@@ -89,8 +94,13 @@ impl ProcessMatcher {
             // 精确匹配模式下不需要编译正则表达式
             None
         } else {
-            // 编译正则表达式
-            Some(Regex::new(&config.pattern).map_err(|e| PgrepError::InvalidRegex(e.to_string()))?)
+            // 使用 RegexBuilder 编译正则表达式，支持忽略大小写
+            Some(
+                RegexBuilder::new(&config.pattern)
+                    .case_insensitive(config.ignore_case)
+                    .build()
+                    .map_err(|e| PgrepError::InvalidRegex(e.to_string()))?,
+            )
         };
 
         Ok(Self {
@@ -98,6 +108,7 @@ impl ProcessMatcher {
             pattern_str: config.pattern.clone(),
             match_mode: config.match_mode,
             exact: config.exact,
+            ignore_case: config.ignore_case,
             filter: config.filter.clone(),
             invert: config.invert,
         })
@@ -158,12 +169,17 @@ impl ProcessMatcher {
     ///
     /// - 需求 1.1: 正则表达式匹配
     /// - 需求 3.2: 精确匹配
+    /// - 需求 3.3: 忽略大小写匹配
     fn matches_name(&self, name: &str) -> bool {
         if self.exact {
             // 精确匹配：进程名必须完全等于模式
-            name == self.pattern_str
+            if self.ignore_case {
+                name.eq_ignore_ascii_case(&self.pattern_str)
+            } else {
+                name == self.pattern_str
+            }
         } else if let Some(ref regex) = self.pattern {
-            // 正则表达式匹配
+            // 正则表达式匹配（已在构建时设置 case_insensitive）
             regex.is_match(name)
         } else {
             false
@@ -183,12 +199,17 @@ impl ProcessMatcher {
     /// # 需求
     ///
     /// - 需求 3.1: 匹配完整命令行
+    /// - 需求 3.3: 忽略大小写匹配
     fn matches_cmdline(&self, cmdline: &str) -> bool {
         if self.exact {
             // 精确匹配：命令行必须完全等于模式
-            cmdline == self.pattern_str
+            if self.ignore_case {
+                cmdline.eq_ignore_ascii_case(&self.pattern_str)
+            } else {
+                cmdline == self.pattern_str
+            }
         } else if let Some(ref regex) = self.pattern {
-            // 正则表达式匹配
+            // 正则表达式匹配（已在构建时设置 case_insensitive）
             regex.is_match(cmdline)
         } else {
             false
@@ -278,6 +299,7 @@ mod tests {
             pattern: pattern.to_string(),
             match_mode: MatchMode::ProcessName,
             exact: false,
+            ignore_case: false,
             output_format: OutputFormat::PidOnly,
             select_mode: SelectMode::All,
             filter: ProcessFilter::default(),
@@ -537,5 +559,117 @@ mod tests {
 
         process.euid = 0;
         assert!(!matcher.matches(&process));
+    }
+
+    // ==================== 忽略大小写测试 ====================
+
+    #[test]
+    fn test_ignore_case_regex_match() {
+        let mut config = make_config("BASH");
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_regex_match_mixed() {
+        let mut config = make_config("BaSh");
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_regex_no_match_without_flag() {
+        let config = make_config("BASH");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_exact_match() {
+        let mut config = make_config("BASH");
+        config.exact = true;
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_exact_match_mixed() {
+        let mut config = make_config("BaSh");
+        config.exact = true;
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_exact_no_match_without_flag() {
+        let mut config = make_config("BASH");
+        config.exact = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_cmdline_match() {
+        let mut config = make_config("/BIN/BASH");
+        config.match_mode = MatchMode::FullCommand;
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash -l");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_cmdline_exact_match() {
+        let mut config = make_config("/BIN/BASH -L");
+        config.match_mode = MatchMode::FullCommand;
+        config.exact = true;
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash -l");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_with_regex_pattern() {
+        let mut config = make_config("BA.*");
+        config.ignore_case = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_ignore_case_with_invert() {
+        let mut config = make_config("BASH");
+        config.ignore_case = true;
+        config.invert = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 匹配 bash（忽略大小写），但反向匹配，所以不应该匹配
+        let process = make_process(1234, "bash", "/bin/bash");
+        assert!(!matcher.matches(&process));
+
+        // 不匹配 zsh，反向匹配，所以应该匹配
+        let process2 = make_process(5678, "zsh", "/bin/zsh");
+        assert!(matcher.matches(&process2));
     }
 }
