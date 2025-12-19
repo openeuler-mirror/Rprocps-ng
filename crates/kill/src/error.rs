@@ -28,7 +28,7 @@ use thiserror::Error;
 /// use kill::error::KillError;
 ///
 /// let err = KillError::NoSuchProcess { pid: 12345 };
-/// assert_eq!(format!("{}", err), "kill: (12345) - No such process");
+/// assert_eq!(format!("{}", err), "No such process");
 /// assert_eq!(err.exit_code(), 1);
 /// ```
 #[derive(Debug, Error)]
@@ -36,7 +36,7 @@ pub enum KillError {
     /// 进程不存在
     ///
     /// 当尝试向不存在的进程发送信号时返回此错误。
-    #[error("kill: sending signal to {pid} failed: No such process")]
+    #[error("No such process")]
     NoSuchProcess {
         /// 不存在的进程 ID
         pid: i32,
@@ -45,7 +45,7 @@ pub enum KillError {
     /// 权限不足
     ///
     /// 当没有权限向目标进程发送信号时返回此错误。
-    #[error("kill: sending signal to {pid} failed: Operation not permitted")]
+    #[error("Operation not permitted")]
     PermissionDenied {
         /// 目标进程 ID
         pid: i32,
@@ -70,6 +70,16 @@ pub enum KillError {
     #[error("invalid signal name or number: {signal}")]
     InvalidSignalShort {
         /// 无效的信号名称或编号
+        signal: String,
+    },
+
+    /// 未知信号（用于 -l 查询）
+    ///
+    /// 当使用 -l 选项查询未知信号时返回此错误。
+    /// 与 util-linux kill 的错误消息格式一致。
+    #[error("unknown signal: {signal}")]
+    UnknownSignal {
+        /// 未知的信号名称或编号
         signal: String,
     },
 
@@ -103,8 +113,19 @@ pub enum KillError {
     /// 缺少参数
     ///
     /// 当必需的参数未提供时返回此错误。
-    #[error("kill: not enough arguments")]
+    #[error("not enough arguments")]
     NotEnoughArguments,
+
+    /// 选项互斥
+    ///
+    /// 当两个互斥的选项同时使用时返回此错误。
+    #[error("{option1} and {option2} are mutually exclusive")]
+    MutuallyExclusive {
+        /// 第一个选项
+        option1: String,
+        /// 第二个选项
+        option2: String,
+    },
 
     /// I/O 错误
     ///
@@ -148,7 +169,7 @@ impl KillError {
     /// use kill::error::KillError;
     ///
     /// let err = KillError::no_such_process(12345);
-    /// assert_eq!(format!("{}", err), "kill: (12345) - No such process");
+    /// assert_eq!(format!("{}", err), "No such process");
     /// ```
     #[inline]
     pub const fn no_such_process(pid: i32) -> Self {
@@ -167,7 +188,7 @@ impl KillError {
     /// use kill::error::KillError;
     ///
     /// let err = KillError::permission_denied(12345);
-    /// assert_eq!(format!("{}", err), "kill: (12345) - Operation not permitted");
+    /// assert_eq!(format!("{}", err), "Operation not permitted");
     /// ```
     #[inline]
     pub const fn permission_denied(pid: i32) -> Self {
@@ -215,6 +236,29 @@ impl KillError {
     #[inline]
     pub fn invalid_signal_short(signal: impl Into<String>) -> Self {
         Self::InvalidSignalShort {
+            signal: signal.into(),
+        }
+    }
+
+    /// 创建 UnknownSignal 错误
+    ///
+    /// 用于 -l 选项查询未知信号时。
+    ///
+    /// # 参数
+    ///
+    /// * `signal` - 未知的信号名称或编号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::error::KillError;
+    ///
+    /// let err = KillError::unknown_signal("-L");
+    /// assert_eq!(format!("{}", err), "unknown signal: -L");
+    /// ```
+    #[inline]
+    pub fn unknown_signal(signal: impl Into<String>) -> Self {
+        Self::UnknownSignal {
             signal: signal.into(),
         }
     }
@@ -309,20 +353,14 @@ mod tests {
     #[test]
     fn test_no_such_process_error() {
         let err = KillError::no_such_process(12345);
-        assert_eq!(
-            format!("{}", err),
-            "kill: sending signal to 12345 failed: No such process"
-        );
+        assert_eq!(format!("{}", err), "No such process");
         assert_eq!(err.exit_code(), 1);
     }
 
     #[test]
     fn test_permission_denied_error() {
         let err = KillError::permission_denied(12345);
-        assert_eq!(
-            format!("{}", err),
-            "kill: sending signal to 12345 failed: Operation not permitted"
-        );
+        assert_eq!(format!("{}", err), "Operation not permitted");
         assert_eq!(err.exit_code(), 1);
     }
 
@@ -368,7 +406,7 @@ mod tests {
     #[test]
     fn test_not_enough_arguments_error() {
         let err = KillError::NotEnoughArguments;
-        assert_eq!(format!("{}", err), "kill: not enough arguments");
+        assert_eq!(format!("{}", err), "not enough arguments");
         assert_eq!(err.exit_code(), 1);
     }
 
