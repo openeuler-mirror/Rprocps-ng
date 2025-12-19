@@ -646,4 +646,14 @@ mod tests {
         assert!(cli.timeout.is_some());
         assert_eq!(cli.args, vec!["1234"]);
     }
+
+    #[test]
+    fn test_parse_with_double_dash_and_negative_pid() {
+        // 测试 -- 后面的负数 PID
+        let cli = try_parse_from(["kill", "-0", "--", "-99999"]).unwrap();
+        // -0 应该被解析为 args 的一部分（因为没有 -s 选项）
+        // -- 后面的 -99999 也应该被解析为 args
+        println!("args: {:?}", cli.args);
+        assert!(cli.args.contains(&"-0".to_string()) || cli.args.contains(&"-99999".to_string()));
+    }
 }

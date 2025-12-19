@@ -262,21 +262,51 @@ impl Config {
     fn parse_targets(cli: &Cli) -> Result<Vec<Target>> {
         let mut targets = Vec::new();
         let parser = SignalParser::new();
+        let mut after_double_dash = false;
 
         for arg in &cli.args {
-            // 跳过以 - 开头的信号参数
+            // 检查是否遇到 -- 分隔符
+            if arg == "--" {
+                after_double_dash = true;
+                continue;
+            }
+
+            // 处理以 - 开头的参数
             if arg.starts_with('-') && arg.len() > 1 {
                 let sig_part = &arg[1..];
-                // 如果能解析为信号，则跳过
+
+                // 首先尝试解析为负数 PID（进程组或所有进程）
+                if let Ok(pid) = arg.parse::<i32>() {
+                    // 成功解析为负数，作为进程组或所有进程处理
+                    match Target::parse(pid) {
+                        Ok(target) => {
+                            targets.push(target);
+                            continue;
+                        }
+                        Err(_) => {
+                            return Err(KillError::invalid_pid(arg));
+                        }
+                    }
+                }
+
+                // 如果在 -- 之后，不再尝试解析为信号
+                if after_double_dash {
+                    // -- 之后的参数应该是 PID，但不是有效的负数
+                    return Err(KillError::invalid_pid(arg));
+                }
+
+                // 如果不是负数，尝试解析为信号
                 if parser.parse(sig_part).is_ok() {
+                    // 是有效信号，跳过（信号已在 parse_signal 中处理）
                     continue;
                 }
-                // 如果不能解析为信号，则报告无效信号错误
+
+                // 既不是负数 PID 也不是有效信号，报告无效信号错误
                 // 与 util-linux kill 行为一致：把 -x 和 --invalid 当作无效信号
                 return Err(KillError::invalid_signal_short(sig_part));
             }
 
-            // 尝试解析为 PID
+            // 尝试解析为 PID（正数或 0）
             if let Ok(pid) = arg.parse::<i32>() {
                 match Target::parse(pid) {
                     Ok(target) => targets.push(target),
