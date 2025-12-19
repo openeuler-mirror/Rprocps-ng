@@ -1,12 +1,10 @@
 //! 输出格式化
 //!
-//! 格式化 pgrep 的输出结果。
+//! 将匹配结果格式化为字符串输出。
 
 use crate::types::{MatchResult, OutputFormat};
 
-/// Pgrep 输出格式化器
-///
-/// 根据配置的输出格式和分隔符格式化匹配结果。
+/// 输出格式化器
 #[derive(Debug, Clone)]
 pub struct PgrepFormatter {
     /// 输出格式
@@ -17,26 +15,11 @@ pub struct PgrepFormatter {
 
 impl PgrepFormatter {
     /// 创建新的格式化器
-    ///
-    /// # 参数
-    ///
-    /// * `format` - 输出格式
-    /// * `delimiter` - 输出分隔符
     pub fn new(format: OutputFormat, delimiter: String) -> Self {
         Self { format, delimiter }
     }
 
     /// 格式化匹配结果
-    ///
-    /// 根据输出格式将匹配结果格式化为字符串。
-    ///
-    /// # 参数
-    ///
-    /// * `results` - 匹配结果列表
-    ///
-    /// # 返回
-    ///
-    /// 格式化后的字符串
     pub fn format(&self, results: &[MatchResult]) -> String {
         if results.is_empty() {
             return String::new();
@@ -58,14 +41,6 @@ impl PgrepFormatter {
     }
 
     /// 格式化计数结果
-    ///
-    /// # 参数
-    ///
-    /// * `count` - 匹配的进程数量
-    ///
-    /// # 返回
-    ///
-    /// 格式化后的计数字符串
     pub fn format_count(&self, count: usize) -> String {
         count.to_string()
     }

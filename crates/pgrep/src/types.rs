@@ -1,109 +1,155 @@
 //! 核心类型定义
 //!
-//! 定义 pgrep 使用的核心数据类型。
+//! 定义 pgrep 命令使用的所有核心类型：
+//!
+//! - [`MatchMode`] - 匹配模式（进程名/完整命令行）
+//! - [`OutputFormat`] - 输出格式
+//! - [`SelectMode`] - 选择模式（全部/最新/最旧）
+//! - [`ProcessFilter`] - 进程过滤条件
+//! - [`PidFileOptions`] - PID 文件选项
+//! - [`NamespaceFilter`] - 命名空间过滤条件
+//! - [`MatchResult`] - 匹配结果
 
 /// 匹配模式
+///
+/// 控制 pgrep 匹配进程的方式：按进程名或按完整命令行。
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum MatchMode {
-    /// 匹配进程名
+    /// 匹配进程名（comm，默认）
     #[default]
     ProcessName,
-    /// 匹配完整命令行
+    /// 匹配完整命令行（-f 选项）
     FullCommand,
 }
 
 /// 输出格式
+///
+/// 控制 pgrep 的输出内容和格式。
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum OutputFormat {
-    /// 仅 PID
+    /// 仅输出 PID（默认）
     #[default]
     PidOnly,
-    /// PID 和进程名
+    /// 输出 PID 和进程名（-l 选项）
     PidAndName,
-    /// PID 和完整命令行
+    /// 输出 PID 和完整命令行（-a 选项）
     PidAndCommand,
-    /// 计数
+    /// 仅输出匹配数量（-c 选项）
     Count,
 }
 
 /// 选择模式
+///
+/// 控制从匹配结果中选择哪些进程输出。
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum SelectMode {
-    /// 所有匹配
+    /// 输出所有匹配进程（默认）
     #[default]
     All,
-    /// 最新进程
+    /// 仅输出最新启动的进程（-n 选项）
     Newest,
-    /// 最旧进程
+    /// 仅输出最早启动的进程（-o 选项）
     Oldest,
 }
 
 /// 进程过滤条件
+///
+/// 包含所有可用的进程过滤选项。多个条件之间为 AND 逻辑，
+/// 即进程必须同时满足所有指定的条件才会被匹配。
+///
+/// 同一选项内的多个值为 OR 逻辑，例如 `-u 1000,1001` 表示
+/// 匹配 UID 为 1000 或 1001 的进程。
 #[derive(Clone, Debug, Default)]
 pub struct ProcessFilter {
-    /// 有效用户
+    /// 有效用户 ID 列表（-u/--euid 选项）
     pub euids: Vec<u32>,
-    /// 真实用户
+    /// 真实用户 ID 列表（-U/--uid 选项）
     pub uids: Vec<u32>,
-    /// 真实组 ID
+    /// 真实组 ID 列表（-G/--group 选项）
     pub gids: Vec<u32>,
-    /// 进程组
+    /// 进程组 ID 列表（-g/--pgroup 选项）
     pub pgroups: Vec<i32>,
-    /// 终端
+    /// 控制终端列表（-t/--terminal 选项）
     pub ttys: Vec<String>,
-    /// 父进程
+    /// 父进程 ID 列表（-P/--parent 选项）
     pub ppids: Vec<i32>,
-    /// 会话
+    /// 会话 ID 列表（-s/--session 选项）
     pub sids: Vec<i32>,
-    /// 启动时间阈值（秒）- 仅返回启动超过指定秒数的进程
+    /// 启动时间阈值（-O/--older 选项）
+    ///
+    /// 仅匹配启动时间超过指定秒数的进程
     pub older_than: Option<u64>,
-    /// 运行状态过滤（需求 4.8）
-    /// 有效状态：D（不可中断睡眠）、I（空闲）、R（运行）、S（可中断睡眠）、
-    /// T（停止）、t（跟踪停止）、W（分页）、X（死亡）、Z（僵尸）
+    /// 运行状态列表（-r/--runstates 选项）
+    ///
+    /// 有效状态码：
+    /// - D: 不可中断睡眠（通常为 I/O）
+    /// - I: 空闲内核线程
+    /// - R: 运行中或可运行
+    /// - S: 可中断睡眠
+    /// - T: 被作业控制信号停止
+    /// - t: 被调试器停止（跟踪）
+    /// - W: 分页（仅 2.6.xx 之前内核）
+    /// - X: 死亡（不应出现）
+    /// - Z: 僵尸进程
     pub runstates: Vec<char>,
-    /// 是否排除祖先进程（需求 4.9）
+    /// 是否排除祖先进程（-A/--ignore-ancestors 选项）
+    ///
+    /// 启用后，pgrep 自身及其所有祖先进程将被排除在匹配结果之外
     pub ignore_ancestors: bool,
 }
 
-/// PID 文件选项（需求 5.1, 5.2）
+/// PID 文件选项
+///
+/// 用于从 PID 文件读取进程 ID，常用于守护进程管理。
 #[derive(Clone, Debug, Default)]
 pub struct PidFileOptions {
-    /// PID 文件路径
+    /// PID 文件路径（-F/--pidfile 选项）
     pub pidfile: Option<String>,
-    /// 是否检查锁定
+    /// 是否检查文件锁定（-L/--logpidfile 选项）
+    ///
+    /// 启用后，如果 PID 文件未被锁定则返回错误
     pub check_lock: bool,
 }
 
-/// 命名空间过滤条件（需求 6.1, 6.2, 6.3）
+/// 命名空间过滤条件
 ///
-/// 用于按命名空间和 cgroup 过滤进程。
+/// 用于按 Linux 命名空间和 cgroup v2 过滤进程。
 #[derive(Clone, Debug, Default)]
 pub struct NamespaceFilter {
-    /// 目标进程 PID（用于命名空间比较）
+    /// 目标进程 PID（--ns 选项）
+    ///
+    /// 仅匹配与该进程处于相同命名空间的进程
     pub ns_pid: Option<i32>,
-    /// 要比较的命名空间类型列表
+    /// 要比较的命名空间类型列表（--nslist 选项）
+    ///
     /// 有效值：ipc, mnt, net, pid, user, uts
     pub ns_list: Vec<String>,
-    /// cgroup v2 名称列表
+    /// cgroup v2 路径列表（--cgroup 选项）
+    ///
+    /// 仅匹配属于指定 cgroup 的进程
     pub cgroups: Vec<String>,
 }
 
-/// 有效的命名空间类型
+/// 有效的命名空间类型常量
 pub const VALID_NAMESPACES: &[&str] = &["ipc", "mnt", "net", "pid", "user", "uts"];
 
-/// 默认的命名空间类型列表（当 --nslist 未指定时使用）
+/// 默认命名空间类型列表
+///
+/// 当指定 --ns 但未指定 --nslist 时使用
 pub const DEFAULT_NAMESPACES: &[&str] = &["ipc", "mnt", "net", "pid", "user", "uts"];
 
 /// 匹配结果
+///
+/// 表示一个匹配成功的进程，包含输出所需的所有信息。
 #[derive(Clone, Debug)]
 pub struct MatchResult {
-    /// 进程 ID
+    /// 进程 ID（或线程 ID，在 lightweight 模式下）
     pub pid: i32,
-    /// 进程名
+    /// 进程名（comm）
     pub name: String,
     /// 完整命令行
     pub cmdline: String,
-    /// 启动时间
+    /// 启动时间（jiffies，自系统启动以来的时钟滴答数）
     pub start_time: u64,
 }
 

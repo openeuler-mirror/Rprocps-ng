@@ -1,15 +1,13 @@
 //! 命令行参数解析
 //!
-//! 使用 clap 解析 pgrep 命令行参数。
+//! 使用 clap 解析 pgrep 命令行参数，与 procps-ng 版本完全兼容。
 
 use clap::Parser;
 
 use crate::config::Config;
 use crate::error::PgrepError;
 
-/// pgrep - 根据名称和其他属性查找进程
-///
-/// 完全对齐 procps-ng pgrep 的命令行接口。
+/// pgrep 命令行参数
 #[derive(Parser, Debug, Default)]
 #[command(
     name = "pgrep",
@@ -19,39 +17,39 @@ use crate::error::PgrepError;
     disable_help_flag = true
 )]
 pub struct Cli {
-    /// 显示进程名和 PID（需求 2.1）
+    /// 显示进程名和 PID
     #[arg(short = 'l', long = "list-name")]
     pub list_name: bool,
 
-    /// 显示完整命令行和 PID（需求 2.2）
+    /// 显示完整命令行和 PID
     #[arg(short = 'a', long = "list-full")]
     pub list_full: bool,
 
-    /// 输出分隔符（需求 2.3）
+    /// 输出分隔符
     #[arg(short = 'd', long = "delimiter", value_name = "DELIM")]
     pub delimiter: Option<String>,
 
-    /// 匹配完整命令行（需求 3.1）
+    /// 匹配完整命令行
     #[arg(short = 'f', long = "full")]
     pub full: bool,
 
-    /// 精确匹配进程名（需求 3.2）
+    /// 精确匹配进程名
     #[arg(short = 'x', long = "exact")]
     pub exact: bool,
 
-    /// 忽略大小写匹配（需求 3.3）
+    /// 忽略大小写匹配
     #[arg(short = 'i', long = "ignore-case")]
     pub ignore_case: bool,
 
-    /// 仅选择最新的匹配进程（需求 3.4）
+    /// 仅选择最新的匹配进程
     #[arg(short = 'n', long = "newest")]
     pub newest: bool,
 
-    /// 仅选择最旧的匹配进程（需求 3.5）
+    /// 仅选择最旧的匹配进程
     #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
 
-    /// 选择启动超过指定秒数的进程（需求 3.6）
+    /// 选择启动超过指定秒数的进程
     #[arg(short = 'O', long = "older", value_name = "seconds")]
     pub older: Option<u64>,
 
@@ -63,31 +61,31 @@ pub struct Cli {
     #[arg(short = 'v', long = "inverse")]
     pub inverse: bool,
 
-    /// 列出所有 TID（需求 2.5）
+    /// 列出所有 TID
     #[arg(short = 'w', long = "lightweight")]
     pub lightweight: bool,
 
-    /// 按有效用户过滤（需求 4.1）
+    /// 按有效用户过滤
     #[arg(short = 'u', long = "euid", value_name = "EUID")]
     pub euid: Option<String>,
 
-    /// 按真实用户过滤（需求 4.2）
+    /// 按真实用户过滤
     #[arg(short = 'U', long = "uid", value_name = "UID")]
     pub uid: Option<String>,
 
-    /// 按进程组过滤（需求 4.3）
+    /// 按进程组过滤
     #[arg(short = 'g', long = "pgroup", value_name = "PGRP")]
     pub pgroup: Option<String>,
 
-    /// 按真实组 ID 过滤（需求 4.4）
+    /// 按真实组 ID 过滤
     #[arg(short = 'G', long = "group", value_name = "GID")]
     pub group: Option<String>,
 
-    /// 按终端过滤（需求 4.6）
+    /// 按终端过滤
     #[arg(short = 't', long = "terminal", value_name = "TERM")]
     pub terminal: Option<String>,
 
-    /// 按父进程过滤（需求 4.7）
+    /// 按父进程过滤
     #[arg(short = 'P', long = "parent", value_name = "PPID")]
     pub parent: Option<String>,
 
@@ -95,35 +93,40 @@ pub struct Cli {
     #[arg(short = 's', long = "session", value_name = "SID")]
     pub session: Option<String>,
 
-    /// 按运行状态过滤（需求 4.8）
+    /// 按运行状态过滤
+    ///
+    /// 有效状态：D（不可中断睡眠）、I（空闲）、R（运行）、S（可中断睡眠）、
+    /// T（停止）、t（跟踪停止）、W（分页）、X（死亡）、Z（僵尸）
     #[arg(short = 'r', long = "runstates", value_name = "STATE")]
     pub runstates: Option<String>,
 
-    /// 排除祖先进程（需求 4.9）
+    /// 排除祖先进程
     #[arg(short = 'A', long = "ignore-ancestors")]
     pub ignore_ancestors: bool,
 
-    /// 从文件读取 PID（需求 5.1）
+    /// 从文件读取 PID
     #[arg(short = 'F', long = "pidfile", value_name = "file")]
     pub pidfile: Option<String>,
 
-    /// PID 文件未锁定时失败（需求 5.2）
+    /// PID 文件未锁定时失败
     #[arg(short = 'L', long = "logpidfile")]
     pub logpidfile: bool,
 
-    /// 匹配 cgroup v2 名称（需求 6.3）
+    /// 匹配 cgroup v2 名称
     #[arg(long = "cgroup", value_name = "grp,...")]
     pub cgroup: Option<String>,
 
-    /// 匹配同一命名空间的进程（需求 6.1）
+    /// 匹配同一命名空间的进程
     #[arg(long = "ns", value_name = "PID")]
     pub ns: Option<i32>,
 
-    /// 指定命名空间类型（需求 6.2）
+    /// 指定命名空间类型
+    ///
+    /// 有效值：ipc, mnt, net, pid, user, uts
     #[arg(long = "nslist", value_name = "ns,...")]
     pub nslist: Option<String>,
 
-    /// 指定信号（需求 7.1，供 pkill 使用）
+    /// 指定信号（供 pkill 使用）
     #[arg(long = "signal", value_name = "sig")]
     pub signal: Option<String>,
 
@@ -137,8 +140,6 @@ pub struct Cli {
 }
 
 /// 解析结果
-///
-/// 包含解析后的配置或特殊操作（帮助/版本）
 #[derive(Debug)]
 pub enum ParseResult {
     /// 正常配置
@@ -148,33 +149,6 @@ pub enum ParseResult {
 }
 
 /// 解析命令行参数
-///
-/// 从 `std::env::args()` 读取参数并解析为 [`ParseResult`]。
-///
-/// # 返回值
-///
-/// - `Ok(ParseResult::Config(config))`: 成功解析的配置
-/// - `Ok(ParseResult::Help)`: 用户请求帮助信息
-/// - `Err(PgrepError)`: 解析错误
-///
-/// # 示例
-///
-/// ```rust,no_run
-/// use pgrep::cli::{self, ParseResult};
-///
-/// match cli::parse() {
-///     Ok(ParseResult::Config(config)) => {
-///         println!("Pattern: {}", config.pattern);
-///     }
-///     Ok(ParseResult::Help) => {
-///         cli::print_help();
-///     }
-///     Err(e) => {
-///         eprintln!("Error: {}", e);
-///         std::process::exit(e.exit_code());
-///     }
-/// }
-/// ```
 pub fn parse() -> Result<ParseResult, PgrepError> {
     let cli = Cli::parse();
 
@@ -186,18 +160,7 @@ pub fn parse() -> Result<ParseResult, PgrepError> {
     Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
 }
 
-/// 从参数迭代器解析命令行参数
-///
-/// 用于测试和自定义参数来源。
-///
-/// # 参数
-///
-/// * `args` - 参数迭代器
-///
-/// # 返回值
-///
-/// - `Ok(ParseResult)`: 成功解析的结果
-/// - `Err(PgrepError)`: 解析错误
+/// 从参数迭代器解析命令行参数（用于测试）
 pub fn parse_from<I, T>(args: I) -> Result<ParseResult, PgrepError>
 where
     I: IntoIterator<Item = T>,
@@ -213,9 +176,7 @@ where
     Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
 }
 
-/// 打印帮助信息到标准输出
-///
-/// 格式完全对齐 procps-ng pgrep 的输出
+/// 打印帮助信息（格式与 procps-ng pgrep 一致）
 pub fn print_help() {
     print!(
         "\

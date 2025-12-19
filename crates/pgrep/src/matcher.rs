@@ -1,16 +1,7 @@
 //! 进程匹配
 //!
-//! 实现进程名和命令行的匹配逻辑。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 正则表达式匹配
-//! - 需求 1.2: 基本匹配功能
-//! - 需求 3.1: 匹配完整命令行
-//! - 需求 3.2: 精确匹配
-//! - 需求 3.3: 忽略大小写匹配
-//! - 需求 3.6: 启动时间过滤
-//! - 需求 4.1-4.5: 过滤条件
+//! 实现进程名和命令行的匹配逻辑，支持正则表达式、精确匹配、
+//! 忽略大小写等多种匹配模式，以及各种过滤条件。
 
 use regex::{Regex, RegexBuilder};
 use std::fs;
@@ -19,18 +10,18 @@ use crate::config::Config;
 use crate::error::{PgrepError, Result};
 use crate::types::{MatchMode, NamespaceFilter, ProcessFilter};
 
-/// 进程信息（用于匹配）
+/// 进程信息
 ///
-/// 包含匹配所需的进程属性。
+/// 包含匹配和过滤所需的进程属性。
 #[derive(Debug, Clone)]
 pub struct ProcessInfo {
-    /// 进程 ID
+    /// 进程 ID（或线程 ID，在 lightweight 模式下）
     pub pid: i32,
     /// 进程名（comm）
     pub name: String,
     /// 完整命令行
     pub cmdline: String,
-    /// 启动时间
+    /// 启动时间（jiffies）
     pub start_time: u64,
     /// 有效用户 ID
     pub euid: u32,
@@ -40,33 +31,24 @@ pub struct ProcessInfo {
     pub rgid: u32,
     /// 进程组 ID
     pub pgrp: i32,
-    /// 终端
+    /// 控制终端
     pub tty: String,
     /// 父进程 ID
     pub ppid: i32,
     /// 会话 ID
     pub sid: i32,
-    /// 进程状态（需求 4.8）
-    /// D: 不可中断睡眠, I: 空闲, R: 运行, S: 可中断睡眠,
-    /// T: 停止, t: 跟踪停止, W: 分页, X: 死亡, Z: 僵尸
+    /// 进程状态
     pub state: char,
 }
 
 /// 进程匹配器
 ///
-/// 根据配置的模式和过滤条件匹配进程。
-///
-/// # 需求
-///
-/// - 需求 1.2: 正则表达式匹配
-/// - 需求 3.1: 匹配完整命令行
-/// - 需求 3.2: 精确匹配
-/// - 需求 3.3: 忽略大小写匹配
-/// - 需求 4.8: 运行状态过滤
-/// - 需求 4.9: 排除祖先进程
-/// - 需求 6.1: 命名空间过滤
-/// - 需求 6.2: 命名空间类型列表
-/// - 需求 6.3: cgroup 过滤
+/// 根据配置的模式和过滤条件匹配进程。支持：
+/// - 正则表达式匹配（默认）
+/// - 精确匹配（-x 选项）
+/// - 忽略大小写（-i 选项）
+/// - 反向匹配（-v 选项）
+/// - 多种过滤条件
 #[derive(Debug)]
 pub struct ProcessMatcher {
     /// 编译后的正则表达式
@@ -93,21 +75,6 @@ pub struct ProcessMatcher {
 
 impl ProcessMatcher {
     /// 创建新的进程匹配器
-    ///
-    /// # 参数
-    ///
-    /// * `config` - 运行时配置
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回 `ProcessMatcher`，失败时返回 `PgrepError::InvalidRegex`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.2: 正则表达式匹配
-    /// - 需求 3.3: 忽略大小写匹配
-    /// - 需求 4.9: 排除祖先进程
-    /// - 需求 6.1: 命名空间过滤
     pub fn new(config: &Config) -> Result<Self> {
         let pattern = if config.pattern.is_empty() {
             None
@@ -152,22 +119,9 @@ impl ProcessMatcher {
         })
     }
 
-    /// 匹配进程
+    /// 检查进程是否匹配
     ///
-    /// 检查进程是否匹配配置的模式和过滤条件。
-    ///
-    /// # 参数
-    ///
-    /// * `process` - 进程信息
-    ///
-    /// # 返回
-    ///
-    /// 如果进程匹配则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 返回匹配进程名的所有 PID
-    /// - 需求 1.2: 正则表达式匹配
+    /// 先检查过滤条件，再检查模式匹配，最后应用反向匹配。
     pub fn matches(&self, process: &ProcessInfo) -> bool {
         // 首先检查过滤条件
         if !self.passes_filter(process) {
@@ -194,20 +148,6 @@ impl ProcessMatcher {
     }
 
     /// 匹配进程名
-    ///
-    /// # 参数
-    ///
-    /// * `name` - 进程名
-    ///
-    /// # 返回
-    ///
-    /// 如果进程名匹配则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 正则表达式匹配
-    /// - 需求 3.2: 精确匹配
-    /// - 需求 3.3: 忽略大小写匹配
     fn matches_name(&self, name: &str) -> bool {
         if self.exact {
             // 精确匹配：进程名必须完全等于模式
@@ -225,19 +165,6 @@ impl ProcessMatcher {
     }
 
     /// 匹配命令行
-    ///
-    /// # 参数
-    ///
-    /// * `cmdline` - 完整命令行
-    ///
-    /// # 返回
-    ///
-    /// 如果命令行匹配则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 3.1: 匹配完整命令行
-    /// - 需求 3.3: 忽略大小写匹配
     fn matches_cmdline(&self, cmdline: &str) -> bool {
         if self.exact {
             // 精确匹配：命令行必须完全等于模式
@@ -256,62 +183,39 @@ impl ProcessMatcher {
 
     /// 检查过滤条件
     ///
-    /// 检查进程是否满足所有配置的过滤条件。
     /// 所有条件必须同时满足（AND 逻辑）。
-    ///
-    /// # 参数
-    ///
-    /// * `process` - 进程信息
-    ///
-    /// # 返回
-    ///
-    /// 如果进程满足所有过滤条件则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 3.6: 按启动时间过滤
-    /// - 需求 4.1: 按有效用户过滤
-    /// - 需求 4.2: 按真实用户过滤
-    /// - 需求 4.3: 按进程组过滤
-    /// - 需求 4.4: 按真实组 ID 过滤
-    /// - 需求 4.5: 按终端过滤
-    /// - 需求 4.6: 按父进程过滤
-    /// - 需求 4.8: 按运行状态过滤
-    /// - 需求 4.9: 排除祖先进程
-    /// - 需求 6.1: 按命名空间过滤
-    /// - 需求 6.3: 按 cgroup 过滤
     fn passes_filter(&self, process: &ProcessInfo) -> bool {
-        // 检查是否为祖先进程（需求 4.9）
+        // 检查是否为祖先进程
         if self.filter.ignore_ancestors && self.ancestor_pids.contains(&process.pid) {
             return false;
         }
 
-        // 检查有效用户（需求 4.1）
+        // 检查有效用户
         if !self.filter.euids.is_empty() && !self.filter.euids.contains(&process.euid) {
             return false;
         }
 
-        // 检查真实用户（需求 4.2）
+        // 检查真实用户
         if !self.filter.uids.is_empty() && !self.filter.uids.contains(&process.uid) {
             return false;
         }
 
-        // 检查真实组 ID（需求 4.4）
+        // 检查真实组 ID
         if !self.filter.gids.is_empty() && !self.filter.gids.contains(&process.rgid) {
             return false;
         }
 
-        // 检查进程组（需求 4.3）
+        // 检查进程组
         if !self.filter.pgroups.is_empty() && !self.filter.pgroups.contains(&process.pgrp) {
             return false;
         }
 
-        // 检查终端（需求 4.5）
+        // 检查终端
         if !self.filter.ttys.is_empty() && !self.matches_tty(&process.tty) {
             return false;
         }
 
-        // 检查父进程（需求 4.6）
+        // 检查父进程
         if !self.filter.ppids.is_empty() && !self.filter.ppids.contains(&process.ppid) {
             return false;
         }
@@ -321,24 +225,24 @@ impl ProcessMatcher {
             return false;
         }
 
-        // 检查运行状态（需求 4.8）
+        // 检查运行状态
         if !self.filter.runstates.is_empty() && !self.filter.runstates.contains(&process.state) {
             return false;
         }
 
-        // 检查启动时间（需求 3.6）
+        // 检查启动时间
         if let Some(older_than) = self.filter.older_than {
             if !self.is_older_than(process.start_time, older_than) {
                 return false;
             }
         }
 
-        // 检查命名空间（需求 6.1, 6.2）
+        // 检查命名空间
         if !self.passes_ns_filter(process.pid) {
             return false;
         }
 
-        // 检查 cgroup（需求 6.3）
+        // 检查 cgroup
         if !self.passes_cgroup_filter(process.pid) {
             return false;
         }
@@ -347,21 +251,6 @@ impl ProcessMatcher {
     }
 
     /// 检查命名空间过滤条件
-    ///
-    /// 比较进程的命名空间与目标进程的命名空间是否相同。
-    ///
-    /// # 参数
-    ///
-    /// * `pid` - 进程 ID
-    ///
-    /// # 返回
-    ///
-    /// 如果进程满足命名空间过滤条件则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 6.1: 匹配同一命名空间的进程
-    /// - 需求 6.2: 指定命名空间类型
     fn passes_ns_filter(&self, pid: i32) -> bool {
         // 如果没有指定 --ns 选项，不过滤
         if self.ns_filter.ns_pid.is_none() {
@@ -388,20 +277,6 @@ impl ProcessMatcher {
     }
 
     /// 检查 cgroup 过滤条件
-    ///
-    /// 检查进程是否属于指定的 cgroup v2。
-    ///
-    /// # 参数
-    ///
-    /// * `pid` - 进程 ID
-    ///
-    /// # 返回
-    ///
-    /// 如果进程满足 cgroup 过滤条件则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 6.3: 匹配 cgroup v2 名称
     fn passes_cgroup_filter(&self, pid: i32) -> bool {
         // 如果没有指定 --cgroup 选项，不过滤
         if self.ns_filter.cgroups.is_empty() {
@@ -425,19 +300,6 @@ impl ProcessMatcher {
     }
 
     /// 检查进程是否启动超过指定秒数
-    ///
-    /// # 参数
-    ///
-    /// * `start_time` - 进程启动时间（jiffies，自系统启动以来的时钟滴答数）
-    /// * `older_than` - 阈值秒数
-    ///
-    /// # 返回
-    ///
-    /// 如果进程启动时间超过指定秒数则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 3.6: 选择启动超过指定秒数的进程
     fn is_older_than(&self, start_time: u64, older_than: u64) -> bool {
         // 获取系统运行时间（秒）
         let uptime_secs = match get_uptime_secs() {
@@ -458,9 +320,7 @@ impl ProcessMatcher {
         elapsed_secs >= older_than as f64
     }
 
-    /// 匹配终端
-    ///
-    /// 检查进程的终端是否在过滤列表中。
+    /// 检查终端是否匹配
     fn matches_tty(&self, tty: &str) -> bool {
         for filter_tty in &self.filter.ttys {
             // 支持多种终端名称格式
@@ -477,12 +337,6 @@ impl ProcessMatcher {
 }
 
 /// 获取系统运行时间（秒）
-///
-/// 从 `/proc/uptime` 读取系统运行时间。
-///
-/// # 返回
-///
-/// 成功时返回系统运行时间（秒），失败时返回 `None`
 fn get_uptime_secs() -> Option<f64> {
     let content = fs::read_to_string("/proc/uptime").ok()?;
     let uptime_str = content.split_whitespace().next()?;
@@ -490,12 +344,6 @@ fn get_uptime_secs() -> Option<f64> {
 }
 
 /// 获取系统时钟频率（每秒时钟滴答数）
-///
-/// 使用 `sysconf(_SC_CLK_TCK)` 获取时钟频率。
-///
-/// # 返回
-///
-/// 时钟频率，默认为 100（Linux 默认值）
 fn get_clock_ticks() -> u64 {
     // 使用 libc 的 sysconf 获取时钟频率
     let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
@@ -509,15 +357,6 @@ fn get_clock_ticks() -> u64 {
 /// 获取当前进程的祖先进程链
 ///
 /// 从当前进程开始，沿着父进程链向上遍历，直到 PID 1（init 进程）。
-/// 返回的集合包含当前进程自身及其所有祖先进程的 PID。
-///
-/// # 返回
-///
-/// 包含当前进程及其所有祖先进程 PID 的集合
-///
-/// # 需求
-///
-/// - 需求 4.9: 排除自身祖先进程
 pub fn get_ancestor_pids() -> std::collections::HashSet<i32> {
     use std::collections::HashSet;
 
@@ -542,16 +381,6 @@ pub fn get_ancestor_pids() -> std::collections::HashSet<i32> {
 }
 
 /// 获取指定进程的父进程 ID
-///
-/// 从 `/proc/[pid]/stat` 读取父进程 ID。
-///
-/// # 参数
-///
-/// * `pid` - 进程 ID
-///
-/// # 返回
-///
-/// 成功时返回父进程 ID，失败时返回 `None`
 fn get_ppid(pid: i32) -> Option<i32> {
     let stat_path = format!("/proc/{}/stat", pid);
     let content = fs::read_to_string(stat_path).ok()?;
@@ -571,22 +400,6 @@ fn get_ppid(pid: i32) -> Option<i32> {
 }
 
 /// 获取进程的命名空间 inode
-///
-/// 从 `/proc/[pid]/ns/` 目录读取指定命名空间的 inode。
-///
-/// # 参数
-///
-/// * `pid` - 进程 ID
-/// * `ns_list` - 要获取的命名空间类型列表
-///
-/// # 返回
-///
-/// 命名空间类型到 inode 的映射
-///
-/// # 需求
-///
-/// - 需求 6.1: 命名空间比较
-/// - 需求 6.2: 命名空间类型列表
 pub fn get_process_ns_inodes(
     pid: i32,
     ns_list: &[String],
@@ -606,17 +419,6 @@ pub fn get_process_ns_inodes(
 }
 
 /// 获取命名空间链接的 inode
-///
-/// 从 `/proc/[pid]/ns/[type]` 符号链接读取 inode。
-/// 链接目标格式为 `type:[inode]`，例如 `net:[4026531840]`。
-///
-/// # 参数
-///
-/// * `path` - 命名空间链接路径
-///
-/// # 返回
-///
-/// 成功时返回 inode，失败时返回 `None`
 fn get_ns_inode(path: &str) -> Option<u64> {
     let link_target = fs::read_link(path).ok()?;
     let target_str = link_target.to_string_lossy();
@@ -628,21 +430,7 @@ fn get_ns_inode(path: &str) -> Option<u64> {
     inode_str.parse().ok()
 }
 
-/// 获取进程的 cgroup
-///
-/// 从 `/proc/[pid]/cgroup` 读取 cgroup v2 信息。
-///
-/// # 参数
-///
-/// * `pid` - 进程 ID
-///
-/// # 返回
-///
-/// 成功时返回 cgroup 路径，失败时返回 `None`
-///
-/// # 需求
-///
-/// - 需求 6.3: cgroup v2 匹配
+/// 获取进程的 cgroup v2 路径
 pub fn get_process_cgroup(pid: i32) -> Option<String> {
     let cgroup_path = format!("/proc/{}/cgroup", pid);
     let content = fs::read_to_string(cgroup_path).ok()?;
@@ -1571,7 +1359,7 @@ mod tests {
         let matcher = ProcessMatcher::new(&config).unwrap();
 
         // 当前进程应该与自己在同一命名空间
-        let process = make_process(current_pid, "test", "/test");
+        let _process = make_process(current_pid, "test", "/test");
         assert!(matcher.passes_ns_filter(current_pid));
     }
 
