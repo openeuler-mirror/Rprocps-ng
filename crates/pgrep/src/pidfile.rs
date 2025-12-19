@@ -1,11 +1,6 @@
 //! PID 文件处理
 //!
-//! 实现 PID 文件读取和锁定检查功能。
-//!
-//! # 需求
-//!
-//! - 需求 5.1: 从 PID 文件读取进程 ID
-//! - 需求 5.2: 检查 PID 文件是否被锁定
+//! 实现 PID 文件读取和锁定检查功能，用于守护进程管理。
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -15,18 +10,6 @@ use std::path::Path;
 use crate::error::{PgrepError, Result};
 
 /// 从 PID 文件读取 PID
-///
-/// # 参数
-///
-/// * `path` - PID 文件路径
-///
-/// # 返回
-///
-/// 成功时返回 PID，失败时返回错误
-///
-/// # 需求
-///
-/// - 需求 5.1: 从 PID 文件读取进程 ID
 pub fn read_pidfile<P: AsRef<Path>>(path: P) -> Result<i32> {
     let file = File::open(path.as_ref())?;
     let reader = BufReader::new(file);
@@ -48,18 +31,6 @@ pub fn read_pidfile<P: AsRef<Path>>(path: P) -> Result<i32> {
 /// 检查 PID 文件是否被锁定
 ///
 /// 使用 fcntl F_GETLK 检查文件是否有写锁。
-///
-/// # 参数
-///
-/// * `path` - PID 文件路径
-///
-/// # 返回
-///
-/// 成功时返回 true（已锁定）或 false（未锁定），失败时返回错误
-///
-/// # 需求
-///
-/// - 需求 5.2: 检查 PID 文件是否被锁定
 pub fn is_pidfile_locked<P: AsRef<Path>>(path: P) -> Result<bool> {
     let file = File::open(path.as_ref())?;
     let fd = file.as_raw_fd();
@@ -85,20 +56,6 @@ pub fn is_pidfile_locked<P: AsRef<Path>>(path: P) -> Result<bool> {
 }
 
 /// 从 PID 文件读取 PID 并可选地检查锁定状态
-///
-/// # 参数
-///
-/// * `path` - PID 文件路径
-/// * `check_lock` - 是否检查锁定状态
-///
-/// # 返回
-///
-/// 成功时返回 PID，失败时返回错误
-///
-/// # 需求
-///
-/// - 需求 5.1: 从 PID 文件读取进程 ID
-/// - 需求 5.2: 检查 PID 文件是否被锁定
 pub fn read_pidfile_with_lock_check<P: AsRef<Path>>(path: P, check_lock: bool) -> Result<i32> {
     // 如果需要检查锁定，先检查
     if check_lock && !is_pidfile_locked(path.as_ref())? {

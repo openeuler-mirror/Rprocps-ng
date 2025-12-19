@@ -1,12 +1,6 @@
 //! 运行器
 //!
-//! 协调各模块执行 pgrep 主逻辑。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 基本匹配功能
-//! - 需求 5.1: 找到匹配进程时返回退出码 0
-//! - 需求 5.2: 未找到匹配进程时返回退出码 1
+//! 协调各模块执行 pgrep 主逻辑：采集 → 匹配 → 选择 → 输出。
 
 use std::io::{self, Write};
 
@@ -18,7 +12,7 @@ use crate::matcher::ProcessMatcher;
 use crate::pidfile::read_pidfile_with_lock_check;
 use crate::types::{MatchResult, OutputFormat, SelectMode};
 
-/// 退出码定义
+/// 退出码常量
 pub mod exit_code {
     /// 找到匹配进程
     pub const FOUND: i32 = 0;
@@ -28,13 +22,9 @@ pub mod exit_code {
     pub const ERROR: i32 = 2;
 }
 
-/// Pgrep 运行器
+/// pgrep 运行器
 ///
-/// 协调 collector、matcher、formatter 执行 pgrep 主逻辑。
-///
-/// # 需求
-///
-/// - 需求 1.1: 基本匹配功能
+/// 协调 collector、matcher、formatter 执行主逻辑。
 #[derive(Debug)]
 pub struct Runner {
     /// 运行时配置
@@ -49,26 +39,9 @@ pub struct Runner {
 
 impl Runner {
     /// 创建新的运行器
-    ///
-    /// # 参数
-    ///
-    /// * `config` - 运行时配置
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回 `Runner`，失败时返回 `PgrepError`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本匹配功能
     pub fn new(config: Config) -> Result<Self> {
-        // 初始化进程匹配器
         let matcher = ProcessMatcher::new(&config)?;
-
-        // 初始化输出格式化器
         let formatter = PgrepFormatter::new(config.output_format, config.delimiter.clone());
-
-        // 初始化进程采集器
         let collector = ProcessCollector::new();
 
         Ok(Self {
@@ -81,19 +54,7 @@ impl Runner {
 
     /// 执行主逻辑
     ///
-    /// 采集进程、匹配、选择、格式化输出。
-    ///
-    /// # 返回值
-    ///
-    /// - `0`: 找到匹配进程（需求 5.1）
-    /// - `1`: 未找到匹配进程（需求 5.2）
-    /// - `2`: 错误（需求 5.3）
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本匹配功能
-    /// - 需求 5.1: 找到匹配进程时返回退出码 0
-    /// - 需求 5.2: 未找到匹配进程时返回退出码 1
+    /// 返回退出码：0 表示找到匹配，1 表示未找到，2+ 表示错误。
     pub fn run(&self) -> i32 {
         match self.run_inner() {
             Ok(found) => {
@@ -111,12 +72,8 @@ impl Runner {
     }
 
     /// 内部执行逻辑
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回是否找到匹配进程，失败时返回错误
     fn run_inner(&self) -> Result<bool> {
-        // 0. 如果指定了 PID 文件，读取并过滤（需求 5.1, 5.2）
+        // 如果指定了 PID 文件，读取并过滤
         let pidfile_pid = if let Some(ref path) = self.config.pidfile_options.pidfile {
             Some(read_pidfile_with_lock_check(
                 path,
@@ -173,22 +130,7 @@ impl Runner {
         Ok(found)
     }
 
-    /// 选择进程
-    ///
-    /// 根据选择模式（All/Newest/Oldest）选择进程。
-    ///
-    /// # 参数
-    ///
-    /// * `matches` - 匹配的进程列表（会被排序）
-    ///
-    /// # 返回
-    ///
-    /// 选择后的进程列表
-    ///
-    /// # 需求
-    ///
-    /// - 需求 3.3: 最新进程选择
-    /// - 需求 3.4: 最旧进程选择
+    /// 根据选择模式选择进程
     fn select(&self, matches: &mut [MatchResult]) -> Vec<MatchResult> {
         if matches.is_empty() {
             return Vec::new();

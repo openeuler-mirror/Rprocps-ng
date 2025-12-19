@@ -1,12 +1,6 @@
 //! 进程数据采集
 //!
-//! 通过 libproc 采集进程信息，利用其类型安全的 Item 系统。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 基本匹配功能
-//! - 需求 2.5: lightweight 模式列出所有 TID
-//! - 需求 3.1: 匹配完整命令行
+//! 通过 libproc 采集进程信息，支持进程和线程两种模式。
 
 use libproc::{items::*, ProcInfo};
 
@@ -15,12 +9,7 @@ use crate::matcher::ProcessInfo;
 
 /// 进程采集器
 ///
-/// 使用 libproc 的 ProcInfo 和 Process 类型访问进程信息，
-/// 利用 Item 类型系统获取各种进程属性。
-///
-/// # 需求
-///
-/// - 需求 1.1: 基本匹配功能
+/// 使用 libproc 遍历 `/proc` 文件系统，采集进程或线程信息。
 #[derive(Debug, Clone, Copy)]
 pub struct ProcessCollector;
 
@@ -32,23 +21,8 @@ impl ProcessCollector {
 
     /// 采集所有进程信息
     ///
-    /// 使用 libproc 遍历所有进程，通过 Item 类型获取：
-    /// - Comm: 进程名
-    /// - Cmdline: 完整命令行
-    /// - Starttime: 启动时间
-    /// - Euid/Ruid: 有效/真实用户 ID
-    /// - TtyNr: 终端号
-    /// - Ppid: 父进程 ID
-    /// - Session: 会话 ID
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回进程信息列表，失败时返回错误。
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本匹配功能
-    /// - 需求 3.1: 匹配完整命令行
+    /// 遍历 `/proc` 下的所有进程目录，采集进程信息。
+    /// 自动排除当前进程（pgrep 自身）。
     pub fn collect_all(&self) -> Result<Vec<ProcessInfo>> {
         let proc_info = ProcInfo::new();
         let mut processes = Vec::new();
@@ -79,15 +53,7 @@ impl ProcessCollector {
     /// 采集所有线程信息（lightweight 模式）
     ///
     /// 遍历所有进程的所有线程，返回每个线程的信息。
-    /// 线程信息从 /proc/[pid]/task/[tid] 获取。
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回线程信息列表，失败时返回错误。
-    ///
-    /// # 需求
-    ///
-    /// - 需求 2.5: lightweight 模式列出所有 TID
+    /// 线程信息从 `/proc/[pid]/task/[tid]` 获取。
     pub fn collect_all_threads(&self) -> Result<Vec<ProcessInfo>> {
         let proc_info = ProcInfo::new();
         let mut threads = Vec::new();
@@ -152,12 +118,6 @@ impl ProcessCollector {
     }
 
     /// 获取线程的启动时间和状态
-    ///
-    /// 从 /proc/[pid]/task/[tid]/stat 读取线程的启动时间和状态
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回 (启动时间, 状态字符)，失败时返回 None
     fn get_thread_stat_info(pid: i32, tid: i32) -> Option<(u64, char)> {
         use std::fs;
 
@@ -181,23 +141,13 @@ impl ProcessCollector {
         }
     }
 
-    /// 获取线程的启动时间（向后兼容）
-    ///
-    /// 从 /proc/[pid]/task/[tid]/stat 读取线程的启动时间
+    /// 获取线程的启动时间
     #[allow(dead_code)]
     fn get_thread_start_time(pid: i32, tid: i32) -> Option<u64> {
         Self::get_thread_stat_info(pid, tid).map(|(start_time, _)| start_time)
     }
 
     /// 采集单个进程信息
-    ///
-    /// # 参数
-    ///
-    /// * `process` - libproc 进程句柄
-    ///
-    /// # 返回
-    ///
-    /// 成功时返回进程信息，失败时返回 None
     fn collect_process(&self, process: &libproc::Process) -> Option<ProcessInfo> {
         let pid = process.pid();
 
@@ -235,7 +185,7 @@ impl ProcessCollector {
         // 获取会话 ID
         let sid = process.get::<Session>().unwrap_or(0);
 
-        // 获取进程状态（需求 4.8）
+        // 获取进程状态
         let state = process.get::<State>().unwrap_or('?');
 
         Some(ProcessInfo {
@@ -255,14 +205,6 @@ impl ProcessCollector {
     }
 
     /// 将终端号转换为终端名称
-    ///
-    /// # 参数
-    ///
-    /// * `tty_nr` - 终端号
-    ///
-    /// # 返回
-    ///
-    /// 终端名称字符串
     fn get_tty_name(tty_nr: i32) -> String {
         if tty_nr == 0 {
             return "?".to_string();

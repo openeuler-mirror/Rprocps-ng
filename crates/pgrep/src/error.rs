@@ -1,13 +1,20 @@
 //! 错误类型定义
 //!
-//! 定义 pgrep 使用的错误类型。
+//! 定义 pgrep 命令的错误类型和退出码。
+//!
+//! # 退出码规范
+//!
+//! 与 procps-ng pgrep 保持一致：
+//! - `0`: 找到匹配进程
+//! - `1`: 未找到匹配进程
+//! - `2`: 语法错误（无效参数、无效正则表达式等）
+//! - `3`: 致命错误（I/O 错误、PID 文件问题等）
 
 use thiserror::Error;
 
 /// pgrep 错误类型
 ///
-/// 定义了 pgrep 命令可能遇到的所有错误情况。
-/// 错误消息格式与上游 procps-ng pgrep 保持一致。
+/// 错误消息格式与 procps-ng pgrep 保持一致。
 #[derive(Debug, Error)]
 pub enum PgrepError {
     /// 无效的正则表达式
@@ -26,15 +33,15 @@ pub enum PgrepError {
     #[error("pgrep: {0}")]
     InvalidArgument(String),
 
-    /// 无效的运行状态（需求 4.8）
+    /// 无效的运行状态
     #[error("pgrep: invalid runstate: {0}")]
     InvalidRunstate(String),
 
-    /// PID 文件未锁定（需求 5.2）
+    /// PID 文件未锁定
     #[error("pgrep: pidfile not locked")]
     PidfileNotLocked,
 
-    /// 无效的 PID 文件（需求 5.1）
+    /// 无效的 PID 文件
     #[error("pgrep: invalid pidfile: {0}")]
     InvalidPidfile(String),
 
@@ -44,27 +51,20 @@ pub enum PgrepError {
 }
 
 impl PgrepError {
-    /// 返回退出码
+    /// 返回对应的退出码
     ///
-    /// 根据需求 8.3 和 8.4：
-    /// - 语法错误返回 2
-    /// - 致命错误返回 3
-    ///
-    /// # 退出码定义
-    ///
-    /// - 0: 找到匹配进程
-    /// - 1: 未找到匹配进程
-    /// - 2: 语法错误（无效参数、无效正则表达式等）
-    /// - 3: 致命错误（I/O 错误、PID 文件问题等）
+    /// 退出码与 procps-ng pgrep 保持一致：
+    /// - `2`: 语法错误（无效参数、无效正则表达式等）
+    /// - `3`: 致命错误（I/O 错误、PID 文件问题等）
     pub fn exit_code(&self) -> i32 {
         match self {
-            // 语法错误返回 2
+            // 语法错误
             Self::InvalidRegex(_)
             | Self::InvalidUser(_)
             | Self::InvalidGroup(_)
             | Self::InvalidArgument(_)
             | Self::InvalidRunstate(_) => 2,
-            // 致命错误返回 3
+            // 致命错误
             Self::PidfileNotLocked | Self::InvalidPidfile(_) | Self::Io(_) => 3,
         }
     }
@@ -79,7 +79,6 @@ mod tests {
     use std::io;
 
     // ==================== exit_code() 测试 ====================
-    // 根据需求 8.3 和 8.4：
     // - 语法错误返回 2
     // - 致命错误返回 3
 
