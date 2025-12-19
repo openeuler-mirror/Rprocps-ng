@@ -3,6 +3,8 @@
 //! 提供 kill 命令专用的过滤规则和测试辅助函数
 
 use crate::{CommandRunner, Comparator, CompareMode, FilterRule, TestLogger};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::time::Duration;
 
 #[cfg(test)]
 use crate::FilterRules;
@@ -221,6 +223,554 @@ pub fn run_kill_error_compat_test(log_name: &str, test_name: &str, args: &[&str]
         "{}",
         result.error_message(test_name, args)
     );
+}
+
+// ============================================================================
+// 效果测试支持
+// ============================================================================
+
+/// 测试进程管理器
+///
+/// 用于创建和管理测试子进程，验证信号发送的实际效果。
+/// 实现了 `Drop` trait 确保进程被正确清理。
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use compat_test::tools::kill::TestProcess;
+///
+/// // 启动一个 sleep 进程
+/// let mut process = TestProcess::spawn_sleep(60).unwrap();
+/// let pid = process.pid();
+///
+/// // 检查进程是否在运行
+/// assert!(process.is_running());
+///
+/// // 终止进程
+/// process.kill().unwrap();
+/// ```
+pub struct TestProcess {
+    child: Child,
+    pid: i32,
+}
+
+impl TestProcess {
+    /// 启动一个 sleep 进程作为测试目标
+    ///
+    /// # 参数
+    ///
+    /// * `seconds` - sleep 的秒数
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `TestProcess` 实例，如果启动失败则返回错误
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use compat_test::tools::kill::TestProcess;
+    ///
+    /// let process = TestProcess::spawn_sleep(60).unwrap();
+    /// println!("Started sleep process with PID: {}", process.pid());
+    /// ```
+    pub fn spawn_sleep(seconds: u32) -> std::io::Result<Self> {
+        let child = Command::new("sleep")
+            .arg(seconds.to_string())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+
+        let pid = child.id() as i32;
+        Ok(Self { child, pid })
+    }
+
+    /// 启动一个自定义命令作为测试目标
+    ///
+    /// # 参数
+    ///
+    /// * `command` - 要执行的命令
+    /// * `args` - 命令参数
+    ///
+    /// # 返回值
+    ///
+    /// 返回 `TestProcess` 实例，如果启动失败则返回错误
+    pub fn spawn(command: &str, args: &[&str]) -> std::io::Result<Self> {
+        let child = Command::new(command)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+
+        let pid = child.id() as i32;
+        Ok(Self { child, pid })
+    }
+
+    /// 获取进程 PID
+    pub fn pid(&self) -> i32 {
+        self.pid
+    }
+
+    /// 检查进程是否仍在运行
+    ///
+    /// 使用 `try_wait()` 非阻塞检查进程状态
+    pub fn is_running(&mut self) -> bool {
+        self.child.try_wait().ok().flatten().is_none()
+    }
+
+    /// 等待进程结束并返回退出状态
+    ///
+    /// 此方法会阻塞直到进程结束
+    pub fn wait(&mut self) -> std::io::Result<ExitStatus> {
+        self.child.wait()
+    }
+
+    /// 等待进程结束，带超时
+    ///
+    /// # 参数
+    ///
+    /// * `timeout` - 最大等待时间
+    ///
+    /// # 返回值
+    ///
+    /// 如果进程在超时前结束，返回 `Some(ExitStatus)`；
+    /// 如果超时，返回 `None`
+    pub fn wait_timeout(&mut self, timeout: Duration) -> Option<ExitStatus> {
+        let start = std::time::Instant::now();
+        let poll_interval = Duration::from_millis(10);
+
+        while start.elapsed() < timeout {
+            if let Ok(Some(status)) = self.child.try_wait() {
+                return Some(status);
+            }
+            std::thread::sleep(poll_interval);
+        }
+
+        // 最后再检查一次
+        self.child.try_wait().ok().flatten()
+    }
+
+    /// 强制终止进程（清理用）
+    ///
+    /// 向进程发送 SIGKILL 信号
+    pub fn kill(&mut self) -> std::io::Result<()> {
+        self.child.kill()
+    }
+}
+
+impl Drop for TestProcess {
+    fn drop(&mut self) {
+        // 确保进程被清理
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// 效果测试结果
+#[derive(Debug)]
+pub struct EffectTestResult {
+    /// 我们的 kill 命令退出码
+    pub our_exit_code: i32,
+    /// 系统 kill 命令退出码
+    pub system_exit_code: i32,
+    /// 我们的 kill 命令执行后进程是否终止
+    pub our_process_terminated: bool,
+    /// 系统 kill 命令执行后进程是否终止
+    pub system_process_terminated: bool,
+}
+
+impl EffectTestResult {
+    /// 检查效果测试是否成功
+    ///
+    /// 成功条件：
+    /// 1. 退出码一致
+    /// 2. 进程终止状态一致
+    pub fn is_success(&self) -> bool {
+        self.our_exit_code == self.system_exit_code
+            && self.our_process_terminated == self.system_process_terminated
+    }
+
+    /// 生成错误消息
+    pub fn error_message(&self, test_name: &str, signal: &str, pid: i32) -> String {
+        let mut msg = format!(
+            "效果测试失败: {} (signal={}, pid={})\n",
+            test_name, signal, pid
+        );
+        if self.our_exit_code != self.system_exit_code {
+            msg.push_str(&format!(
+                "  退出码不一致: our={}, system={}\n",
+                self.our_exit_code, self.system_exit_code
+            ));
+        }
+        if self.our_process_terminated != self.system_process_terminated {
+            msg.push_str(&format!(
+                "  进程终止状态不一致: our={}, system={}\n",
+                self.our_process_terminated, self.system_process_terminated
+            ));
+        }
+        msg
+    }
+}
+
+/// 运行 kill 效果测试
+///
+/// 对比系统 kill 和我们的 kill 发送信号的实际效果。
+/// 创建两个相同的测试进程，分别使用系统 kill 和我们的 kill 发送信号，
+/// 然后对比退出码和进程终止状态。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `signal` - 信号名称或编号（如 "TERM"、"KILL"、"15"）
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use compat_test::tools::kill::run_kill_effect_test;
+///
+/// run_kill_effect_test("kill_effect", "test_sigterm", "TERM");
+/// ```
+pub fn run_kill_effect_test(log_name: &str, test_name: &str, signal: &str) {
+    let runner = get_kill_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过效果测试 {}: 系统没有 kill 命令", test_name);
+        return;
+    }
+
+    // 创建两个测试进程
+    let mut our_process = TestProcess::spawn_sleep(60).expect("无法创建测试进程");
+    let mut system_process = TestProcess::spawn_sleep(60).expect("无法创建测试进程");
+
+    let our_pid = our_process.pid();
+    let system_pid = system_process.pid();
+
+    // 等待进程启动
+    std::thread::sleep(Duration::from_millis(100));
+
+    // 使用我们的 kill 发送信号
+    let our_result = runner.run_our(&["-s", signal, &our_pid.to_string()]);
+
+    // 使用系统 kill 发送信号
+    let system_result = runner
+        .run_system(&["-s", signal, &system_pid.to_string()])
+        .expect("系统 kill 命令执行失败");
+
+    // 等待进程响应信号
+    std::thread::sleep(Duration::from_millis(200));
+
+    // 检查进程是否终止
+    let our_terminated = !our_process.is_running();
+    let system_terminated = !system_process.is_running();
+
+    let result = EffectTestResult {
+        our_exit_code: our_result.exit_code,
+        system_exit_code: system_result.exit_code,
+        our_process_terminated: our_terminated,
+        system_process_terminated: system_terminated,
+    };
+
+    // 记录测试日志
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let log_msg = format!(
+            "效果测试: {} (signal={})\n\
+             Our: exit_code={}, terminated={}\n\
+             System: exit_code={}, terminated={}\n\
+             Result: {}",
+            test_name,
+            signal,
+            result.our_exit_code,
+            result.our_process_terminated,
+            result.system_exit_code,
+            result.system_process_terminated,
+            if result.is_success() { "PASS" } else { "FAIL" }
+        );
+        let _ = logger.writeln(&log_msg);
+    }
+
+    assert!(
+        result.is_success(),
+        "{}",
+        result.error_message(test_name, signal, our_pid)
+    );
+}
+
+/// 运行进程终止效果测试
+///
+/// 验证信号能正确终止进程。专门用于测试 SIGTERM 和 SIGKILL 等终止信号。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `signal` - 信号名称或编号
+pub fn run_kill_terminate_test(log_name: &str, test_name: &str, signal: &str) {
+    let runner = get_kill_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过终止测试 {}: 系统没有 kill 命令", test_name);
+        return;
+    }
+
+    // 创建测试进程
+    let mut process = TestProcess::spawn_sleep(60).expect("无法创建测试进程");
+    let pid = process.pid();
+
+    // 确保进程正在运行
+    assert!(process.is_running(), "测试进程应该正在运行");
+
+    // 等待进程启动
+    std::thread::sleep(Duration::from_millis(100));
+
+    // 使用我们的 kill 发送信号
+    let result = runner.run_our(&["-s", signal, &pid.to_string()]);
+
+    // 等待进程响应信号
+    let terminated = process.wait_timeout(Duration::from_secs(2)).is_some();
+
+    // 记录测试日志
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let log_msg = format!(
+            "终止测试: {} (signal={}, pid={})\n\
+             Exit code: {}\n\
+             Process terminated: {}\n\
+             Result: {}",
+            test_name,
+            signal,
+            pid,
+            result.exit_code,
+            terminated,
+            if result.exit_code == 0 && terminated {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+        let _ = logger.writeln(&log_msg);
+    }
+
+    assert_eq!(result.exit_code, 0, "kill 命令应该成功执行");
+    assert!(terminated, "进程应该被信号 {} 终止", signal);
+}
+
+/// 运行进程组信号效果测试
+///
+/// 验证信号能正确发送到进程组。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `signal` - 信号名称或编号
+///
+/// # 注意
+///
+/// 进程组测试需要特殊权限，某些测试可能会被跳过。
+pub fn run_kill_process_group_effect_test(log_name: &str, test_name: &str, signal: &str) {
+    let runner = get_kill_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过进程组测试 {}: 系统没有 kill 命令", test_name);
+        return;
+    }
+
+    // 创建测试进程
+    let mut process = TestProcess::spawn_sleep(60).expect("无法创建测试进程");
+    let pid = process.pid();
+
+    // 等待进程启动
+    std::thread::sleep(Duration::from_millis(100));
+
+    // 使用负数 PID 发送信号到进程组
+    // 注意：这里使用进程自己的 PID 的负数，实际上是发送到该进程所在的进程组
+    let neg_pid = format!("-{}", pid);
+
+    // 使用我们的 kill 发送信号
+    let our_result = runner.run_our(&["-s", signal, &neg_pid]);
+
+    // 使用系统 kill 发送信号（创建新进程测试）
+    let mut system_process = TestProcess::spawn_sleep(60).expect("无法创建测试进程");
+    let system_pid = system_process.pid();
+    std::thread::sleep(Duration::from_millis(100));
+
+    let system_neg_pid = format!("-{}", system_pid);
+    let system_result = runner
+        .run_system(&["-s", signal, &system_neg_pid])
+        .expect("系统 kill 命令执行失败");
+
+    // 等待进程响应信号
+    std::thread::sleep(Duration::from_millis(200));
+
+    // 检查进程是否终止
+    let our_terminated = !process.is_running();
+    let system_terminated = !system_process.is_running();
+
+    // 记录测试日志
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let log_msg = format!(
+            "进程组测试: {} (signal={}, pid={})\n\
+             Our: exit_code={}, terminated={}\n\
+             System: exit_code={}, terminated={}\n\
+             Result: {}",
+            test_name,
+            signal,
+            pid,
+            our_result.exit_code,
+            our_terminated,
+            system_result.exit_code,
+            system_terminated,
+            if our_result.exit_code == system_result.exit_code
+                && our_terminated == system_terminated
+            {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+        let _ = logger.writeln(&log_msg);
+    }
+
+    // 对比退出码
+    assert_eq!(
+        our_result.exit_code, system_result.exit_code,
+        "进程组信号发送退出码应该一致"
+    );
+
+    // 对比终止状态
+    assert_eq!(
+        our_terminated, system_terminated,
+        "进程组信号发送效果应该一致"
+    );
+}
+
+/// 运行信号 0 检测测试
+///
+/// 验证使用信号 0 检测进程存在性的行为与系统 kill 一致。
+/// 信号 0 不会实际发送信号，只检查进程是否存在且有权限发送信号。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `pid` - 要检测的进程 PID
+/// * `expect_success` - 是否期望成功（进程存在且有权限）
+pub fn run_kill_signal_zero_test(log_name: &str, test_name: &str, pid: i32, expect_success: bool) {
+    let runner = get_kill_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过信号 0 测试 {}: 系统没有 kill 命令", test_name);
+        return;
+    }
+
+    let pid_str = pid.to_string();
+
+    // 使用我们的 kill 发送信号 0
+    let our_result = runner.run_our(&["-0", &pid_str]);
+
+    // 使用系统 kill 发送信号 0
+    let system_result = runner
+        .run_system(&["-0", &pid_str])
+        .expect("系统 kill 命令执行失败");
+
+    // 记录测试日志
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let log_msg = format!(
+            "信号 0 测试: {} (pid={})\n\
+             Our: exit_code={}\n\
+             System: exit_code={}\n\
+             Expected success: {}\n\
+             Result: {}",
+            test_name,
+            pid,
+            our_result.exit_code,
+            system_result.exit_code,
+            expect_success,
+            if our_result.exit_code == system_result.exit_code {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+        let _ = logger.writeln(&log_msg);
+    }
+
+    // 对比退出码
+    assert_eq!(
+        our_result.exit_code, system_result.exit_code,
+        "信号 0 检测退出码应该一致: our={}, system={}",
+        our_result.exit_code, system_result.exit_code
+    );
+
+    // 验证期望结果
+    if expect_success {
+        assert_eq!(our_result.exit_code, 0, "信号 0 检测应该成功");
+    } else {
+        assert_ne!(our_result.exit_code, 0, "信号 0 检测应该失败");
+    }
+}
+
+/// 运行权限错误测试
+///
+/// 验证向无权限的进程发送信号时的错误处理与系统 kill 一致。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `pid` - 无权限的进程 PID（通常是 PID 1 或其他系统进程）
+/// * `signal` - 信号名称或编号
+pub fn run_kill_permission_error_test(log_name: &str, test_name: &str, pid: i32, signal: &str) {
+    let runner = get_kill_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过权限测试 {}: 系统没有 kill 命令", test_name);
+        return;
+    }
+
+    let pid_str = pid.to_string();
+
+    // 使用我们的 kill 发送信号
+    let our_result = runner.run_our(&["-s", signal, &pid_str]);
+
+    // 使用系统 kill 发送信号
+    let system_result = runner
+        .run_system(&["-s", signal, &pid_str])
+        .expect("系统 kill 命令执行失败");
+
+    // 记录测试日志
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let log_msg = format!(
+            "权限测试: {} (signal={}, pid={})\n\
+             Our: exit_code={}, stderr={}\n\
+             System: exit_code={}, stderr={}\n\
+             Result: {}",
+            test_name,
+            signal,
+            pid,
+            our_result.exit_code,
+            our_result.stderr.trim(),
+            system_result.exit_code,
+            system_result.stderr.trim(),
+            if our_result.exit_code == system_result.exit_code {
+                "PASS"
+            } else {
+                "FAIL"
+            }
+        );
+        let _ = logger.writeln(&log_msg);
+    }
+
+    // 对比退出码（应该都是非零，表示失败）
+    assert_eq!(
+        our_result.exit_code, system_result.exit_code,
+        "权限错误退出码应该一致: our={}, system={}",
+        our_result.exit_code, system_result.exit_code
+    );
+
+    // 验证确实是失败的
+    assert_ne!(our_result.exit_code, 0, "向无权限进程发送信号应该失败");
 }
 
 #[cfg(test)]
