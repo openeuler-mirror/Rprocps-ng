@@ -481,6 +481,7 @@ mod tests {
             delimiter: "\n".to_string(),
             invert: false,
             lightweight: false,
+            pidfile_options: crate::types::PidFileOptions::default(),
         }
     }
 

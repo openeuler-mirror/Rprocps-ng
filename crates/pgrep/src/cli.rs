@@ -103,6 +103,14 @@ pub struct Cli {
     #[arg(short = 'A', long = "ignore-ancestors")]
     pub ignore_ancestors: bool,
 
+    /// 从文件读取 PID（需求 5.1）
+    #[arg(short = 'F', long = "pidfile", value_name = "file")]
+    pub pidfile: Option<String>,
+
+    /// PID 文件未锁定时失败（需求 5.2）
+    #[arg(short = 'L', long = "logpidfile")]
+    pub logpidfile: bool,
+
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
@@ -283,6 +291,8 @@ mod tests {
         assert!(cli.session.is_none());
         assert!(cli.runstates.is_none());
         assert!(!cli.ignore_ancestors);
+        assert!(cli.pidfile.is_none());
+        assert!(!cli.logpidfile);
         assert!(cli.pattern.is_none());
         assert!(!cli.help);
     }
@@ -782,5 +792,93 @@ mod tests {
         let config = unwrap_config(parse_from(["pgrep", "-A", "-r", "RS", "bash"]));
         assert!(config.filter.ignore_ancestors);
         assert_eq!(config.filter.runstates, vec!['R', 'S']);
+    }
+
+    // ==================== PID 文件选项测试 ====================
+
+    #[test]
+    fn test_parse_pidfile_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-F", "/var/run/test.pid", "bash"]));
+        assert_eq!(
+            config.pidfile_options.pidfile,
+            Some("/var/run/test.pid".to_string())
+        );
+        assert!(!config.pidfile_options.check_lock);
+    }
+
+    #[test]
+    fn test_parse_pidfile_long() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "--pidfile",
+            "/var/run/daemon.pid",
+            "bash",
+        ]));
+        assert_eq!(
+            config.pidfile_options.pidfile,
+            Some("/var/run/daemon.pid".to_string())
+        );
+    }
+
+    #[test]
+    fn test_parse_logpidfile_short() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "-F",
+            "/var/run/test.pid",
+            "-L",
+            "bash",
+        ]));
+        assert_eq!(
+            config.pidfile_options.pidfile,
+            Some("/var/run/test.pid".to_string())
+        );
+        assert!(config.pidfile_options.check_lock);
+    }
+
+    #[test]
+    fn test_parse_logpidfile_long() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "--pidfile",
+            "/var/run/test.pid",
+            "--logpidfile",
+            "bash",
+        ]));
+        assert!(config.pidfile_options.check_lock);
+    }
+
+    #[test]
+    fn test_parse_pidfile_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(config.pidfile_options.pidfile.is_none());
+        assert!(!config.pidfile_options.check_lock);
+    }
+
+    #[test]
+    fn test_parse_pidfile_with_other_options() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "-F",
+            "/var/run/test.pid",
+            "-l",
+            "-u",
+            "1000",
+            "bash",
+        ]));
+        assert_eq!(
+            config.pidfile_options.pidfile,
+            Some("/var/run/test.pid".to_string())
+        );
+        assert_eq!(config.output_format, OutputFormat::PidAndName);
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_logpidfile_without_pidfile() {
+        // -L 选项可以单独使用，但没有 -F 时不会有效果
+        let config = unwrap_config(parse_from(["pgrep", "-L", "bash"]));
+        assert!(config.pidfile_options.pidfile.is_none());
+        assert!(config.pidfile_options.check_lock);
     }
 }

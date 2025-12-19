@@ -2,7 +2,7 @@
 name = "pgrep"
 version = "0.1.0"
 edition = "2021"
-authors = ["Rprocps-ng Contributors"]
+authors = ["gongnan"]
 description = "Look up processes based on name and other attributes"
 license = "GPL-2.0-or-later"
 
@@ -23,3 +23,4 @@ libc = "0.2"
 
 [dev-dependencies]
 # 用于集成测试
+tempfile = "3.10"

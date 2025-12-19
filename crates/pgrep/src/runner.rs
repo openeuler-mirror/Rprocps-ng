@@ -15,6 +15,7 @@ use crate::config::Config;
 use crate::error::Result;
 use crate::formatter::PgrepFormatter;
 use crate::matcher::ProcessMatcher;
+use crate::pidfile::read_pidfile_with_lock_check;
 use crate::types::{MatchResult, OutputFormat, SelectMode};
 
 /// 退出码定义
@@ -115,6 +116,16 @@ impl Runner {
     ///
     /// 成功时返回是否找到匹配进程，失败时返回错误
     fn run_inner(&self) -> Result<bool> {
+        // 0. 如果指定了 PID 文件，读取并过滤（需求 5.1, 5.2）
+        let pidfile_pid = if let Some(ref path) = self.config.pidfile_options.pidfile {
+            Some(read_pidfile_with_lock_check(
+                path,
+                self.config.pidfile_options.check_lock,
+            )?)
+        } else {
+            None
+        };
+
         // 1. 采集所有进程或线程（根据 lightweight 模式）
         let processes = if self.config.lightweight {
             self.collector.collect_all_threads()?
@@ -125,7 +136,15 @@ impl Runner {
         // 2. 匹配进程
         let mut matches: Vec<MatchResult> = processes
             .into_iter()
-            .filter(|p| self.matcher.matches(p))
+            .filter(|p| {
+                // 如果指定了 PID 文件，只匹配该 PID
+                if let Some(pid) = pidfile_pid {
+                    if p.pid != pid {
+                        return false;
+                    }
+                }
+                self.matcher.matches(p)
+            })
             .map(|p| MatchResult {
                 pid: p.pid,
                 name: p.name,
@@ -195,7 +214,7 @@ impl Runner {
 mod tests {
     use super::*;
     use crate::error::PgrepError;
-    use crate::types::{MatchMode, OutputFormat, ProcessFilter, SelectMode};
+    use crate::types::{MatchMode, OutputFormat, PidFileOptions, ProcessFilter, SelectMode};
 
     /// 创建测试用的配置
     fn make_config(pattern: &str) -> Config {
@@ -210,6 +229,7 @@ mod tests {
             delimiter: "\n".to_string(),
             invert: false,
             lightweight: false,
+            pidfile_options: PidFileOptions::default(),
         }
     }
 
