@@ -68,7 +68,6 @@ pub struct ProcessMatcher {
     invert: bool,
 }
 
-
 impl ProcessMatcher {
     /// 创建新的进程匹配器
     ///
@@ -91,10 +90,7 @@ impl ProcessMatcher {
             None
         } else {
             // 编译正则表达式
-            Some(
-                Regex::new(&config.pattern)
-                    .map_err(|e| PgrepError::InvalidRegex(e.to_string()))?,
-            )
+            Some(Regex::new(&config.pattern).map_err(|e| PgrepError::InvalidRegex(e.to_string()))?)
         };
 
         Ok(Self {
@@ -270,7 +266,6 @@ impl ProcessMatcher {
         false
     }
 }
-
 
 #[cfg(test)]
 mod tests {

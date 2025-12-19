@@ -42,10 +42,7 @@ impl PgrepFormatter {
             return String::new();
         }
 
-        let formatted: Vec<String> = results
-            .iter()
-            .map(|r| self.format_single(r))
-            .collect();
+        let formatted: Vec<String> = results.iter().map(|r| self.format_single(r)).collect();
 
         formatted.join(&self.delimiter)
     }
@@ -92,7 +89,6 @@ impl Default for PgrepFormatter {
         }
     }
 }
-
 
 #[cfg(test)]
 mod tests {

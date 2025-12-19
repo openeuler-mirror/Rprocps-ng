@@ -15,7 +15,8 @@ use crate::error::PgrepError;
     name = "pgrep",
     version,
     about = "look up processes based on name and other attributes",
-    after_help = "For more details see pgrep(1)."
+    after_help = "For more details see pgrep(1).",
+    disable_help_flag = true
 )]
 pub struct Cli {
     /// 显示进程名和 PID（需求 2.1）
@@ -78,28 +79,47 @@ pub struct Cli {
     #[arg(short = 's', long = "session", value_name = "SID")]
     pub session: Option<String>,
 
+    /// 显示帮助信息
+    #[arg(short = 'h', long = "help")]
+    pub help: bool,
+
     /// 匹配模式（正则表达式）
     #[arg(value_name = "PATTERN")]
     pub pattern: Option<String>,
 }
 
+/// 解析结果
+///
+/// 包含解析后的配置或特殊操作（帮助/版本）
+#[derive(Debug)]
+pub enum ParseResult {
+    /// 正常配置
+    Config(Config),
+    /// 显示帮助信息
+    Help,
+}
+
 /// 解析命令行参数
 ///
-/// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
+/// 从 `std::env::args()` 读取参数并解析为 [`ParseResult`]。
 ///
 /// # 返回值
 ///
-/// - `Ok(Config)`: 成功解析的配置
+/// - `Ok(ParseResult::Config(config))`: 成功解析的配置
+/// - `Ok(ParseResult::Help)`: 用户请求帮助信息
 /// - `Err(PgrepError)`: 解析错误
 ///
 /// # 示例
 ///
 /// ```rust,no_run
-/// use pgrep::cli;
+/// use pgrep::cli::{self, ParseResult};
 ///
 /// match cli::parse() {
-///     Ok(config) => {
+///     Ok(ParseResult::Config(config)) => {
 ///         println!("Pattern: {}", config.pattern);
+///     }
+///     Ok(ParseResult::Help) => {
+///         cli::print_help();
 ///     }
 ///     Err(e) => {
 ///         eprintln!("Error: {}", e);
@@ -107,9 +127,15 @@ pub struct Cli {
 ///     }
 /// }
 /// ```
-pub fn parse() -> Result<Config, PgrepError> {
+pub fn parse() -> Result<ParseResult, PgrepError> {
     let cli = Cli::parse();
-    Config::from_cli(&cli)
+
+    // 处理帮助选项
+    if cli.help {
+        return Ok(ParseResult::Help);
+    }
+
+    Config::from_cli(&cli).map(ParseResult::Config)
 }
 
 /// 从参数迭代器解析命令行参数
@@ -122,21 +148,90 @@ pub fn parse() -> Result<Config, PgrepError> {
 ///
 /// # 返回值
 ///
-/// - `Ok(Config)`: 成功解析的配置
+/// - `Ok(ParseResult)`: 成功解析的结果
 /// - `Err(PgrepError)`: 解析错误
-pub fn parse_from<I, T>(args: I) -> Result<Config, PgrepError>
+pub fn parse_from<I, T>(args: I) -> Result<ParseResult, PgrepError>
 where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
     let cli = Cli::try_parse_from(args).map_err(|e| PgrepError::InvalidArgument(e.to_string()))?;
-    Config::from_cli(&cli)
+
+    // 处理帮助选项
+    if cli.help {
+        return Ok(ParseResult::Help);
+    }
+
+    Config::from_cli(&cli).map(ParseResult::Config)
+}
+
+/// 打印帮助信息到标准输出
+///
+/// 格式完全对齐 procps-ng pgrep 的输出
+pub fn print_help() {
+    print!(
+        "\
+Usage:
+ pgrep [options] <pattern>
+
+Options:
+ -d, --delimiter <string>  specify output delimiter
+ -l, --list-name           list PID and process name
+ -a, --list-full           list PID and full command line
+ -v, --inverse             negates the matching
+ -w, --lightweight         list all TID
+ -c, --count               count of matching processes
+ -f, --full                use full process name to match
+ -g, --pgroup <PGID,...>   match listed process group IDs
+ -G, --group <GID,...>     match real group IDs
+ -i, --ignore-case         match case insensitively
+ -n, --newest              select most recently started
+ -o, --oldest              select least recently started
+ -O, --older <seconds>     select where older than seconds
+ -P, --parent <PPID,...>   match only child processes of the given parent
+ -s, --session <SID,...>   match session IDs
+     --signal <sig>        signal to send (either number or name)
+ -t, --terminal <tty,...>  match by controlling terminal
+ -u, --euid <ID,...>       match by effective IDs
+ -U, --uid <ID,...>        match by real IDs
+ -x, --exact               match exactly with the command name
+ -F, --pidfile <file>      read PIDs from file
+ -L, --logpidfile          fail if PID file is not locked
+ -r, --runstates <state>   match runstates [D,S,Z,...]
+ -A, --ignore-ancestors    exclude our ancestors from results
+ --cgroup <grp,...>        match by cgroup v2 names
+ --ns <PID>                match the processes that belong to the same
+                           namespace as <pid>
+ --nslist <ns,...>         list which namespaces will be considered for
+                           the --ns option.
+                           Available namespaces: ipc, mnt, net, pid, user, uts
+
+ -h, --help     display this help and exit
+ -V, --version  output version information and exit
+
+For more details see pgrep(1).
+"
+    );
+}
+
+/// 打印版本信息到标准输出
+pub fn print_version() {
+    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::types::{MatchMode, OutputFormat, SelectMode};
+
+    /// 辅助函数：从 ParseResult 中提取 Config
+    fn unwrap_config(result: Result<ParseResult, PgrepError>) -> Config {
+        match result {
+            Ok(ParseResult::Config(config)) => config,
+            Ok(ParseResult::Help) => panic!("Expected Config, got Help"),
+            Err(e) => panic!("Expected Config, got error: {}", e),
+        }
+    }
 
     // ==================== Cli 结构解析测试 ====================
 
@@ -159,157 +254,120 @@ mod tests {
         assert!(cli.parent.is_none());
         assert!(cli.session.is_none());
         assert!(cli.pattern.is_none());
+        assert!(!cli.help);
     }
 
     #[test]
     fn test_parse_pattern_only() {
-        let result = parse_from(["pgrep", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
         assert_eq!(config.pattern, "bash");
     }
 
     #[test]
     fn test_parse_list_name_short() {
-        let result = parse_from(["pgrep", "-l", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-l", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidAndName);
     }
 
     #[test]
     fn test_parse_list_name_long() {
-        let result = parse_from(["pgrep", "--list-name", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--list-name", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidAndName);
     }
 
     #[test]
     fn test_parse_list_full_short() {
-        let result = parse_from(["pgrep", "-a", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-a", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidAndCommand);
     }
 
     #[test]
     fn test_parse_list_full_long() {
-        let result = parse_from(["pgrep", "--list-full", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--list-full", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidAndCommand);
     }
 
     #[test]
     fn test_parse_delimiter_short() {
-        let result = parse_from(["pgrep", "-d", ",", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-d", ",", "bash"]));
         assert_eq!(config.delimiter, ",");
     }
 
     #[test]
     fn test_parse_delimiter_long() {
-        let result = parse_from(["pgrep", "--delimiter", "|", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--delimiter", "|", "bash"]));
         assert_eq!(config.delimiter, "|");
     }
 
     #[test]
     fn test_parse_full_short() {
-        let result = parse_from(["pgrep", "-f", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-f", "bash"]));
         assert_eq!(config.match_mode, MatchMode::FullCommand);
     }
 
     #[test]
     fn test_parse_full_long() {
-        let result = parse_from(["pgrep", "--full", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--full", "bash"]));
         assert_eq!(config.match_mode, MatchMode::FullCommand);
     }
 
     #[test]
     fn test_parse_exact_short() {
-        let result = parse_from(["pgrep", "-x", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-x", "bash"]));
         assert!(config.exact);
     }
 
     #[test]
     fn test_parse_exact_long() {
-        let result = parse_from(["pgrep", "--exact", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--exact", "bash"]));
         assert!(config.exact);
     }
 
     #[test]
     fn test_parse_newest_short() {
-        let result = parse_from(["pgrep", "-n", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-n", "bash"]));
         assert_eq!(config.select_mode, SelectMode::Newest);
     }
 
     #[test]
     fn test_parse_newest_long() {
-        let result = parse_from(["pgrep", "--newest", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--newest", "bash"]));
         assert_eq!(config.select_mode, SelectMode::Newest);
     }
 
     #[test]
     fn test_parse_oldest_short() {
-        let result = parse_from(["pgrep", "-o", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-o", "bash"]));
         assert_eq!(config.select_mode, SelectMode::Oldest);
     }
 
     #[test]
     fn test_parse_oldest_long() {
-        let result = parse_from(["pgrep", "--oldest", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--oldest", "bash"]));
         assert_eq!(config.select_mode, SelectMode::Oldest);
     }
 
     #[test]
     fn test_parse_count_short() {
-        let result = parse_from(["pgrep", "-c", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-c", "bash"]));
         assert_eq!(config.output_format, OutputFormat::Count);
     }
 
     #[test]
     fn test_parse_count_long() {
-        let result = parse_from(["pgrep", "--count", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--count", "bash"]));
         assert_eq!(config.output_format, OutputFormat::Count);
     }
 
     #[test]
     fn test_parse_inverse_short() {
-        let result = parse_from(["pgrep", "-v", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-v", "bash"]));
         assert!(config.invert);
     }
 
     #[test]
     fn test_parse_inverse_long() {
-        let result = parse_from(["pgrep", "--inverse", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--inverse", "bash"]));
         assert!(config.invert);
     }
 
@@ -317,97 +375,73 @@ mod tests {
 
     #[test]
     fn test_parse_euid_short() {
-        let result = parse_from(["pgrep", "-u", "1000", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-u", "1000", "bash"]));
         assert_eq!(config.filter.euids, vec![1000]);
     }
 
     #[test]
     fn test_parse_euid_long() {
-        let result = parse_from(["pgrep", "--euid", "1000", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--euid", "1000", "bash"]));
         assert_eq!(config.filter.euids, vec![1000]);
     }
 
     #[test]
     fn test_parse_uid_short() {
-        let result = parse_from(["pgrep", "-U", "0", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-U", "0", "bash"]));
         assert_eq!(config.filter.uids, vec![0]);
     }
 
     #[test]
     fn test_parse_uid_long() {
-        let result = parse_from(["pgrep", "--uid", "0", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--uid", "0", "bash"]));
         assert_eq!(config.filter.uids, vec![0]);
     }
 
     #[test]
     fn test_parse_pgroup_short() {
-        let result = parse_from(["pgrep", "-g", "100", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-g", "100", "bash"]));
         assert_eq!(config.filter.pgroups, vec![100]);
     }
 
     #[test]
     fn test_parse_pgroup_long() {
-        let result = parse_from(["pgrep", "--pgroup", "100", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--pgroup", "100", "bash"]));
         assert_eq!(config.filter.pgroups, vec![100]);
     }
 
     #[test]
     fn test_parse_terminal_short() {
-        let result = parse_from(["pgrep", "-t", "pts/0", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-t", "pts/0", "bash"]));
         assert_eq!(config.filter.ttys, vec!["pts/0".to_string()]);
     }
 
     #[test]
     fn test_parse_terminal_long() {
-        let result = parse_from(["pgrep", "--terminal", "tty1", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--terminal", "tty1", "bash"]));
         assert_eq!(config.filter.ttys, vec!["tty1".to_string()]);
     }
 
     #[test]
     fn test_parse_parent_short() {
-        let result = parse_from(["pgrep", "-P", "1", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-P", "1", "bash"]));
         assert_eq!(config.filter.ppids, vec![1]);
     }
 
     #[test]
     fn test_parse_parent_long() {
-        let result = parse_from(["pgrep", "--parent", "1", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--parent", "1", "bash"]));
         assert_eq!(config.filter.ppids, vec![1]);
     }
 
     #[test]
     fn test_parse_session_short() {
-        let result = parse_from(["pgrep", "-s", "1000", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-s", "1000", "bash"]));
         assert_eq!(config.filter.sids, vec![1000]);
     }
 
     #[test]
     fn test_parse_session_long() {
-        let result = parse_from(["pgrep", "--session", "1000", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "--session", "1000", "bash"]));
         assert_eq!(config.filter.sids, vec![1000]);
     }
 
@@ -415,9 +449,7 @@ mod tests {
 
     #[test]
     fn test_parse_multiple_options() {
-        let result = parse_from(["pgrep", "-l", "-f", "-x", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-l", "-f", "-x", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidAndName);
         assert_eq!(config.match_mode, MatchMode::FullCommand);
         assert!(config.exact);
@@ -425,26 +457,20 @@ mod tests {
 
     #[test]
     fn test_parse_multiple_filters() {
-        let result = parse_from(["pgrep", "-u", "1000", "-P", "1", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-u", "1000", "-P", "1", "bash"]));
         assert_eq!(config.filter.euids, vec![1000]);
         assert_eq!(config.filter.ppids, vec![1]);
     }
 
     #[test]
     fn test_parse_comma_separated_uids() {
-        let result = parse_from(["pgrep", "-u", "1000,1001", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-u", "1000,1001", "bash"]));
         assert_eq!(config.filter.euids, vec![1000, 1001]);
     }
 
     #[test]
     fn test_parse_comma_separated_ppids() {
-        let result = parse_from(["pgrep", "-P", "1,2,3", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "-P", "1,2,3", "bash"]));
         assert_eq!(config.filter.ppids, vec![1, 2, 3]);
     }
 
@@ -472,33 +498,39 @@ mod tests {
 
     #[test]
     fn test_parse_default_delimiter() {
-        let result = parse_from(["pgrep", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
         assert_eq!(config.delimiter, "\n");
     }
 
     #[test]
     fn test_parse_default_match_mode() {
-        let result = parse_from(["pgrep", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
         assert_eq!(config.match_mode, MatchMode::ProcessName);
     }
 
     #[test]
     fn test_parse_default_select_mode() {
-        let result = parse_from(["pgrep", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
         assert_eq!(config.select_mode, SelectMode::All);
     }
 
     #[test]
     fn test_parse_default_output_format() {
-        let result = parse_from(["pgrep", "bash"]);
-        assert!(result.is_ok());
-        let config = result.unwrap();
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
         assert_eq!(config.output_format, OutputFormat::PidOnly);
+    }
+
+    // ==================== 帮助和版本选项测试 ====================
+
+    #[test]
+    fn test_parse_help_short() {
+        let result = parse_from(["pgrep", "-h"]);
+        assert!(matches!(result, Ok(ParseResult::Help)));
+    }
+
+    #[test]
+    fn test_parse_help_long() {
+        let result = parse_from(["pgrep", "--help"]);
+        assert!(matches!(result, Ok(ParseResult::Help)));
     }
 }
