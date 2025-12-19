@@ -233,6 +233,7 @@ mod tests {
             lightweight: false,
             pidfile_options: PidFileOptions::default(),
             ns_filter: NamespaceFilter::default(),
+            signal: None,
         }
     }
 
