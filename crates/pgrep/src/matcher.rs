@@ -36,6 +36,8 @@ pub struct ProcessInfo {
     pub euid: u32,
     /// 真实用户 ID
     pub uid: u32,
+    /// 真实组 ID
+    pub rgid: u32,
     /// 进程组 ID
     pub pgrp: i32,
     /// 终端
@@ -237,8 +239,9 @@ impl ProcessMatcher {
     /// - 需求 4.1: 按有效用户过滤
     /// - 需求 4.2: 按真实用户过滤
     /// - 需求 4.3: 按进程组过滤
-    /// - 需求 4.4: 按终端过滤
-    /// - 需求 4.5: 按父进程过滤
+    /// - 需求 4.4: 按真实组 ID 过滤
+    /// - 需求 4.5: 按终端过滤
+    /// - 需求 4.6: 按父进程过滤
     fn passes_filter(&self, process: &ProcessInfo) -> bool {
         // 检查有效用户（需求 4.1）
         if !self.filter.euids.is_empty() && !self.filter.euids.contains(&process.euid) {
@@ -250,17 +253,22 @@ impl ProcessMatcher {
             return false;
         }
 
+        // 检查真实组 ID（需求 4.4）
+        if !self.filter.gids.is_empty() && !self.filter.gids.contains(&process.rgid) {
+            return false;
+        }
+
         // 检查进程组（需求 4.3）
         if !self.filter.pgroups.is_empty() && !self.filter.pgroups.contains(&process.pgrp) {
             return false;
         }
 
-        // 检查终端（需求 4.4）
+        // 检查终端（需求 4.5）
         if !self.filter.ttys.is_empty() && !self.matches_tty(&process.tty) {
             return false;
         }
 
-        // 检查父进程（需求 4.5）
+        // 检查父进程（需求 4.6）
         if !self.filter.ppids.is_empty() && !self.filter.ppids.contains(&process.ppid) {
             return false;
         }
@@ -392,6 +400,7 @@ mod tests {
             start_time: 1000,
             euid: 1000,
             uid: 1000,
+            rgid: 1000,
             pgrp: 1000,
             tty: "pts/0".to_string(),
             ppid: 1,
@@ -541,6 +550,62 @@ mod tests {
         assert!(matcher.matches(&process));
 
         process.uid = 1000;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_gid() {
+        let mut config = make_config("bash");
+        config.filter.gids = vec![100];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.rgid = 100;
+        assert!(matcher.matches(&process));
+
+        process.rgid = 200;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_gid_multiple() {
+        let mut config = make_config("bash");
+        config.filter.gids = vec![100, 200, 300];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.rgid = 100;
+        assert!(matcher.matches(&process));
+
+        process.rgid = 200;
+        assert!(matcher.matches(&process));
+
+        process.rgid = 300;
+        assert!(matcher.matches(&process));
+
+        process.rgid = 400;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_gid_with_other_filters() {
+        let mut config = make_config("bash");
+        config.filter.gids = vec![100];
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.rgid = 100;
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        // 不满足 gid 条件
+        process.rgid = 200;
+        assert!(!matcher.matches(&process));
+
+        // 不满足 euid 条件
+        process.rgid = 100;
+        process.euid = 0;
         assert!(!matcher.matches(&process));
     }
 

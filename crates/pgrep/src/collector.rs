@@ -121,6 +121,8 @@ impl ProcessCollector {
                     let ppid = process.get::<Ppid>().unwrap_or(0);
                     let sid = process.get::<Session>().unwrap_or(0);
 
+                    let rgid = process.get::<Rgid>().unwrap_or(0);
+
                     // 为每个线程创建一个 ProcessInfo
                     for tid in thread_ids {
                         // 尝试获取线程的启动时间
@@ -133,6 +135,7 @@ impl ProcessCollector {
                             start_time,
                             euid,
                             uid,
+                            rgid,
                             pgrp,
                             tty: tty.clone(),
                             ppid,
@@ -200,6 +203,9 @@ impl ProcessCollector {
         // 获取真实用户 ID
         let uid = process.get::<Ruid>().unwrap_or(0);
 
+        // 获取真实组 ID
+        let rgid = process.get::<Rgid>().unwrap_or(0);
+
         // 获取进程组 ID
         let pgrp = process.get::<Session>().unwrap_or(0);
 
@@ -219,6 +225,7 @@ impl ProcessCollector {
             start_time,
             euid,
             uid,
+            rgid,
             pgrp,
             tty,
             ppid,

@@ -79,11 +79,15 @@ pub struct Cli {
     #[arg(short = 'g', long = "pgroup", value_name = "PGRP")]
     pub pgroup: Option<String>,
 
-    /// 按终端过滤（需求 4.4）
+    /// 按真实组 ID 过滤（需求 4.4）
+    #[arg(short = 'G', long = "group", value_name = "GID")]
+    pub group: Option<String>,
+
+    /// 按终端过滤（需求 4.6）
     #[arg(short = 't', long = "terminal", value_name = "TERM")]
     pub terminal: Option<String>,
 
-    /// 按父进程过滤（需求 4.5）
+    /// 按父进程过滤（需求 4.7）
     #[arg(short = 'P', long = "parent", value_name = "PPID")]
     pub parent: Option<String>,
 
@@ -265,6 +269,7 @@ mod tests {
         assert!(cli.euid.is_none());
         assert!(cli.uid.is_none());
         assert!(cli.pgroup.is_none());
+        assert!(cli.group.is_none());
         assert!(cli.terminal.is_none());
         assert!(cli.parent.is_none());
         assert!(cli.session.is_none());
@@ -422,6 +427,37 @@ mod tests {
     fn test_parse_pgroup_long() {
         let config = unwrap_config(parse_from(["pgrep", "--pgroup", "100", "bash"]));
         assert_eq!(config.filter.pgroups, vec![100]);
+    }
+
+    #[test]
+    fn test_parse_group_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-G", "100", "bash"]));
+        assert_eq!(config.filter.gids, vec![100]);
+    }
+
+    #[test]
+    fn test_parse_group_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--group", "100", "bash"]));
+        assert_eq!(config.filter.gids, vec![100]);
+    }
+
+    #[test]
+    fn test_parse_group_multiple() {
+        let config = unwrap_config(parse_from(["pgrep", "-G", "100,200,300", "bash"]));
+        assert_eq!(config.filter.gids, vec![100, 200, 300]);
+    }
+
+    #[test]
+    fn test_parse_group_by_name() {
+        // 测试使用组名 "root"（GID 0）
+        let config = unwrap_config(parse_from(["pgrep", "-G", "root", "bash"]));
+        assert_eq!(config.filter.gids, vec![0]);
+    }
+
+    #[test]
+    fn test_parse_group_invalid() {
+        let result = parse_from(["pgrep", "-G", "nonexistent_group_xyz", "bash"]);
+        assert!(result.is_err());
     }
 
     #[test]
