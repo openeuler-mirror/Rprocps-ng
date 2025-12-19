@@ -24,3 +24,5 @@ libc = "0.2"
 [dev-dependencies]
 # 用于集成测试
 tempfile = "3.10"
+# 兼容性测试框架
+compat-test = { path = "../compat-test" }

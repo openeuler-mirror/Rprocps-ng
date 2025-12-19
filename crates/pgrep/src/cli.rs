@@ -179,7 +179,7 @@ where
 /// 打印帮助信息（格式与 procps-ng pgrep 一致）
 pub fn print_help() {
     print!(
-        "\
+        "
 Usage:
  pgrep [options] <pattern>
 
