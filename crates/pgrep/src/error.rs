@@ -30,6 +30,14 @@ pub enum PgrepError {
     #[error("pgrep: invalid runstate: {0}")]
     InvalidRunstate(String),
 
+    /// PID 文件未锁定（需求 5.2）
+    #[error("pgrep: pidfile not locked")]
+    PidfileNotLocked,
+
+    /// 无效的 PID 文件（需求 5.1）
+    #[error("pgrep: invalid pidfile: {0}")]
+    InvalidPidfile(String),
+
     /// I/O 错误
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -97,6 +105,18 @@ mod tests {
         assert_eq!(err.exit_code(), 2);
     }
 
+    #[test]
+    fn test_exit_code_pidfile_not_locked() {
+        let err = PgrepError::PidfileNotLocked;
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    #[test]
+    fn test_exit_code_invalid_pidfile() {
+        let err = PgrepError::InvalidPidfile("bad content".to_string());
+        assert_eq!(err.exit_code(), 2);
+    }
+
     // ==================== Display trait 测试 ====================
 
     #[test]
@@ -139,6 +159,18 @@ mod tests {
         let display = err.to_string();
         assert!(display.contains("I/O error"));
         assert!(display.contains("access denied"));
+    }
+
+    #[test]
+    fn test_display_pidfile_not_locked() {
+        let err = PgrepError::PidfileNotLocked;
+        assert_eq!(err.to_string(), "pgrep: pidfile not locked");
+    }
+
+    #[test]
+    fn test_display_invalid_pidfile() {
+        let err = PgrepError::InvalidPidfile("not a number".to_string());
+        assert_eq!(err.to_string(), "pgrep: invalid pidfile: not a number");
     }
 
     // ==================== From trait 测试 ====================

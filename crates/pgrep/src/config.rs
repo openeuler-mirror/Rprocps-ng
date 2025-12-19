@@ -4,7 +4,7 @@
 
 use crate::cli::Cli;
 use crate::error::{PgrepError, Result};
-use crate::types::{MatchMode, OutputFormat, ProcessFilter, SelectMode};
+use crate::types::{MatchMode, OutputFormat, PidFileOptions, ProcessFilter, SelectMode};
 
 /// 运行时配置
 ///
@@ -32,6 +32,8 @@ pub struct Config {
     pub invert: bool,
     /// 是否显示线程（需求 2.5）
     pub lightweight: bool,
+    /// PID 文件选项（需求 5.1, 5.2）
+    pub pidfile_options: PidFileOptions,
 }
 
 impl Default for Config {
@@ -47,6 +49,7 @@ impl Default for Config {
             delimiter: "\n".to_string(),
             invert: false,
             lightweight: false,
+            pidfile_options: PidFileOptions::default(),
         }
     }
 }
@@ -104,6 +107,12 @@ impl Config {
         // 获取模式
         let pattern = cli.pattern.clone().unwrap_or_default();
 
+        // 构建 PID 文件选项（需求 5.1, 5.2）
+        let pidfile_options = PidFileOptions {
+            pidfile: cli.pidfile.clone(),
+            check_lock: cli.logpidfile,
+        };
+
         Ok(Self {
             pattern,
             match_mode,
@@ -115,6 +124,7 @@ impl Config {
             delimiter,
             invert: cli.inverse,
             lightweight: cli.lightweight,
+            pidfile_options,
         })
     }
 

@@ -65,6 +65,15 @@ pub struct ProcessFilter {
     pub ignore_ancestors: bool,
 }
 
+/// PID 文件选项（需求 5.1, 5.2）
+#[derive(Clone, Debug, Default)]
+pub struct PidFileOptions {
+    /// PID 文件路径
+    pub pidfile: Option<String>,
+    /// 是否检查锁定
+    pub check_lock: bool,
+}
+
 /// 匹配结果
 #[derive(Clone, Debug)]
 pub struct MatchResult {
@@ -260,5 +269,49 @@ mod tests {
         let debug_str = format!("{:?}", result);
         assert!(debug_str.contains("pid: 1"));
         assert!(debug_str.contains("init"));
+    }
+
+    // 测试 PidFileOptions 结构
+    #[test]
+    fn test_pidfile_options_default() {
+        let options = PidFileOptions::default();
+        assert!(options.pidfile.is_none());
+        assert!(!options.check_lock);
+    }
+
+    #[test]
+    fn test_pidfile_options_with_values() {
+        let options = PidFileOptions {
+            pidfile: Some("/var/run/test.pid".to_string()),
+            check_lock: true,
+        };
+
+        assert_eq!(options.pidfile, Some("/var/run/test.pid".to_string()));
+        assert!(options.check_lock);
+    }
+
+    #[test]
+    fn test_pidfile_options_clone() {
+        let options = PidFileOptions {
+            pidfile: Some("/var/run/daemon.pid".to_string()),
+            check_lock: true,
+        };
+
+        let cloned = options.clone();
+        assert_eq!(cloned.pidfile, options.pidfile);
+        assert_eq!(cloned.check_lock, options.check_lock);
+    }
+
+    #[test]
+    fn test_pidfile_options_debug() {
+        let options = PidFileOptions {
+            pidfile: Some("/var/run/test.pid".to_string()),
+            check_lock: false,
+        };
+
+        let debug_str = format!("{:?}", options);
+        assert!(debug_str.contains("pidfile"));
+        assert!(debug_str.contains("/var/run/test.pid"));
+        assert!(debug_str.contains("check_lock"));
     }
 }

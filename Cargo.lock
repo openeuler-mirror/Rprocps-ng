@@ -521,6 +521,7 @@ dependencies = [
  "libc",
  "libproc",
  "regex",
+ "tempfile",
  "thiserror 1.0.69",
 ]
 

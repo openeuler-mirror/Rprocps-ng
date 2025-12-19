@@ -38,5 +38,6 @@ pub mod config;
 pub mod error;
 pub mod formatter;
 pub mod matcher;
+pub mod pidfile;
 pub mod runner;
 pub mod types;

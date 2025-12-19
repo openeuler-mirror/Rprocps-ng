@@ -49,3 +49,9 @@ path = "tests/example_test.rs"
 [[test]]
 name = "tolerance_tests"
 path = "tests/tolerance_tests.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
