@@ -115,8 +115,12 @@ impl Runner {
     ///
     /// 成功时返回是否找到匹配进程，失败时返回错误
     fn run_inner(&self) -> Result<bool> {
-        // 1. 采集所有进程
-        let processes = self.collector.collect_all()?;
+        // 1. 采集所有进程或线程（根据 lightweight 模式）
+        let processes = if self.config.lightweight {
+            self.collector.collect_all_threads()?
+        } else {
+            self.collector.collect_all()?
+        };
 
         // 2. 匹配进程
         let mut matches: Vec<MatchResult> = processes
@@ -205,6 +209,7 @@ mod tests {
             filter: ProcessFilter::default(),
             delimiter: "\n".to_string(),
             invert: false,
+            lightweight: false,
         }
     }
 
@@ -386,6 +391,38 @@ mod tests {
     #[test]
     fn test_run_with_pid_and_name_format() {
         let mut config = make_config(".*");
+        config.output_format = OutputFormat::PidAndName;
+        let runner = Runner::new(config).unwrap();
+        let exit_code = runner.run();
+        assert_eq!(exit_code, exit_code::FOUND);
+    }
+
+    // ==================== lightweight 模式测试 ====================
+
+    #[test]
+    fn test_run_lightweight_mode() {
+        let mut config = make_config(".*");
+        config.lightweight = true;
+        let runner = Runner::new(config).unwrap();
+        let exit_code = runner.run();
+        // 应该找到线程
+        assert_eq!(exit_code, exit_code::FOUND);
+    }
+
+    #[test]
+    fn test_run_lightweight_with_count() {
+        let mut config = make_config(".*");
+        config.lightweight = true;
+        config.output_format = OutputFormat::Count;
+        let runner = Runner::new(config).unwrap();
+        let exit_code = runner.run();
+        assert_eq!(exit_code, exit_code::FOUND);
+    }
+
+    #[test]
+    fn test_run_lightweight_with_list_name() {
+        let mut config = make_config(".*");
+        config.lightweight = true;
         config.output_format = OutputFormat::PidAndName;
         let runner = Runner::new(config).unwrap();
         let exit_code = runner.run();

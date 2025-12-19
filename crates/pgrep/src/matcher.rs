@@ -305,6 +305,7 @@ mod tests {
             filter: ProcessFilter::default(),
             delimiter: "\n".to_string(),
             invert: false,
+            lightweight: false,
         }
     }
 
