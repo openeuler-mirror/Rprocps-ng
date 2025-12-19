@@ -176,7 +176,6 @@ impl Default for ProcessCollector {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;

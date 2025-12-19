@@ -25,7 +25,7 @@
 //! pgrep -u root sshd
 //! ```
 
-use pgrep::cli;
+use pgrep::cli::{self, ParseResult};
 use pgrep::runner::Runner;
 
 /// 程序入口点
@@ -40,7 +40,11 @@ use pgrep::runner::Runner;
 fn main() {
     // 解析命令行参数
     let config = match cli::parse() {
-        Ok(config) => config,
+        Ok(ParseResult::Help) => {
+            cli::print_help();
+            std::process::exit(0);
+        }
+        Ok(ParseResult::Config(config)) => config,
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(e.exit_code());

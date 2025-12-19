@@ -16,15 +16,20 @@
 //! # 示例
 //!
 //! ```no_run
-//! use pgrep::cli;
+//! use pgrep::cli::{self, ParseResult};
 //! use pgrep::runner::Runner;
 //!
 //! // 解析命令行参数
-//! let config = cli::parse().unwrap();
-//!
-//! // 创建运行器并执行
-//! let runner = Runner::new(config).unwrap();
-//! let exit_code = runner.run();
+//! match cli::parse().unwrap() {
+//!     ParseResult::Help => {
+//!         cli::print_help();
+//!     }
+//!     ParseResult::Config(config) => {
+//!         // 创建运行器并执行
+//!         let runner = Runner::new(config).unwrap();
+//!         let exit_code = runner.run();
+//!     }
+//! }
 //! ```
 
 pub mod cli;
