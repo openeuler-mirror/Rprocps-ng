@@ -518,6 +518,7 @@ name = "pgrep"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "compat-test",
  "libc",
  "libproc",
  "regex",
