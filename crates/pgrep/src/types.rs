@@ -53,6 +53,8 @@ pub struct ProcessFilter {
     pub ppids: Vec<i32>,
     /// 会话
     pub sids: Vec<i32>,
+    /// 启动时间阈值（秒）- 仅返回启动超过指定秒数的进程
+    pub older_than: Option<u64>,
 }
 
 /// 匹配结果
@@ -145,6 +147,7 @@ mod tests {
         assert!(filter.ttys.is_empty());
         assert!(filter.ppids.is_empty());
         assert!(filter.sids.is_empty());
+        assert!(filter.older_than.is_none());
     }
 
     #[test]
@@ -156,6 +159,7 @@ mod tests {
             ttys: vec!["pts/0".to_string(), "tty1".to_string()],
             ppids: vec![1, 2],
             sids: vec![1000],
+            older_than: Some(60),
         };
 
         assert_eq!(filter.euids, vec![1000, 1001]);
@@ -164,6 +168,7 @@ mod tests {
         assert_eq!(filter.ttys, vec!["pts/0".to_string(), "tty1".to_string()]);
         assert_eq!(filter.ppids, vec![1, 2]);
         assert_eq!(filter.sids, vec![1000]);
+        assert_eq!(filter.older_than, Some(60));
     }
 
     #[test]
@@ -175,6 +180,7 @@ mod tests {
             ttys: vec!["pts/0".to_string()],
             ppids: vec![1],
             sids: vec![1000],
+            older_than: Some(120),
         };
 
         let cloned = filter.clone();
@@ -184,6 +190,7 @@ mod tests {
         assert_eq!(cloned.ttys, filter.ttys);
         assert_eq!(cloned.ppids, filter.ppids);
         assert_eq!(cloned.sids, filter.sids);
+        assert_eq!(cloned.older_than, filter.older_than);
     }
 
     // 测试 MatchResult 结构

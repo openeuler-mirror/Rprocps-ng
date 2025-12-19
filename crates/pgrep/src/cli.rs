@@ -51,6 +51,10 @@ pub struct Cli {
     #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
 
+    /// 选择启动超过指定秒数的进程（需求 3.6）
+    #[arg(short = 'O', long = "older", value_name = "seconds")]
+    pub older: Option<u64>,
+
     /// 显示匹配进程数量而非 PID
     #[arg(short = 'c', long = "count")]
     pub count: bool,
@@ -254,6 +258,7 @@ mod tests {
         assert!(!cli.ignore_case);
         assert!(!cli.newest);
         assert!(!cli.oldest);
+        assert!(cli.older.is_none());
         assert!(!cli.count);
         assert!(!cli.inverse);
         assert!(!cli.lightweight);
@@ -603,5 +608,38 @@ mod tests {
         let config = unwrap_config(parse_from(["pgrep", "-w", "-l", "bash"]));
         assert!(config.lightweight);
         assert_eq!(config.output_format, OutputFormat::PidAndName);
+    }
+
+    // ==================== older 选项测试 ====================
+
+    #[test]
+    fn test_parse_older_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-O", "60", "bash"]));
+        assert_eq!(config.filter.older_than, Some(60));
+    }
+
+    #[test]
+    fn test_parse_older_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--older", "120", "bash"]));
+        assert_eq!(config.filter.older_than, Some(120));
+    }
+
+    #[test]
+    fn test_parse_older_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert_eq!(config.filter.older_than, None);
+    }
+
+    #[test]
+    fn test_parse_older_with_other_filters() {
+        let config = unwrap_config(parse_from(["pgrep", "-O", "30", "-u", "1000", "bash"]));
+        assert_eq!(config.filter.older_than, Some(30));
+        assert_eq!(config.filter.euids, vec![1000]);
+    }
+
+    #[test]
+    fn test_parse_older_zero() {
+        let config = unwrap_config(parse_from(["pgrep", "-O", "0", "bash"]));
+        assert_eq!(config.filter.older_than, Some(0));
     }
 }

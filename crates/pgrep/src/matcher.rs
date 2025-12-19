@@ -9,9 +9,11 @@
 //! - 需求 3.1: 匹配完整命令行
 //! - 需求 3.2: 精确匹配
 //! - 需求 3.3: 忽略大小写匹配
+//! - 需求 3.6: 启动时间过滤
 //! - 需求 4.1-4.5: 过滤条件
 
 use regex::{Regex, RegexBuilder};
+use std::fs;
 
 use crate::config::Config;
 use crate::error::{PgrepError, Result};
@@ -231,6 +233,7 @@ impl ProcessMatcher {
     ///
     /// # 需求
     ///
+    /// - 需求 3.6: 按启动时间过滤
     /// - 需求 4.1: 按有效用户过滤
     /// - 需求 4.2: 按真实用户过滤
     /// - 需求 4.3: 按进程组过滤
@@ -267,7 +270,48 @@ impl ProcessMatcher {
             return false;
         }
 
+        // 检查启动时间（需求 3.6）
+        if let Some(older_than) = self.filter.older_than {
+            if !self.is_older_than(process.start_time, older_than) {
+                return false;
+            }
+        }
+
         true
+    }
+
+    /// 检查进程是否启动超过指定秒数
+    ///
+    /// # 参数
+    ///
+    /// * `start_time` - 进程启动时间（jiffies，自系统启动以来的时钟滴答数）
+    /// * `older_than` - 阈值秒数
+    ///
+    /// # 返回
+    ///
+    /// 如果进程启动时间超过指定秒数则返回 `true`
+    ///
+    /// # 需求
+    ///
+    /// - 需求 3.6: 选择启动超过指定秒数的进程
+    fn is_older_than(&self, start_time: u64, older_than: u64) -> bool {
+        // 获取系统运行时间（秒）
+        let uptime_secs = match get_uptime_secs() {
+            Some(uptime) => uptime,
+            None => return true, // 无法获取系统运行时间时，不过滤
+        };
+
+        // 获取时钟频率（每秒时钟滴答数）
+        let clock_ticks = get_clock_ticks();
+
+        // 计算进程启动时的系统运行时间（秒）
+        let process_start_secs = start_time as f64 / clock_ticks as f64;
+
+        // 计算进程已运行的秒数
+        let elapsed_secs = uptime_secs - process_start_secs;
+
+        // 检查是否超过阈值
+        elapsed_secs >= older_than as f64
     }
 
     /// 匹配终端
@@ -285,6 +329,36 @@ impl ProcessMatcher {
             }
         }
         false
+    }
+}
+
+/// 获取系统运行时间（秒）
+///
+/// 从 `/proc/uptime` 读取系统运行时间。
+///
+/// # 返回
+///
+/// 成功时返回系统运行时间（秒），失败时返回 `None`
+fn get_uptime_secs() -> Option<f64> {
+    let content = fs::read_to_string("/proc/uptime").ok()?;
+    let uptime_str = content.split_whitespace().next()?;
+    uptime_str.parse().ok()
+}
+
+/// 获取系统时钟频率（每秒时钟滴答数）
+///
+/// 使用 `sysconf(_SC_CLK_TCK)` 获取时钟频率。
+///
+/// # 返回
+///
+/// 时钟频率，默认为 100（Linux 默认值）
+fn get_clock_ticks() -> u64 {
+    // 使用 libc 的 sysconf 获取时钟频率
+    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    if ticks > 0 {
+        ticks as u64
+    } else {
+        100 // Linux 默认值
     }
 }
 
@@ -672,5 +746,93 @@ mod tests {
         // 不匹配 zsh，反向匹配，所以应该匹配
         let process2 = make_process(5678, "zsh", "/bin/zsh");
         assert!(matcher.matches(&process2));
+    }
+
+    // ==================== older 选项测试 ====================
+
+    #[test]
+    fn test_get_uptime_secs() {
+        // 测试获取系统运行时间
+        let uptime = get_uptime_secs();
+        assert!(uptime.is_some());
+        assert!(uptime.unwrap() > 0.0);
+    }
+
+    #[test]
+    fn test_get_clock_ticks() {
+        // 测试获取时钟频率
+        let ticks = get_clock_ticks();
+        assert!(ticks > 0);
+        // Linux 通常是 100 或 250
+        assert!(ticks <= 1000);
+    }
+
+    #[test]
+    fn test_filter_older_than_old_process() {
+        // 测试过滤旧进程：使用很小的 start_time（表示很早启动的进程）
+        let mut config = make_config("bash");
+        config.filter.older_than = Some(1); // 1 秒
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 创建一个启动时间很早的进程（start_time = 100 jiffies）
+        // 这意味着进程在系统启动后很快就启动了，所以运行时间很长
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.start_time = 100; // 很早启动
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_older_than_new_process() {
+        // 测试过滤新进程：使用很大的 start_time（表示刚启动的进程）
+        let mut config = make_config("bash");
+        config.filter.older_than = Some(999999999); // 非常大的阈值
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 创建一个启动时间很早的进程
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.start_time = 100;
+        // 由于阈值非常大，进程不太可能运行这么长时间
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_older_than_zero() {
+        // 测试 older_than = 0：所有进程都应该匹配
+        let mut config = make_config("bash");
+        config.filter.older_than = Some(0);
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.start_time = 100;
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_older_than_none() {
+        // 测试没有设置 older_than：不应该过滤
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.start_time = 100;
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_older_than_with_other_filters() {
+        // 测试 older_than 与其他过滤条件组合
+        let mut config = make_config("bash");
+        config.filter.older_than = Some(1);
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1234, "bash", "/bin/bash");
+        process.start_time = 100;
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        // 不满足 euid 条件
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
     }
 }

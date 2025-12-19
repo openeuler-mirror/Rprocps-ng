@@ -152,6 +152,9 @@ impl Config {
             filter.sids = Self::parse_ids(session_str)?;
         }
 
+        // 设置启动时间阈值（需求 3.6）
+        filter.older_than = cli.older;
+
         Ok(filter)
     }
 
