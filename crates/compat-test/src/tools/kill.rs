@@ -413,6 +413,258 @@ impl EffectTestResult {
     }
 }
 
+// ============================================================================
+// 效果测试日志记录辅助函数
+// ============================================================================
+
+/// 记录效果测试结果到日志
+fn log_effect_test_result(
+    log_name: &str,
+    test_name: &str,
+    signal: &str,
+    result: &EffectTestResult,
+    our_pid: Option<i32>,
+    system_pid: Option<i32>,
+) {
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let args_str = format!("-s {} <PID>", signal);
+        let our_stdout = format!(
+            "exit_code={}, terminated={}",
+            result.our_exit_code, result.our_process_terminated
+        );
+        let system_stdout = format!(
+            "exit_code={}, terminated={}",
+            result.system_exit_code, result.system_process_terminated
+        );
+
+        let our_result = crate::CommandResult::new(our_stdout, String::new(), result.our_exit_code);
+        let system_result =
+            crate::CommandResult::new(system_stdout, String::new(), result.system_exit_code);
+
+        let mut compare_result = crate::CompareResult::new();
+        let exit_code_match = result.our_exit_code == result.system_exit_code;
+        let terminated_match = result.our_process_terminated == result.system_process_terminated;
+
+        if exit_code_match {
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::ExitCode,
+                result.our_exit_code.to_string(),
+                result.system_exit_code.to_string(),
+            ));
+        } else {
+            compare_result.add(crate::SingleCompareResult::failure(
+                crate::CompareMode::ExitCode,
+                result.our_exit_code.to_string(),
+                result.system_exit_code.to_string(),
+                format!(
+                    "our={}, system={}",
+                    result.our_exit_code, result.system_exit_code
+                ),
+            ));
+        }
+
+        if terminated_match {
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::StdoutExact,
+                result.our_process_terminated.to_string(),
+                result.system_process_terminated.to_string(),
+            ));
+        } else {
+            compare_result.add(crate::SingleCompareResult::failure(
+                crate::CompareMode::StdoutExact,
+                result.our_process_terminated.to_string(),
+                result.system_process_terminated.to_string(),
+                format!(
+                    "our_terminated={}, system_terminated={}",
+                    result.our_process_terminated, result.system_process_terminated
+                ),
+            ));
+        }
+
+        let _ = logger.log_comparison(
+            test_name,
+            &[&args_str],
+            &our_result,
+            &system_result,
+            &compare_result,
+        );
+
+        // 添加额外的 PID 信息
+        if let (Some(our_pid), Some(system_pid)) = (our_pid, system_pid) {
+            let _ = logger.writeln(&format!(
+                "测试进程 PID: our={}, system={}",
+                our_pid, system_pid
+            ));
+        }
+        // logger 会在 drop 时自动调用 finish()
+    }
+}
+
+/// 记录终止测试结果到日志
+fn log_terminate_test_result(
+    log_name: &str,
+    test_name: &str,
+    signal: &str,
+    pid: i32,
+    exit_code: i32,
+    terminated: bool,
+) {
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let args_str = format!("-s {} {}", signal, pid);
+        let our_stdout = format!("exit_code={}, terminated={}", exit_code, terminated);
+        let system_stdout = "exit_code=0, terminated=true (expected)".to_string();
+
+        let our_result = crate::CommandResult::new(our_stdout, String::new(), exit_code);
+        let system_result = crate::CommandResult::new(system_stdout, String::new(), 0);
+
+        let mut compare_result = crate::CompareResult::new();
+        let success = exit_code == 0 && terminated;
+
+        if success {
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::ExitCode,
+                exit_code.to_string(),
+                "0".to_string(),
+            ));
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::StdoutExact,
+                terminated.to_string(),
+                "true".to_string(),
+            ));
+        } else {
+            if exit_code != 0 {
+                compare_result.add(crate::SingleCompareResult::failure(
+                    crate::CompareMode::ExitCode,
+                    exit_code.to_string(),
+                    "0".to_string(),
+                    format!("expected 0, got {}", exit_code),
+                ));
+            }
+            if !terminated {
+                compare_result.add(crate::SingleCompareResult::failure(
+                    crate::CompareMode::StdoutExact,
+                    terminated.to_string(),
+                    "true".to_string(),
+                    "process should be terminated".to_string(),
+                ));
+            }
+        }
+
+        let _ = logger.log_comparison(
+            test_name,
+            &[&args_str],
+            &our_result,
+            &system_result,
+            &compare_result,
+        );
+    }
+}
+
+/// 记录信号 0 测试结果到日志
+fn log_signal_zero_test_result(
+    log_name: &str,
+    test_name: &str,
+    pid: i32,
+    our_exit_code: i32,
+    system_exit_code: i32,
+    expect_success: bool,
+) {
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let args_str = format!("-0 {}", pid);
+        let our_stdout = format!("exit_code={}", our_exit_code);
+        let system_stdout = format!("exit_code={}", system_exit_code);
+
+        let our_result = crate::CommandResult::new(our_stdout, String::new(), our_exit_code);
+        let system_result =
+            crate::CommandResult::new(system_stdout, String::new(), system_exit_code);
+
+        let mut compare_result = crate::CompareResult::new();
+        let exit_code_match = our_exit_code == system_exit_code;
+
+        if exit_code_match {
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::ExitCode,
+                our_exit_code.to_string(),
+                system_exit_code.to_string(),
+            ));
+        } else {
+            compare_result.add(crate::SingleCompareResult::failure(
+                crate::CompareMode::ExitCode,
+                our_exit_code.to_string(),
+                system_exit_code.to_string(),
+                format!("our={}, system={}", our_exit_code, system_exit_code),
+            ));
+        }
+
+        let _ = logger.log_comparison(
+            test_name,
+            &[&args_str],
+            &our_result,
+            &system_result,
+            &compare_result,
+        );
+
+        let _ = logger.writeln(&format!("Expected success: {}", expect_success));
+    }
+}
+
+/// 权限测试结果
+struct PermissionTestResult<'a> {
+    signal: &'a str,
+    pid: i32,
+    our_exit_code: i32,
+    our_stderr: &'a str,
+    system_exit_code: i32,
+    system_stderr: &'a str,
+}
+
+/// 记录权限测试结果到日志
+fn log_permission_test_result(log_name: &str, test_name: &str, result: &PermissionTestResult) {
+    if let Ok(mut logger) = TestLogger::new(log_name) {
+        let args_str = format!("-s {} {}", result.signal, result.pid);
+
+        let our_result = crate::CommandResult::new(
+            String::new(),
+            result.our_stderr.to_string(),
+            result.our_exit_code,
+        );
+        let system_result = crate::CommandResult::new(
+            String::new(),
+            result.system_stderr.to_string(),
+            result.system_exit_code,
+        );
+
+        let mut compare_result = crate::CompareResult::new();
+        let exit_code_match = result.our_exit_code == result.system_exit_code;
+
+        if exit_code_match {
+            compare_result.add(crate::SingleCompareResult::success(
+                crate::CompareMode::ExitCode,
+                result.our_exit_code.to_string(),
+                result.system_exit_code.to_string(),
+            ));
+        } else {
+            compare_result.add(crate::SingleCompareResult::failure(
+                crate::CompareMode::ExitCode,
+                result.our_exit_code.to_string(),
+                result.system_exit_code.to_string(),
+                format!(
+                    "our={}, system={}",
+                    result.our_exit_code, result.system_exit_code
+                ),
+            ));
+        }
+
+        let _ = logger.log_comparison(
+            test_name,
+            &[&args_str],
+            &our_result,
+            &system_result,
+            &compare_result,
+        );
+    }
+}
+
 /// 运行 kill 效果测试
 ///
 /// 对比系统 kill 和我们的 kill 发送信号的实际效果。
@@ -473,22 +725,14 @@ pub fn run_kill_effect_test(log_name: &str, test_name: &str, signal: &str) {
     };
 
     // 记录测试日志
-    if let Ok(mut logger) = TestLogger::new(log_name) {
-        let log_msg = format!(
-            "效果测试: {} (signal={})\n\
-             Our: exit_code={}, terminated={}\n\
-             System: exit_code={}, terminated={}\n\
-             Result: {}",
-            test_name,
-            signal,
-            result.our_exit_code,
-            result.our_process_terminated,
-            result.system_exit_code,
-            result.system_process_terminated,
-            if result.is_success() { "PASS" } else { "FAIL" }
-        );
-        let _ = logger.writeln(&log_msg);
-    }
+    log_effect_test_result(
+        log_name,
+        test_name,
+        signal,
+        &result,
+        Some(our_pid),
+        Some(system_pid),
+    );
 
     assert!(
         result.is_success(),
@@ -525,33 +769,15 @@ pub fn run_kill_terminate_test(log_name: &str, test_name: &str, signal: &str) {
     std::thread::sleep(Duration::from_millis(100));
 
     // 使用我们的 kill 发送信号
-    let result = runner.run_our(&["-s", signal, &pid.to_string()]);
+    let our_result = runner.run_our(&["-s", signal, &pid.to_string()]);
 
     // 等待进程响应信号
     let terminated = process.wait_timeout(Duration::from_secs(2)).is_some();
 
     // 记录测试日志
-    if let Ok(mut logger) = TestLogger::new(log_name) {
-        let log_msg = format!(
-            "终止测试: {} (signal={}, pid={})\n\
-             Exit code: {}\n\
-             Process terminated: {}\n\
-             Result: {}",
-            test_name,
-            signal,
-            pid,
-            result.exit_code,
-            terminated,
-            if result.exit_code == 0 && terminated {
-                "PASS"
-            } else {
-                "FAIL"
-            }
-        );
-        let _ = logger.writeln(&log_msg);
-    }
+    log_terminate_test_result(log_name, test_name, signal, pid, our_result.exit_code, terminated);
 
-    assert_eq!(result.exit_code, 0, "kill 命令应该成功执行");
+    assert_eq!(our_result.exit_code, 0, "kill 命令应该成功执行");
     assert!(terminated, "进程应该被信号 {} 终止", signal);
 }
 
@@ -607,30 +833,22 @@ pub fn run_kill_process_group_effect_test(log_name: &str, test_name: &str, signa
     let our_terminated = !process.is_running();
     let system_terminated = !system_process.is_running();
 
+    let result = EffectTestResult {
+        our_exit_code: our_result.exit_code,
+        system_exit_code: system_result.exit_code,
+        our_process_terminated: our_terminated,
+        system_process_terminated: system_terminated,
+    };
+
     // 记录测试日志
-    if let Ok(mut logger) = TestLogger::new(log_name) {
-        let log_msg = format!(
-            "进程组测试: {} (signal={}, pid={})\n\
-             Our: exit_code={}, terminated={}\n\
-             System: exit_code={}, terminated={}\n\
-             Result: {}",
-            test_name,
-            signal,
-            pid,
-            our_result.exit_code,
-            our_terminated,
-            system_result.exit_code,
-            system_terminated,
-            if our_result.exit_code == system_result.exit_code
-                && our_terminated == system_terminated
-            {
-                "PASS"
-            } else {
-                "FAIL"
-            }
-        );
-        let _ = logger.writeln(&log_msg);
-    }
+    log_effect_test_result(
+        log_name,
+        test_name,
+        signal,
+        &result,
+        Some(pid),
+        Some(system_pid),
+    );
 
     // 对比退出码
     assert_eq!(
@@ -675,26 +893,14 @@ pub fn run_kill_signal_zero_test(log_name: &str, test_name: &str, pid: i32, expe
         .expect("系统 kill 命令执行失败");
 
     // 记录测试日志
-    if let Ok(mut logger) = TestLogger::new(log_name) {
-        let log_msg = format!(
-            "信号 0 测试: {} (pid={})\n\
-             Our: exit_code={}\n\
-             System: exit_code={}\n\
-             Expected success: {}\n\
-             Result: {}",
-            test_name,
-            pid,
-            our_result.exit_code,
-            system_result.exit_code,
-            expect_success,
-            if our_result.exit_code == system_result.exit_code {
-                "PASS"
-            } else {
-                "FAIL"
-            }
-        );
-        let _ = logger.writeln(&log_msg);
-    }
+    log_signal_zero_test_result(
+        log_name,
+        test_name,
+        pid,
+        our_result.exit_code,
+        system_result.exit_code,
+        expect_success,
+    );
 
     // 对比退出码
     assert_eq!(
@@ -740,27 +946,18 @@ pub fn run_kill_permission_error_test(log_name: &str, test_name: &str, pid: i32,
         .expect("系统 kill 命令执行失败");
 
     // 记录测试日志
-    if let Ok(mut logger) = TestLogger::new(log_name) {
-        let log_msg = format!(
-            "权限测试: {} (signal={}, pid={})\n\
-             Our: exit_code={}, stderr={}\n\
-             System: exit_code={}, stderr={}\n\
-             Result: {}",
-            test_name,
+    log_permission_test_result(
+        log_name,
+        test_name,
+        &PermissionTestResult {
             signal,
             pid,
-            our_result.exit_code,
-            our_result.stderr.trim(),
-            system_result.exit_code,
-            system_result.stderr.trim(),
-            if our_result.exit_code == system_result.exit_code {
-                "PASS"
-            } else {
-                "FAIL"
-            }
-        );
-        let _ = logger.writeln(&log_msg);
-    }
+            our_exit_code: our_result.exit_code,
+            our_stderr: &our_result.stderr,
+            system_exit_code: system_result.exit_code,
+            system_stderr: &system_result.stderr,
+        },
+    );
 
     // 对比退出码（应该都是非零，表示失败）
     assert_eq!(
