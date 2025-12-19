@@ -125,8 +125,9 @@ impl ProcessCollector {
 
                     // 为每个线程创建一个 ProcessInfo
                     for tid in thread_ids {
-                        // 尝试获取线程的启动时间
-                        let start_time = Self::get_thread_start_time(pid, tid).unwrap_or(0);
+                        // 尝试获取线程的启动时间和状态
+                        let (start_time, state) =
+                            Self::get_thread_stat_info(pid, tid).unwrap_or((0, '?'));
 
                         threads.push(ProcessInfo {
                             pid: tid, // 在 lightweight 模式下，pid 字段存储 TID
@@ -140,6 +141,7 @@ impl ProcessCollector {
                             tty: tty.clone(),
                             ppid,
                             sid,
+                            state,
                         });
                     }
                 }
@@ -149,27 +151,42 @@ impl ProcessCollector {
         Ok(threads)
     }
 
-    /// 获取线程的启动时间
+    /// 获取线程的启动时间和状态
     ///
-    /// 从 /proc/[pid]/task/[tid]/stat 读取线程的启动时间
-    fn get_thread_start_time(pid: i32, tid: i32) -> Option<u64> {
+    /// 从 /proc/[pid]/task/[tid]/stat 读取线程的启动时间和状态
+    ///
+    /// # 返回
+    ///
+    /// 成功时返回 (启动时间, 状态字符)，失败时返回 None
+    fn get_thread_stat_info(pid: i32, tid: i32) -> Option<(u64, char)> {
         use std::fs;
 
         let path = format!("/proc/{}/task/{}/stat", pid, tid);
         let content = fs::read_to_string(&path).ok()?;
 
         // stat 文件格式：pid (comm) state ppid ... starttime ...
-        // starttime 是第 22 个字段（从 1 开始计数）
+        // state 是第 3 个字段，starttime 是第 22 个字段（从 1 开始计数）
         let comm_end = content.rfind(')')?;
         let rest = &content[comm_end + 1..].trim();
         let fields: Vec<&str> = rest.split_whitespace().collect();
 
-        // starttime 是第 20 个字段（从 0 开始，因为前面已经去掉了 pid 和 comm）
+        // state 是第 1 个字段（从 0 开始，因为前面已经去掉了 pid 和 comm）
+        // starttime 是第 20 个字段
         if fields.len() > 19 {
-            fields[19].parse().ok()
+            let state = fields[0].chars().next().unwrap_or('?');
+            let start_time = fields[19].parse().ok()?;
+            Some((start_time, state))
         } else {
             None
         }
+    }
+
+    /// 获取线程的启动时间（向后兼容）
+    ///
+    /// 从 /proc/[pid]/task/[tid]/stat 读取线程的启动时间
+    #[allow(dead_code)]
+    fn get_thread_start_time(pid: i32, tid: i32) -> Option<u64> {
+        Self::get_thread_stat_info(pid, tid).map(|(start_time, _)| start_time)
     }
 
     /// 采集单个进程信息
@@ -218,6 +235,9 @@ impl ProcessCollector {
         // 获取会话 ID
         let sid = process.get::<Session>().unwrap_or(0);
 
+        // 获取进程状态（需求 4.8）
+        let state = process.get::<State>().unwrap_or('?');
+
         Some(ProcessInfo {
             pid,
             name,
@@ -230,6 +250,7 @@ impl ProcessCollector {
             tty,
             ppid,
             sid,
+            state,
         })
     }
 
