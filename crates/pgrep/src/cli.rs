@@ -111,6 +111,18 @@ pub struct Cli {
     #[arg(short = 'L', long = "logpidfile")]
     pub logpidfile: bool,
 
+    /// 匹配 cgroup v2 名称（需求 6.3）
+    #[arg(long = "cgroup", value_name = "grp,...")]
+    pub cgroup: Option<String>,
+
+    /// 匹配同一命名空间的进程（需求 6.1）
+    #[arg(long = "ns", value_name = "PID")]
+    pub ns: Option<i32>,
+
+    /// 指定命名空间类型（需求 6.2）
+    #[arg(long = "nslist", value_name = "ns,...")]
+    pub nslist: Option<String>,
+
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
@@ -880,5 +892,108 @@ mod tests {
         let config = unwrap_config(parse_from(["pgrep", "-L", "bash"]));
         assert!(config.pidfile_options.pidfile.is_none());
         assert!(config.pidfile_options.check_lock);
+    }
+
+    // ==================== 命名空间选项测试 ====================
+
+    #[test]
+    fn test_parse_ns() {
+        let config = unwrap_config(parse_from(["pgrep", "--ns", "1", "bash"]));
+        assert_eq!(config.ns_filter.ns_pid, Some(1));
+        // 默认使用所有命名空间类型
+        assert_eq!(config.ns_filter.ns_list.len(), 6);
+    }
+
+    #[test]
+    fn test_parse_ns_with_nslist() {
+        let config = unwrap_config(parse_from([
+            "pgrep", "--ns", "1", "--nslist", "net,pid", "bash",
+        ]));
+        assert_eq!(config.ns_filter.ns_pid, Some(1));
+        assert_eq!(config.ns_filter.ns_list, vec!["net", "pid"]);
+    }
+
+    #[test]
+    fn test_parse_nslist_all_valid() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "--ns",
+            "1",
+            "--nslist",
+            "ipc,mnt,net,pid,user,uts",
+            "bash",
+        ]));
+        assert_eq!(
+            config.ns_filter.ns_list,
+            vec!["ipc", "mnt", "net", "pid", "user", "uts"]
+        );
+    }
+
+    #[test]
+    fn test_parse_nslist_invalid() {
+        let result = parse_from(["pgrep", "--ns", "1", "--nslist", "invalid", "bash"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_parse_nslist_without_ns() {
+        // --nslist 可以单独使用，但没有 --ns 时不会有效果
+        let config = unwrap_config(parse_from(["pgrep", "--nslist", "net,pid", "bash"]));
+        assert!(config.ns_filter.ns_pid.is_none());
+        assert_eq!(config.ns_filter.ns_list, vec!["net", "pid"]);
+    }
+
+    #[test]
+    fn test_parse_ns_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(config.ns_filter.ns_pid.is_none());
+        assert!(config.ns_filter.ns_list.is_empty());
+    }
+
+    #[test]
+    fn test_parse_cgroup() {
+        let config = unwrap_config(parse_from(["pgrep", "--cgroup", "/user.slice", "bash"]));
+        assert_eq!(config.ns_filter.cgroups, vec!["/user.slice"]);
+    }
+
+    #[test]
+    fn test_parse_cgroup_multiple() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "--cgroup",
+            "/user.slice,/system.slice",
+            "bash",
+        ]));
+        assert_eq!(
+            config.ns_filter.cgroups,
+            vec!["/user.slice", "/system.slice"]
+        );
+    }
+
+    #[test]
+    fn test_parse_cgroup_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(config.ns_filter.cgroups.is_empty());
+    }
+
+    #[test]
+    fn test_parse_ns_with_cgroup() {
+        let config = unwrap_config(parse_from([
+            "pgrep",
+            "--ns",
+            "1",
+            "--cgroup",
+            "/user.slice",
+            "bash",
+        ]));
+        assert_eq!(config.ns_filter.ns_pid, Some(1));
+        assert_eq!(config.ns_filter.cgroups, vec!["/user.slice"]);
+    }
+
+    #[test]
+    fn test_parse_ns_with_other_filters() {
+        let config = unwrap_config(parse_from(["pgrep", "--ns", "1", "-u", "1000", "bash"]));
+        assert_eq!(config.ns_filter.ns_pid, Some(1));
+        assert_eq!(config.filter.euids, vec![1000]);
     }
 }
