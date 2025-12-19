@@ -55,6 +55,8 @@ fn main() -> ExitCode {
                     // 检查是否是 -q 选项
                     if err_str.contains("'--queue") {
                         eprintln!("kill: option '-q' requires an argument");
+                    } else if err_str.contains("'--timeout") {
+                        eprintln!("kill: option '--timeout' requires an argument");
                     } else {
                         eprintln!("kill: not enough arguments");
                     }
@@ -67,6 +69,8 @@ fn main() -> ExitCode {
                     // 检查是否是 -q 选项
                     if err_str.contains("'--queue") {
                         eprintln!("kill: option '-q' requires an argument");
+                    } else if err_str.contains("'--timeout") {
+                        eprintln!("kill: option '--timeout' requires an argument");
                     } else {
                         eprintln!("kill: not enough arguments");
                     }
@@ -81,6 +85,8 @@ fn main() -> ExitCode {
                         // clap 的错误消息格式: "a value is required for '--queue <value>' but none was supplied"
                         if err_str.contains("'--queue") {
                             eprintln!("kill: option '-q' requires an argument");
+                        } else if err_str.contains("'--timeout") {
+                            eprintln!("kill: option '--timeout' requires an argument");
                         } else {
                             // -s 和其他选项使用 "not enough arguments"
                             eprintln!("kill: not enough arguments");
