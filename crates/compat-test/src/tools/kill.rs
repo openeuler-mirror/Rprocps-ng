@@ -775,7 +775,14 @@ pub fn run_kill_terminate_test(log_name: &str, test_name: &str, signal: &str) {
     let terminated = process.wait_timeout(Duration::from_secs(2)).is_some();
 
     // 记录测试日志
-    log_terminate_test_result(log_name, test_name, signal, pid, our_result.exit_code, terminated);
+    log_terminate_test_result(
+        log_name,
+        test_name,
+        signal,
+        pid,
+        our_result.exit_code,
+        terminated,
+    );
 
     assert_eq!(our_result.exit_code, 0, "kill 命令应该成功执行");
     assert!(terminated, "进程应该被信号 {} 终止", signal);

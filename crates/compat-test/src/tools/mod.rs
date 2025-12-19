@@ -4,3 +4,4 @@
 
 pub mod free;
 pub mod kill;
+pub mod pgrep;
