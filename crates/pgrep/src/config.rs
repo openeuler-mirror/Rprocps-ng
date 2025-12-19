@@ -30,6 +30,8 @@ pub struct Config {
     pub delimiter: String,
     /// 是否反向匹配
     pub invert: bool,
+    /// 是否显示线程（需求 2.5）
+    pub lightweight: bool,
 }
 
 impl Default for Config {
@@ -44,6 +46,7 @@ impl Default for Config {
             filter: ProcessFilter::default(),
             delimiter: "\n".to_string(),
             invert: false,
+            lightweight: false,
         }
     }
 }
@@ -111,6 +114,7 @@ impl Config {
             filter,
             delimiter,
             invert: cli.inverse,
+            lightweight: cli.lightweight,
         })
     }
 

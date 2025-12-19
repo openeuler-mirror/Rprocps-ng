@@ -59,6 +59,10 @@ pub struct Cli {
     #[arg(short = 'v', long = "inverse")]
     pub inverse: bool,
 
+    /// 列出所有 TID（需求 2.5）
+    #[arg(short = 'w', long = "lightweight")]
+    pub lightweight: bool,
+
     /// 按有效用户过滤（需求 4.1）
     #[arg(short = 'u', long = "euid", value_name = "EUID")]
     pub euid: Option<String>,
@@ -252,6 +256,7 @@ mod tests {
         assert!(!cli.oldest);
         assert!(!cli.count);
         assert!(!cli.inverse);
+        assert!(!cli.lightweight);
         assert!(cli.euid.is_none());
         assert!(cli.uid.is_none());
         assert!(cli.pgroup.is_none());
@@ -571,5 +576,32 @@ mod tests {
         let config = unwrap_config(parse_from(["pgrep", "-i", "-f", "BASH"]));
         assert!(config.ignore_case);
         assert_eq!(config.match_mode, MatchMode::FullCommand);
+    }
+
+    // ==================== lightweight 选项测试 ====================
+
+    #[test]
+    fn test_parse_lightweight_short() {
+        let config = unwrap_config(parse_from(["pgrep", "-w", "bash"]));
+        assert!(config.lightweight);
+    }
+
+    #[test]
+    fn test_parse_lightweight_long() {
+        let config = unwrap_config(parse_from(["pgrep", "--lightweight", "bash"]));
+        assert!(config.lightweight);
+    }
+
+    #[test]
+    fn test_parse_lightweight_default() {
+        let config = unwrap_config(parse_from(["pgrep", "bash"]));
+        assert!(!config.lightweight);
+    }
+
+    #[test]
+    fn test_parse_lightweight_with_list_name() {
+        let config = unwrap_config(parse_from(["pgrep", "-w", "-l", "bash"]));
+        assert!(config.lightweight);
+        assert_eq!(config.output_format, OutputFormat::PidAndName);
     }
 }
