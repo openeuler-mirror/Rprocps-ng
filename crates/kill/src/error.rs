@@ -36,7 +36,7 @@ pub enum KillError {
     /// 进程不存在
     ///
     /// 当尝试向不存在的进程发送信号时返回此错误。
-    #[error("kill: ({pid}) - No such process")]
+    #[error("kill: sending signal to {pid} failed: No such process")]
     NoSuchProcess {
         /// 不存在的进程 ID
         pid: i32,
@@ -45,7 +45,7 @@ pub enum KillError {
     /// 权限不足
     ///
     /// 当没有权限向目标进程发送信号时返回此错误。
-    #[error("kill: ({pid}) - Operation not permitted")]
+    #[error("kill: sending signal to {pid} failed: Operation not permitted")]
     PermissionDenied {
         /// 目标进程 ID
         pid: i32,
@@ -55,12 +55,22 @@ pub enum KillError {
     ///
     /// 当指定的信号名称或编号无效时返回此错误。
     /// 错误消息包含有效信号列表。
-    #[error("unknown signal: {signal}; valid signals:\n{valid_signals}")]
+    #[error("unknown signal {signal}; valid signals:\n{valid_signals}")]
     InvalidSignal {
         /// 无效的信号名称或编号
         signal: String,
         /// 有效信号列表
         valid_signals: String,
+    },
+
+    /// 无效信号名称或编号（简短格式）
+    ///
+    /// 当以 -X 格式指定的信号无效时返回此错误。
+    /// 与 util-linux kill 的错误消息格式一致。
+    #[error("invalid signal name or number: {signal}")]
+    InvalidSignalShort {
+        /// 无效的信号名称或编号
+        signal: String,
     },
 
     /// 无效 PID 或找不到进程
@@ -186,6 +196,29 @@ impl KillError {
         }
     }
 
+    /// 创建 InvalidSignalShort 错误
+    ///
+    /// 用于以 -X 格式指定的无效信号。
+    ///
+    /// # 参数
+    ///
+    /// * `signal` - 无效的信号名称或编号
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use kill::error::KillError;
+    ///
+    /// let err = KillError::invalid_signal_short("x");
+    /// assert_eq!(format!("{}", err), "invalid signal name or number: x");
+    /// ```
+    #[inline]
+    pub fn invalid_signal_short(signal: impl Into<String>) -> Self {
+        Self::InvalidSignalShort {
+            signal: signal.into(),
+        }
+    }
+
     /// 创建 InvalidPid 错误
     ///
     /// # 参数
@@ -276,7 +309,10 @@ mod tests {
     #[test]
     fn test_no_such_process_error() {
         let err = KillError::no_such_process(12345);
-        assert_eq!(format!("{}", err), "kill: (12345) - No such process");
+        assert_eq!(
+            format!("{}", err),
+            "kill: sending signal to 12345 failed: No such process"
+        );
         assert_eq!(err.exit_code(), 1);
     }
 
@@ -285,7 +321,7 @@ mod tests {
         let err = KillError::permission_denied(12345);
         assert_eq!(
             format!("{}", err),
-            "kill: (12345) - Operation not permitted"
+            "kill: sending signal to 12345 failed: Operation not permitted"
         );
         assert_eq!(err.exit_code(), 1);
     }
@@ -293,8 +329,15 @@ mod tests {
     #[test]
     fn test_invalid_signal_error() {
         let err = KillError::invalid_signal("INVALID", "HUP INT QUIT");
-        assert!(format!("{}", err).contains("unknown signal: INVALID"));
+        assert!(format!("{}", err).contains("unknown signal INVALID"));
         assert!(format!("{}", err).contains("HUP INT QUIT"));
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_invalid_signal_short_error() {
+        let err = KillError::invalid_signal_short("x");
+        assert_eq!(format!("{}", err), "invalid signal name or number: x");
         assert_eq!(err.exit_code(), 1);
     }
 

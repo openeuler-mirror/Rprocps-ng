@@ -250,6 +250,9 @@ impl Config {
                 if parser.parse(sig_part).is_ok() {
                     continue;
                 }
+                // 如果不能解析为信号，则报告无效信号错误
+                // 与 util-linux kill 行为一致：把 -x 和 --invalid 当作无效信号
+                return Err(KillError::invalid_signal_short(sig_part));
             }
 
             // 尝试解析为 PID
