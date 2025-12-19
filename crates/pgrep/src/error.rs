@@ -46,15 +46,27 @@ pub enum PgrepError {
 impl PgrepError {
     /// 返回退出码
     ///
-    /// 根据需求 5.3，pgrep 错误返回退出码 2
+    /// 根据需求 8.3 和 8.4：
+    /// - 语法错误返回 2
+    /// - 致命错误返回 3
     ///
     /// # 退出码定义
     ///
     /// - 0: 找到匹配进程
     /// - 1: 未找到匹配进程
-    /// - 2: 发生错误
+    /// - 2: 语法错误（无效参数、无效正则表达式等）
+    /// - 3: 致命错误（I/O 错误、PID 文件问题等）
     pub fn exit_code(&self) -> i32 {
-        2
+        match self {
+            // 语法错误返回 2
+            Self::InvalidRegex(_)
+            | Self::InvalidUser(_)
+            | Self::InvalidGroup(_)
+            | Self::InvalidArgument(_)
+            | Self::InvalidRunstate(_) => 2,
+            // 致命错误返回 3
+            Self::PidfileNotLocked | Self::InvalidPidfile(_) | Self::Io(_) => 3,
+        }
     }
 }
 
@@ -67,54 +79,93 @@ mod tests {
     use std::io;
 
     // ==================== exit_code() 测试 ====================
+    // 根据需求 8.3 和 8.4：
+    // - 语法错误返回 2
+    // - 致命错误返回 3
+
+    // --- 语法错误（退出码 2）---
 
     #[test]
-    fn test_exit_code_invalid_regex() {
+    fn test_exit_code_invalid_regex_returns_2() {
         let err = PgrepError::InvalidRegex("invalid pattern".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
     #[test]
-    fn test_exit_code_invalid_user() {
+    fn test_exit_code_invalid_user_returns_2() {
         let err = PgrepError::InvalidUser("nonexistent".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
     #[test]
-    fn test_exit_code_invalid_group() {
+    fn test_exit_code_invalid_group_returns_2() {
         let err = PgrepError::InvalidGroup("nonexistent".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
     #[test]
-    fn test_exit_code_invalid_argument() {
+    fn test_exit_code_invalid_argument_returns_2() {
         let err = PgrepError::InvalidArgument("bad argument".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
     #[test]
-    fn test_exit_code_invalid_runstate() {
+    fn test_exit_code_invalid_runstate_returns_2() {
         let err = PgrepError::InvalidRunstate("Q".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
+    // --- 致命错误（退出码 3）---
+
     #[test]
-    fn test_exit_code_io_error() {
+    fn test_exit_code_io_error_returns_3() {
         let io_err = io::Error::new(io::ErrorKind::NotFound, "file not found");
         let err = PgrepError::Io(io_err);
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
     }
 
     #[test]
-    fn test_exit_code_pidfile_not_locked() {
+    fn test_exit_code_pidfile_not_locked_returns_3() {
         let err = PgrepError::PidfileNotLocked;
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
     }
 
     #[test]
-    fn test_exit_code_invalid_pidfile() {
+    fn test_exit_code_invalid_pidfile_returns_3() {
         let err = PgrepError::InvalidPidfile("bad content".to_string());
-        assert_eq!(err.exit_code(), 2);
+        assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
+    }
+
+    // --- 退出码分类验证 ---
+
+    #[test]
+    fn test_syntax_errors_return_exit_code_2() {
+        // 所有语法错误应返回退出码 2
+        let syntax_errors: Vec<PgrepError> = vec![
+            PgrepError::InvalidRegex("test".to_string()),
+            PgrepError::InvalidUser("test".to_string()),
+            PgrepError::InvalidGroup("test".to_string()),
+            PgrepError::InvalidArgument("test".to_string()),
+            PgrepError::InvalidRunstate("test".to_string()),
+        ];
+
+        for err in syntax_errors {
+            assert_eq!(err.exit_code(), 2, "语法错误 {:?} 应返回退出码 2", err);
+        }
+    }
+
+    #[test]
+    fn test_fatal_errors_return_exit_code_3() {
+        // 所有致命错误应返回退出码 3
+        let fatal_errors: Vec<PgrepError> = vec![
+            PgrepError::PidfileNotLocked,
+            PgrepError::InvalidPidfile("test".to_string()),
+            PgrepError::Io(io::Error::new(io::ErrorKind::Other, "test")),
+        ];
+
+        for err in fatal_errors {
+            assert_eq!(err.exit_code(), 3, "致命错误 {:?} 应返回退出码 3", err);
+        }
     }
 
     // ==================== Display trait 测试 ====================
