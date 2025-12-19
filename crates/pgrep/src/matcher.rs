@@ -63,6 +63,7 @@ pub struct ProcessInfo {
 /// - 需求 3.2: 精确匹配
 /// - 需求 3.3: 忽略大小写匹配
 /// - 需求 4.8: 运行状态过滤
+/// - 需求 4.9: 排除祖先进程
 #[derive(Debug)]
 pub struct ProcessMatcher {
     /// 编译后的正则表达式
@@ -79,6 +80,8 @@ pub struct ProcessMatcher {
     filter: ProcessFilter,
     /// 是否反向匹配
     invert: bool,
+    /// 祖先进程 PID 集合（用于排除祖先进程）
+    ancestor_pids: std::collections::HashSet<i32>,
 }
 
 impl ProcessMatcher {
@@ -96,6 +99,7 @@ impl ProcessMatcher {
     ///
     /// - 需求 1.2: 正则表达式匹配
     /// - 需求 3.3: 忽略大小写匹配
+    /// - 需求 4.9: 排除祖先进程
     pub fn new(config: &Config) -> Result<Self> {
         let pattern = if config.pattern.is_empty() {
             None
@@ -112,6 +116,13 @@ impl ProcessMatcher {
             )
         };
 
+        // 如果需要排除祖先进程，获取祖先进程链
+        let ancestor_pids = if config.filter.ignore_ancestors {
+            get_ancestor_pids()
+        } else {
+            std::collections::HashSet::new()
+        };
+
         Ok(Self {
             pattern,
             pattern_str: config.pattern.clone(),
@@ -120,6 +131,7 @@ impl ProcessMatcher {
             ignore_case: config.ignore_case,
             filter: config.filter.clone(),
             invert: config.invert,
+            ancestor_pids,
         })
     }
 
@@ -248,7 +260,13 @@ impl ProcessMatcher {
     /// - 需求 4.5: 按终端过滤
     /// - 需求 4.6: 按父进程过滤
     /// - 需求 4.8: 按运行状态过滤
+    /// - 需求 4.9: 排除祖先进程
     fn passes_filter(&self, process: &ProcessInfo) -> bool {
+        // 检查是否为祖先进程（需求 4.9）
+        if self.filter.ignore_ancestors && self.ancestor_pids.contains(&process.pid) {
+            return false;
+        }
+
         // 检查有效用户（需求 4.1）
         if !self.filter.euids.is_empty() && !self.filter.euids.contains(&process.euid) {
             return false;
@@ -378,6 +396,70 @@ fn get_clock_ticks() -> u64 {
         ticks as u64
     } else {
         100 // Linux 默认值
+    }
+}
+
+/// 获取当前进程的祖先进程链
+///
+/// 从当前进程开始，沿着父进程链向上遍历，直到 PID 1（init 进程）。
+/// 返回的集合包含当前进程自身及其所有祖先进程的 PID。
+///
+/// # 返回
+///
+/// 包含当前进程及其所有祖先进程 PID 的集合
+///
+/// # 需求
+///
+/// - 需求 4.9: 排除自身祖先进程
+pub fn get_ancestor_pids() -> std::collections::HashSet<i32> {
+    use std::collections::HashSet;
+
+    let mut ancestors = HashSet::new();
+    let mut current_pid = std::process::id() as i32;
+
+    // 添加当前进程自身
+    ancestors.insert(current_pid);
+
+    // 沿着父进程链向上遍历
+    while current_pid > 1 {
+        match get_ppid(current_pid) {
+            Some(ppid) if ppid > 0 => {
+                ancestors.insert(ppid);
+                current_pid = ppid;
+            }
+            _ => break,
+        }
+    }
+
+    ancestors
+}
+
+/// 获取指定进程的父进程 ID
+///
+/// 从 `/proc/[pid]/stat` 读取父进程 ID。
+///
+/// # 参数
+///
+/// * `pid` - 进程 ID
+///
+/// # 返回
+///
+/// 成功时返回父进程 ID，失败时返回 `None`
+fn get_ppid(pid: i32) -> Option<i32> {
+    let stat_path = format!("/proc/{}/stat", pid);
+    let content = fs::read_to_string(stat_path).ok()?;
+
+    // /proc/[pid]/stat 格式：pid (comm) state ppid ...
+    // 需要找到最后一个 ')' 来正确解析，因为 comm 可能包含空格和括号
+    let close_paren = content.rfind(')')?;
+    let after_comm = &content[close_paren + 2..]; // 跳过 ") "
+    let fields: Vec<&str> = after_comm.split_whitespace().collect();
+
+    // fields[0] 是 state，fields[1] 是 ppid
+    if fields.len() >= 2 {
+        fields[1].parse().ok()
+    } else {
+        None
     }
 }
 
@@ -1043,5 +1125,143 @@ mod tests {
 
         process.state = 'S';
         assert!(!matcher.matches(&process));
+    }
+
+    // ==================== 祖先进程过滤测试 ====================
+
+    #[test]
+    fn test_get_ancestor_pids() {
+        // 测试获取祖先进程链
+        let ancestors = get_ancestor_pids();
+
+        // 应该至少包含当前进程
+        let current_pid = std::process::id() as i32;
+        assert!(ancestors.contains(&current_pid));
+
+        // 应该包含 PID 1（init 进程）
+        assert!(ancestors.contains(&1));
+
+        // 祖先链应该至少有 2 个进程（当前进程和 init）
+        assert!(ancestors.len() >= 2);
+    }
+
+    #[test]
+    fn test_get_ppid() {
+        // 测试获取父进程 ID
+        let current_pid = std::process::id() as i32;
+        let ppid = get_ppid(current_pid);
+
+        // 应该能获取到父进程 ID
+        assert!(ppid.is_some());
+        assert!(ppid.unwrap() > 0);
+    }
+
+    #[test]
+    fn test_get_ppid_invalid() {
+        // 测试获取不存在进程的父进程 ID
+        let ppid = get_ppid(-1);
+        assert!(ppid.is_none());
+
+        let ppid = get_ppid(999999999);
+        assert!(ppid.is_none());
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_excludes_current() {
+        // 测试排除祖先进程：当前进程应该被排除
+        let mut config = make_config(".*");
+        config.filter.ignore_ancestors = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let current_pid = std::process::id() as i32;
+        let mut process = make_process(current_pid, "test", "/test");
+        process.pid = current_pid;
+
+        // 当前进程应该被排除
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_excludes_init() {
+        // 测试排除祖先进程：init 进程应该被排除
+        let mut config = make_config(".*");
+        config.filter.ignore_ancestors = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let mut process = make_process(1, "init", "/sbin/init");
+        process.pid = 1;
+
+        // init 进程应该被排除
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_allows_non_ancestor() {
+        // 测试排除祖先进程：非祖先进程应该被允许
+        let mut config = make_config("bash");
+        config.filter.ignore_ancestors = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 使用一个不太可能是祖先的 PID
+        let mut process = make_process(99999, "bash", "/bin/bash");
+        process.pid = 99999;
+
+        // 非祖先进程应该被允许（如果匹配模式）
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_disabled() {
+        // 测试不排除祖先进程：当前进程应该被允许
+        let mut config = make_config(".*");
+        config.filter.ignore_ancestors = false;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        let current_pid = std::process::id() as i32;
+        let mut process = make_process(current_pid, "test", "/test");
+        process.pid = current_pid;
+
+        // 当前进程应该被允许
+        assert!(matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_with_other_filters() {
+        // 测试排除祖先进程与其他过滤条件组合
+        let mut config = make_config("bash");
+        config.filter.ignore_ancestors = true;
+        config.filter.euids = vec![1000];
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 非祖先进程，满足 euid 条件
+        let mut process = make_process(99999, "bash", "/bin/bash");
+        process.pid = 99999;
+        process.euid = 1000;
+        assert!(matcher.matches(&process));
+
+        // 非祖先进程，不满足 euid 条件
+        process.euid = 0;
+        assert!(!matcher.matches(&process));
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_empty_when_disabled() {
+        // 测试禁用时祖先集合为空
+        let config = make_config("bash");
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 祖先集合应该为空
+        assert!(matcher.ancestor_pids.is_empty());
+    }
+
+    #[test]
+    fn test_filter_ignore_ancestors_non_empty_when_enabled() {
+        // 测试启用时祖先集合非空
+        let mut config = make_config("bash");
+        config.filter.ignore_ancestors = true;
+        let matcher = ProcessMatcher::new(&config).unwrap();
+
+        // 祖先集合应该非空
+        assert!(!matcher.ancestor_pids.is_empty());
     }
 }

@@ -26,7 +26,7 @@
 //!     }
 //!     ParseResult::Config(config) => {
 //!         // 创建运行器并执行
-//!         let runner = Runner::new(config).unwrap();
+//!         let runner = Runner::new(*config).unwrap();
 //!         let exit_code = runner.run();
 //!     }
 //! }

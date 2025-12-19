@@ -165,6 +165,9 @@ impl Config {
             filter.runstates = Self::parse_runstates(runstates_str)?;
         }
 
+        // 设置排除祖先进程选项（需求 4.9）
+        filter.ignore_ancestors = cli.ignore_ancestors;
+
         Ok(filter)
     }
 

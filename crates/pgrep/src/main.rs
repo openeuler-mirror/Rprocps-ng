@@ -44,7 +44,7 @@ fn main() {
             cli::print_help();
             std::process::exit(0);
         }
-        Ok(ParseResult::Config(config)) => config,
+        Ok(ParseResult::Config(config)) => *config,
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(e.exit_code());
