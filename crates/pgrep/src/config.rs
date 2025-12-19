@@ -132,6 +132,11 @@ impl Config {
             filter.uids = Self::parse_uids(uid_str)?;
         }
 
+        // 解析真实组 ID（需求 4.4）
+        if let Some(ref group_str) = cli.group {
+            filter.gids = Self::parse_gids(group_str)?;
+        }
+
         // 解析进程组（需求 4.3）
         if let Some(ref pgroup_str) = cli.pgroup {
             filter.pgroups = Self::parse_ids(pgroup_str)?;
@@ -233,6 +238,48 @@ impl Config {
                 None
             } else {
                 Some((*pwd).pw_uid)
+            }
+        }
+    }
+
+    /// 解析组 ID 列表
+    ///
+    /// 支持组名和数字 GID，以逗号分隔
+    fn parse_gids(s: &str) -> Result<Vec<u32>> {
+        let mut gids = Vec::new();
+        for part in s.split(',') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            // 尝试解析为数字
+            if let Ok(gid) = part.parse::<u32>() {
+                gids.push(gid);
+            } else {
+                // 尝试查找组名
+                if let Some(gid) = Self::lookup_group(part) {
+                    gids.push(gid);
+                } else {
+                    return Err(PgrepError::InvalidGroup(part.to_string()));
+                }
+            }
+        }
+        Ok(gids)
+    }
+
+    /// 查找组名对应的 GID
+    fn lookup_group(name: &str) -> Option<u32> {
+        use std::ffi::CString;
+
+        let c_name = CString::new(name).ok()?;
+
+        // 使用 libc 的 getgrnam 查找组
+        unsafe {
+            let grp = libc::getgrnam(c_name.as_ptr());
+            if grp.is_null() {
+                None
+            } else {
+                Some((*grp).gr_gid)
             }
         }
     }

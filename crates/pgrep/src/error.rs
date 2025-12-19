@@ -18,6 +18,10 @@ pub enum PgrepError {
     #[error("pgrep: invalid user name: {0}")]
     InvalidUser(String),
 
+    /// 无效的组名
+    #[error("pgrep: invalid group name: {0}")]
+    InvalidGroup(String),
+
     /// 无效的参数
     #[error("pgrep: {0}")]
     InvalidArgument(String),
@@ -65,6 +69,12 @@ mod tests {
     }
 
     #[test]
+    fn test_exit_code_invalid_group() {
+        let err = PgrepError::InvalidGroup("nonexistent".to_string());
+        assert_eq!(err.exit_code(), 2);
+    }
+
+    #[test]
     fn test_exit_code_invalid_argument() {
         let err = PgrepError::InvalidArgument("bad argument".to_string());
         assert_eq!(err.exit_code(), 2);
@@ -92,6 +102,12 @@ mod tests {
     fn test_display_invalid_user() {
         let err = PgrepError::InvalidUser("nobody123".to_string());
         assert_eq!(err.to_string(), "pgrep: invalid user name: nobody123");
+    }
+
+    #[test]
+    fn test_display_invalid_group() {
+        let err = PgrepError::InvalidGroup("nogroup123".to_string());
+        assert_eq!(err.to_string(), "pgrep: invalid group name: nogroup123");
     }
 
     #[test]

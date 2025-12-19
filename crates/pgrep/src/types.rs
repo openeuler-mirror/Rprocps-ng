@@ -45,6 +45,8 @@ pub struct ProcessFilter {
     pub euids: Vec<u32>,
     /// 真实用户
     pub uids: Vec<u32>,
+    /// 真实组 ID
+    pub gids: Vec<u32>,
     /// 进程组
     pub pgroups: Vec<i32>,
     /// 终端
@@ -143,6 +145,7 @@ mod tests {
 
         assert!(filter.euids.is_empty());
         assert!(filter.uids.is_empty());
+        assert!(filter.gids.is_empty());
         assert!(filter.pgroups.is_empty());
         assert!(filter.ttys.is_empty());
         assert!(filter.ppids.is_empty());
@@ -155,6 +158,7 @@ mod tests {
         let filter = ProcessFilter {
             euids: vec![1000, 1001],
             uids: vec![0],
+            gids: vec![100, 200],
             pgroups: vec![100],
             ttys: vec!["pts/0".to_string(), "tty1".to_string()],
             ppids: vec![1, 2],
@@ -164,6 +168,7 @@ mod tests {
 
         assert_eq!(filter.euids, vec![1000, 1001]);
         assert_eq!(filter.uids, vec![0]);
+        assert_eq!(filter.gids, vec![100, 200]);
         assert_eq!(filter.pgroups, vec![100]);
         assert_eq!(filter.ttys, vec!["pts/0".to_string(), "tty1".to_string()]);
         assert_eq!(filter.ppids, vec![1, 2]);
@@ -176,6 +181,7 @@ mod tests {
         let filter = ProcessFilter {
             euids: vec![1000],
             uids: vec![0],
+            gids: vec![100],
             pgroups: vec![100],
             ttys: vec!["pts/0".to_string()],
             ppids: vec![1],
@@ -186,6 +192,7 @@ mod tests {
         let cloned = filter.clone();
         assert_eq!(cloned.euids, filter.euids);
         assert_eq!(cloned.uids, filter.uids);
+        assert_eq!(cloned.gids, filter.gids);
         assert_eq!(cloned.pgroups, filter.pgroups);
         assert_eq!(cloned.ttys, filter.ttys);
         assert_eq!(cloned.ppids, filter.ppids);
