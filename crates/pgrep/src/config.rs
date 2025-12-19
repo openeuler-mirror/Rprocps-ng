@@ -147,7 +147,7 @@ impl Config {
         }
 
         if let Some(ref session_str) = cli.session {
-            filter.sids = Self::parse_ids(session_str)?;
+            filter.sids = Self::parse_session_ids(session_str)?;
         }
 
         filter.older_than = cli.older;
@@ -225,6 +225,39 @@ impl Config {
             }
         }
         Ok(ids)
+    }
+
+    /// 解析会话 ID 列表
+    ///
+    /// 特殊处理：会话 ID 0 表示当前进程的会话 ID
+    fn parse_session_ids(s: &str) -> Result<Vec<i32>> {
+        let mut ids = Vec::new();
+        for part in s.split(',') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            match part.parse::<i32>() {
+                Ok(0) => {
+                    // 会话 ID 0 表示当前进程的会话 ID
+                    let current_sid = Self::get_current_session_id();
+                    ids.push(current_sid);
+                }
+                Ok(id) => ids.push(id),
+                Err(_) => {
+                    return Err(PgrepError::InvalidArgument(format!(
+                        "invalid number: {}",
+                        part
+                    )))
+                }
+            }
+        }
+        Ok(ids)
+    }
+
+    /// 获取当前进程的会话 ID
+    fn get_current_session_id() -> i32 {
+        unsafe { libc::getsid(0) }
     }
 
     /// 解析终端列表
