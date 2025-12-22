@@ -4,7 +4,7 @@
 //! 完全对齐 procps-ng 4.0.5 的 pidof 行为
 
 use libproc::ProcInfo;
-use pidof::{cli, finder};
+use pidof::{cli, config::Config, finder};
 
 fn main() {
     // 解析命令行参数
@@ -59,7 +59,13 @@ fn main() {
     }
 
     // 转换为 Config
-    let config = cli_args.to_config();
+    let config = match Config::from_cli(&cli_args) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("pidof: {}", e);
+            std::process::exit(2);
+        }
+    };
 
     // 创建 ProcInfo 实例（V2 API 入口）
     let info = ProcInfo::new();

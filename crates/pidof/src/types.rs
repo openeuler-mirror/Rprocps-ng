@@ -19,8 +19,6 @@
 //! assert_eq!(result.pids.len(), 2);
 //! ```
 
-use std::collections::HashSet;
-
 /// 进程匹配结果
 ///
 /// 表示 pidof 查找操作的结果，包含匹配的 PID 列表和是否找到匹配的标志。
@@ -175,64 +173,6 @@ impl Default for MatchResult {
     }
 }
 
-/// pidof 配置
-///
-/// 包含 pidof 命令的所有运行时配置选项。
-/// 此结构体将在后续重构中移至 config.rs 模块。
-#[derive(Debug, Clone)]
-pub struct Config {
-    /// 要查找的程序名列表
-    pub programs: Vec<String>,
-
-    /// 只返回一个 PID
-    pub single_shot: bool,
-
-    /// 只返回与 pidof 相同根目录的进程
-    pub check_root: bool,
-
-    /// 安静模式
-    pub quiet: bool,
-
-    /// 显示工作线程
-    pub with_workers: bool,
-
-    /// 匹配脚本
-    pub scripts: bool,
-
-    /// 要忽略的 PID 集合
-    pub omit_pids: HashSet<i32>,
-
-    /// 包含线程（轻量级进程）
-    pub lightweight: bool,
-
-    /// 输出分隔符
-    pub separator: String,
-
-    /// 显示帮助
-    pub help: bool,
-
-    /// 显示版本
-    pub version: bool,
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            programs: Vec::new(),
-            single_shot: false,
-            check_root: false,
-            quiet: false,
-            with_workers: false,
-            scripts: false,
-            omit_pids: HashSet::new(),
-            lightweight: false,
-            separator: " ".to_string(),
-            help: false,
-            version: false,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,45 +249,5 @@ mod tests {
         assert!(debug_str.contains("MatchResult"));
         assert!(debug_str.contains("1234"));
         assert!(debug_str.contains("found"));
-    }
-
-    // ==================== Config 测试 ====================
-
-    #[test]
-    fn test_config_default() {
-        let config = Config::default();
-        assert!(config.programs.is_empty());
-        assert!(!config.single_shot);
-        assert!(!config.check_root);
-        assert!(!config.quiet);
-        assert!(!config.with_workers);
-        assert!(!config.scripts);
-        assert!(config.omit_pids.is_empty());
-        assert!(!config.lightweight);
-        assert_eq!(config.separator, " ");
-        assert!(!config.help);
-        assert!(!config.version);
-    }
-
-    #[test]
-    fn test_config_clone() {
-        let mut config = Config::default();
-        config.programs.push("test".to_string());
-        config.single_shot = true;
-        config.omit_pids.insert(123);
-
-        let cloned = config.clone();
-        assert_eq!(cloned.programs, config.programs);
-        assert_eq!(cloned.single_shot, config.single_shot);
-        assert_eq!(cloned.omit_pids, config.omit_pids);
-    }
-
-    #[test]
-    fn test_config_debug() {
-        let config = Config::default();
-        let debug_str = format!("{:?}", config);
-        assert!(debug_str.contains("Config"));
-        assert!(debug_str.contains("programs"));
-        assert!(debug_str.contains("single_shot"));
     }
 }
