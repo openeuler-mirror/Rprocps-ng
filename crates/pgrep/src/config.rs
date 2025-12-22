@@ -106,6 +106,13 @@ impl Config {
 
         let ns_filter = Self::build_ns_filter(cli)?;
 
+        // 验证信号选项
+        let signal = if let Some(ref sig) = cli.signal {
+            Some(Self::validate_signal(sig)?)
+        } else {
+            None
+        };
+
         Ok(Self {
             pattern,
             match_mode,
@@ -119,7 +126,7 @@ impl Config {
             lightweight: cli.lightweight,
             pidfile_options,
             ns_filter,
-            signal: cli.signal.clone(),
+            signal,
         })
     }
 
@@ -386,5 +393,108 @@ impl Config {
             .map(|part| part.trim().to_string())
             .filter(|s| !s.is_empty())
             .collect()
+    }
+
+    /// 验证信号选项
+    ///
+    /// 支持信号名称（如 TERM、HUP、KILL）和信号编号（如 15、1、9）
+    /// 与 procps-ng pgrep 保持一致的验证逻辑
+    fn validate_signal(sig: &str) -> Result<String> {
+        // 有效的信号名称列表（与 procps-ng 保持一致）
+        const VALID_SIGNALS: &[&str] = &[
+            "HUP",
+            "INT",
+            "QUIT",
+            "ILL",
+            "TRAP",
+            "ABRT",
+            "IOT",
+            "BUS",
+            "FPE",
+            "KILL",
+            "USR1",
+            "SEGV",
+            "USR2",
+            "PIPE",
+            "ALRM",
+            "TERM",
+            "STKFLT",
+            "CHLD",
+            "CONT",
+            "STOP",
+            "TSTP",
+            "TTIN",
+            "TTOU",
+            "URG",
+            "XCPU",
+            "XFSZ",
+            "VTALRM",
+            "PROF",
+            "WINCH",
+            "IO",
+            "POLL",
+            "PWR",
+            "SYS",
+            "RTMIN",
+            "RTMAX",
+            // 带 SIG 前缀的版本
+            "SIGHUP",
+            "SIGINT",
+            "SIGQUIT",
+            "SIGILL",
+            "SIGTRAP",
+            "SIGABRT",
+            "SIGIOT",
+            "SIGBUS",
+            "SIGFPE",
+            "SIGKILL",
+            "SIGUSR1",
+            "SIGSEGV",
+            "SIGUSR2",
+            "SIGPIPE",
+            "SIGALRM",
+            "SIGTERM",
+            "SIGSTKFLT",
+            "SIGCHLD",
+            "SIGCONT",
+            "SIGSTOP",
+            "SIGTSTP",
+            "SIGTTIN",
+            "SIGTTOU",
+            "SIGURG",
+            "SIGXCPU",
+            "SIGXFSZ",
+            "SIGVTALRM",
+            "SIGPROF",
+            "SIGWINCH",
+            "SIGIO",
+            "SIGPOLL",
+            "SIGPWR",
+            "SIGSYS",
+            "SIGRTMIN",
+            "SIGRTMAX",
+        ];
+
+        // 尝试解析为数字
+        if let Ok(num) = sig.parse::<i32>() {
+            // 负数信号无效
+            if num < 0 {
+                return Err(PgrepError::InvalidSignal(sig.to_string()));
+            }
+            // 非负数信号编号有效（与 procps-ng 保持一致，不验证上限）
+            return Ok(sig.to_string());
+        }
+
+        // 检查是否是有效的信号名称（不区分大小写）
+        let sig_upper = sig.to_uppercase();
+        if VALID_SIGNALS
+            .iter()
+            .any(|s| s.eq_ignore_ascii_case(&sig_upper))
+        {
+            return Ok(sig.to_string());
+        }
+
+        // 无效的信号名称
+        Err(PgrepError::InvalidSignal(sig.to_string()))
     }
 }

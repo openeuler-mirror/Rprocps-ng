@@ -42,6 +42,11 @@ pub enum PgrepError {
     #[error("")]
     InvalidNamespace(String),
 
+    /// 无效的信号
+    /// 与 procps-ng 保持一致，输出 "Unknown signal" 消息
+    #[error("Unknown signal \"{0}\".")]
+    InvalidSignal(String),
+
     /// -L 选项没有 -F 选项
     #[error("pgrep: -L without -F makes no sense")]
     LogpidfileWithoutPidfile,
@@ -82,6 +87,7 @@ impl PgrepError {
             | Self::InvalidArgument(_)
             | Self::InvalidRunstate(_)
             | Self::InvalidNamespace(_)
+            | Self::InvalidSignal(_)
             | Self::LogpidfileWithoutPidfile => 2,
             // 致命错误
             Self::Io(_) => 3,
