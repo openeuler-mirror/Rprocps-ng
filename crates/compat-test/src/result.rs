@@ -1,109 +1,47 @@
 //! 对比结果类型
 //!
-//! 定义单项对比结果和组合对比结果
+//! 定义对比结果
 
-use crate::CompareMode;
-
-/// 单项对比结果
-#[derive(Debug, Clone)]
-pub struct SingleCompareResult {
-    /// 对比模式
-    pub mode: CompareMode,
-    /// 是否匹配
-    pub matched: bool,
-    /// 差异描述（如果不匹配）
-    pub diff: Option<String>,
-    /// 重构版本的值
-    pub our_value: String,
-    /// 原生版本的值
-    pub system_value: String,
-}
-
-impl SingleCompareResult {
-    /// 创建成功的对比结果
-    pub fn success(mode: CompareMode, our_value: String, system_value: String) -> Self {
-        Self {
-            mode,
-            matched: true,
-            diff: None,
-            our_value,
-            system_value,
-        }
-    }
-
-    /// 创建失败的对比结果
-    pub fn failure(
-        mode: CompareMode,
-        our_value: String,
-        system_value: String,
-        diff: String,
-    ) -> Self {
-        Self {
-            mode,
-            matched: false,
-            diff: Some(diff),
-            our_value,
-            system_value,
-        }
-    }
-
-    /// 检查是否匹配
-    pub fn is_matched(&self) -> bool {
-        self.matched
-    }
-}
-
-/// 组合对比结果
+/// 对比结果
 #[derive(Debug, Clone)]
 pub struct CompareResult {
-    /// 各项对比结果
-    pub results: Vec<SingleCompareResult>,
-    /// 是否全部匹配
-    pub all_matched: bool,
+    /// 退出码是否匹配
+    pub exit_code_match: bool,
+    /// 标准输出是否匹配（None 表示未对比）
+    pub stdout_match: Option<bool>,
+    /// 标准错误是否匹配（None 表示未对比）
+    pub stderr_match: Option<bool>,
+    /// 重构版本退出码
+    pub our_exit_code: i32,
+    /// 原生版本退出码
+    pub system_exit_code: i32,
+    /// 重构版本标准输出
+    pub our_stdout: String,
+    /// 原生版本标准输出
+    pub system_stdout: String,
+    /// 重构版本标准错误
+    pub our_stderr: String,
+    /// 原生版本标准错误
+    pub system_stderr: String,
 }
 
 impl CompareResult {
-    /// 创建新的对比结果
-    pub fn new() -> Self {
-        Self {
-            results: Vec::new(),
-            all_matched: true,
-        }
-    }
-
-    /// 创建带错误信息的对比结果
-    pub fn with_error(error: String) -> Self {
-        let mut result = Self::new();
-        result.add(SingleCompareResult::failure(
-            CompareMode::Interactive,
-            String::new(),
-            String::new(),
-            error,
-        ));
-        result
-    }
-
-    /// 添加单项对比结果
-    pub fn add(&mut self, result: SingleCompareResult) {
-        if !result.matched {
-            self.all_matched = false;
-        }
-        self.results.push(result);
-    }
-
     /// 检查是否成功
     pub fn is_success(&self) -> bool {
-        self.all_matched
-    }
-
-    /// 获取所有失败的结果
-    pub fn failures(&self) -> Vec<&SingleCompareResult> {
-        self.results.iter().filter(|r| !r.matched).collect()
-    }
-
-    /// 获取指定模式的结果
-    pub fn get_result(&self, mode: CompareMode) -> Option<&SingleCompareResult> {
-        self.results.iter().find(|r| r.mode == mode)
+        if !self.exit_code_match {
+            return false;
+        }
+        if let Some(matched) = self.stdout_match {
+            if !matched {
+                return false;
+            }
+        }
+        if let Some(matched) = self.stderr_match {
+            if !matched {
+                return false;
+            }
+        }
+        true
     }
 
     /// 生成错误消息
@@ -112,24 +50,68 @@ impl CompareResult {
         msg.push_str(&format!("兼容性测试失败: {}\n", test_name));
         msg.push_str(&format!("命令参数: {}\n", args.join(" ")));
         msg.push('\n');
-        for result in &self.results {
-            if !result.matched {
-                msg.push_str(&format!("【{}失败】\n", result.mode));
-                if let Some(ref diff) = result.diff {
-                    msg.push_str(&format!("  差异: {}\n", diff));
-                }
-                msg.push_str(&format!("  重构版本: {:?}\n", result.our_value));
-                msg.push_str(&format!("  原生版本: {:?}\n", result.system_value));
-                msg.push('\n');
-            }
+
+        if !self.exit_code_match {
+            msg.push_str("【退出码不匹配】\n");
+            msg.push_str(&format!("  重构版本: {}\n", self.our_exit_code));
+            msg.push_str(&format!("  原生版本: {}\n", self.system_exit_code));
+            msg.push('\n');
         }
+
+        if let Some(false) = self.stdout_match {
+            msg.push_str("【标准输出不匹配】\n");
+            msg.push_str(&self.generate_diff(&self.our_stdout, &self.system_stdout));
+            msg.push('\n');
+        }
+
+        if let Some(false) = self.stderr_match {
+            msg.push_str("【标准错误不匹配】\n");
+            msg.push_str(&self.generate_diff(&self.our_stderr, &self.system_stderr));
+            msg.push('\n');
+        }
+
         msg
     }
-}
 
-impl Default for CompareResult {
-    fn default() -> Self {
-        Self::new()
+    /// 生成差异描述
+    fn generate_diff(&self, our: &str, system: &str) -> String {
+        let our_lines: Vec<&str> = our.lines().collect();
+        let system_lines: Vec<&str> = system.lines().collect();
+
+        let mut diff = String::new();
+        diff.push_str(&format!(
+            "  行数: {} vs {}\n",
+            our_lines.len(),
+            system_lines.len()
+        ));
+
+        // 找出第一个不同的行
+        for (i, (our_line, system_line)) in our_lines.iter().zip(system_lines.iter()).enumerate() {
+            if our_line != system_line {
+                diff.push_str(&format!("  第 {} 行不同:\n", i + 1));
+                diff.push_str(&format!("    重构: {:?}\n", our_line));
+                diff.push_str(&format!("    原生: {:?}\n", system_line));
+                break;
+            }
+        }
+
+        // 如果行数不同但内容相同，说明一方有额外的行
+        if our_lines.len() != system_lines.len() {
+            let min_len = our_lines.len().min(system_lines.len());
+            if our_lines.len() > min_len {
+                diff.push_str(&format!(
+                    "  重构版本有额外的行 (从第 {} 行开始)\n",
+                    min_len + 1
+                ));
+            } else {
+                diff.push_str(&format!(
+                    "  原生版本有额外的行 (从第 {} 行开始)\n",
+                    min_len + 1
+                ));
+            }
+        }
+
+        diff
     }
 }
 
@@ -138,57 +120,117 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_single_compare_result_success() {
-        let result = SingleCompareResult::success(
-            CompareMode::StdoutExact,
-            "value".to_string(),
-            "value".to_string(),
-        );
-        assert!(result.is_matched());
-        assert!(result.diff.is_none());
-    }
-
-    #[test]
-    fn test_single_compare_result_failure() {
-        let result = SingleCompareResult::failure(
-            CompareMode::StdoutExact,
-            "our".to_string(),
-            "system".to_string(),
-            "diff".to_string(),
-        );
-        assert!(!result.is_matched());
-        assert_eq!(result.diff, Some("diff".to_string()));
-    }
-
-    #[test]
-    fn test_compare_result_new() {
-        let result = CompareResult::new();
+    fn test_is_success_all_match() {
+        let result = CompareResult {
+            exit_code_match: true,
+            stdout_match: Some(true),
+            stderr_match: Some(true),
+            our_exit_code: 0,
+            system_exit_code: 0,
+            our_stdout: "out".to_string(),
+            system_stdout: "out".to_string(),
+            our_stderr: "err".to_string(),
+            system_stderr: "err".to_string(),
+        };
         assert!(result.is_success());
-        assert!(result.results.is_empty());
     }
 
     #[test]
-    fn test_compare_result_add_success() {
-        let mut result = CompareResult::new();
-        result.add(SingleCompareResult::success(
-            CompareMode::ExitCode,
-            "0".to_string(),
-            "0".to_string(),
-        ));
-        assert!(result.is_success());
-        assert_eq!(result.results.len(), 1);
-    }
-
-    #[test]
-    fn test_compare_result_add_failure() {
-        let mut result = CompareResult::new();
-        result.add(SingleCompareResult::failure(
-            CompareMode::ExitCode,
-            "0".to_string(),
-            "1".to_string(),
-            "不同".to_string(),
-        ));
+    fn test_is_success_exit_code_mismatch() {
+        let result = CompareResult {
+            exit_code_match: false,
+            stdout_match: Some(true),
+            stderr_match: Some(true),
+            our_exit_code: 0,
+            system_exit_code: 1,
+            our_stdout: "out".to_string(),
+            system_stdout: "out".to_string(),
+            our_stderr: "err".to_string(),
+            system_stderr: "err".to_string(),
+        };
         assert!(!result.is_success());
-        assert_eq!(result.failures().len(), 1);
+    }
+
+    #[test]
+    fn test_is_success_stdout_mismatch() {
+        let result = CompareResult {
+            exit_code_match: true,
+            stdout_match: Some(false),
+            stderr_match: Some(true),
+            our_exit_code: 0,
+            system_exit_code: 0,
+            our_stdout: "out1".to_string(),
+            system_stdout: "out2".to_string(),
+            our_stderr: "err".to_string(),
+            system_stderr: "err".to_string(),
+        };
+        assert!(!result.is_success());
+    }
+
+    #[test]
+    fn test_is_success_stderr_mismatch() {
+        let result = CompareResult {
+            exit_code_match: true,
+            stdout_match: Some(true),
+            stderr_match: Some(false),
+            our_exit_code: 0,
+            system_exit_code: 0,
+            our_stdout: "out".to_string(),
+            system_stdout: "out".to_string(),
+            our_stderr: "err1".to_string(),
+            system_stderr: "err2".to_string(),
+        };
+        assert!(!result.is_success());
+    }
+
+    #[test]
+    fn test_is_success_stdout_only() {
+        let result = CompareResult {
+            exit_code_match: true,
+            stdout_match: Some(true),
+            stderr_match: None,
+            our_exit_code: 0,
+            system_exit_code: 0,
+            our_stdout: "out".to_string(),
+            system_stdout: "out".to_string(),
+            our_stderr: "err1".to_string(),
+            system_stderr: "err2".to_string(),
+        };
+        assert!(result.is_success());
+    }
+
+    #[test]
+    fn test_is_success_stderr_only() {
+        let result = CompareResult {
+            exit_code_match: true,
+            stdout_match: None,
+            stderr_match: Some(true),
+            our_exit_code: 0,
+            system_exit_code: 0,
+            our_stdout: "out1".to_string(),
+            system_stdout: "out2".to_string(),
+            our_stderr: "err".to_string(),
+            system_stderr: "err".to_string(),
+        };
+        assert!(result.is_success());
+    }
+
+    #[test]
+    fn test_error_message_contains_test_name() {
+        let result = CompareResult {
+            exit_code_match: false,
+            stdout_match: None,
+            stderr_match: None,
+            our_exit_code: 0,
+            system_exit_code: 1,
+            our_stdout: String::new(),
+            system_stdout: String::new(),
+            our_stderr: String::new(),
+            system_stderr: String::new(),
+        };
+        let msg = result.error_message("test_foo", &["-a", "-b"]);
+        assert!(msg.contains("test_foo"));
+        assert!(msg.contains("-a -b"));
+        assert!(msg.contains("退出码不匹配"));
     }
 }

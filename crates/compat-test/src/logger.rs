@@ -214,16 +214,24 @@ impl TestLogger {
 
         // 记录对比结果
         content.push_str("--- 对比结果 ---\n");
-        for result in &compare_result.results {
-            let status = if result.matched {
-                "✓ 匹配"
-            } else {
-                "✗ 不匹配"
-            };
-            content.push_str(&format!("{}: {}\n", result.mode, status));
-            if let Some(ref diff) = result.diff {
-                content.push_str(&format!("  差异: {}\n", diff));
-            }
+        // 退出码
+        let exit_status = if compare_result.exit_code_match {
+            "✓ 匹配"
+        } else {
+            "✗ 不匹配"
+        };
+        content.push_str(&format!("退出码: {}\n", exit_status));
+
+        // 标准输出
+        if let Some(matched) = compare_result.stdout_match {
+            let status = if matched { "✓ 匹配" } else { "✗ 不匹配" };
+            content.push_str(&format!("标准输出: {}\n", status));
+        }
+
+        // 标准错误
+        if let Some(matched) = compare_result.stderr_match {
+            let status = if matched { "✓ 匹配" } else { "✗ 不匹配" };
+            content.push_str(&format!("标准错误: {}\n", status));
         }
         content.push('\n');
 
@@ -357,7 +365,7 @@ impl Drop for TestLogger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{CompareMode, SingleCompareResult};
+    use crate::Comparator;
     use std::fs;
 
     fn cleanup_test_log(tool_name: &str) {
@@ -381,18 +389,15 @@ mod tests {
         let tool_name = "test_logger_preserve";
         cleanup_test_log(tool_name);
 
+        let comparator = Comparator::new();
+
         // 创建第一个测试
         {
             let mut logger = TestLogger::new(tool_name).unwrap();
             let our_result = CommandResult::new("first stdout".to_string(), "".to_string(), 0);
             let system_result =
                 CommandResult::new("first system stdout".to_string(), "".to_string(), 0);
-            let mut compare_result = CompareResult::new();
-            compare_result.add(SingleCompareResult::success(
-                CompareMode::ExitCode,
-                "0".to_string(),
-                "0".to_string(),
-            ));
+            let compare_result = comparator.compare_all(&our_result, &system_result);
             logger
                 .log_comparison(
                     "test_first",
@@ -411,12 +416,7 @@ mod tests {
             let our_result = CommandResult::new("second stdout".to_string(), "".to_string(), 0);
             let system_result =
                 CommandResult::new("second system stdout".to_string(), "".to_string(), 0);
-            let mut compare_result = CompareResult::new();
-            compare_result.add(SingleCompareResult::success(
-                CompareMode::ExitCode,
-                "0".to_string(),
-                "0".to_string(),
-            ));
+            let compare_result = comparator.compare_all(&our_result, &system_result);
             logger
                 .log_comparison(
                     "test_second",
@@ -448,18 +448,15 @@ mod tests {
         let tool_name = "test_logger_update";
         cleanup_test_log(tool_name);
 
+        let comparator = Comparator::new();
+
         // 创建第一次测试
         {
             let mut logger = TestLogger::new(tool_name).unwrap();
             let our_result = CommandResult::new("old stdout".to_string(), "".to_string(), 0);
             let system_result =
                 CommandResult::new("old system stdout".to_string(), "".to_string(), 0);
-            let mut compare_result = CompareResult::new();
-            compare_result.add(SingleCompareResult::success(
-                CompareMode::ExitCode,
-                "0".to_string(),
-                "0".to_string(),
-            ));
+            let compare_result = comparator.compare_all(&our_result, &system_result);
             logger
                 .log_comparison(
                     "test_same",
@@ -478,12 +475,7 @@ mod tests {
             let our_result = CommandResult::new("new stdout".to_string(), "".to_string(), 0);
             let system_result =
                 CommandResult::new("new system stdout".to_string(), "".to_string(), 0);
-            let mut compare_result = CompareResult::new();
-            compare_result.add(SingleCompareResult::success(
-                CompareMode::ExitCode,
-                "0".to_string(),
-                "0".to_string(),
-            ));
+            let compare_result = comparator.compare_all(&our_result, &system_result);
             logger
                 .log_comparison(
                     "test_same",
@@ -511,16 +503,11 @@ mod tests {
         cleanup_test_log(tool_name);
 
         let mut logger = TestLogger::new(tool_name).unwrap();
+        let comparator = Comparator::new();
 
         let our_result = CommandResult::new("our stdout".to_string(), "".to_string(), 0);
         let system_result = CommandResult::new("system stdout".to_string(), "".to_string(), 0);
-
-        let mut compare_result = CompareResult::new();
-        compare_result.add(SingleCompareResult::success(
-            CompareMode::ExitCode,
-            "0".to_string(),
-            "0".to_string(),
-        ));
+        let compare_result = comparator.compare_all(&our_result, &system_result);
 
         logger
             .log_comparison(
@@ -549,16 +536,12 @@ mod tests {
         cleanup_test_log(tool_name);
 
         let mut logger = TestLogger::new(tool_name).unwrap();
+        let comparator = Comparator::new();
 
         // 需要先调用 log_comparison 来设置当前测试
         let our_result = CommandResult::new("our stdout".to_string(), "".to_string(), 0);
         let system_result = CommandResult::new("system stdout".to_string(), "".to_string(), 0);
-        let mut compare_result = CompareResult::new();
-        compare_result.add(SingleCompareResult::success(
-            CompareMode::ExitCode,
-            "0".to_string(),
-            "0".to_string(),
-        ));
+        let compare_result = comparator.compare_all(&our_result, &system_result);
         logger
             .log_comparison(
                 "test_filtered",
@@ -589,16 +572,12 @@ mod tests {
         cleanup_test_log(tool_name);
 
         let mut logger = TestLogger::new(tool_name).unwrap();
+        let comparator = Comparator::new();
 
         // 需要先调用 log_comparison 来设置当前测试
         let our_result = CommandResult::new("our stdout".to_string(), "".to_string(), 0);
         let system_result = CommandResult::new("system stdout".to_string(), "".to_string(), 0);
-        let mut compare_result = CompareResult::new();
-        compare_result.add(SingleCompareResult::success(
-            CompareMode::ExitCode,
-            "0".to_string(),
-            "0".to_string(),
-        ));
+        let compare_result = comparator.compare_all(&our_result, &system_result);
         logger
             .log_comparison(
                 "test_diff",
@@ -627,18 +606,15 @@ mod tests {
         let tool_name = "test_drop_finish";
         cleanup_test_log(tool_name);
 
+        let comparator = Comparator::new();
+
         // 创建 logger 但不显式调用 finish
         {
             let mut logger = TestLogger::new(tool_name).unwrap();
             let our_result = CommandResult::new("drop test stdout".to_string(), "".to_string(), 0);
             let system_result =
                 CommandResult::new("drop test system stdout".to_string(), "".to_string(), 0);
-            let mut compare_result = CompareResult::new();
-            compare_result.add(SingleCompareResult::success(
-                CompareMode::ExitCode,
-                "0".to_string(),
-                "0".to_string(),
-            ));
+            let compare_result = comparator.compare_all(&our_result, &system_result);
             logger
                 .log_comparison(
                     "test_drop",
