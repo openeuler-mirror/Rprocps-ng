@@ -3,6 +3,7 @@
 //! procps-ng pgrep 命令的 Rust 实现，完全兼容上游行为。
 
 use pgrep::cli::{self, ParseResult};
+use pgrep::error::PgrepError;
 use pgrep::runner::Runner;
 
 /// 打印帮助提示信息
@@ -23,6 +24,11 @@ fn main() {
             let msg = e.to_string();
             if !msg.is_empty() {
                 eprintln!("{e}");
+            }
+            // 无效信号错误需要打印完整帮助信息（与 procps-ng 保持一致）
+            if matches!(e, PgrepError::InvalidSignal(_)) {
+                cli::print_help_to_stderr();
+            } else if !msg.is_empty() {
                 print_help_hint();
             }
             std::process::exit(e.exit_code());
