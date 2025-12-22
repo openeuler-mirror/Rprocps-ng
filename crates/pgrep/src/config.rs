@@ -374,10 +374,7 @@ impl Config {
                     ns_list.push(part);
                 }
             } else {
-                return Err(PgrepError::InvalidArgument(format!(
-                    "invalid namespace: {}",
-                    part
-                )));
+                return Err(PgrepError::InvalidNamespace(part));
             }
         }
         Ok(ns_list)

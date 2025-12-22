@@ -19,8 +19,12 @@ fn main() {
         }
         Ok(ParseResult::Config(config)) => *config,
         Err(e) => {
-            eprintln!("{e}");
-            print_help_hint();
+            // 某些错误类型不输出错误信息（如 InvalidNamespace）
+            let msg = e.to_string();
+            if !msg.is_empty() {
+                eprintln!("{e}");
+                print_help_hint();
+            }
             std::process::exit(e.exit_code());
         }
     };
@@ -28,8 +32,12 @@ fn main() {
     let runner = match Runner::new(config) {
         Ok(runner) => runner,
         Err(e) => {
-            eprintln!("{e}");
-            print_help_hint();
+            // 某些错误类型不输出错误信息（如 InvalidNamespace）
+            let msg = e.to_string();
+            if !msg.is_empty() {
+                eprintln!("{e}");
+                print_help_hint();
+            }
             std::process::exit(e.exit_code());
         }
     };
