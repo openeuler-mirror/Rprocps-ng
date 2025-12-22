@@ -10,84 +10,118 @@
 //! - `2`: 语法错误（无效参数、无效正则表达式等）
 //! - `3`: 致命错误（I/O 错误、PID 文件问题等）
 
-use thiserror::Error;
+use std::fmt;
+
+/// 获取程序名称（包含完整路径）
+///
+/// 返回 argv[0]，即程序的调用路径
+fn program_name() -> String {
+    std::env::args().next().unwrap_or_else(|| "pgrep".to_string())
+}
 
 /// pgrep 错误类型
 ///
 /// 错误消息格式与 procps-ng pgrep 保持一致。
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum PgrepError {
     /// 无效的正则表达式
     /// 与 procps-ng 保持一致，使用 "regex error" 格式
-    #[error("pgrep: regex error: {0}")]
     InvalidRegex(String),
 
     /// 无效的用户名
-    #[error("pgrep: invalid user name: {0}")]
     InvalidUser(String),
 
     /// 无效的组名
-    #[error("pgrep: invalid group name: {0}")]
     InvalidGroup(String),
 
     /// 无效的参数
-    #[error("pgrep: {0}")]
     InvalidArgument(String),
 
     /// 无效的运行状态
-    #[error("pgrep: invalid runstate: {0}")]
     InvalidRunstate(String),
 
     /// 无效的命名空间类型
     /// 与 procps-ng 保持一致，不输出错误信息，只返回退出码 2
-    #[error("")]
     InvalidNamespace(String),
 
     /// 无效的信号
     /// 与 procps-ng 保持一致，输出 "Unknown signal" 消息
-    #[error("Unknown signal \"{0}\".")]
     InvalidSignal(String),
 
     /// 无效的短选项（如 -z）
     /// 与 procps-ng 保持一致，格式为 "pgrep: invalid option -- 'x'"
-    #[error("pgrep: invalid option -- '{0}'")]
     InvalidOption(String),
 
     /// 无法识别的长选项（如 --invalid-option）
     /// 与 procps-ng 保持一致，格式为 "pgrep: unrecognized option 'xxx'"
-    #[error("pgrep: unrecognized option '{0}'")]
     UnrecognizedOption(String),
 
     /// 选项需要参数
     /// 与 procps-ng 保持一致，格式为 "pgrep: option requires an argument -- 'x'"
-    #[error("pgrep: option requires an argument -- '{0}'")]
     OptionRequiresArgument(String),
 
     /// 没有匹配条件
     /// 与 procps-ng 保持一致
-    #[error("pgrep: no matching criteria specified")]
     NoMatchingCriteria,
 
     /// -L 选项没有 -F 选项
-    #[error("pgrep: -L without -F makes no sense")]
     LogpidfileWithoutPidfile,
 
     /// PID 文件无效（不存在、为空、未锁定等）
     /// 与 procps-ng 保持一致，统一使用 "pidfile not valid" 消息
-    #[error("pgrep: pidfile not valid")]
     PidfileNotValid,
 
     /// PID 文件未锁定（内部使用，转换为 PidfileNotValid）
-    #[error("pgrep: pidfile not locked")]
     PidfileNotLocked,
 
     /// 无效的 PID 文件（内部使用，转换为 PidfileNotValid）
-    #[error("pgrep: invalid pidfile: {0}")]
     InvalidPidfile(String),
 
     /// I/O 错误
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    Io(std::io::Error),
+}
+
+impl fmt::Display for PgrepError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let prog = program_name();
+        match self {
+            Self::InvalidRegex(s) => write!(f, "{}: regex error: {}", prog, s),
+            Self::InvalidUser(s) => write!(f, "{}: invalid user name: {}", prog, s),
+            Self::InvalidGroup(s) => write!(f, "{}: invalid group name: {}", prog, s),
+            Self::InvalidArgument(s) => write!(f, "{}: {}", prog, s),
+            Self::InvalidRunstate(s) => write!(f, "{}: invalid runstate: {}", prog, s),
+            Self::InvalidNamespace(_) => Ok(()), // 不输出错误信息
+            Self::InvalidSignal(s) => write!(f, "Unknown signal \"{}\".", s),
+            Self::InvalidOption(s) => write!(f, "{}: invalid option -- '{}'", prog, s),
+            Self::UnrecognizedOption(s) => write!(f, "{}: unrecognized option '{}'", prog, s),
+            Self::OptionRequiresArgument(s) => {
+                write!(f, "{}: option requires an argument -- '{}'", prog, s)
+            }
+            Self::NoMatchingCriteria => write!(f, "{}: no matching criteria specified", prog),
+            Self::LogpidfileWithoutPidfile => {
+                write!(f, "{}: -L without -F makes no sense", prog)
+            }
+            Self::PidfileNotValid => write!(f, "{}: pidfile not valid", prog),
+            Self::PidfileNotLocked => write!(f, "{}: pidfile not locked", prog),
+            Self::InvalidPidfile(s) => write!(f, "{}: invalid pidfile: {}", prog, s),
+            Self::Io(e) => write!(f, "I/O error: {}", e),
+        }
+    }
+}
+
+impl std::error::Error for PgrepError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for PgrepError {
+    fn from(err: std::io::Error) -> Self {
+        Self::Io(err)
+    }
 }
 
 impl PgrepError {
