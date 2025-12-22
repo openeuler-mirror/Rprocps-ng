@@ -35,7 +35,14 @@ impl PgrepFormatter {
         match self.format {
             OutputFormat::PidOnly => result.pid.to_string(),
             OutputFormat::PidAndName => format!("{} {}", result.pid, result.name),
-            OutputFormat::PidAndCommand => format!("{} {}", result.pid, result.cmdline),
+            OutputFormat::PidAndCommand => {
+                // 如果命令行为空（内核线程），使用 [name] 格式
+                if result.cmdline.is_empty() {
+                    format!("{} [{}]", result.pid, result.name)
+                } else {
+                    format!("{} {}", result.pid, result.cmdline)
+                }
+            }
             OutputFormat::Count => result.pid.to_string(), // Count 模式下不应调用此方法
         }
     }
@@ -232,6 +239,20 @@ mod tests {
         }];
         let output = formatter.format(&results);
         assert_eq!(output, "1234 /bin/bash -c 'echo hello'");
+    }
+
+    #[test]
+    fn test_format_with_empty_cmdline() {
+        // 内核线程没有命令行，应该显示 [name] 格式
+        let formatter = PgrepFormatter::new(OutputFormat::PidAndCommand, "\n".to_string());
+        let results = vec![MatchResult {
+            pid: 1234,
+            name: "kthreadd".to_string(),
+            cmdline: "".to_string(),
+            start_time: 1000000,
+        }];
+        let output = formatter.format(&results);
+        assert_eq!(output, "1234 [kthreadd]");
     }
 
     #[test]

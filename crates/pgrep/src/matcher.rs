@@ -136,7 +136,15 @@ impl ProcessMatcher {
         // 根据匹配模式选择匹配目标
         let matched = match self.match_mode {
             MatchMode::ProcessName => self.matches_name(&process.name),
-            MatchMode::FullCommand => self.matches_cmdline(&process.cmdline),
+            MatchMode::FullCommand => {
+                // 如果命令行为空（内核线程），回退到使用进程名匹配
+                // 这与系统 pgrep 的行为一致
+                if process.cmdline.is_empty() {
+                    self.matches_name(&process.name)
+                } else {
+                    self.matches_cmdline(&process.cmdline)
+                }
+            }
         };
 
         // 应用反向匹配

@@ -20,6 +20,18 @@ impl PgrepFilterRules {
         vec![Self::space_rule(), Self::trim_rule()]
     }
 
+    /// 获取动态进程列表专用的过滤规则
+    ///
+    /// 用于处理进程列表动态变化的测试场景
+    /// 包含 kworker 线程名称规范化规则
+    pub fn dynamic_rules() -> Vec<FilterRule> {
+        vec![
+            Self::kworker_rule(),
+            Self::space_rule(),
+            Self::trim_rule(),
+        ]
+    }
+
     /// 获取错误消息专用的过滤规则
     ///
     /// 用于错误处理测试，规范化程序路径差异
@@ -36,6 +48,17 @@ impl PgrepFilterRules {
         // 匹配行首的路径或程序名，后跟冒号
         // 例如: "/usr/bin/pgrep:" 或 "pgrep:" 或 "/home/user/target/debug/pgrep:"
         FilterRule::new("program_path", r"^[^\s:]+pgrep:", "<PROG>:").expect("无效的程序路径模式")
+    }
+
+    /// kworker 线程名称规范化规则
+    ///
+    /// kworker 线程的名称格式是 `kworker/X:Y-任务名`，其中任务名是动态变化的
+    /// 将任务名部分规范化为 `<TASK>`
+    /// 例如: `kworker/0:2-events` -> `kworker/0:2-<TASK>`
+    pub fn kworker_rule() -> FilterRule {
+        // 匹配 kworker/X:Y- 后面的任务名（可能包含字母、数字、下划线、斜杠、冒号）
+        FilterRule::new("kworker", r"(kworker/[0-9u]+:[0-9]+[H]?)-[^\s\]\n]+", "$1-<TASK>")
+            .expect("无效的 kworker 模式")
     }
 
     /// 空格规范化规则
@@ -57,6 +80,15 @@ impl PgrepFilterRules {
 pub fn create_pgrep_comparator() -> Comparator {
     Comparator::builder()
         .add_rules(PgrepFilterRules::all())
+        .build()
+}
+
+/// 创建 pgrep 命令动态进程列表专用的对比器
+///
+/// 包含 kworker 线程名称规范化规则，用于处理进程列表动态变化的测试场景
+pub fn create_pgrep_dynamic_comparator() -> Comparator {
+    Comparator::builder()
+        .add_rules(PgrepFilterRules::dynamic_rules())
         .build()
 }
 
@@ -120,7 +152,19 @@ pub fn run_pgrep_compat_test_with_log(
     let our = runner.run_our(args);
     let system = runner.run_system(args).expect("系统 pgrep 命令执行失败");
 
-    let comparator = create_pgrep_comparator();
+    // 根据对比模式选择对比器
+    // 如果使用过滤模式，使用动态对比器（包含 kworker 规范化规则）
+    let uses_filtered = modes.iter().any(|m| {
+        matches!(
+            m,
+            CompareMode::StdoutFiltered | CompareMode::StderrFiltered
+        )
+    });
+    let comparator = if uses_filtered {
+        create_pgrep_dynamic_comparator()
+    } else {
+        create_pgrep_comparator()
+    };
     let result = comparator.compare(&our, &system, modes);
 
     // 记录测试日志
@@ -227,11 +271,26 @@ mod tests {
     }
 
     #[test]
+    fn test_pgrep_dynamic_rules_not_empty() {
+        let rules = PgrepFilterRules::dynamic_rules();
+        assert!(!rules.is_empty());
+        assert_eq!(rules.len(), 3);
+    }
+
+    #[test]
     fn test_pgrep_filter_rules_order() {
         let rules = PgrepFilterRules::all();
         let names: Vec<&str> = rules.iter().map(|r| r.name.as_str()).collect();
         // 验证规则顺序：spaces, trim
         assert_eq!(names, vec!["spaces", "trim"]);
+    }
+
+    #[test]
+    fn test_pgrep_dynamic_rules_order() {
+        let rules = PgrepFilterRules::dynamic_rules();
+        let names: Vec<&str> = rules.iter().map(|r| r.name.as_str()).collect();
+        // 验证规则顺序：kworker, spaces, trim
+        assert_eq!(names, vec!["kworker", "spaces", "trim"]);
     }
 
     #[test]
@@ -257,6 +316,37 @@ mod tests {
         assert_eq!(
             rule.apply("/home/user/target/debug/pgrep: error"),
             "<PROG>: error"
+        );
+    }
+
+    #[test]
+    fn test_kworker_rule() {
+        let rule = PgrepFilterRules::kworker_rule();
+        // 测试各种 kworker 格式
+        assert_eq!(
+            rule.apply("45157 kworker/0:2-events"),
+            "45157 kworker/0:2-<TASK>"
+        );
+        assert_eq!(
+            rule.apply("45157 kworker/0:2-kdmflush/253:2"),
+            "45157 kworker/0:2-<TASK>"
+        );
+        assert_eq!(
+            rule.apply("443 kworker/u4:4-ext4-rsv-conversion"),
+            "443 kworker/u4:4-<TASK>"
+        );
+        assert_eq!(
+            rule.apply("443 kworker/u4:4-writeback"),
+            "443 kworker/u4:4-<TASK>"
+        );
+        assert_eq!(
+            rule.apply("23 kworker/1:0H-events_highpri"),
+            "23 kworker/1:0H-<TASK>"
+        );
+        // 测试方括号格式
+        assert_eq!(
+            rule.apply("45157 [kworker/0:2-events]"),
+            "45157 [kworker/0:2-<TASK>]"
         );
     }
 
@@ -295,6 +385,13 @@ mod tests {
         let comparator = create_pgrep_comparator();
         assert!(!comparator.filter_rules.is_empty());
         assert_eq!(comparator.filter_rules.len(), 2);
+    }
+
+    #[test]
+    fn test_dynamic_comparator_creation() {
+        let comparator = create_pgrep_dynamic_comparator();
+        assert!(!comparator.filter_rules.is_empty());
+        assert_eq!(comparator.filter_rules.len(), 3);
     }
 
     #[test]
