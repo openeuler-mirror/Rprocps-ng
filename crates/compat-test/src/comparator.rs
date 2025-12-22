@@ -2,19 +2,114 @@
 //!
 //! 核心对比逻辑实现
 
-use crate::{CommandResult, CompareResult};
+use crate::{CommandResult, CommandRunner, CompareResult, TestLogger};
 
 /// 对比器
-pub struct Comparator;
+pub struct Comparator {
+    /// 工具名称
+    tool_name: String,
+    /// 命令运行器
+    runner: CommandRunner,
+    /// 日志记录器
+    logger: Option<TestLogger>,
+}
 
 impl Comparator {
     /// 创建新的对比器
-    pub fn new() -> Self {
-        Self
+    pub fn new(tool_name: &str) -> Self {
+        let logger = TestLogger::new(tool_name).ok();
+        Self {
+            tool_name: tool_name.to_string(),
+            runner: CommandRunner::new(tool_name),
+            logger,
+        }
     }
 
-    /// 对比退出码、标准输出和标准错误
-    pub fn compare_all(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+    /// 检查系统命令是否可用
+    pub fn has_system_command(&self) -> bool {
+        self.runner.has_system_command()
+    }
+
+    /// 对比退出码、标准输出和标准错误（带日志记录）
+    pub fn compare_all(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let result = self.do_compare_all(&our, &system);
+        self.log_result(test_name, args, &our, &system, &result);
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
+    /// 对比退出码和标准输出（带日志记录）
+    pub fn compare_stdout(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let result = self.do_compare_stdout(&our, &system);
+        self.log_result(test_name, args, &our, &system, &result);
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
+    /// 对比退出码和标准错误（带日志记录）
+    pub fn compare_stderr(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let result = self.do_compare_stderr(&our, &system);
+        self.log_result(test_name, args, &our, &system, &result);
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
+    /// 记录测试结果到日志
+    fn log_result(
+        &mut self,
+        test_name: &str,
+        args: &[&str],
+        our: &CommandResult,
+        system: &CommandResult,
+        result: &CompareResult,
+    ) {
+        if let Some(ref mut logger) = self.logger {
+            let _ = logger.log_comparison(test_name, args, our, system, result);
+            if !result.is_success() {
+                let _ = logger.log_diff(&our.stdout, &system.stdout);
+            }
+            let _ = logger.finish();
+        }
+    }
+
+    /// 内部方法：对比退出码、标准输出和标准错误
+    fn do_compare_all(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
@@ -28,8 +123,8 @@ impl Comparator {
         }
     }
 
-    /// 对比退出码和标准输出
-    pub fn compare_stdout(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+    /// 内部方法：对比退出码和标准输出
+    fn do_compare_stdout(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
@@ -43,8 +138,8 @@ impl Comparator {
         }
     }
 
-    /// 对比退出码和标准错误
-    pub fn compare_stderr(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+    /// 内部方法：对比退出码和标准错误
+    fn do_compare_stderr(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: None,
@@ -59,12 +154,6 @@ impl Comparator {
     }
 }
 
-impl Default for Comparator {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,11 +163,11 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_all_success() {
-        let comparator = Comparator::new();
+    fn test_do_compare_all_success() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err", 0);
         let system = make_result("out", "err", 0);
-        let result = comparator.compare_all(&our, &system);
+        let result = comparator.do_compare_all(&our, &system);
         assert!(result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, Some(true));
@@ -86,11 +175,11 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_all_stdout_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_all_stdout_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out1", "err", 0);
         let system = make_result("out2", "err", 0);
-        let result = comparator.compare_all(&our, &system);
+        let result = comparator.do_compare_all(&our, &system);
         assert!(!result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, Some(false));
@@ -98,11 +187,11 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_all_stderr_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_all_stderr_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err1", 0);
         let system = make_result("out", "err2", 0);
-        let result = comparator.compare_all(&our, &system);
+        let result = comparator.do_compare_all(&our, &system);
         assert!(!result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, Some(true));
@@ -110,21 +199,21 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_all_exit_code_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_all_exit_code_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err", 0);
         let system = make_result("out", "err", 1);
-        let result = comparator.compare_all(&our, &system);
+        let result = comparator.do_compare_all(&our, &system);
         assert!(!result.is_success());
         assert!(!result.exit_code_match);
     }
 
     #[test]
-    fn test_compare_stdout_ignores_stderr() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stdout_ignores_stderr() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err1", 0);
         let system = make_result("out", "err2", 0);
-        let result = comparator.compare_stdout(&our, &system);
+        let result = comparator.do_compare_stdout(&our, &system);
         assert!(result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, Some(true));
@@ -132,21 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_stdout_fails_on_stdout_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stdout_fails_on_stdout_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out1", "err", 0);
         let system = make_result("out2", "err", 0);
-        let result = comparator.compare_stdout(&our, &system);
+        let result = comparator.do_compare_stdout(&our, &system);
         assert!(!result.is_success());
         assert_eq!(result.stdout_match, Some(false));
     }
 
     #[test]
-    fn test_compare_stderr_ignores_stdout() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stderr_ignores_stdout() {
+        let comparator = Comparator::new("test");
         let our = make_result("out1", "err", 0);
         let system = make_result("out2", "err", 0);
-        let result = comparator.compare_stderr(&our, &system);
+        let result = comparator.do_compare_stderr(&our, &system);
         assert!(result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, None);
@@ -154,31 +243,31 @@ mod tests {
     }
 
     #[test]
-    fn test_compare_stderr_fails_on_stderr_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stderr_fails_on_stderr_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err1", 0);
         let system = make_result("out", "err2", 0);
-        let result = comparator.compare_stderr(&our, &system);
+        let result = comparator.do_compare_stderr(&our, &system);
         assert!(!result.is_success());
         assert_eq!(result.stderr_match, Some(false));
     }
 
     #[test]
-    fn test_compare_stdout_fails_on_exit_code_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stdout_fails_on_exit_code_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err", 0);
         let system = make_result("out", "err", 1);
-        let result = comparator.compare_stdout(&our, &system);
+        let result = comparator.do_compare_stdout(&our, &system);
         assert!(!result.is_success());
         assert!(!result.exit_code_match);
     }
 
     #[test]
-    fn test_compare_stderr_fails_on_exit_code_mismatch() {
-        let comparator = Comparator::new();
+    fn test_do_compare_stderr_fails_on_exit_code_mismatch() {
+        let comparator = Comparator::new("test");
         let our = make_result("out", "err", 0);
         let system = make_result("out", "err", 1);
-        let result = comparator.compare_stderr(&our, &system);
+        let result = comparator.do_compare_stderr(&our, &system);
         assert!(!result.is_success());
         assert!(!result.exit_code_match);
     }

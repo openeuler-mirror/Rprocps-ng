@@ -7,25 +7,23 @@
 //!
 //! - **三种对比接口**: compare_all、compare_stdout、compare_stderr
 //! - **精确对比**: 所有对比均为精确字符串匹配
+//! - **自动日志**: 自动记录测试结果到日志文件
 //!
 //! # 使用示例
 //!
 //! ```rust,no_run
-//! use compat_test::{Comparator, CommandRunner};
+//! use compat_test::Comparator;
 //!
-//! // 创建命令运行器
-//! let runner = CommandRunner::new("w");
-//!
-//! // 创建对比器
-//! let comparator = Comparator::new();
-//!
-//! // 运行命令并对比
-//! let our = runner.run_our(&["-s"]);
-//! if let Some(system) = runner.run_system(&["-s"]) {
-//!     let result = comparator.compare_all(&our, &system);
-//!     assert!(result.is_success());
+//! #[test]
+//! fn test_help() {
+//!     let mut comparator = Comparator::new("free");
+//!     comparator.compare_all("test_help", &["--help"]);
 //! }
 //! ```
+//!
+//! # 日志文件
+//!
+//! 测试日志保存在 `target/compat-logs/{tool_name}_compat.log`
 
 // 模块声明
 mod command;
@@ -46,25 +44,8 @@ mod tests {
     #[test]
     fn test_public_api() {
         // 测试公共 API 可访问性
-        let _ = Comparator::new();
+        let _ = Comparator::new("test");
         let _ = CommandRunner::new("test");
         let _ = TestLogger::new("test_api");
-    }
-
-    #[test]
-    fn test_comparator_methods() {
-        let comparator = Comparator::new();
-        let our = CommandResult::new("out".to_string(), "err".to_string(), 0);
-        let system = CommandResult::new("out".to_string(), "err".to_string(), 0);
-
-        // 测试三种对比方法
-        let result = comparator.compare_all(&our, &system);
-        assert!(result.is_success());
-
-        let result = comparator.compare_stdout(&our, &system);
-        assert!(result.is_success());
-
-        let result = comparator.compare_stderr(&our, &system);
-        assert!(result.is_success());
     }
 }
