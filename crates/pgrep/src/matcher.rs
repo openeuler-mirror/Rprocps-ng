@@ -10,6 +10,40 @@ use crate::config::Config;
 use crate::error::{PgrepError, Result};
 use crate::types::{MatchMode, NamespaceFilter, ProcessFilter};
 
+/// 将 Rust regex 错误消息转换为 POSIX 风格的错误消息
+///
+/// procps-ng 使用 POSIX 正则表达式，错误消息格式与 Rust regex 不同。
+/// 此函数将常见的 Rust regex 错误转换为 POSIX 风格的错误消息。
+fn convert_regex_error_to_posix(msg: &str) -> String {
+    // 检查是否是未闭合的字符类错误
+    if msg.contains("unclosed character class") || msg.contains("Unclosed character class") {
+        return "Unmatched [, [^, [:, [., or [=".to_string();
+    }
+
+    // 检查是否是未闭合的括号错误
+    if msg.contains("unclosed group") || msg.contains("Unclosed group") {
+        return "Unmatched ( or \\(".to_string();
+    }
+
+    // 检查是否是无效的反向引用
+    if msg.contains("invalid backreference") {
+        return "Invalid back reference".to_string();
+    }
+
+    // 检查是否是无效的范围
+    if msg.contains("invalid range") {
+        return "Invalid range end".to_string();
+    }
+
+    // 检查是否是重复操作符错误
+    if msg.contains("repetition operator") {
+        return "Invalid preceding regular expression".to_string();
+    }
+
+    // 默认返回原始消息
+    msg.to_string()
+}
+
 /// 进程信息
 ///
 /// 包含匹配和过滤所需的进程属性。
@@ -87,7 +121,12 @@ impl ProcessMatcher {
                 RegexBuilder::new(&config.pattern)
                     .case_insensitive(config.ignore_case)
                     .build()
-                    .map_err(|e| PgrepError::InvalidRegex(e.to_string()))?,
+                    .map_err(|e| {
+                        // 将 Rust regex 错误转换为 POSIX 风格的错误消息
+                        let msg = e.to_string();
+                        let posix_msg = convert_regex_error_to_posix(&msg);
+                        PgrepError::InvalidRegex(posix_msg)
+                    })?,
             )
         };
 

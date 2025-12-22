@@ -18,7 +18,8 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum PgrepError {
     /// 无效的正则表达式
-    #[error("pgrep: invalid regular expression: {0}")]
+    /// 与 procps-ng 保持一致，使用 "regex error" 格式
+    #[error("pgrep: regex error: {0}")]
     InvalidRegex(String),
 
     /// 无效的用户名
@@ -46,6 +47,26 @@ pub enum PgrepError {
     /// 与 procps-ng 保持一致，输出 "Unknown signal" 消息
     #[error("Unknown signal \"{0}\".")]
     InvalidSignal(String),
+
+    /// 无效的短选项（如 -z）
+    /// 与 procps-ng 保持一致，格式为 "pgrep: invalid option -- 'x'"
+    #[error("pgrep: invalid option -- '{0}'")]
+    InvalidOption(String),
+
+    /// 无法识别的长选项（如 --invalid-option）
+    /// 与 procps-ng 保持一致，格式为 "pgrep: unrecognized option 'xxx'"
+    #[error("pgrep: unrecognized option '{0}'")]
+    UnrecognizedOption(String),
+
+    /// 选项需要参数
+    /// 与 procps-ng 保持一致，格式为 "pgrep: option requires an argument -- 'x'"
+    #[error("pgrep: option requires an argument -- '{0}'")]
+    OptionRequiresArgument(String),
+
+    /// 没有匹配条件
+    /// 与 procps-ng 保持一致
+    #[error("pgrep: no matching criteria specified")]
+    NoMatchingCriteria,
 
     /// -L 选项没有 -F 选项
     #[error("pgrep: -L without -F makes no sense")]
@@ -88,6 +109,10 @@ impl PgrepError {
             | Self::InvalidRunstate(_)
             | Self::InvalidNamespace(_)
             | Self::InvalidSignal(_)
+            | Self::InvalidOption(_)
+            | Self::UnrecognizedOption(_)
+            | Self::OptionRequiresArgument(_)
+            | Self::NoMatchingCriteria
             | Self::LogpidfileWithoutPidfile => 2,
             // 致命错误
             Self::Io(_) => 3,
@@ -201,6 +226,10 @@ mod tests {
             PgrepError::InvalidArgument("test".to_string()),
             PgrepError::InvalidRunstate("test".to_string()),
             PgrepError::InvalidNamespace("test".to_string()),
+            PgrepError::InvalidOption("z".to_string()),
+            PgrepError::UnrecognizedOption("--invalid".to_string()),
+            PgrepError::OptionRequiresArgument("d".to_string()),
+            PgrepError::NoMatchingCriteria,
             PgrepError::LogpidfileWithoutPidfile,
         ];
 
@@ -223,10 +252,10 @@ mod tests {
 
     #[test]
     fn test_display_invalid_regex() {
-        let err = PgrepError::InvalidRegex("[invalid".to_string());
+        let err = PgrepError::InvalidRegex("Unmatched [, [^, [:, [., or [=".to_string());
         assert_eq!(
             err.to_string(),
-            "pgrep: invalid regular expression: [invalid"
+            "pgrep: regex error: Unmatched [, [^, [:, [., or [="
         );
     }
 
