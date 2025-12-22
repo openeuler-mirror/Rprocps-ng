@@ -226,6 +226,15 @@ fn convert_clap_error(e: &clap::Error) -> PgrepError {
                 PgrepError::InvalidArgument(msg)
             }
         }
+        ErrorKind::InvalidValue => {
+            // 缺少必需参数值（clap 4.x 使用 InvalidValue）
+            let msg = e.to_string();
+            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
+                PgrepError::OptionRequiresArgument(opt)
+            } else {
+                PgrepError::InvalidArgument(msg)
+            }
+        }
         ErrorKind::MissingRequiredArgument => {
             // 缺少必需参数
             let msg = e.to_string();
@@ -236,8 +245,13 @@ fn convert_clap_error(e: &clap::Error) -> PgrepError {
             }
         }
         _ => {
-            // 其他错误
-            PgrepError::InvalidArgument(e.to_string())
+            // 其他错误 - 尝试提取选项名称
+            let msg = e.to_string();
+            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
+                PgrepError::OptionRequiresArgument(opt)
+            } else {
+                PgrepError::InvalidArgument(msg)
+            }
         }
     }
 }

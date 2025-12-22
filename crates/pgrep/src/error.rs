@@ -12,10 +12,17 @@
 
 use std::fmt;
 
+/// 获取程序名称
+///
+/// 返回 argv[0]，与 procps-ng 保持一致
+fn program_name() -> String {
+    std::env::args().next().unwrap_or_else(|| "pgrep".to_string())
+}
+
 /// 获取程序名称（不含路径）
 ///
-/// 返回 argv[0] 的基本名称，与 procps-ng 保持一致
-fn program_name() -> String {
+/// 返回 argv[0] 的基本名称
+fn program_name_short() -> String {
     std::env::args()
         .next()
         .and_then(|s| {
@@ -90,7 +97,8 @@ pub enum PgrepError {
 
 impl fmt::Display for PgrepError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let prog = program_name();
+        let prog = program_name_short();
+        let prog_full = program_name();
         match self {
             Self::InvalidRegex(s) => write!(f, "{}: regex error: {}", prog, s),
             Self::InvalidUser(s) => write!(f, "{}: invalid user name: {}", prog, s),
@@ -99,10 +107,13 @@ impl fmt::Display for PgrepError {
             Self::InvalidRunstate(s) => write!(f, "{}: invalid runstate: {}", prog, s),
             Self::InvalidNamespace(_) => Ok(()), // 不输出错误信息
             Self::InvalidSignal(s) => write!(f, "Unknown signal \"{}\".", s),
-            Self::InvalidOption(s) => write!(f, "{}: invalid option -- '{}'", prog, s),
-            Self::UnrecognizedOption(s) => write!(f, "{}: unrecognized option '{}'", prog, s),
+            // 选项相关错误使用完整路径（与 procps-ng 保持一致）
+            Self::InvalidOption(s) => write!(f, "{}: invalid option -- '{}'", prog_full, s),
+            Self::UnrecognizedOption(s) => {
+                write!(f, "{}: unrecognized option '{}'", prog_full, s)
+            }
             Self::OptionRequiresArgument(s) => {
-                write!(f, "{}: option requires an argument -- '{}'", prog, s)
+                write!(f, "{}: option requires an argument -- '{}'", prog_full, s)
             }
             Self::NoMatchingCriteria => write!(f, "{}: no matching criteria specified", prog),
             Self::LogpidfileWithoutPidfile => {
