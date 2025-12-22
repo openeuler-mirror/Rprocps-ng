@@ -20,7 +20,10 @@
 //! use pidof::{cli, finder};
 //!
 //! // 解析命令行参数
-//! let config = cli::parse();
+//! let cli_args = cli::parse();
+//!
+//! // 转换为 Config
+//! let config = cli_args.to_config();
 //!
 //! // 创建 ProcInfo 实例
 //! let info = ProcInfo::new();
