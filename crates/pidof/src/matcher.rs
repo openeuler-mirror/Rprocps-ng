@@ -142,7 +142,6 @@ impl ProcessMatcher {
         false
     }
 
-
     /// 匹配进程名（comm 字段）
     ///
     /// 支持以下匹配方式：
@@ -385,7 +384,6 @@ pub fn matches(process: &Process, program: &str, config: &Config) -> bool {
     ProcessMatcher::new().matches(process, program, config)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -514,10 +512,7 @@ mod tests {
     fn test_matches_script_full_path() {
         let matcher = ProcessMatcher::new();
 
-        let cmdline = vec![
-            "/bin/bash".to_string(),
-            "/home/user/script.sh".to_string(),
-        ];
+        let cmdline = vec!["/bin/bash".to_string(), "/home/user/script.sh".to_string()];
 
         // 完整路径匹配
         assert!(matcher.matches_script("/home/user/script.sh", &cmdline));
@@ -530,10 +525,7 @@ mod tests {
     fn test_matches_script_basename() {
         let matcher = ProcessMatcher::new();
 
-        let cmdline = vec![
-            "/bin/bash".to_string(),
-            "/home/user/script.sh".to_string(),
-        ];
+        let cmdline = vec!["/bin/bash".to_string(), "/home/user/script.sh".to_string()];
 
         // basename 匹配
         assert!(matcher.matches_script("script.sh", &cmdline));
@@ -546,10 +538,7 @@ mod tests {
     fn test_matches_script_not_interpreter() {
         let matcher = ProcessMatcher::new();
 
-        let cmdline = vec![
-            "/usr/bin/ls".to_string(),
-            "/home/user/file.txt".to_string(),
-        ];
+        let cmdline = vec!["/usr/bin/ls".to_string(), "/home/user/file.txt".to_string()];
 
         // ls 不是解释器，所以不应该匹配
         assert!(!matcher.matches_script("file.txt", &cmdline));
