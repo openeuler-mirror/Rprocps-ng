@@ -3,6 +3,9 @@
 //! 测试 -v 和 --inverse 选项的退出码、标准输出和标准错误
 //! -v 选项反转匹配结果，选择不匹配模式的进程
 //!
+//! 注意：使用 -l 选项显示进程名时，kworker 线程名称会动态变化，
+//! 因此对于这类测试使用过滤对比模式。
+//!
 //! **Validates: Requirements 5.7**
 
 use compat_test::tools::pgrep::run_pgrep_compat_test_with_log;
@@ -14,6 +17,9 @@ const STRICT_MODES: &[CompareMode] = &[
     CompareMode::StdoutExact,
     CompareMode::StderrExact,
 ];
+
+/// 退出码对比模式（用于动态变化的进程列表测试）
+const EXIT_CODE_MODES: &[CompareMode] = &[CompareMode::ExitCode, CompareMode::StderrExact];
 
 // ============================================================================
 // 需求 5.7: -v/--inverse 选项测试
@@ -73,14 +79,14 @@ fn test_inverse_nonexistent() {
 
 /// 测试 -v 选项与 -l 组合（显示进程名）
 /// 使用 -A 选项排除祖先进程
-/// 严格对比退出码、标准输出和标准错误
+/// 仅对比退出码和标准错误（kworker 线程名称动态变化）
 #[test]
 fn test_inverse_with_list_name() {
     run_pgrep_compat_test_with_log(
         "pgrep_inverse",
         "test_inverse_with_list_name",
         &["-v", "-A", "-l", "init"],
-        STRICT_MODES,
+        EXIT_CODE_MODES,
     );
 }
 
