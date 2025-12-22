@@ -1,16 +1,10 @@
-//! pidof - 查找正在运行的程序的进程ID
+//! pidof - 查找正在运行的程序的进程 ID
 //!
 //! 使用 libproc V2 API 实现高性能进程查找
 //! 完全对齐 procps-ng 4.0.5 的 pidof 行为
 
-mod cli;
-mod filter;
-mod finder;
-mod matcher;
-mod output;
-mod types;
-
 use libproc::ProcInfo;
+use pidof::{cli, finder};
 
 fn main() {
     // 解析命令行参数

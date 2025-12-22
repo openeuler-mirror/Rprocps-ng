@@ -530,7 +530,9 @@ dependencies = [
 name = "pidof"
 version = "0.2.0"
 dependencies = [
+ "clap",
  "libproc",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
