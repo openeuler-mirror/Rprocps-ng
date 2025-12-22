@@ -37,11 +37,20 @@ pub enum PgrepError {
     #[error("pgrep: invalid runstate: {0}")]
     InvalidRunstate(String),
 
-    /// PID 文件未锁定
+    /// -L 选项没有 -F 选项
+    #[error("pgrep: -L without -F makes no sense")]
+    LogpidfileWithoutPidfile,
+
+    /// PID 文件无效（不存在、为空、未锁定等）
+    /// 与 procps-ng 保持一致，统一使用 "pidfile not valid" 消息
+    #[error("pgrep: pidfile not valid")]
+    PidfileNotValid,
+
+    /// PID 文件未锁定（内部使用，转换为 PidfileNotValid）
     #[error("pgrep: pidfile not locked")]
     PidfileNotLocked,
 
-    /// 无效的 PID 文件
+    /// 无效的 PID 文件（内部使用，转换为 PidfileNotValid）
     #[error("pgrep: invalid pidfile: {0}")]
     InvalidPidfile(String),
 
@@ -54,18 +63,22 @@ impl PgrepError {
     /// 返回对应的退出码
     ///
     /// 退出码与 procps-ng pgrep 保持一致：
-    /// - `2`: 语法错误（无效参数、无效正则表达式等）
-    /// - `3`: 致命错误（I/O 错误、PID 文件问题等）
+    /// - `1`: PID 文件无效（不存在、为空、未锁定等）
+    /// - `2`: 语法错误（无效参数、无效正则表达式、-L without -F 等）
+    /// - `3`: 致命错误（I/O 错误等）
     pub fn exit_code(&self) -> i32 {
         match self {
+            // PID 文件无效返回 1（与 procps-ng 保持一致）
+            Self::PidfileNotValid | Self::PidfileNotLocked | Self::InvalidPidfile(_) => 1,
             // 语法错误
             Self::InvalidRegex(_)
             | Self::InvalidUser(_)
             | Self::InvalidGroup(_)
             | Self::InvalidArgument(_)
-            | Self::InvalidRunstate(_) => 2,
+            | Self::InvalidRunstate(_)
+            | Self::LogpidfileWithoutPidfile => 2,
             // 致命错误
-            Self::PidfileNotLocked | Self::InvalidPidfile(_) | Self::Io(_) => 3,
+            Self::Io(_) => 3,
         }
     }
 }
@@ -79,8 +92,29 @@ mod tests {
     use std::io;
 
     // ==================== exit_code() 测试 ====================
+    // - PID 文件无效返回 1
     // - 语法错误返回 2
     // - 致命错误返回 3
+
+    // --- PID 文件无效（退出码 1）---
+
+    #[test]
+    fn test_exit_code_pidfile_not_valid_returns_1() {
+        let err = PgrepError::PidfileNotValid;
+        assert_eq!(err.exit_code(), 1, "PID 文件无效应返回退出码 1");
+    }
+
+    #[test]
+    fn test_exit_code_pidfile_not_locked_returns_1() {
+        let err = PgrepError::PidfileNotLocked;
+        assert_eq!(err.exit_code(), 1, "PID 文件未锁定应返回退出码 1");
+    }
+
+    #[test]
+    fn test_exit_code_invalid_pidfile_returns_1() {
+        let err = PgrepError::InvalidPidfile("bad content".to_string());
+        assert_eq!(err.exit_code(), 1, "无效 PID 文件应返回退出码 1");
+    }
 
     // --- 语法错误（退出码 2）---
 
@@ -114,6 +148,12 @@ mod tests {
         assert_eq!(err.exit_code(), 2, "语法错误应返回退出码 2");
     }
 
+    #[test]
+    fn test_exit_code_logpidfile_without_pidfile_returns_2() {
+        let err = PgrepError::LogpidfileWithoutPidfile;
+        assert_eq!(err.exit_code(), 2, "-L without -F 应返回退出码 2");
+    }
+
     // --- 致命错误（退出码 3）---
 
     #[test]
@@ -123,19 +163,21 @@ mod tests {
         assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
     }
 
-    #[test]
-    fn test_exit_code_pidfile_not_locked_returns_3() {
-        let err = PgrepError::PidfileNotLocked;
-        assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
-    }
-
-    #[test]
-    fn test_exit_code_invalid_pidfile_returns_3() {
-        let err = PgrepError::InvalidPidfile("bad content".to_string());
-        assert_eq!(err.exit_code(), 3, "致命错误应返回退出码 3");
-    }
-
     // --- 退出码分类验证 ---
+
+    #[test]
+    fn test_pidfile_errors_return_exit_code_1() {
+        // 所有 PID 文件错误应返回退出码 1
+        let pidfile_errors: Vec<PgrepError> = vec![
+            PgrepError::PidfileNotValid,
+            PgrepError::PidfileNotLocked,
+            PgrepError::InvalidPidfile("test".to_string()),
+        ];
+
+        for err in pidfile_errors {
+            assert_eq!(err.exit_code(), 1, "PID 文件错误 {:?} 应返回退出码 1", err);
+        }
+    }
 
     #[test]
     fn test_syntax_errors_return_exit_code_2() {
@@ -146,6 +188,7 @@ mod tests {
             PgrepError::InvalidGroup("test".to_string()),
             PgrepError::InvalidArgument("test".to_string()),
             PgrepError::InvalidRunstate("test".to_string()),
+            PgrepError::LogpidfileWithoutPidfile,
         ];
 
         for err in syntax_errors {
@@ -156,11 +199,7 @@ mod tests {
     #[test]
     fn test_fatal_errors_return_exit_code_3() {
         // 所有致命错误应返回退出码 3
-        let fatal_errors: Vec<PgrepError> = vec![
-            PgrepError::PidfileNotLocked,
-            PgrepError::InvalidPidfile("test".to_string()),
-            PgrepError::Io(io::Error::other("test")),
-        ];
+        let fatal_errors: Vec<PgrepError> = vec![PgrepError::Io(io::Error::other("test"))];
 
         for err in fatal_errors {
             assert_eq!(err.exit_code(), 3, "致命错误 {:?} 应返回退出码 3", err);
@@ -212,6 +251,12 @@ mod tests {
     }
 
     #[test]
+    fn test_display_pidfile_not_valid() {
+        let err = PgrepError::PidfileNotValid;
+        assert_eq!(err.to_string(), "pgrep: pidfile not valid");
+    }
+
+    #[test]
     fn test_display_pidfile_not_locked() {
         let err = PgrepError::PidfileNotLocked;
         assert_eq!(err.to_string(), "pgrep: pidfile not locked");
@@ -221,6 +266,12 @@ mod tests {
     fn test_display_invalid_pidfile() {
         let err = PgrepError::InvalidPidfile("not a number".to_string());
         assert_eq!(err.to_string(), "pgrep: invalid pidfile: not a number");
+    }
+
+    #[test]
+    fn test_display_logpidfile_without_pidfile() {
+        let err = PgrepError::LogpidfileWithoutPidfile;
+        assert_eq!(err.to_string(), "pgrep: -L without -F makes no sense");
     }
 
     // ==================== From trait 测试 ====================

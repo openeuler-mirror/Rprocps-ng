@@ -66,6 +66,7 @@ impl Runner {
             }
             Err(e) => {
                 eprintln!("{}", e);
+                eprintln!("Try `pgrep --help' for more information.");
                 e.exit_code()
             }
         }
@@ -75,10 +76,11 @@ impl Runner {
     fn run_inner(&self) -> Result<bool> {
         // 如果指定了 PID 文件，读取并过滤
         let pidfile_pid = if let Some(ref path) = self.config.pidfile_options.pidfile {
-            Some(read_pidfile_with_lock_check(
-                path,
-                self.config.pidfile_options.check_lock,
-            )?)
+            // 将所有 PID 文件相关错误统一转换为 PidfileNotValid
+            match read_pidfile_with_lock_check(path, self.config.pidfile_options.check_lock) {
+                Ok(pid) => Some(pid),
+                Err(_) => return Err(crate::error::PgrepError::PidfileNotValid),
+            }
         } else {
             None
         };
