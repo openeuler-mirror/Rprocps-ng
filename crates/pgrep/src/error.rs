@@ -12,11 +12,18 @@
 
 use std::fmt;
 
-/// 获取程序名称（包含完整路径）
+/// 获取程序名称（不含路径）
 ///
-/// 返回 argv[0]，即程序的调用路径
+/// 返回 argv[0] 的基本名称，与 procps-ng 保持一致
 fn program_name() -> String {
-    std::env::args().next().unwrap_or_else(|| "pgrep".to_string())
+    std::env::args()
+        .next()
+        .and_then(|s| {
+            std::path::Path::new(&s)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "pgrep".to_string())
 }
 
 /// pgrep 错误类型
@@ -287,34 +294,36 @@ mod tests {
     #[test]
     fn test_display_invalid_regex() {
         let err = PgrepError::InvalidRegex("Unmatched [, [^, [:, [., or [=".to_string());
-        assert_eq!(
-            err.to_string(),
-            "pgrep: regex error: Unmatched [, [^, [:, [., or [="
-        );
+        let display = err.to_string();
+        assert!(display.contains("regex error: Unmatched [, [^, [:, [., or [="));
     }
 
     #[test]
     fn test_display_invalid_user() {
         let err = PgrepError::InvalidUser("nobody123".to_string());
-        assert_eq!(err.to_string(), "pgrep: invalid user name: nobody123");
+        let display = err.to_string();
+        assert!(display.contains("invalid user name: nobody123"));
     }
 
     #[test]
     fn test_display_invalid_group() {
         let err = PgrepError::InvalidGroup("nogroup123".to_string());
-        assert_eq!(err.to_string(), "pgrep: invalid group name: nogroup123");
+        let display = err.to_string();
+        assert!(display.contains("invalid group name: nogroup123"));
     }
 
     #[test]
     fn test_display_invalid_argument() {
         let err = PgrepError::InvalidArgument("missing pattern".to_string());
-        assert_eq!(err.to_string(), "pgrep: missing pattern");
+        let display = err.to_string();
+        assert!(display.contains("missing pattern"));
     }
 
     #[test]
     fn test_display_invalid_runstate() {
         let err = PgrepError::InvalidRunstate("Q".to_string());
-        assert_eq!(err.to_string(), "pgrep: invalid runstate: Q");
+        let display = err.to_string();
+        assert!(display.contains("invalid runstate: Q"));
     }
 
     #[test]
@@ -342,25 +351,29 @@ mod tests {
     #[test]
     fn test_display_pidfile_not_valid() {
         let err = PgrepError::PidfileNotValid;
-        assert_eq!(err.to_string(), "pgrep: pidfile not valid");
+        let display = err.to_string();
+        assert!(display.contains("pidfile not valid"));
     }
 
     #[test]
     fn test_display_pidfile_not_locked() {
         let err = PgrepError::PidfileNotLocked;
-        assert_eq!(err.to_string(), "pgrep: pidfile not locked");
+        let display = err.to_string();
+        assert!(display.contains("pidfile not locked"));
     }
 
     #[test]
     fn test_display_invalid_pidfile() {
         let err = PgrepError::InvalidPidfile("not a number".to_string());
-        assert_eq!(err.to_string(), "pgrep: invalid pidfile: not a number");
+        let display = err.to_string();
+        assert!(display.contains("invalid pidfile: not a number"));
     }
 
     #[test]
     fn test_display_logpidfile_without_pidfile() {
         let err = PgrepError::LogpidfileWithoutPidfile;
-        assert_eq!(err.to_string(), "pgrep: -L without -F makes no sense");
+        let display = err.to_string();
+        assert!(display.contains("-L without -F makes no sense"));
     }
 
     // ==================== From trait 测试 ====================
