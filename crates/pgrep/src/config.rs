@@ -99,6 +99,11 @@ impl Config {
             check_lock: cli.logpidfile,
         };
 
+        // 验证 -L 选项必须与 -F 选项一起使用
+        if pidfile_options.check_lock && pidfile_options.pidfile.is_none() {
+            return Err(PgrepError::LogpidfileWithoutPidfile);
+        }
+
         let ns_filter = Self::build_ns_filter(cli)?;
 
         Ok(Self {

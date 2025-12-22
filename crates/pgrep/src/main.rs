@@ -5,6 +5,11 @@
 use pgrep::cli::{self, ParseResult};
 use pgrep::runner::Runner;
 
+/// 打印帮助提示信息
+fn print_help_hint() {
+    eprintln!("Try `pgrep --help' for more information.");
+}
+
 /// 程序入口点
 fn main() {
     let config = match cli::parse() {
@@ -15,6 +20,7 @@ fn main() {
         Ok(ParseResult::Config(config)) => *config,
         Err(e) => {
             eprintln!("{e}");
+            print_help_hint();
             std::process::exit(e.exit_code());
         }
     };
@@ -23,6 +29,7 @@ fn main() {
         Ok(runner) => runner,
         Err(e) => {
             eprintln!("{e}");
+            print_help_hint();
             std::process::exit(e.exit_code());
         }
     };
