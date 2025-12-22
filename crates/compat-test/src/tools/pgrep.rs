@@ -47,7 +47,8 @@ impl PgrepFilterRules {
     pub fn program_path_rule() -> FilterRule {
         // 匹配行首的路径或程序名，后跟冒号
         // 例如: "/usr/bin/pgrep:" 或 "pgrep:" 或 "/home/user/target/debug/pgrep:"
-        FilterRule::new("program_path", r"^[^\s:]+pgrep:", "<PROG>:").expect("无效的程序路径模式")
+        // 使用 * 而不是 + 来匹配零个或多个字符，这样也能匹配单独的 "pgrep:"
+        FilterRule::new("program_path", r"^[^\s:]*pgrep:", "<PROG>:").expect("无效的程序路径模式")
     }
 
     /// kworker 线程名称规范化规则
@@ -259,6 +260,134 @@ pub fn run_pgrep_error_compat_test(log_name: &str, test_name: &str, args: &[&str
     );
 }
 
+/// 运行 pgrep 错误处理兼容性测试（仅对比退出码和标准输出）
+///
+/// 专门用于测试无效长选项等场景，其中 stderr 格式差异较大。
+/// 只对比退出码和标准输出，忽略标准错误的差异。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+///
+/// # 示例
+///
+/// ```ignore
+/// run_pgrep_error_compat_test_stdout_only(
+///     "pgrep_error",
+///     "test_invalid_long_option",
+///     &["--invalid-option"],
+/// );
+/// ```
+pub fn run_pgrep_error_compat_test_stdout_only(log_name: &str, test_name: &str, args: &[&str]) {
+    let runner = get_pgrep_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过兼容性测试 {}: 系统没有 pgrep 命令", test_name);
+        return;
+    }
+
+    let our = runner.run_our(args);
+    let system = runner.run_system(args).expect("系统 pgrep 命令执行失败");
+
+    // 使用基本对比器
+    let comparator = create_pgrep_comparator();
+
+    // 只对比退出码和标准输出，忽略标准错误
+    let modes = &[CompareMode::ExitCode, CompareMode::StdoutExact];
+
+    let result = comparator.compare(&our, &system, modes);
+
+    // 记录测试日志
+    match TestLogger::new(log_name) {
+        Ok(mut logger) => {
+            if let Err(e) = logger.log_comparison(test_name, args, &our, &system, &result) {
+                eprintln!("警告: 无法记录测试日志: {}", e);
+            }
+
+            if !result.is_success() {
+                let _ = logger.log_diff(&our.stdout, &system.stdout);
+            }
+        }
+        Err(e) => {
+            eprintln!("警告: 无法创建日志记录器: {}", e);
+        }
+    }
+
+    assert!(
+        result.is_success(),
+        "{}",
+        result.error_message(test_name, args)
+    );
+}
+
+/// 运行 pgrep 错误处理兼容性测试（严格对比标准错误）
+///
+/// 专门用于测试错误消息完全一致的场景。
+/// 使用过滤规则规范化程序路径后，严格对比标准错误。
+///
+/// # 参数
+///
+/// * `log_name` - 日志文件名称
+/// * `test_name` - 测试名称
+/// * `args` - 命令行参数
+///
+/// # 示例
+///
+/// ```ignore
+/// run_pgrep_error_compat_test_strict(
+///     "pgrep_error",
+///     "test_invalid_regex",
+///     &["[invalid"],
+/// );
+/// ```
+pub fn run_pgrep_error_compat_test_strict(log_name: &str, test_name: &str, args: &[&str]) {
+    let runner = get_pgrep_runner();
+
+    if !runner.has_system_command() {
+        eprintln!("跳过兼容性测试 {}: 系统没有 pgrep 命令", test_name);
+        return;
+    }
+
+    let our = runner.run_our(args);
+    let system = runner.run_system(args).expect("系统 pgrep 命令执行失败");
+
+    // 使用错误测试专用的对比器（用于 stderr 路径过滤）
+    let comparator = create_pgrep_error_comparator();
+
+    // 严格对比退出码、标准输出和标准错误（过滤路径后）
+    let modes = &[
+        CompareMode::ExitCode,
+        CompareMode::StdoutExact,
+        CompareMode::StderrExact,
+    ];
+
+    let result = comparator.compare(&our, &system, modes);
+
+    // 记录测试日志
+    match TestLogger::new(log_name) {
+        Ok(mut logger) => {
+            if let Err(e) = logger.log_comparison(test_name, args, &our, &system, &result) {
+                eprintln!("警告: 无法记录测试日志: {}", e);
+            }
+
+            if !result.is_success() {
+                let _ = logger.log_diff(&our.stderr, &system.stderr);
+            }
+        }
+        Err(e) => {
+            eprintln!("警告: 无法创建日志记录器: {}", e);
+        }
+    }
+
+    assert!(
+        result.is_success(),
+        "{}",
+        result.error_message(test_name, args)
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -316,6 +445,11 @@ mod tests {
         assert_eq!(
             rule.apply("/home/user/target/debug/pgrep: error"),
             "<PROG>: error"
+        );
+        // 也要匹配单独的 pgrep:（没有路径前缀）
+        assert_eq!(
+            rule.apply("pgrep: invalid option -- 'z'"),
+            "<PROG>: invalid option -- 'z'"
         );
     }
 

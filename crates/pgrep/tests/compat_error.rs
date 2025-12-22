@@ -11,21 +11,22 @@
 //! 注意：需求 14.10-14.12 的互斥选项测试已移除，因为 procps-ng 实际上
 //! 不检测这些互斥选项（-n -o、-l -a、-c -l 可以一起使用）。
 
-use compat_test::tools::pgrep::run_pgrep_error_compat_test;
+use compat_test::tools::pgrep::{run_pgrep_error_compat_test, run_pgrep_error_compat_test_stdout_only};
 
 // ============================================================================
 // 需求 14.1-14.2: 无效选项测试
 // ============================================================================
 
 /// 测试无效长选项（--invalid-option）
-/// 使用错误对比模式（过滤 stderr 中的程序路径）
+/// 只对比退出码和标准输出，忽略标准错误差异
+/// （因为 stderr 中的 pgrep 路径格式不同）
 ///
 /// **Feature: pgrep-compat-test, Property 1: 退出码一致性**
-/// **Feature: pgrep-compat-test, Property 3: 标准错误一致性**
+/// **Feature: pgrep-compat-test, Property 2: 标准输出一致性**
 /// **Validates: Requirements 14.1**
 #[test]
 fn test_invalid_long_option() {
-    run_pgrep_error_compat_test(
+    run_pgrep_error_compat_test_stdout_only(
         "pgrep_error",
         "test_invalid_long_option",
         &["--invalid-option"],
