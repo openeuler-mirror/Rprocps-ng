@@ -37,6 +37,11 @@ pub enum PgrepError {
     #[error("pgrep: invalid runstate: {0}")]
     InvalidRunstate(String),
 
+    /// 无效的命名空间类型
+    /// 与 procps-ng 保持一致，不输出错误信息，只返回退出码 2
+    #[error("")]
+    InvalidNamespace(String),
+
     /// -L 选项没有 -F 选项
     #[error("pgrep: -L without -F makes no sense")]
     LogpidfileWithoutPidfile,
@@ -76,6 +81,7 @@ impl PgrepError {
             | Self::InvalidGroup(_)
             | Self::InvalidArgument(_)
             | Self::InvalidRunstate(_)
+            | Self::InvalidNamespace(_)
             | Self::LogpidfileWithoutPidfile => 2,
             // 致命错误
             Self::Io(_) => 3,
@@ -188,6 +194,7 @@ mod tests {
             PgrepError::InvalidGroup("test".to_string()),
             PgrepError::InvalidArgument("test".to_string()),
             PgrepError::InvalidRunstate("test".to_string()),
+            PgrepError::InvalidNamespace("test".to_string()),
             PgrepError::LogpidfileWithoutPidfile,
         ];
 
@@ -239,6 +246,19 @@ mod tests {
     fn test_display_invalid_runstate() {
         let err = PgrepError::InvalidRunstate("Q".to_string());
         assert_eq!(err.to_string(), "pgrep: invalid runstate: Q");
+    }
+
+    #[test]
+    fn test_display_invalid_namespace() {
+        // InvalidNamespace 不输出错误信息，与 procps-ng 保持一致
+        let err = PgrepError::InvalidNamespace("invalid".to_string());
+        assert_eq!(err.to_string(), "");
+    }
+
+    #[test]
+    fn test_exit_code_invalid_namespace_returns_2() {
+        let err = PgrepError::InvalidNamespace("invalid".to_string());
+        assert_eq!(err.exit_code(), 2, "无效命名空间应返回退出码 2");
     }
 
     #[test]

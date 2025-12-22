@@ -854,10 +854,9 @@ mod tests {
 
     #[test]
     fn test_parse_logpidfile_without_pidfile() {
-        // -L 选项可以单独使用，但没有 -F 时不会有效果
-        let config = unwrap_config(parse_from(["pgrep", "-L", "bash"]));
-        assert!(config.pidfile_options.pidfile.is_none());
-        assert!(config.pidfile_options.check_lock);
+        // -L 选项没有 -F 时应该返回错误，与 procps-ng 保持一致
+        let result = parse_from(["pgrep", "-L", "bash"]);
+        assert!(result.is_err());
     }
 
     // ==================== 命名空间选项测试 ====================
