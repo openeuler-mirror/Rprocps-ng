@@ -11,15 +11,15 @@
 //! - [`error`] - 错误处理
 //! - [`collector`] - 进程采集模块
 //! - [`filter`] - 进程过滤逻辑
-//! - [`finder`] - 进程查找核心逻辑
+//! - [`finder`] - 进程查找核心逻辑（已弃用，请使用 runner）
+//! - [`runner`] - 主运行逻辑协调器
 //! - [`matcher`] - 进程名匹配逻辑
 //! - [`formatter`] - 输出格式化
 //!
 //! # 示例
 //!
 //! ```no_run
-//! use libproc::ProcInfo;
-//! use pidof::{cli, config::Config, finder};
+//! use pidof::{cli, config::Config, runner::Runner};
 //!
 //! // 解析命令行参数
 //! let cli_args = cli::parse();
@@ -27,11 +27,9 @@
 //! // 转换为 Config
 //! let config = Config::from_cli(&cli_args).unwrap();
 //!
-//! // 创建 ProcInfo 实例
-//! let info = ProcInfo::new();
-//!
-//! // 执行查找
-//! let exit_code = finder::run(&info, &config);
+//! // 创建 Runner 并执行查找
+//! let runner = Runner::new(config);
+//! let exit_code = runner.run();
 //! ```
 
 pub mod cli;
@@ -42,6 +40,7 @@ pub mod filter;
 pub mod finder;
 pub mod formatter;
 pub mod matcher;
+pub mod runner;
 pub mod types;
 
 // 保留 output 模块以保持向后兼容
@@ -54,4 +53,5 @@ pub use config::Config;
 pub use error::{PidofError, Result};
 pub use formatter::OutputFormatter;
 pub use matcher::ProcessMatcher;
+pub use runner::Runner;
 pub use types::MatchResult;
