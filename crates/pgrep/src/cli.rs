@@ -150,14 +150,152 @@ pub enum ParseResult {
 
 /// 解析命令行参数
 pub fn parse() -> Result<ParseResult, PgrepError> {
-    let cli = Cli::parse();
+    // 使用 try_parse 来捕获 clap 的错误
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 将 clap 错误转换为 procps-ng 兼容的错误消息
+            let err = convert_clap_error(&e);
+            // 输出错误消息
+            let msg = err.to_string();
+            if !msg.is_empty() {
+                eprintln!("{}", msg);
+            }
+            // 输出空行，然后输出帮助信息到 stderr（与 procps-ng 保持一致）
+            eprintln!();
+            print_help_to_stderr();
+            return Err(err);
+        }
+    };
 
     // 处理帮助选项
     if cli.help {
         return Ok(ParseResult::Help);
     }
 
+    // 验证必须有模式参数或过滤条件
+    validate_pattern_required(&cli)?;
+
     Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
+}
+
+/// 验证必须有模式参数
+fn validate_pattern_required(cli: &Cli) -> Result<(), PgrepError> {
+    // 如果没有模式参数，且没有任何过滤条件，则报错
+    if cli.pattern.is_none() {
+        // 检查是否有任何过滤条件
+        let has_filter = cli.euid.is_some()
+            || cli.uid.is_some()
+            || cli.pgroup.is_some()
+            || cli.group.is_some()
+            || cli.terminal.is_some()
+            || cli.parent.is_some()
+            || cli.session.is_some()
+            || cli.runstates.is_some()
+            || cli.pidfile.is_some()
+            || cli.ns.is_some()
+            || cli.cgroup.is_some();
+
+        if !has_filter {
+            return Err(PgrepError::NoMatchingCriteria);
+        }
+    }
+
+    Ok(())
+}
+
+/// 将 clap 错误转换为 procps-ng 兼容的错误消息
+fn convert_clap_error(e: &clap::Error) -> PgrepError {
+    use clap::error::ErrorKind;
+
+    match e.kind() {
+        ErrorKind::UnknownArgument => {
+            // 提取无效选项名称
+            // clap 错误消息格式: "error: unexpected argument 'xxx' found"
+            let msg = e.to_string();
+            if let Some(opt) = extract_invalid_option(&msg) {
+                if opt.starts_with("--") {
+                    // 长选项: "pgrep: unrecognized option 'xxx'"
+                    PgrepError::UnrecognizedOption(opt)
+                } else {
+                    // 短选项: "pgrep: invalid option -- 'x'"
+                    let short = opt.trim_start_matches('-');
+                    PgrepError::InvalidOption(short.to_string())
+                }
+            } else {
+                PgrepError::InvalidArgument(msg)
+            }
+        }
+        ErrorKind::MissingRequiredArgument => {
+            // 缺少必需参数
+            let msg = e.to_string();
+            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
+                PgrepError::OptionRequiresArgument(opt)
+            } else {
+                PgrepError::InvalidArgument(msg)
+            }
+        }
+        _ => {
+            // 其他错误
+            PgrepError::InvalidArgument(e.to_string())
+        }
+    }
+}
+
+/// 从 clap 错误消息中提取无效选项名称
+fn extract_invalid_option(msg: &str) -> Option<String> {
+    // 匹配 "unexpected argument 'xxx'" 或 "unexpected argument '--xxx'"
+    if let Some(start) = msg.find("unexpected argument '") {
+        let rest = &msg[start + 21..];
+        if let Some(end) = rest.find('\'') {
+            return Some(rest[..end].to_string());
+        }
+    }
+    None
+}
+
+/// 从 clap 错误消息中提取缺少参数的选项名称
+fn extract_option_name_for_missing_arg(msg: &str) -> Option<String> {
+    // 匹配 "a value is required for '--xxx <YYY>'" 或 "a value is required for '-x <YYY>'"
+    if let Some(start) = msg.find("a value is required for '") {
+        let rest = &msg[start + 25..];
+        if let Some(end) = rest.find('\'') {
+            let opt = &rest[..end];
+            // 提取短选项字符
+            if opt.starts_with("--delimiter") || opt.starts_with("-d") {
+                return Some("d".to_string());
+            } else if opt.starts_with("--older") || opt.starts_with("-O") {
+                return Some("O".to_string());
+            } else if opt.starts_with("--euid") || opt.starts_with("-u") {
+                return Some("u".to_string());
+            } else if opt.starts_with("--uid") || opt.starts_with("-U") {
+                return Some("U".to_string());
+            } else if opt.starts_with("--group") || opt.starts_with("-G") {
+                return Some("G".to_string());
+            } else if opt.starts_with("--pgroup") || opt.starts_with("-g") {
+                return Some("g".to_string());
+            } else if opt.starts_with("--parent") || opt.starts_with("-P") {
+                return Some("P".to_string());
+            } else if opt.starts_with("--session") || opt.starts_with("-s") {
+                return Some("s".to_string());
+            } else if opt.starts_with("--terminal") || opt.starts_with("-t") {
+                return Some("t".to_string());
+            } else if opt.starts_with("--runstates") || opt.starts_with("-r") {
+                return Some("r".to_string());
+            } else if opt.starts_with("--pidfile") || opt.starts_with("-F") {
+                return Some("F".to_string());
+            } else if opt.starts_with("--signal") {
+                return Some("signal".to_string());
+            } else if opt.starts_with("--ns") {
+                return Some("ns".to_string());
+            } else if opt.starts_with("--nslist") {
+                return Some("nslist".to_string());
+            } else if opt.starts_with("--cgroup") {
+                return Some("cgroup".to_string());
+            }
+        }
+    }
+    None
 }
 
 /// 从参数迭代器解析命令行参数（用于测试）

@@ -20,16 +20,28 @@ fn main() {
         }
         Ok(ParseResult::Config(config)) => *config,
         Err(e) => {
-            // 某些错误类型不输出错误信息（如 InvalidNamespace）
-            let msg = e.to_string();
-            if !msg.is_empty() {
-                eprintln!("{e}");
-            }
-            // 无效信号错误需要打印完整帮助信息（与 procps-ng 保持一致）
-            if matches!(e, PgrepError::InvalidSignal(_)) {
-                cli::print_help_to_stderr();
-            } else if !msg.is_empty() {
-                print_help_hint();
+            // 检查是否是 clap 错误（已在 cli.rs 中处理过输出）
+            let is_clap_error = matches!(
+                e,
+                PgrepError::InvalidOption(_)
+                    | PgrepError::UnrecognizedOption(_)
+                    | PgrepError::OptionRequiresArgument(_)
+            );
+
+            if !is_clap_error {
+                // 非 clap 错误，需要输出错误消息
+                let msg = e.to_string();
+                if !msg.is_empty() {
+                    eprintln!("{e}");
+                }
+                // 无效信号错误需要打印完整帮助信息（与 procps-ng 保持一致）
+                if matches!(e, PgrepError::InvalidSignal(_)) {
+                    cli::print_help_to_stderr();
+                }
+                // NoMatchingCriteria 错误需要输出帮助提示
+                if matches!(e, PgrepError::NoMatchingCriteria) {
+                    print_help_hint();
+                }
             }
             std::process::exit(e.exit_code());
         }
@@ -42,7 +54,6 @@ fn main() {
             let msg = e.to_string();
             if !msg.is_empty() {
                 eprintln!("{e}");
-                print_help_hint();
             }
             std::process::exit(e.exit_code());
         }
