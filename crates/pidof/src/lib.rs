@@ -7,6 +7,7 @@
 //!
 //! - [`cli`] - 命令行参数解析
 //! - [`types`] - 核心类型定义
+//! - [`error`] - 错误处理
 //! - [`filter`] - 进程过滤逻辑
 //! - [`finder`] - 进程查找核心逻辑
 //! - [`matcher`] - 进程名匹配逻辑
@@ -29,6 +30,7 @@
 //! ```
 
 pub mod cli;
+pub mod error;
 pub mod filter;
 pub mod finder;
 pub mod matcher;
@@ -36,4 +38,6 @@ pub mod output;
 pub mod types;
 
 // 重新导出常用类型
+pub use error::{PidofError, Result};
 pub use types::Config;
+pub use types::MatchResult;
