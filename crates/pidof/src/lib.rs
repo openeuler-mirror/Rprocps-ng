@@ -9,6 +9,7 @@
 //! - [`config`] - 运行时配置
 //! - [`types`] - 核心类型定义
 //! - [`error`] - 错误处理
+//! - [`collector`] - 进程采集模块
 //! - [`filter`] - 进程过滤逻辑
 //! - [`finder`] - 进程查找核心逻辑
 //! - [`matcher`] - 进程名匹配逻辑
@@ -34,6 +35,7 @@
 //! ```
 
 pub mod cli;
+pub mod collector;
 pub mod config;
 pub mod error;
 pub mod filter;
@@ -43,6 +45,7 @@ pub mod output;
 pub mod types;
 
 // 重新导出常用类型
+pub use collector::ProcessCollector;
 pub use config::Config;
 pub use error::{PidofError, Result};
 pub use types::MatchResult;
