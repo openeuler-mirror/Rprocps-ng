@@ -16,7 +16,9 @@ use std::fmt;
 ///
 /// 返回 argv[0]，与 procps-ng 保持一致
 fn program_name() -> String {
-    std::env::args().next().unwrap_or_else(|| "pgrep".to_string())
+    std::env::args()
+        .next()
+        .unwrap_or_else(|| "pgrep".to_string())
 }
 
 /// 获取程序名称（不含路径）
