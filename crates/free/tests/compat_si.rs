@@ -1,27 +1,9 @@
 //! free --si 选项兼容性测试
-//!
-//! 测试 SI 单位选项的退出码、标准输出和标准错误
-//!
-//! **Property 1: 退出码一致性**
-//! **Property 2: 标准输出一致性**
-//! **Property 3: 标准错误一致性**
-//! **Validates: Requirements 16**
 
-use compat_test::tools::free::run_free_compat_test_with_log;
-use compat_test::CompareMode;
+use compat_test::Comparator;
 
-/// 测试 --si 选项的完整兼容性
-/// 严格对比退出码、标准输出和标准错误
 #[test]
-fn test_si() {
-    run_free_compat_test_with_log(
-        "free_si",
-        "test_si",
-        &["--si"],
-        &[
-            CompareMode::ExitCode,
-            CompareMode::StdoutExact,
-            CompareMode::StderrExact,
-        ],
-    );
+fn test_si_long() {
+    let mut comparator = Comparator::new("free");
+    comparator.compare_all("test_si_long", &["--si"]);
 }
