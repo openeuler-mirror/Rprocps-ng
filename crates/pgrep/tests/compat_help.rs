@@ -1,43 +1,21 @@
 //! pgrep 帮助选项兼容性测试
 //!
-//! 测试 -h 和 --help 选项的退出码、标准输出和标准错误
+//! 测试 -h 和 --help 选项
 //!
-//! **Property 1: 退出码一致性**
-//! **Property 2: 标准输出一致性**
-//! **Property 3: 标准错误一致性**
-//! **Validates: Requirements 2.1, 2.2**
+//! _Requirements: 3.1, 3.2_
 
-use compat_test::tools::pgrep::run_pgrep_compat_test_with_log;
-use compat_test::CompareMode;
+use compat_test::Comparator;
 
-/// 测试 -h 选项的完整兼容性
-/// 严格对比退出码、标准输出和标准错误
+/// 测试 -h 选项
 #[test]
 fn test_help_short() {
-    run_pgrep_compat_test_with_log(
-        "pgrep_help",
-        "test_help_short",
-        &["-h"],
-        &[
-            CompareMode::ExitCode,
-            CompareMode::StdoutExact,
-            CompareMode::StderrExact,
-        ],
-    );
+    let mut comparator = Comparator::new("pgrep");
+    comparator.compare_all("test_help_short", &["-h"]);
 }
 
-/// 测试 --help 选项的完整兼容性
-/// 严格对比退出码、标准输出和标准错误
+/// 测试 --help 选项
 #[test]
 fn test_help_long() {
-    run_pgrep_compat_test_with_log(
-        "pgrep_help",
-        "test_help_long",
-        &["--help"],
-        &[
-            CompareMode::ExitCode,
-            CompareMode::StdoutExact,
-            CompareMode::StderrExact,
-        ],
-    );
+    let mut comparator = Comparator::new("pgrep");
+    comparator.compare_all("test_help_long", &["--help"]);
 }
