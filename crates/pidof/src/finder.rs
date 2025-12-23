@@ -4,8 +4,8 @@
 
 use crate::config::Config;
 use crate::filter;
+use crate::formatter;
 use crate::matcher;
-use crate::output;
 use libproc::ProcInfo;
 
 /// 执行进程查找
@@ -28,7 +28,7 @@ pub fn run(info: &ProcInfo, config: &Config) -> i32 {
 
     // 输出结果
     if !filtered_pids.is_empty() {
-        output::print_pids(&filtered_pids, config);
+        formatter::print_pids(&filtered_pids, config);
         0
     } else {
         1

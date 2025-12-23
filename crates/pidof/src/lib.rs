@@ -13,7 +13,7 @@
 //! - [`filter`] - 进程过滤逻辑
 //! - [`finder`] - 进程查找核心逻辑
 //! - [`matcher`] - 进程名匹配逻辑
-//! - [`output`] - 输出格式化
+//! - [`formatter`] - 输出格式化
 //!
 //! # 示例
 //!
@@ -40,13 +40,18 @@ pub mod config;
 pub mod error;
 pub mod filter;
 pub mod finder;
+pub mod formatter;
 pub mod matcher;
-pub mod output;
 pub mod types;
+
+// 保留 output 模块以保持向后兼容
+#[deprecated(since = "0.1.0", note = "请使用 formatter 模块")]
+pub mod output;
 
 // 重新导出常用类型
 pub use collector::ProcessCollector;
 pub use config::Config;
 pub use error::{PidofError, Result};
+pub use formatter::OutputFormatter;
 pub use matcher::ProcessMatcher;
 pub use types::MatchResult;
