@@ -1,6 +1,6 @@
 //! 进程过滤逻辑
 
-use crate::types::Config;
+use crate::config::Config;
 use std::fs;
 
 /// 应用所有过滤器

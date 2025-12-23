@@ -1,6 +1,6 @@
 //! 输出格式化
 
-use crate::types::Config;
+use crate::config::Config;
 
 /// 打印PID列表
 pub fn print_pids(pids: &[i32], config: &Config) {

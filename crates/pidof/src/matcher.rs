@@ -2,7 +2,7 @@
 //!
 //! 使用 libproc V2 API 的类型安全接口
 
-use crate::types::Config;
+use crate::config::Config;
 use libproc::{items::*, Process};
 use std::path::Path;
 

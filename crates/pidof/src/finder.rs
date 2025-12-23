@@ -2,10 +2,10 @@
 //!
 //! 使用 libproc V2 API 实现高性能进程查找
 
+use crate::config::Config;
 use crate::filter;
 use crate::matcher;
 use crate::output;
-use crate::types::Config;
 use libproc::ProcInfo;
 
 /// 执行进程查找

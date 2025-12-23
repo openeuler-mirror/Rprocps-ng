@@ -6,6 +6,7 @@
 //! # 模块结构
 //!
 //! - [`cli`] - 命令行参数解析
+//! - [`config`] - 运行时配置
 //! - [`types`] - 核心类型定义
 //! - [`error`] - 错误处理
 //! - [`filter`] - 进程过滤逻辑
@@ -17,13 +18,13 @@
 //!
 //! ```no_run
 //! use libproc::ProcInfo;
-//! use pidof::{cli, finder};
+//! use pidof::{cli, config::Config, finder};
 //!
 //! // 解析命令行参数
 //! let cli_args = cli::parse();
 //!
 //! // 转换为 Config
-//! let config = cli_args.to_config();
+//! let config = Config::from_cli(&cli_args).unwrap();
 //!
 //! // 创建 ProcInfo 实例
 //! let info = ProcInfo::new();
@@ -33,6 +34,7 @@
 //! ```
 
 pub mod cli;
+pub mod config;
 pub mod error;
 pub mod filter;
 pub mod finder;
@@ -41,6 +43,6 @@ pub mod output;
 pub mod types;
 
 // 重新导出常用类型
+pub use config::Config;
 pub use error::{PidofError, Result};
-pub use types::Config;
 pub use types::MatchResult;

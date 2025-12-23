@@ -29,11 +29,7 @@
 //! }
 //! ```
 
-use std::collections::HashSet;
-
 use clap::Parser;
-
-use crate::types::Config;
 
 /// pidof - 查找正在运行的程序的进程 ID
 #[derive(Parser, Debug, Clone, Default)]
@@ -107,32 +103,6 @@ impl Cli {
     /// 成功时返回 Cli 结构体，失败时返回 clap::Error
     pub fn try_parse_args() -> Result<Self, clap::Error> {
         Self::try_parse()
-    }
-
-    /// 将 Cli 转换为 Config
-    ///
-    /// 解析 omit_pid 参数并构建 Config 结构体。
-    ///
-    /// # 返回值
-    ///
-    /// 转换后的 Config 结构体
-    pub fn to_config(&self) -> Config {
-        let omit_pids = parse_omit_pids(&self.omit_pid);
-        let separator = self.separator.clone().unwrap_or_else(|| " ".to_string());
-
-        Config {
-            programs: self.programs.clone(),
-            single_shot: self.single_shot,
-            check_root: self.check_root,
-            quiet: self.quiet,
-            with_workers: self.with_workers,
-            scripts: self.scripts,
-            omit_pids,
-            lightweight: self.lightweight,
-            separator,
-            help: self.help,
-            version: self.version,
-        }
     }
 }
 
@@ -233,46 +203,6 @@ pub fn print_usage_stderr() {
 /// 打印版本信息到标准输出
 pub fn print_version() {
     println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
-}
-
-/// 解析要忽略的 PID 列表
-///
-/// 支持以下格式：
-/// - 单个 PID: "123"
-/// - 逗号分隔的多个 PID: "123,456,789"
-/// - 特殊值 %PPID: 表示父进程 PID
-///
-/// # 参数
-///
-/// - `omit_args`: 要解析的 PID 字符串列表
-///
-/// # 返回值
-///
-/// 解析后的 PID 集合
-fn parse_omit_pids(omit_args: &[String]) -> HashSet<i32> {
-    let mut pids = HashSet::new();
-    for arg in omit_args {
-        for part in arg.split(',') {
-            let part = part.trim();
-            if part == "%PPID" {
-                // 获取父进程 PID
-                #[cfg(unix)]
-                {
-                    use std::os::unix::process::parent_id;
-                    pids.insert(parent_id() as i32);
-                }
-                #[cfg(not(unix))]
-                {
-                    // 非 Unix 系统上忽略 %PPID
-                    eprintln!("pidof: warning: %PPID not supported on this platform");
-                }
-            } else if let Ok(pid) = part.parse::<i32>() {
-                pids.insert(pid);
-            }
-            // 无效的 PID 字符串会被静默忽略
-        }
-    }
-    pids
 }
 
 #[cfg(test)]
