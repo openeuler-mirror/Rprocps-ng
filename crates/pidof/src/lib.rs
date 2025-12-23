@@ -48,4 +48,5 @@ pub mod types;
 pub use collector::ProcessCollector;
 pub use config::Config;
 pub use error::{PidofError, Result};
+pub use matcher::ProcessMatcher;
 pub use types::MatchResult;
