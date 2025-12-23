@@ -394,7 +394,10 @@ mod tests {
         }
 
         // 应该至少找到一个非工作线程（如 init）
-        assert!(found_non_worker, "Should find at least one non-worker process");
+        assert!(
+            found_non_worker,
+            "Should find at least one non-worker process"
+        );
     }
 
     // ==================== is_thread() 测试 ====================
