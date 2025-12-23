@@ -202,6 +202,9 @@ pub struct Config {
     /// 要忽略的 PID 集合
     pub omit_pids: HashSet<i32>,
 
+    /// 包含线程（轻量级进程）
+    pub lightweight: bool,
+
     /// 输出分隔符
     pub separator: String,
 
@@ -222,6 +225,7 @@ impl Default for Config {
             with_workers: false,
             scripts: false,
             omit_pids: HashSet::new(),
+            lightweight: false,
             separator: " ".to_string(),
             help: false,
             version: false,
@@ -293,7 +297,7 @@ mod tests {
         let result1 = MatchResult::with_pids(vec![1234, 5678]);
         let result2 = MatchResult::with_pids(vec![1234, 5678]);
         let result3 = MatchResult::with_pids(vec![1234]);
-        
+
         assert_eq!(result1, result2);
         assert_ne!(result1, result3);
     }
@@ -319,6 +323,7 @@ mod tests {
         assert!(!config.with_workers);
         assert!(!config.scripts);
         assert!(config.omit_pids.is_empty());
+        assert!(!config.lightweight);
         assert_eq!(config.separator, " ");
         assert!(!config.help);
         assert!(!config.version);
