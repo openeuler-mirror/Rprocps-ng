@@ -10,37 +10,31 @@ use crate::types::{MatchMode, ProcessFilter, SelectMode, Signal};
 ///
 /// 包含 pkill 运行所需的所有配置选项。
 /// 可以通过 `Config::from_cli()` 从命令行参数构建。
-///
-/// # 需求覆盖
-///
-/// - 需求 1.1-1.5: 基本信号发送选项
-/// - 需求 2.1-2.6: 匹配选项
-/// - 需求 3.1-3.15: 过滤选项
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     /// 匹配模式（正则表达式）
     pub pattern: String,
     /// 匹配模式：进程名或完整命令行
     pub match_mode: MatchMode,
-    /// 是否精确匹配（需求 2.2）
+    /// 是否精确匹配
     pub exact: bool,
-    /// 是否大小写不敏感（需求 2.5）
+    /// 是否大小写不敏感
     pub ignore_case: bool,
-    /// 选择模式：全部、最新或最旧（需求 2.3, 2.4）
+    /// 选择模式：全部、最新或最旧
     pub select_mode: SelectMode,
-    /// 过滤条件（需求 3.1-3.15）
+    /// 过滤条件
     pub filter: ProcessFilter,
-    /// 要发送的信号（需求 1.2, 1.3）
+    /// 要发送的信号
     pub signal: Signal,
-    /// 是否回显匹配的进程（需求 1.4）
+    /// 是否回显匹配的进程
     pub echo: bool,
-    /// 是否仅计数（需求 1.5）
+    /// 是否仅计数
     pub count: bool,
-    /// sigqueue 传递的值（需求 4.2）
+    /// sigqueue 传递的值
     pub queue_value: Option<i32>,
-    /// 是否要求信号处理器存在（需求 4.1）
+    /// 是否要求信号处理器存在
     pub require_handler: bool,
-    /// 启动时间过滤（秒）（需求 2.6）
+    /// 启动时间过滤（秒）
     pub older_than: Option<u64>,
 }
 
@@ -79,28 +73,22 @@ impl Config {
     /// # 返回
     ///
     /// 成功时返回 `Config`，失败时返回 `PkillError`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1-1.5: 基本信号发送选项
-    /// - 需求 2.1-2.6: 匹配选项
-    /// - 需求 3.1-3.15: 过滤选项
     pub fn from_cli(cli: &Cli) -> Result<Self> {
-        // 解析信号（需求 1.2, 1.3）
+        // 解析信号
         let signal = if let Some(ref sig_str) = cli.signal {
             Signal::parse(sig_str).ok_or(PkillError::InvalidSignal)?
         } else {
             Signal::default()
         };
 
-        // 确定匹配模式（需求 2.1）
+        // 确定匹配模式
         let match_mode = if cli.full {
             MatchMode::FullCommand
         } else {
             MatchMode::ProcessName
         };
 
-        // 确定选择模式（需求 2.3, 2.4）
+        // 确定选择模式
         let select_mode = if cli.newest {
             SelectMode::Newest
         } else if cli.oldest {
@@ -109,7 +97,7 @@ impl Config {
             SelectMode::All
         };
 
-        // 构建过滤条件（需求 3.1-3.15）
+        // 构建过滤条件
         let filter = Self::build_filter(cli)?;
 
         // 获取模式
@@ -137,32 +125,32 @@ impl Config {
     fn build_filter(cli: &Cli) -> Result<ProcessFilter> {
         let mut filter = ProcessFilter::default();
 
-        // 解析有效用户（需求 3.1）
+        // 解析有效用户
         if let Some(ref euid_str) = cli.euid {
             filter.euids = Self::parse_uids(euid_str)?;
         }
 
-        // 解析真实用户（需求 3.2）
+        // 解析真实用户
         if let Some(ref uid_str) = cli.uid {
             filter.uids = Self::parse_uids(uid_str)?;
         }
 
-        // 解析进程组（需求 3.3）
+        // 解析进程组
         if let Some(ref pgroup_str) = cli.pgroup {
             filter.pgroups = Self::parse_ids(pgroup_str)?;
         }
 
-        // 解析终端（需求 3.5）
+        // 解析终端
         if let Some(ref terminal_str) = cli.terminal {
             filter.ttys = Self::parse_ttys(terminal_str);
         }
 
-        // 解析父进程（需求 3.6）
+        // 解析父进程
         if let Some(ref parent_str) = cli.parent {
             filter.ppids = Self::parse_ids(parent_str)?;
         }
 
-        // 解析会话（需求 3.7）
+        // 解析会话
         if let Some(ref session_str) = cli.session {
             filter.sids = Self::parse_ids(session_str)?;
         }

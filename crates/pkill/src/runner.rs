@@ -1,11 +1,6 @@
 //! 运行器
 //!
 //! 协调各模块执行 pkill 主逻辑。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 基本信号发送
-//! - 需求 5.1-5.4: 退出码
 
 use pgrep::collector::ProcessCollector;
 use pgrep::matcher::{ProcessInfo, ProcessMatcher};
@@ -26,10 +21,6 @@ use crate::types::SelectMode;
 /// - `collector`: 进程采集器（复用 pgrep）
 /// - `matcher`: 进程匹配器（复用 pgrep）
 /// - `sender`: 信号发送器
-///
-/// # 需求
-///
-/// - 需求 1.1: 基本信号发送
 pub struct Runner {
     /// 运行时配置
     config: Config,
@@ -51,10 +42,6 @@ impl Runner {
     /// # 返回
     ///
     /// 成功时返回 `Runner`，失败时返回 `PkillError`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本信号发送
     pub fn new(config: Config) -> Result<Self> {
         // 构建 pgrep 配置用于匹配器
         let pgrep_config = config.to_pgrep_config();
@@ -82,15 +69,10 @@ impl Runner {
     ///
     /// # 返回值
     ///
-    /// - `0`: 成功发送信号（需求 5.1）
-    /// - `1`: 未找到匹配进程（需求 5.2）
-    /// - `2`: 语法错误（需求 5.3）
-    /// - `3`: 致命错误（需求 5.4）
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本信号发送
-    /// - 需求 5.1-5.4: 退出码
+    /// - `0`: 成功发送信号
+    /// - `1`: 未找到匹配进程
+    /// - `2`: 语法错误
+    /// - `3`: 致命错误
     pub fn run(&self) -> i32 {
         match self.run_inner() {
             Ok(success_count) => {
@@ -163,10 +145,6 @@ impl Runner {
     /// # 返回
     ///
     /// 如果进程满足条件则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 2.6: 启动时间过滤
     fn passes_older_filter(&self, process: &ProcessInfo) -> bool {
         if let Some(older_than) = self.config.older_than {
             // 获取系统启动时间和当前时间来计算进程运行时间
@@ -209,11 +187,6 @@ impl Runner {
     /// # 返回
     ///
     /// 选择后的进程列表
-    ///
-    /// # 需求
-    ///
-    /// - 需求 2.3: 最新进程选择
-    /// - 需求 2.4: 最旧进程选择
     fn select(&self, matches: &mut [MatchResult]) -> Vec<MatchResult> {
         if matches.is_empty() {
             return Vec::new();
@@ -244,19 +217,13 @@ impl Runner {
     /// # 返回
     ///
     /// 成功发送信号的进程数量
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 基本信号发送
-    /// - 需求 1.4: echo 模式
-    /// - 需求 4.2: sigqueue 支持
     fn send_signals(&self, pids: &[i32], matches: &[MatchResult]) -> Result<usize> {
         let mut success_count = 0;
 
         for (i, &pid) in pids.iter().enumerate() {
             // 发送信号
             let result = if let Some(value) = self.config.queue_value {
-                // 使用 sigqueue 发送信号并传递值（需求 4.2）
+                // 使用 sigqueue 发送信号并传递值
                 self.sender.send_with_value(pid, self.config.signal, value)
             } else {
                 // 普通信号发送
@@ -266,18 +233,18 @@ impl Runner {
             match result {
                 Ok(()) => {
                     success_count += 1;
-                    // echo 模式输出（需求 1.4）
+                    // echo 模式输出
                     if self.config.echo {
                         let name = matches.get(i).map(|m| m.name.as_str()).unwrap_or("?");
                         println!("{} killed (pid {})", name, pid);
                     }
                 }
                 Err(PkillError::PermissionDenied { pid }) => {
-                    // 权限错误，输出到 stderr 并继续（需求 6.4）
+                    // 权限错误，输出到 stderr 并继续
                     eprintln!("pkill: ({}) - Operation not permitted", pid);
                 }
                 Err(PkillError::NoSuchProcess { .. }) => {
-                    // 进程不存在，静默忽略并继续（需求 6.5）
+                    // 进程不存在，静默忽略并继续
                 }
                 Err(e) => {
                     // 其他错误，输出到 stderr 并继续

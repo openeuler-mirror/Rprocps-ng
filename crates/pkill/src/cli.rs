@@ -58,99 +58,99 @@ pub struct Cli {
     #[arg(long = "signal", value_name = "sig")]
     pub signal: Option<String>,
 
-    /// 仅向有信号处理器的进程发送信号（需求 4.1）
+    /// 仅向有信号处理器的进程发送信号
     #[arg(short = 'H', long = "require-handler")]
     pub require_handler: bool,
 
-    /// 使用 sigqueue 发送信号并传递整数值（需求 4.2）
+    /// 使用 sigqueue 发送信号并传递整数值
     #[arg(short = 'q', long = "queue", value_name = "value")]
     pub queue: Option<i32>,
 
-    /// 显示被信号影响的进程（需求 1.4）
+    /// 显示被信号影响的进程
     #[arg(short = 'e', long = "echo")]
     pub echo: bool,
 
-    /// 输出匹配进程数量（需求 1.5）
+    /// 输出匹配进程数量
     #[arg(short = 'c', long = "count")]
     pub count: bool,
 
-    /// 匹配完整命令行（需求 2.1）
+    /// 匹配完整命令行
     #[arg(short = 'f', long = "full")]
     pub full: bool,
 
-    /// 按进程组过滤（需求 3.3）
+    /// 按进程组过滤
     #[arg(short = 'g', long = "pgroup", value_name = "PGID,...")]
     pub pgroup: Option<String>,
 
-    /// 按真实组 ID 过滤（需求 3.4）
+    /// 按真实组 ID 过滤
     #[arg(short = 'G', long = "group", value_name = "GID,...")]
     pub group: Option<String>,
 
-    /// 大小写不敏感匹配（需求 2.5）
+    /// 大小写不敏感匹配
     #[arg(short = 'i', long = "ignore-case")]
     pub ignore_case: bool,
 
-    /// 仅选择最新进程（需求 2.3）
+    /// 仅选择最新进程
     #[arg(short = 'n', long = "newest")]
     pub newest: bool,
 
-    /// 仅选择最旧进程（需求 2.4）
+    /// 仅选择最旧进程
     #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
 
-    /// 仅选择启动超过指定秒数的进程（需求 2.6）
+    /// 仅选择启动超过指定秒数的进程
     #[arg(short = 'O', long = "older", value_name = "seconds")]
     pub older: Option<u64>,
 
-    /// 按父进程 ID 过滤（需求 3.6）
+    /// 按父进程 ID 过滤
     #[arg(short = 'P', long = "parent", value_name = "PPID,...")]
     pub parent: Option<String>,
 
-    /// 按会话 ID 过滤（需求 3.7）
+    /// 按会话 ID 过滤
     #[arg(short = 's', long = "session", value_name = "SID,...")]
     pub session: Option<String>,
 
-    /// 按终端过滤（需求 3.5）
+    /// 按终端过滤
     #[arg(short = 't', long = "terminal", value_name = "tty,...")]
     pub terminal: Option<String>,
 
-    /// 按有效用户 ID 过滤（需求 3.1）
+    /// 按有效用户 ID 过滤
     #[arg(short = 'u', long = "euid", value_name = "ID,...")]
     pub euid: Option<String>,
 
-    /// 按真实用户 ID 过滤（需求 3.2）
+    /// 按真实用户 ID 过滤
     #[arg(short = 'U', long = "uid", value_name = "ID,...")]
     pub uid: Option<String>,
 
-    /// 精确匹配进程名（需求 2.2）
+    /// 精确匹配进程名
     #[arg(short = 'x', long = "exact")]
     pub exact: bool,
 
-    /// 从文件读取 PID（需求 3.9）
+    /// 从文件读取 PID
     #[arg(short = 'F', long = "pidfile", value_name = "file")]
     pub pidfile: Option<String>,
 
-    /// PID 文件未锁定时失败（需求 3.10）
+    /// PID 文件未锁定时失败
     #[arg(short = 'L', long = "logpidfile")]
     pub logpidfile: bool,
 
-    /// 按运行状态过滤（需求 3.8）
+    /// 按运行状态过滤
     #[arg(short = 'r', long = "runstates", value_name = "state")]
     pub runstates: Option<String>,
 
-    /// 排除祖先进程（需求 3.11）
+    /// 排除祖先进程
     #[arg(short = 'A', long = "ignore-ancestors")]
     pub ignore_ancestors: bool,
 
-    /// 按 cgroup v2 名称过滤（需求 3.12）
+    /// 按 cgroup v2 名称过滤
     #[arg(long = "cgroup", value_name = "name,...")]
     pub cgroup: Option<String>,
 
-    /// 按命名空间过滤（需求 3.13）
+    /// 按命名空间过滤
     #[arg(long = "ns", value_name = "PID")]
     pub ns: Option<i32>,
 
-    /// 指定 --ns 检查的命名空间类型（需求 3.14）
+    /// 指定 --ns 检查的命名空间类型
     #[arg(long = "nslist", value_name = "ns,...")]
     pub nslist: Option<String>,
 
@@ -162,10 +162,6 @@ pub struct Cli {
 /// 打印帮助信息
 ///
 /// 输出格式与原生 pkill --help 完全一致。
-///
-/// # 需求
-///
-/// - 需求 7.1: 显示完整的使用说明
 pub fn print_help() {
     println!();
     println!("Usage:");
@@ -209,10 +205,6 @@ pub fn print_help() {
 }
 
 /// 打印版本信息
-///
-/// # 需求
-///
-/// - 需求 7.2: 显示版本信息
 pub fn print_version() {
     println!("pkill from procps-ng {}", env!("CARGO_PKG_VERSION"));
 }
@@ -277,11 +269,6 @@ fn is_signal_format(s: &str) -> bool {
 /// - `Ok(Config)`: 成功解析的配置
 /// - `Err(PkillError)`: 解析错误
 ///
-/// # 需求
-///
-/// - 需求 1.2, 1.3: 信号解析
-/// - 需求 7.1: 帮助信息处理
-///
 /// # 示例
 ///
 /// ```rust,no_run
@@ -322,7 +309,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     let cli = match Cli::try_parse_from(processed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            // 处理 --version 选项（需求 7.2）
+            // 处理 --version 选项
             // clap 会将 --version 作为特殊错误返回
             if e.kind() == clap::error::ErrorKind::DisplayVersion {
                 // 使用自定义版本输出格式，与原生 pkill 一致
@@ -333,7 +320,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
         }
     };
 
-    // 处理帮助请求（需求 7.1）
+    // 处理帮助请求
     if cli.help {
         print_help();
         std::process::exit(0);
