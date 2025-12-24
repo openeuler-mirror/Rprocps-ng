@@ -50,9 +50,9 @@ fn run() -> i32 {
     }
 
     // 4. 验证程序名参数
+    // 与原生 pidof 兼容：没有程序名时静默返回 1
     if cli_args.programs.is_empty() {
-        cli::print_usage_stderr();
-        return 2;
+        return 1;
     }
 
     // 5. 构建配置
