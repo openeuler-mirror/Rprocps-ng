@@ -23,7 +23,7 @@
 //! let cli_args = cli::parse();
 //!
 //! // 转换为 Config
-//! let config = Config::from_cli(&cli_args).unwrap();
+//! let config = Config::from_cli(&cli_args);
 //!
 //! // 创建 Runner 并执行查找
 //! let runner = Runner::new(config);
