@@ -185,16 +185,6 @@ impl Runner {
                 }
 
                 pids.push(pid);
-
-                // 单一模式：找到第一个就停止当前程序的搜索
-                if self.config.single_shot {
-                    break;
-                }
-            }
-
-            // 单一模式：找到任何匹配就停止所有搜索
-            if self.config.single_shot && !pids.is_empty() {
-                break;
             }
         }
 
@@ -205,7 +195,7 @@ impl Runner {
         // 按 PID 降序排序（最新进程优先）
         pids.sort_by(|a, b| b.cmp(a));
 
-        // 单一模式：只保留第一个
+        // 单一模式：只保留第一个（最新的 PID）
         if self.config.single_shot && pids.len() > 1 {
             pids.truncate(1);
         }
