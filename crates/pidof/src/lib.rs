@@ -10,8 +10,6 @@
 //! - [`types`] - 核心类型定义
 //! - [`error`] - 错误处理
 //! - [`collector`] - 进程采集模块
-//! - [`filter`] - 进程过滤逻辑
-//! - [`finder`] - 进程查找核心逻辑（已弃用，请使用 runner）
 //! - [`runner`] - 主运行逻辑协调器
 //! - [`matcher`] - 进程名匹配逻辑
 //! - [`formatter`] - 输出格式化
@@ -36,16 +34,10 @@ pub mod cli;
 pub mod collector;
 pub mod config;
 pub mod error;
-pub mod filter;
-pub mod finder;
 pub mod formatter;
 pub mod matcher;
 pub mod runner;
 pub mod types;
-
-// 保留 output 模块以保持向后兼容
-#[deprecated(since = "0.1.0", note = "请使用 formatter 模块")]
-pub mod output;
 
 // 重新导出常用类型
 pub use collector::ProcessCollector;
