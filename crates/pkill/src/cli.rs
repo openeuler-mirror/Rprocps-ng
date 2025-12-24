@@ -204,10 +204,7 @@ pub fn print_help() {
     println!("For more details see pgrep(1).");
 }
 
-/// 打印版本信息
-pub fn print_version() {
-    println!("pkill from procps-ng {}", env!("CARGO_PKG_VERSION"));
-}
+
 
 /// 预处理命令行参数，将传统信号格式转换为标准格式
 ///
@@ -309,11 +306,9 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     let cli = match Cli::try_parse_from(processed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            // 处理 --version 选项
-            // clap 会将 --version 作为特殊错误返回
+            // clap 会自动处理 --version 选项并输出版本信息
             if e.kind() == clap::error::ErrorKind::DisplayVersion {
-                // 使用自定义版本输出格式，与原生 pkill 一致
-                print_version();
+                e.print().ok();
                 std::process::exit(0);
             }
             return Err(PkillError::InvalidArgument(e.to_string()));
@@ -922,11 +917,5 @@ mod tests {
     fn test_print_help_no_panic() {
         // 只测试不会 panic
         print_help();
-    }
-
-    #[test]
-    fn test_print_version_no_panic() {
-        // 只测试不会 panic
-        print_version();
     }
 }
