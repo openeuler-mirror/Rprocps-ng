@@ -285,8 +285,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_programs() {
-        let mut cli = Cli::default();
-        cli.programs = vec!["bash".to_string(), "zsh".to_string()];
+        let cli = Cli {
+            programs: vec!["bash".to_string(), "zsh".to_string()],
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.programs, vec!["bash", "zsh"]);
@@ -294,8 +296,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_single_shot() {
-        let mut cli = Cli::default();
-        cli.single_shot = true;
+        let cli = Cli {
+            single_shot: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.single_shot);
@@ -303,8 +307,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_check_root() {
-        let mut cli = Cli::default();
-        cli.check_root = true;
+        let cli = Cli {
+            check_root: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.check_root);
@@ -312,8 +318,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_quiet() {
-        let mut cli = Cli::default();
-        cli.quiet = true;
+        let cli = Cli {
+            quiet: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.quiet);
@@ -321,8 +329,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_workers() {
-        let mut cli = Cli::default();
-        cli.with_workers = true;
+        let cli = Cli {
+            with_workers: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.with_workers);
@@ -330,8 +340,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_scripts() {
-        let mut cli = Cli::default();
-        cli.scripts = true;
+        let cli = Cli {
+            scripts: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.scripts);
@@ -339,8 +351,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_lightweight() {
-        let mut cli = Cli::default();
-        cli.lightweight = true;
+        let cli = Cli {
+            lightweight: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.lightweight);
@@ -348,8 +362,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_separator() {
-        let mut cli = Cli::default();
-        cli.separator = Some(",".to_string());
+        let cli = Cli {
+            separator: Some(",".to_string()),
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.separator, ",");
@@ -357,8 +373,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_help() {
-        let mut cli = Cli::default();
-        cli.help = true;
+        let cli = Cli {
+            help: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.help);
@@ -367,8 +385,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_with_version() {
-        let mut cli = Cli::default();
-        cli.version = true;
+        let cli = Cli {
+            version: true,
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.version);
@@ -377,16 +397,18 @@ mod tests {
 
     #[test]
     fn test_from_cli_all_options() {
-        let mut cli = Cli::default();
-        cli.programs = vec!["test".to_string()];
-        cli.single_shot = true;
-        cli.check_root = true;
-        cli.quiet = true;
-        cli.with_workers = true;
-        cli.scripts = true;
-        cli.omit_pid = vec!["123".to_string()];
-        cli.lightweight = true;
-        cli.separator = Some("|".to_string());
+        let cli = Cli {
+            programs: vec!["test".to_string()],
+            single_shot: true,
+            check_root: true,
+            quiet: true,
+            with_workers: true,
+            scripts: true,
+            omit_pid: vec!["123".to_string()],
+            lightweight: true,
+            separator: Some("|".to_string()),
+            ..Default::default()
+        };
 
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.programs, vec!["test"]);
