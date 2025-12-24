@@ -219,7 +219,7 @@ impl Runner {
     /// 检查进程是否与自身具有相同根目录
     ///
     /// 用于实现 `-c/--check-root` 选项。
-    /// 比较 /proc/self/root 和 /proc/[pid]/root 的链接目标。
+    /// 比较 `/proc/self/root` 和 `/proc/\[pid\]/root` 的链接目标。
     ///
     /// # 参数
     ///
