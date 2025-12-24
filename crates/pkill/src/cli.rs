@@ -325,8 +325,8 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
             // 处理 --version 选项（需求 7.2）
             // clap 会将 --version 作为特殊错误返回
             if e.kind() == clap::error::ErrorKind::DisplayVersion {
-                // 输出版本信息并正常退出
-                print!("{}", e);
+                // 使用自定义版本输出格式，与原生 pkill 一致
+                print_version();
                 std::process::exit(0);
             }
             return Err(PkillError::InvalidArgument(e.to_string()));
