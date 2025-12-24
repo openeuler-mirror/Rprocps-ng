@@ -56,14 +56,7 @@ fn run() -> i32 {
     }
 
     // 5. 构建配置
-    let config = match Config::from_cli(&cli_args) {
-        Ok(cfg) => cfg,
-        Err(e) => {
-            eprintln!("pidof: {}", e);
-            // 原生 pidof 在配置错误时返回 1
-            return 1;
-        }
-    };
+    let config = Config::from_cli(&cli_args);
 
     // 6. 创建 Runner 并执行查找
     let runner = Runner::new(config);

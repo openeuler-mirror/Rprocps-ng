@@ -15,7 +15,7 @@
 //!
 //! // 从默认 Cli 构建配置
 //! let cli = Cli::default();
-//! let config = Config::from_cli(&cli).unwrap();
+//! let config = Config::from_cli(&cli);
 //!
 //! // 检查默认值
 //! assert!(!config.single_shot);
@@ -25,7 +25,6 @@
 use std::collections::HashSet;
 
 use crate::cli::Cli;
-use crate::error::{PidofError, Result};
 
 /// pidof 运行时配置
 ///
@@ -53,7 +52,7 @@ use crate::error::{PidofError, Result};
 /// use pidof::cli::Cli;
 ///
 /// let cli = Cli::default();
-/// let config = Config::from_cli(&cli).unwrap();
+/// let config = Config::from_cli(&cli);
 /// assert!(config.programs.is_empty());
 /// ```
 #[derive(Debug, Clone)]
@@ -104,11 +103,7 @@ impl Config {
     ///
     /// # 返回值
     ///
-    /// 成功时返回 `Config`，失败时返回 `PidofError`。
-    ///
-    /// # 错误
-    ///
-    /// 当 `omit_pid` 参数包含无效的 PID 值时返回 `InvalidArgument` 错误。
+    /// 返回 `Config` 结构体。
     ///
     /// # 示例
     ///
@@ -117,14 +112,14 @@ impl Config {
     /// use pidof::cli::Cli;
     ///
     /// let cli = Cli::default();
-    /// let config = Config::from_cli(&cli).unwrap();
+    /// let config = Config::from_cli(&cli);
     /// assert!(config.omit_pids.is_empty());
     /// ```
-    pub fn from_cli(cli: &Cli) -> Result<Self> {
-        let omit_pids = Self::parse_omit_pids(&cli.omit_pid)?;
+    pub fn from_cli(cli: &Cli) -> Self {
+        let omit_pids = Self::parse_omit_pids(&cli.omit_pid);
         let separator = cli.separator.clone().unwrap_or_else(|| " ".to_string());
 
-        Ok(Self {
+        Self {
             programs: cli.programs.clone(),
             single_shot: cli.single_shot,
             check_root: cli.check_root,
@@ -136,7 +131,7 @@ impl Config {
             separator,
             help: cli.help,
             version: cli.version,
-        })
+        }
     }
 
     /// 解析要排除的 PID 列表
@@ -146,17 +141,18 @@ impl Config {
     /// - 逗号分隔的多个 PID: "123,456,789"
     /// - 特殊值 `%PPID`: 表示父进程 PID
     ///
+    /// # 行为
+    ///
+    /// 与原生 pidof 保持一致：对于无效的 PID 值，只打印警告到 stderr，
+    /// 但继续处理其他有效的 PID 值。
+    ///
     /// # 参数
     ///
     /// - `omit_args`: 要解析的 PID 字符串列表
     ///
     /// # 返回值
     ///
-    /// 成功时返回解析后的 PID 集合，失败时返回错误。
-    ///
-    /// # 错误
-    ///
-    /// 当遇到无效的 PID 字符串（非数字且非 `%PPID`）时返回 `InvalidArgument` 错误。
+    /// 返回解析后的有效 PID 集合。无效的 PID 会被忽略（打印警告后跳过）。
     ///
     /// # 示例
     ///
@@ -164,15 +160,15 @@ impl Config {
     /// use pidof::config::Config;
     ///
     /// // 解析单个 PID
-    /// let pids = Config::parse_omit_pids(&["123".to_string()]).unwrap();
+    /// let pids = Config::parse_omit_pids(&["123".to_string()]);
     /// assert!(pids.contains(&123));
     ///
     /// // 解析逗号分隔的多个 PID
-    /// let pids = Config::parse_omit_pids(&["123,456".to_string()]).unwrap();
+    /// let pids = Config::parse_omit_pids(&["123,456".to_string()]);
     /// assert!(pids.contains(&123));
     /// assert!(pids.contains(&456));
     /// ```
-    pub fn parse_omit_pids(omit_args: &[String]) -> Result<HashSet<i32>> {
+    pub fn parse_omit_pids(omit_args: &[String]) -> HashSet<i32> {
         let mut pids = HashSet::new();
         for arg in omit_args {
             for part in arg.split(',') {
@@ -189,28 +185,26 @@ impl Config {
                     }
                     #[cfg(not(unix))]
                     {
-                        // 非 Unix 系统上忽略 %PPID
-                        return Err(PidofError::InvalidArgument(
-                            "%PPID not supported on this platform".to_string(),
-                        ));
+                        // 非 Unix 系统上打印警告并跳过
+                        eprintln!("pidof: illegal omit pid value (%PPID)!");
+                        eprintln!();
                     }
                 } else if let Ok(pid) = part.parse::<i32>() {
                     if pid <= 0 {
-                        return Err(PidofError::InvalidArgument(format!(
-                            "invalid PID: {}",
-                            part
-                        )));
+                        // 与原生 pidof 一致：打印警告但继续执行
+                        eprintln!("pidof: illegal omit pid value ({})!", part);
+                        eprintln!();
+                    } else {
+                        pids.insert(pid);
                     }
-                    pids.insert(pid);
                 } else {
-                    return Err(PidofError::InvalidArgument(format!(
-                        "invalid PID: {}",
-                        part
-                    )));
+                    // 与原生 pidof 一致：打印警告但继续执行
+                    eprintln!("pidof: illegal omit pid value ({})!", part);
+                    eprintln!();
                 }
             }
         }
-        Ok(pids)
+        pids
     }
 
     /// 检查是否需要显示帮助
@@ -268,7 +262,7 @@ mod tests {
     #[test]
     fn test_from_cli_default() {
         let cli = Cli::default();
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
 
         assert!(config.programs.is_empty());
         assert!(!config.single_shot);
@@ -290,7 +284,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert_eq!(config.programs, vec!["bash", "zsh"]);
     }
 
@@ -301,7 +295,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.single_shot);
     }
 
@@ -312,7 +306,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.check_root);
     }
 
@@ -323,7 +317,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.quiet);
     }
 
@@ -334,7 +328,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.with_workers);
     }
 
@@ -345,7 +339,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.scripts);
     }
 
@@ -356,7 +350,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.lightweight);
     }
 
@@ -367,7 +361,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert_eq!(config.separator, ",");
     }
 
@@ -378,7 +372,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.help);
         assert!(config.should_show_help());
     }
@@ -390,7 +384,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert!(config.version);
         assert!(config.should_show_version());
     }
@@ -410,7 +404,7 @@ mod tests {
             ..Default::default()
         };
 
-        let config = Config::from_cli(&cli).unwrap();
+        let config = Config::from_cli(&cli);
         assert_eq!(config.programs, vec!["test"]);
         assert!(config.single_shot);
         assert!(config.check_root);
@@ -426,20 +420,20 @@ mod tests {
 
     #[test]
     fn test_parse_omit_pids_empty() {
-        let pids = Config::parse_omit_pids(&[]).unwrap();
+        let pids = Config::parse_omit_pids(&[]);
         assert!(pids.is_empty());
     }
 
     #[test]
     fn test_parse_omit_pids_single() {
-        let pids = Config::parse_omit_pids(&["123".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123".to_string()]);
         assert_eq!(pids.len(), 1);
         assert!(pids.contains(&123));
     }
 
     #[test]
     fn test_parse_omit_pids_multiple_args() {
-        let pids = Config::parse_omit_pids(&["123".to_string(), "456".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123".to_string(), "456".to_string()]);
         assert_eq!(pids.len(), 2);
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -447,7 +441,7 @@ mod tests {
 
     #[test]
     fn test_parse_omit_pids_comma_separated() {
-        let pids = Config::parse_omit_pids(&["123,456,789".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123,456,789".to_string()]);
         assert_eq!(pids.len(), 3);
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -460,8 +454,7 @@ mod tests {
             "123,456".to_string(),
             "789".to_string(),
             "1000".to_string(),
-        ])
-        .unwrap();
+        ]);
         assert_eq!(pids.len(), 4);
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -471,7 +464,7 @@ mod tests {
 
     #[test]
     fn test_parse_omit_pids_with_spaces() {
-        let pids = Config::parse_omit_pids(&["123, 456 , 789".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123, 456 , 789".to_string()]);
         assert_eq!(pids.len(), 3);
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -480,7 +473,7 @@ mod tests {
 
     #[test]
     fn test_parse_omit_pids_duplicates() {
-        let pids = Config::parse_omit_pids(&["123,123,456".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123,123,456".to_string()]);
         assert_eq!(pids.len(), 2); // HashSet 去重
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -489,7 +482,7 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn test_parse_omit_pids_ppid() {
-        let pids = Config::parse_omit_pids(&["%PPID".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["%PPID".to_string()]);
         assert_eq!(pids.len(), 1);
         // 验证包含父进程 PID
         use std::os::unix::process::parent_id;
@@ -499,7 +492,7 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn test_parse_omit_pids_ppid_with_others() {
-        let pids = Config::parse_omit_pids(&["123,%PPID,456".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123,%PPID,456".to_string()]);
         assert!(pids.len() >= 2); // 至少包含 123 和 456，可能还有 PPID
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
@@ -507,39 +500,38 @@ mod tests {
 
     #[test]
     fn test_parse_omit_pids_invalid() {
-        let result = Config::parse_omit_pids(&["abc".to_string()]);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_invalid_argument());
-        assert!(err.to_string().contains("invalid PID"));
+        // 无效的 PID 会打印警告但返回空集合
+        let pids = Config::parse_omit_pids(&["abc".to_string()]);
+        assert!(pids.is_empty());
     }
 
     #[test]
     fn test_parse_omit_pids_invalid_mixed() {
-        let result = Config::parse_omit_pids(&["123,abc,456".to_string()]);
-        assert!(result.is_err());
+        // 无效的 PID 会被跳过，有效的 PID 会被保留
+        let pids = Config::parse_omit_pids(&["123,abc,456".to_string()]);
+        assert_eq!(pids.len(), 2);
+        assert!(pids.contains(&123));
+        assert!(pids.contains(&456));
     }
 
     #[test]
     fn test_parse_omit_pids_negative() {
-        let result = Config::parse_omit_pids(&["-1".to_string()]);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_invalid_argument());
+        // 负数 PID 会打印警告但被跳过
+        let pids = Config::parse_omit_pids(&["-1".to_string()]);
+        assert!(pids.is_empty());
     }
 
     #[test]
     fn test_parse_omit_pids_zero() {
-        let result = Config::parse_omit_pids(&["0".to_string()]);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_invalid_argument());
+        // 零 PID 会打印警告但被跳过
+        let pids = Config::parse_omit_pids(&["0".to_string()]);
+        assert!(pids.is_empty());
     }
 
     #[test]
     fn test_parse_omit_pids_empty_parts() {
         // 逗号分隔中的空部分应该被忽略
-        let pids = Config::parse_omit_pids(&["123,,456".to_string()]).unwrap();
+        let pids = Config::parse_omit_pids(&["123,,456".to_string()]);
         assert_eq!(pids.len(), 2);
         assert!(pids.contains(&123));
         assert!(pids.contains(&456));
