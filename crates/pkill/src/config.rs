@@ -57,11 +57,16 @@ impl Config {
             pattern: self.pattern.clone(),
             match_mode: self.match_mode,
             exact: self.exact,
+            ignore_case: self.ignore_case,
             output_format: pgrep::types::OutputFormat::PidOnly,
             select_mode: pgrep::types::SelectMode::All, // 选择在 pkill 中处理
             filter: self.filter.clone(),
             delimiter: "\n".to_string(),
             invert: false,
+            lightweight: false,
+            pidfile_options: pgrep::types::PidFileOptions::default(),
+            ns_filter: pgrep::types::NamespaceFilter::default(),
+            signal: None,
         }
     }
 
