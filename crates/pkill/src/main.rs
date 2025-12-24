@@ -1,6 +1,10 @@
-//! pkill - 根据名称和其他属性向进程发送信号
+//! pkill 命令入口点
 //!
-//! 使用 Rust 类型系统保证进程匹配的安全性，完全对齐 procps-ng 的 pkill 行为。
+//! 本模块实现 pkill 命令的入口逻辑，包括：
+//! - 解析命令行参数
+//! - 处理特殊选项（-h、-V）
+//! - 创建运行器并执行
+//! - 返回正确的退出码
 //!
 //! # 功能
 //!
@@ -32,13 +36,14 @@
 //!
 //! # 退出码
 //!
-//! - `0`: 成功发送信号
+//! - `0`: 成功发送信号到至少一个进程
 //! - `1`: 未找到匹配进程
 //! - `2`: 语法错误或无效参数
 //! - `3`: 致命错误
 
-use pkill::cli;
-use pkill::runner::Runner;
+use std::process::ExitCode;
+
+use pkill::{cli, Runner};
 
 /// 程序入口点
 ///
@@ -53,12 +58,12 @@ use pkill::runner::Runner;
 ///
 /// # 退出码
 ///
-/// - `0`: 成功发送信号
+/// - `0`: 成功发送信号到至少一个进程
 /// - `1`: 未找到匹配进程
 /// - `2`: 语法错误或无效参数
 /// - `3`: 致命错误
-fn main() {
-    // 解析命令行参数
+fn main() -> ExitCode {
+    // 1. 解析命令行参数
     // 注意：--help 在 cli::parse() 中处理并直接退出
     // 注意：--version 由 clap 自动处理并直接退出
     let config = match cli::parse() {
@@ -67,41 +72,41 @@ fn main() {
             // 输出错误信息到标准错误
             eprintln!("{e}");
             // 返回适当的退出码
-            std::process::exit(e.exit_code());
+            return ExitCode::from(e.exit_code() as u8);
         }
     };
 
-    // 创建运行器
+    // 2. 创建运行器
     let runner = match Runner::new(config) {
         Ok(runner) => runner,
         Err(e) => {
             // 输出错误信息到标准错误
             eprintln!("{e}");
             // 返回适当的退出码
-            std::process::exit(e.exit_code());
+            return ExitCode::from(e.exit_code() as u8);
         }
     };
 
-    // 执行主逻辑并获取退出码
+    // 3. 执行主逻辑并获取退出码
     // Runner::run() 内部处理：
     // - 进程匹配
     // - 信号发送
     // - echo 模式输出
     // - 计数模式输出
     // - 权限错误输出
-    let code = runner.run();
+    let exit_code = runner.run();
 
-    // 退出程序，返回适当的退出码
-    // - 0: 成功发送信号
+    // 4. 返回退出码
+    // - 0: 成功发送信号到至少一个进程
     // - 1: 未找到匹配进程
     // - 2: 语法错误
     // - 3: 致命错误
-    std::process::exit(code);
+    ExitCode::from(exit_code as u8)
 }
 
 #[cfg(test)]
 mod tests {
-    use pkill::error::exit_code;
+    use pkill::exit_code;
 
     /// 测试退出码常量值
     #[test]
@@ -110,5 +115,21 @@ mod tests {
         assert_eq!(exit_code::NO_MATCH, 1);
         assert_eq!(exit_code::SYNTAX_ERROR, 2);
         assert_eq!(exit_code::FATAL_ERROR, 3);
+    }
+
+    /// 测试退出码值互不相同
+    #[test]
+    fn test_exit_code_values_are_distinct() {
+        let codes = [
+            exit_code::SUCCESS,
+            exit_code::NO_MATCH,
+            exit_code::SYNTAX_ERROR,
+            exit_code::FATAL_ERROR,
+        ];
+        for i in 0..codes.len() {
+            for j in (i + 1)..codes.len() {
+                assert_ne!(codes[i], codes[j], "退出码值应该互不相同");
+            }
+        }
     }
 }
