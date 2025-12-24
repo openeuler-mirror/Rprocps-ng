@@ -227,21 +227,26 @@ impl Signal {
 
     /// 从编号解析信号
     ///
-    /// 根据信号编号（1-31）返回对应的信号定义。
+    /// 根据信号编号（0-31）返回对应的信号定义。
+    /// 信号 0 是特殊信号，用于检查进程是否存在而不实际发送信号。
     ///
     /// # 参数
     ///
-    /// * `number` - 信号编号，有效范围为 1-31
+    /// * `number` - 信号编号，有效范围为 0-31
     ///
     /// # 返回值
     ///
     /// * `Some(Signal)` - 有效编号对应的信号
-    /// * `None` - 编号超出有效范围（0、负数或大于 31）
+    /// * `None` - 编号超出有效范围（负数或大于 31）
     ///
     /// # 示例
     ///
     /// ```rust
     /// use pkill::types::Signal;
+    ///
+    /// // 信号 0（检查进程是否存在）
+    /// let sig = Signal::from_number(0).unwrap();
+    /// assert_eq!(sig.name, "0");
     ///
     /// // 有效编号
     /// let sig = Signal::from_number(15).unwrap();
@@ -254,15 +259,20 @@ impl Signal {
     /// assert_eq!(sig.name, "HUP");
     ///
     /// // 边界值
-    /// assert!(Signal::from_number(1).is_some());   // 最小有效值
+    /// assert!(Signal::from_number(0).is_some());   // 信号 0
+    /// assert!(Signal::from_number(1).is_some());   // 最小标准信号
     /// assert!(Signal::from_number(31).is_some());  // 最大有效值
     ///
     /// // 无效编号
-    /// assert!(Signal::from_number(0).is_none());
     /// assert!(Signal::from_number(-1).is_none());
     /// assert!(Signal::from_number(32).is_none());
     /// ```
     pub fn from_number(number: i32) -> Option<Self> {
+        // 信号 0 是特殊信号，用于检查进程是否存在
+        if number == 0 {
+            return Some(Self { number: 0, name: "0" });
+        }
+
         if !(1..=31).contains(&number) {
             return None;
         }
@@ -518,11 +528,18 @@ mod tests {
         /// 测试无效编号解析
         #[test]
         fn test_from_number_invalid() {
-            assert!(Signal::from_number(0).is_none());
             assert!(Signal::from_number(-1).is_none());
             assert!(Signal::from_number(-15).is_none());
             assert!(Signal::from_number(32).is_none());
             assert!(Signal::from_number(100).is_none());
+        }
+
+        /// 测试信号 0（检查进程是否存在）
+        #[test]
+        fn test_from_number_zero() {
+            let sig = Signal::from_number(0).unwrap();
+            assert_eq!(sig.number, 0);
+            assert_eq!(sig.name, "0");
         }
 
         /// 测试所有信号编号（1-31）的解析
@@ -588,11 +605,18 @@ mod tests {
         /// 测试无效规范解析
         #[test]
         fn test_parse_invalid() {
-            assert!(Signal::parse("0").is_none());
             assert!(Signal::parse("32").is_none());
             assert!(Signal::parse("-32").is_none());
             assert!(Signal::parse("INVALID").is_none());
             assert!(Signal::parse("").is_none());
+        }
+
+        /// 测试信号 0 解析
+        #[test]
+        fn test_parse_zero() {
+            let sig = Signal::parse("0").unwrap();
+            assert_eq!(sig.number, 0);
+            assert_eq!(sig.name, "0");
         }
 
         /// 测试 Display trait 实现
