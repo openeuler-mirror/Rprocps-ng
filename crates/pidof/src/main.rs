@@ -2,82 +2,117 @@
 //!
 //! 使用 libproc V2 API 实现高性能进程查找
 //! 完全对齐 procps-ng 4.0.5 的 pidof 行为
+//!
+//! # 退出码
+//!
+//! - 0: 找到至少一个匹配进程
+//! - 1: 未找到匹配进程
+//! - 2: 参数错误或使用错误
 
-use libproc::ProcInfo;
-use pidof::{cli, config::Config, finder};
+use pidof::{cli, config::Config, runner::Runner};
 
 fn main() {
-    // 解析命令行参数
+    std::process::exit(run());
+}
+
+/// 主运行逻辑
+///
+/// 解析命令行参数，处理特殊选项（帮助、版本），
+/// 验证参数，构建配置并执行进程查找。
+///
+/// # 返回值
+///
+/// 返回退出码：
+/// - 0: 找到匹配进程
+/// - 1: 未找到匹配进程
+/// - 2: 参数错误
+fn run() -> i32 {
+    // 1. 解析命令行参数
     let cli_args = match cli::try_parse() {
         Ok(args) => args,
         Err(e) => {
             // 将 clap 错误转换为 procps-ng 兼容的错误消息
-            let msg = e.to_string();
-            // 提取无效选项信息
-            if msg.contains("unexpected argument") || msg.contains("invalid value") {
-                // 输出错误信息
-                if let Some(opt) = extract_invalid_option(&msg) {
-                    if opt.starts_with("--") {
-                        eprintln!("pidof: unrecognized option '{}'", opt);
-                    } else {
-                        eprintln!("pidof: invalid option -- '{}'", opt.trim_start_matches('-'));
-                    }
-                } else {
-                    eprintln!("pidof: {}", msg);
-                }
-            } else if msg.contains("a value is required") {
-                // 缺少参数值
-                if let Some(opt) = extract_option_for_missing_value(&msg) {
-                    eprintln!("pidof: option requires an argument -- '{}'", opt);
-                } else {
-                    eprintln!("pidof: {}", msg);
-                }
-            } else {
-                eprintln!("pidof: {}", msg);
-            }
-            cli::print_usage_stderr();
-            std::process::exit(2);
+            handle_parse_error(&e);
+            return 2;
         }
     };
 
-    // 处理帮助选项
+    // 2. 处理 -h/--help 选项
     if cli_args.help {
         cli::print_help();
-        std::process::exit(0);
+        return 0;
     }
 
-    // 处理版本选项
+    // 3. 处理 -V/--version 选项
     if cli_args.version {
         cli::print_version();
-        std::process::exit(0);
+        return 0;
     }
 
-    // 检查是否提供了程序名
+    // 4. 验证程序名参数
     if cli_args.programs.is_empty() {
         cli::print_usage_stderr();
-        std::process::exit(2);
+        return 2;
     }
 
-    // 转换为 Config
+    // 5. 构建配置
     let config = match Config::from_cli(&cli_args) {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("pidof: {}", e);
-            std::process::exit(2);
+            return 2;
         }
     };
 
-    // 创建 ProcInfo 实例（V2 API 入口）
-    let info = ProcInfo::new();
+    // 6. 创建 Runner 并执行查找
+    let runner = Runner::new(config);
+    runner.run()
+}
 
-    // 执行查找
-    let exit_code = finder::run(&info, &config);
+/// 处理命令行解析错误
+///
+/// 将 clap 的错误消息转换为与 procps-ng pidof 兼容的格式。
+///
+/// # 参数
+///
+/// - `e`: clap 解析错误
+fn handle_parse_error(e: &clap::Error) {
+    let msg = e.to_string();
 
-    // 退出
-    std::process::exit(exit_code);
+    // 处理无效选项错误
+    if msg.contains("unexpected argument") || msg.contains("invalid value") {
+        if let Some(opt) = extract_invalid_option(&msg) {
+            if opt.starts_with("--") {
+                eprintln!("pidof: unrecognized option '{}'", opt);
+            } else {
+                eprintln!("pidof: invalid option -- '{}'", opt.trim_start_matches('-'));
+            }
+        } else {
+            eprintln!("pidof: {}", msg);
+        }
+    } else if msg.contains("a value is required") {
+        // 处理缺少参数值错误
+        if let Some(opt) = extract_option_for_missing_value(&msg) {
+            eprintln!("pidof: option requires an argument -- '{}'", opt);
+        } else {
+            eprintln!("pidof: {}", msg);
+        }
+    } else {
+        eprintln!("pidof: {}", msg);
+    }
+
+    cli::print_usage_stderr();
 }
 
 /// 从 clap 错误消息中提取无效选项名称
+///
+/// # 参数
+///
+/// - `msg`: clap 错误消息
+///
+/// # 返回值
+///
+/// 如果能提取到无效选项名称，返回 `Some(选项名)`；否则返回 `None`。
 fn extract_invalid_option(msg: &str) -> Option<String> {
     // 匹配 "unexpected argument 'xxx'" 或 "unexpected argument '--xxx'"
     if let Some(start) = msg.find("unexpected argument '") {
@@ -90,6 +125,14 @@ fn extract_invalid_option(msg: &str) -> Option<String> {
 }
 
 /// 从 clap 错误消息中提取缺少参数值的选项名称
+///
+/// # 参数
+///
+/// - `msg`: clap 错误消息
+///
+/// # 返回值
+///
+/// 如果能提取到选项名称，返回 `Some(选项字符)`；否则返回 `None`。
 fn extract_option_for_missing_value(msg: &str) -> Option<String> {
     // 匹配 "a value is required for '--xxx <YYY>'" 或 "a value is required for '-x <YYY>'"
     if let Some(start) = msg.find("a value is required for '") {
@@ -105,4 +148,67 @@ fn extract_option_for_missing_value(msg: &str) -> Option<String> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ==================== 辅助函数测试 ====================
+
+    #[test]
+    fn test_extract_invalid_option_short() {
+        let msg = "error: unexpected argument '-z' found";
+        let result = extract_invalid_option(msg);
+        assert_eq!(result, Some("-z".to_string()));
+    }
+
+    #[test]
+    fn test_extract_invalid_option_long() {
+        let msg = "error: unexpected argument '--unknown' found";
+        let result = extract_invalid_option(msg);
+        assert_eq!(result, Some("--unknown".to_string()));
+    }
+
+    #[test]
+    fn test_extract_invalid_option_none() {
+        let msg = "some other error message";
+        let result = extract_invalid_option(msg);
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_extract_option_for_missing_value_omit_pid() {
+        let msg = "error: a value is required for '--omit-pid <PID,...>' but none was supplied";
+        let result = extract_option_for_missing_value(msg);
+        assert_eq!(result, Some("o".to_string()));
+    }
+
+    #[test]
+    fn test_extract_option_for_missing_value_separator() {
+        let msg = "error: a value is required for '--separator <SEP>' but none was supplied";
+        let result = extract_option_for_missing_value(msg);
+        assert_eq!(result, Some("S".to_string()));
+    }
+
+    #[test]
+    fn test_extract_option_for_missing_value_short_o() {
+        let msg = "error: a value is required for '-o <PID,...>' but none was supplied";
+        let result = extract_option_for_missing_value(msg);
+        assert_eq!(result, Some("o".to_string()));
+    }
+
+    #[test]
+    fn test_extract_option_for_missing_value_short_s() {
+        let msg = "error: a value is required for '-S <SEP>' but none was supplied";
+        let result = extract_option_for_missing_value(msg);
+        assert_eq!(result, Some("S".to_string()));
+    }
+
+    #[test]
+    fn test_extract_option_for_missing_value_none() {
+        let msg = "some other error message";
+        let result = extract_option_for_missing_value(msg);
+        assert!(result.is_none());
+    }
 }
