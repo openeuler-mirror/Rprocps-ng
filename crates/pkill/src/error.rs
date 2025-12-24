@@ -126,6 +126,27 @@ pub enum PkillError {
     #[error("pkill: invalid user name: {0}")]
     InvalidUser(String),
 
+    /// 无效的组名
+    ///
+    /// 当用户提供的组名不存在时返回此错误。
+    /// 与 procps-ng 保持一致，错误消息格式为：
+    /// `pkill: invalid group name: <groupname>`
+    ///
+    /// # 退出码
+    ///
+    /// 返回退出码 2（语法错误）
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pkill::error::PkillError;
+    ///
+    /// let err = PkillError::InvalidGroup("nonexistent".to_string());
+    /// assert_eq!(err.to_string(), "pkill: invalid group name: nonexistent");
+    /// ```
+    #[error("pkill: invalid group name: {0}")]
+    InvalidGroup(String),
+
     /// 无效的参数
     ///
     /// 当用户提供的参数无效时返回此错误。
@@ -261,6 +282,7 @@ impl PkillError {
             PkillError::InvalidRegex(_)
             | PkillError::InvalidSignal
             | PkillError::InvalidUser(_)
+            | PkillError::InvalidGroup(_)
             | PkillError::InvalidArgument(_) => exit_code::SYNTAX_ERROR,
             // 致命错误（退出码 3）
             PkillError::PermissionDenied { .. }
@@ -389,6 +411,16 @@ mod tests {
     }
 
     #[test]
+    fn test_exit_code_invalid_group_returns_2() {
+        let err = PkillError::InvalidGroup("nonexistent".to_string());
+        assert_eq!(
+            err.exit_code(),
+            exit_code::SYNTAX_ERROR,
+            "无效组名应返回退出码 2"
+        );
+    }
+
+    #[test]
     fn test_exit_code_invalid_argument_returns_2() {
         let err = PkillError::InvalidArgument("bad argument".to_string());
         assert_eq!(
@@ -440,6 +472,7 @@ mod tests {
             PkillError::InvalidRegex("test".to_string()),
             PkillError::InvalidSignal,
             PkillError::InvalidUser("test".to_string()),
+            PkillError::InvalidGroup("test".to_string()),
             PkillError::InvalidArgument("test".to_string()),
         ];
 
@@ -501,6 +534,16 @@ mod tests {
         assert_eq!(
             err.to_string(),
             "pkill: invalid user name: nobody123",
+            "错误消息格式应与原生 pkill 一致"
+        );
+    }
+
+    #[test]
+    fn test_display_invalid_group() {
+        let err = PkillError::InvalidGroup("nogroup123".to_string());
+        assert_eq!(
+            err.to_string(),
+            "pkill: invalid group name: nogroup123",
             "错误消息格式应与原生 pkill 一致"
         );
     }
