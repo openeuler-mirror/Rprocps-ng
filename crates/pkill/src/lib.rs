@@ -1,7 +1,7 @@
-//! pkill 命令库
+//! pkill - 根据名称和其他属性向进程发送信号
 //!
-//! 本库提供了根据名称和其他属性向进程发送信号的功能，
-//! 实现了 procps-ng pkill 命令的核心功能。
+//! 本 crate 提供了与 procps-ng pkill 兼容的进程信号发送功能。
+//! 支持多种进程匹配方式和过滤条件。
 //!
 //! # 概述
 //!
@@ -10,33 +10,33 @@
 //!
 //! # 模块
 //!
-//! - [`types`] - 核心类型定义（信号、匹配模式、选择模式等）
-//! - [`error`] - 错误类型定义和退出码常量
-//! - [`config`] - 运行时配置
 //! - [`cli`] - 命令行参数解析
+//! - [`config`] - 运行时配置管理
+//! - [`types`] - 核心数据类型定义（信号、匹配模式、选择模式等）
+//! - [`error`] - 错误类型定义和退出码常量
 //! - [`signal`] - 信号发送功能
-//! - [`runner`] - 程序运行器
+//! - [`runner`] - 主运行逻辑协调
 //!
 //! # 示例
 //!
 //! ## 基本用法
 //!
-//! ```no_run
-//! use pkill::cli;
-//! use pkill::runner::Runner;
+//! ```rust,no_run
+//! use pkill::{cli, Config, Runner};
 //!
 //! // 解析命令行参数
-//! let config = cli::parse().unwrap();
+//! let config = cli::parse().expect("参数解析失败");
 //!
 //! // 创建运行器并执行
-//! let runner = Runner::new(config).unwrap();
+//! let runner = Runner::new(config).expect("创建运行器失败");
 //! let exit_code = runner.run();
+//! std::process::exit(exit_code);
 //! ```
 //!
 //! ## 使用信号类型
 //!
 //! ```rust
-//! use pkill::types::Signal;
+//! use pkill::Signal;
 //!
 //! // 从名称解析信号
 //! let sig = Signal::from_name("TERM").unwrap();
@@ -53,9 +53,8 @@
 //!
 //! ## 使用信号发送器
 //!
-//! ```no_run
-//! use pkill::signal::SignalSender;
-//! use pkill::types::Signal;
+//! ```rust,no_run
+//! use pkill::{Signal, SignalSender};
 //!
 //! let sender = SignalSender::new();
 //! let signal = Signal::from_name("TERM").unwrap();
@@ -69,14 +68,27 @@
 //!
 //! # 退出码
 //!
-//! pkill 使用以下退出码：
+//! pkill 使用以下退出码（与 procps-ng 一致）：
 //!
 //! | 退出码 | 含义 |
 //! |--------|------|
-//! | 0 | 成功发送信号 |
+//! | 0 | 成功发送信号到至少一个进程 |
 //! | 1 | 未找到匹配进程 |
 //! | 2 | 语法错误或无效参数 |
 //! | 3 | 致命错误 |
+//!
+//! # 架构
+//!
+//! pkill 遵循与项目其他工具（如 slabtop）相同的模块结构：
+//!
+//! ```text
+//! cli.rs      → 命令行参数解析（使用 clap）
+//! config.rs   → 运行时配置管理
+//! types.rs    → 核心数据类型定义
+//! error.rs    → 错误类型和退出码
+//! signal.rs   → 信号发送功能
+//! runner.rs   → 主运行逻辑协调
+//! ```
 //!
 //! # 依赖关系
 //!
@@ -84,6 +96,7 @@
 //! - `libproc`: 进程信息采集（通过 pgrep）
 //! - `libc`: 系统调用（kill, sigqueue）
 
+// 公开模块
 pub mod cli;
 pub mod config;
 pub mod error;
@@ -93,7 +106,7 @@ pub mod types;
 
 // 重新导出常用类型，方便外部使用
 pub use config::Config;
-pub use error::{PkillError, Result};
+pub use error::{exit_code, PkillError, Result};
 pub use runner::Runner;
 pub use signal::SignalSender;
-pub use types::Signal;
+pub use types::{MatchMode, ProcessFilter, SelectMode, Signal};
