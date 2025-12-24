@@ -246,9 +246,9 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
 ///
 /// 如果是有效的信号格式返回 true
 fn is_signal_format(s: &str) -> bool {
-    // 纯数字（1-31）
+    // 纯数字（0-31），信号 0 用于检查进程是否存在
     if let Ok(num) = s.parse::<i32>() {
-        return (1..=31).contains(&num);
+        return (0..=31).contains(&num);
     }
 
     // 信号名称（如 TERM, KILL, SIGTERM, SIGKILL）
@@ -443,11 +443,11 @@ mod tests {
 
     #[test]
     fn test_is_signal_format_number() {
+        assert!(is_signal_format("0")); // 信号 0 用于检查进程是否存在
         assert!(is_signal_format("9"));
         assert!(is_signal_format("15"));
         assert!(is_signal_format("1"));
         assert!(is_signal_format("31"));
-        assert!(!is_signal_format("0"));
         assert!(!is_signal_format("32"));
         assert!(!is_signal_format("100"));
     }

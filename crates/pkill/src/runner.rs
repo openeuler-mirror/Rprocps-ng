@@ -114,24 +114,23 @@ impl Runner {
         // 3. 选择进程（newest/oldest/all）
         let selected = self.select(&mut matches);
 
-        // 如果是计数模式，只输出数量
-        if self.config.count {
-            println!("{}", selected.len());
-            return Ok(if selected.is_empty() {
-                0
-            } else {
-                selected.len()
-            });
-        }
-
         // 如果没有匹配的进程
         if selected.is_empty() {
+            // 计数模式下输出 0
+            if self.config.count {
+                println!("0");
+            }
             return Ok(0);
         }
 
         // 4. 发送信号
         let pids: Vec<i32> = selected.iter().map(|m| m.pid).collect();
         let success_count = self.send_signals(&pids, &selected)?;
+
+        // 如果是计数模式，输出数量
+        if self.config.count {
+            println!("{}", selected.len());
+        }
 
         Ok(success_count)
     }
@@ -241,7 +240,8 @@ impl Runner {
                 }
                 Err(PkillError::PermissionDenied { pid }) => {
                     // 权限错误，输出到 stderr 并继续
-                    eprintln!("pkill: ({}) - Operation not permitted", pid);
+                    // 格式与原生 pkill 一致
+                    eprintln!("pkill: killing pid {} failed: Operation not permitted", pid);
                 }
                 Err(PkillError::NoSuchProcess { .. }) => {
                     // 进程不存在，静默忽略并继续
@@ -418,7 +418,7 @@ mod tests {
         config.count = true;
         let runner = Runner::new(config).unwrap();
         let exit_code = runner.run();
-        // 计数模式下，即使没有匹配也返回 NO_MATCH
+        // 计数模式下，没有匹配返回 NO_MATCH
         assert_eq!(exit_code, exit_code::NO_MATCH);
     }
 
