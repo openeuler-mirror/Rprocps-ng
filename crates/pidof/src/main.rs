@@ -24,8 +24,7 @@ fn main() {
 ///
 /// 返回退出码：
 /// - 0: 找到匹配进程
-/// - 1: 未找到匹配进程
-/// - 2: 参数错误
+/// - 1: 未找到匹配进程或参数错误（与原生 pidof 兼容）
 fn run() -> i32 {
     // 1. 解析命令行参数
     let cli_args = match cli::try_parse() {
@@ -33,7 +32,8 @@ fn run() -> i32 {
         Err(e) => {
             // 将 clap 错误转换为 procps-ng 兼容的错误消息
             handle_parse_error(&e);
-            return 2;
+            // 原生 pidof 在参数错误时返回 1，而不是 2
+            return 1;
         }
     };
 
@@ -60,13 +60,25 @@ fn run() -> i32 {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("pidof: {}", e);
-            return 2;
+            // 原生 pidof 在配置错误时返回 1
+            return 1;
         }
     };
 
     // 6. 创建 Runner 并执行查找
     let runner = Runner::new(config);
     runner.run()
+}
+
+/// 获取当前可执行文件的路径
+///
+/// 返回当前可执行文件的完整路径，用于错误消息输出。
+/// 如果无法获取路径，则返回 "pidof"。
+fn get_program_path() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.to_str().map(|s| s.to_string()))
+        .unwrap_or_else(|| "pidof".to_string())
 }
 
 /// 处理命令行解析错误
@@ -78,30 +90,36 @@ fn run() -> i32 {
 /// - `e`: clap 解析错误
 fn handle_parse_error(e: &clap::Error) {
     let msg = e.to_string();
+    let program_path = get_program_path();
 
     // 处理无效选项错误
     if msg.contains("unexpected argument") || msg.contains("invalid value") {
         if let Some(opt) = extract_invalid_option(&msg) {
             if opt.starts_with("--") {
-                eprintln!("pidof: unrecognized option '{}'", opt);
+                eprintln!("{}: unrecognized option '{}'", program_path, opt);
             } else {
-                eprintln!("pidof: invalid option -- '{}'", opt.trim_start_matches('-'));
+                eprintln!(
+                    "{}: invalid option -- '{}'",
+                    program_path,
+                    opt.trim_start_matches('-')
+                );
             }
         } else {
-            eprintln!("pidof: {}", msg);
+            eprintln!("{}: {}", program_path, msg);
         }
     } else if msg.contains("a value is required") {
         // 处理缺少参数值错误
         if let Some(opt) = extract_option_for_missing_value(&msg) {
-            eprintln!("pidof: option requires an argument -- '{}'", opt);
+            eprintln!("{}: option requires an argument -- '{}'", program_path, opt);
         } else {
-            eprintln!("pidof: {}", msg);
+            eprintln!("{}: {}", program_path, msg);
         }
     } else {
-        eprintln!("pidof: {}", msg);
+        eprintln!("{}: {}", program_path, msg);
     }
 
-    cli::print_usage_stderr();
+    // 原生 pidof 在错误时输出完整帮助信息
+    cli::print_help_to_stderr();
 }
 
 /// 从 clap 错误消息中提取无效选项名称
