@@ -163,9 +163,13 @@ impl Runner {
         let processes = self.collector.collect(&info, &self.config)?;
 
         // 查找匹配的 PID
+        // 原生 pidof 按程序名顺序输出，每个程序名的结果独立（允许重复）
         let mut pids = Vec::new();
 
         for program in &self.config.programs {
+            // 收集当前程序名匹配的 PID
+            let mut program_pids = Vec::new();
+
             for process in &processes {
                 // 检查是否匹配
                 if !self.matcher.matches(process, program, &self.config) {
@@ -184,20 +188,20 @@ impl Runner {
                     continue;
                 }
 
-                pids.push(pid);
+                program_pids.push(pid);
             }
-        }
 
-        // 去重
-        pids.sort_unstable();
-        pids.dedup();
+            // 对当前程序名的结果去重并按 PID 降序排序
+            program_pids.sort_unstable();
+            program_pids.dedup();
+            program_pids.sort_by(|a, b| b.cmp(a));
 
-        // 按 PID 降序排序（最新进程优先）
-        pids.sort_by(|a, b| b.cmp(a));
-
-        // 单一模式：只保留第一个（最新的 PID）
-        if self.config.single_shot && pids.len() > 1 {
-            pids.truncate(1);
+            // 单一模式：每个程序名只保留一个 PID
+            if self.config.single_shot && !program_pids.is_empty() {
+                pids.push(program_pids[0]);
+            } else {
+                pids.extend(program_pids);
+            }
         }
 
         // 输出结果
