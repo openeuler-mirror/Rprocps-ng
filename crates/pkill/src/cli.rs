@@ -204,8 +204,6 @@ pub fn print_help() {
     println!("For more details see pgrep(1).");
 }
 
-
-
 /// 预处理命令行参数，将传统信号格式转换为标准格式
 ///
 /// 例如：`-9` -> `--signal 9`，`-TERM` -> `--signal TERM`
