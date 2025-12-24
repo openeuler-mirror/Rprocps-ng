@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn test_collector_default() {
-        let collector = ProcessCollector::default();
+        let collector = ProcessCollector;
         let _ = format!("{:?}", collector);
     }
 

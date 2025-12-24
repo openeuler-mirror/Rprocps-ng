@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn test_formatter_default() {
-        let formatter = OutputFormatter::default();
+        let formatter = OutputFormatter;
         let _ = format!("{:?}", formatter);
     }
 

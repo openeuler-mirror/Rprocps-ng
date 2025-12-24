@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn test_matcher_default() {
-        let matcher = ProcessMatcher::default();
+        let matcher = ProcessMatcher;
         let _ = format!("{:?}", matcher);
     }
 

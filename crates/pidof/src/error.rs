@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_io_error() {
-        let io_err = io::Error::new(io::ErrorKind::Other, "test");
+        let io_err = io::Error::other("test");
         let err = PidofError::Io(io_err);
         assert_eq!(err.exit_code(), 1);
     }
