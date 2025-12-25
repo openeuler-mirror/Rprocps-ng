@@ -71,8 +71,13 @@ fn main() -> ExitCode {
         Err(e) => {
             // 输出错误信息到标准错误
             eprintln!("{e}");
+            // 对于语法错误，输出帮助提示
+            let code = e.exit_code();
+            if code == pkill::exit_code::SYNTAX_ERROR {
+                eprintln!("Try `pkill --help' for more information.");
+            }
             // 返回适当的退出码
-            return ExitCode::from(e.exit_code() as u8);
+            return ExitCode::from(code as u8);
         }
     };
 
@@ -82,8 +87,13 @@ fn main() -> ExitCode {
         Err(e) => {
             // 输出错误信息到标准错误
             eprintln!("{e}");
+            // 对于语法错误，输出帮助提示
+            let code = e.exit_code();
+            if code == pkill::exit_code::SYNTAX_ERROR {
+                eprintln!("Try `pkill --help' for more information.");
+            }
             // 返回适当的退出码
-            return ExitCode::from(e.exit_code() as u8);
+            return ExitCode::from(code as u8);
         }
     };
 
