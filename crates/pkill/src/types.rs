@@ -270,7 +270,10 @@ impl Signal {
     pub fn from_number(number: i32) -> Option<Self> {
         // 信号 0 是特殊信号，用于检查进程是否存在
         if number == 0 {
-            return Some(Self { number: 0, name: "0" });
+            return Some(Self {
+                number: 0,
+                name: "0",
+            });
         }
 
         if !(1..=31).contains(&number) {
@@ -293,7 +296,7 @@ impl Signal {
     ///
     /// 自动识别并解析信号规范，支持以下格式：
     ///
-    /// - **数字**: 信号编号（如 `"9"`, `"15"`）
+    /// - **数字**: 信号编号（如 `"9"`, `"15"`, `"0"`）
     /// - **负数**: 兼容传统格式（如 `"-9"` 等同于 `"9"`）
     /// - **名称**: 信号名称（如 `"TERM"`, `"SIGKILL"`）
     ///
@@ -318,6 +321,10 @@ impl Signal {
     /// assert_eq!(sig.number, 15);
     /// assert_eq!(sig.name, "TERM");
     ///
+    /// // 信号 0（检查进程是否存在）
+    /// let sig = Signal::parse("0").unwrap();
+    /// assert_eq!(sig.number, 0);
+    ///
     /// // 负数（兼容传统格式）
     /// let sig = Signal::parse("-9").unwrap();
     /// assert_eq!(sig.number, 9);
@@ -335,7 +342,6 @@ impl Signal {
     /// assert_eq!(sig.number, 15);
     ///
     /// // 无效规范
-    /// assert!(Signal::parse("0").is_none());
     /// assert!(Signal::parse("32").is_none());
     /// assert!(Signal::parse("INVALID").is_none());
     /// ```
