@@ -305,7 +305,9 @@ impl Config {
 
         // 验证 -L 选项必须与 -F 选项一起使用
         if pidfile_options.check_lock && pidfile_options.pidfile.is_none() {
-            return Err(PkillError::InvalidArgument("-L requires -F".to_string()));
+            return Err(PkillError::InvalidArgument(
+                "-L without -F makes no sense".to_string(),
+            ));
         }
 
         // 构建命名空间过滤条件

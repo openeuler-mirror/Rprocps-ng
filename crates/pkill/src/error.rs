@@ -249,6 +249,18 @@ pub enum PkillError {
     /// 返回退出码 3（致命错误）
     #[error("{0}")]
     Pgrep(#[from] pgrep::error::PgrepError),
+
+    /// PID 文件无效
+    ///
+    /// 当 PID 文件不存在、为空、内容无效或未锁定时返回此错误。
+    /// 与 procps-ng 保持一致，错误消息格式为：
+    /// `pkill: pidfile not valid`
+    ///
+    /// # 退出码
+    ///
+    /// 返回退出码 2（语法错误）
+    #[error("pkill: pidfile not valid")]
+    PidfileNotValid,
 }
 
 impl PkillError {
@@ -284,6 +296,8 @@ impl PkillError {
             | PkillError::InvalidUser(_)
             | PkillError::InvalidGroup(_)
             | PkillError::InvalidArgument(_) => exit_code::SYNTAX_ERROR,
+            // PID 文件无效返回退出码 1（与系统 pkill 一致）
+            PkillError::PidfileNotValid => exit_code::NO_MATCH,
             // 致命错误（退出码 3）
             PkillError::PermissionDenied { .. }
             | PkillError::NoSuchProcess { .. }

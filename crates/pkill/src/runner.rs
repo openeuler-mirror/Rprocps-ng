@@ -4,6 +4,7 @@
 
 use pgrep::collector::ProcessCollector;
 use pgrep::matcher::{ProcessInfo, ProcessMatcher};
+use pgrep::pidfile::read_pidfile_with_lock_check;
 use pgrep::types::MatchResult;
 
 use crate::config::Config;
@@ -84,7 +85,12 @@ impl Runner {
             }
             Err(e) => {
                 eprintln!("{}", e);
-                e.exit_code()
+                // 对于语法错误和 PID 文件无效，输出帮助提示
+                let code = e.exit_code();
+                if code == exit_code::SYNTAX_ERROR || matches!(e, PkillError::PidfileNotValid) {
+                    eprintln!("Try `pkill --help' for more information.");
+                }
+                code
             }
         }
     }
@@ -95,13 +101,32 @@ impl Runner {
     ///
     /// 成功时返回成功发送信号的进程数量，失败时返回错误
     fn run_inner(&self) -> Result<usize> {
+        // 如果指定了 PID 文件，读取并验证
+        let pidfile_pid = if let Some(ref path) = self.config.pidfile_options.pidfile {
+            // 将所有 PID 文件相关错误统一转换为 PidfileNotValid
+            match read_pidfile_with_lock_check(path, self.config.pidfile_options.check_lock) {
+                Ok(pid) => Some(pid),
+                Err(_) => return Err(PkillError::PidfileNotValid),
+            }
+        } else {
+            None
+        };
+
         // 1. 采集所有进程（使用 libproc 通过 pgrep）
         let processes = self.collector.collect_all()?;
 
         // 2. 匹配进程
         let mut matches: Vec<MatchResult> = processes
             .into_iter()
-            .filter(|p| self.matcher.matches(p))
+            .filter(|p| {
+                // 如果指定了 PID 文件，只匹配该 PID
+                if let Some(pid) = pidfile_pid {
+                    if p.pid != pid {
+                        return false;
+                    }
+                }
+                self.matcher.matches(p)
+            })
             .filter(|p| self.passes_older_filter(p))
             .map(|p| MatchResult {
                 pid: p.pid,
