@@ -328,10 +328,25 @@ impl Config {
             signal,
             echo: cli.echo,
             count: cli.count,
-            queue_value: cli.queue,
+            queue_value: Self::parse_queue_value(&cli.queue),
             require_handler: cli.require_handler,
             older_than: cli.older,
         })
+    }
+
+    /// 解析 queue 值
+    ///
+    /// 与原生 pkill 兼容：无效数字被解释为 0。
+    ///
+    /// # 参数
+    ///
+    /// * `queue` - 可选的 queue 字符串值
+    ///
+    /// # 返回
+    ///
+    /// 解析后的整数值，无效数字返回 0
+    fn parse_queue_value(queue: &Option<String>) -> Option<i32> {
+        queue.as_ref().map(|s| s.parse::<i32>().unwrap_or(0))
     }
 
     /// 构建过滤条件
@@ -924,11 +939,22 @@ mod tests {
     #[test]
     fn test_from_cli_queue_value() {
         let cli = Cli {
-            queue: Some(42),
+            queue: Some("42".to_string()),
             ..Default::default()
         };
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.queue_value, Some(42));
+    }
+
+    #[test]
+    fn test_from_cli_queue_value_invalid() {
+        // 与原生 pkill 兼容：无效数字被解释为 0
+        let cli = Cli {
+            queue: Some("abc".to_string()),
+            ..Default::default()
+        };
+        let config = Config::from_cli(&cli).unwrap();
+        assert_eq!(config.queue_value, Some(0));
     }
 
     #[test]

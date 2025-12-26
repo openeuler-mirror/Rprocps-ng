@@ -261,6 +261,27 @@ pub enum PkillError {
     /// 返回退出码 2（语法错误）
     #[error("pkill: pidfile not valid")]
     PidfileNotValid,
+
+    /// 没有匹配条件
+    ///
+    /// 当用户没有提供模式参数且没有任何过滤条件时返回此错误。
+    /// 与 procps-ng 保持一致，错误消息格式为：
+    /// `pkill: no matching criteria specified`
+    ///
+    /// # 退出码
+    ///
+    /// 返回退出码 2（语法错误）
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pkill::error::PkillError;
+    ///
+    /// let err = PkillError::NoMatchingCriteria;
+    /// assert_eq!(err.to_string(), "pkill: no matching criteria specified");
+    /// ```
+    #[error("pkill: no matching criteria specified")]
+    NoMatchingCriteria,
 }
 
 impl PkillError {
@@ -295,7 +316,8 @@ impl PkillError {
             | PkillError::InvalidSignal
             | PkillError::InvalidUser(_)
             | PkillError::InvalidGroup(_)
-            | PkillError::InvalidArgument(_) => exit_code::SYNTAX_ERROR,
+            | PkillError::InvalidArgument(_)
+            | PkillError::NoMatchingCriteria => exit_code::SYNTAX_ERROR,
             // PID 文件无效返回退出码 1（与系统 pkill 一致）
             PkillError::PidfileNotValid => exit_code::NO_MATCH,
             // 致命错误（退出码 3）
