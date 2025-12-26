@@ -125,12 +125,7 @@ impl Runner {
             }
             Err(e) => {
                 eprintln!("{}", e);
-                // 对于语法错误和 PID 文件无效，输出帮助提示
-                let code = e.exit_code();
-                if code == exit_code::SYNTAX_ERROR || matches!(e, PkillError::PidfileNotValid) {
-                    eprintln!("Try `pkill --help' for more information.");
-                }
-                code
+                e.exit_code()
             }
         }
     }

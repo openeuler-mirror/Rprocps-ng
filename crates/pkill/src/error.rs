@@ -88,7 +88,7 @@ pub enum PkillError {
     ///
     /// 当用户提供的信号名称或编号无效时返回此错误。
     /// 与 procps-ng 保持一致，错误消息格式为：
-    /// `pkill: invalid signal specification`
+    /// `Unknown signal "<signal>".`
     ///
     /// # 退出码
     ///
@@ -99,11 +99,11 @@ pub enum PkillError {
     /// ```rust
     /// use pkill::error::PkillError;
     ///
-    /// let err = PkillError::InvalidSignal;
-    /// assert_eq!(err.to_string(), "pkill: invalid signal specification");
+    /// let err = PkillError::InvalidSignal("INVALID".to_string());
+    /// assert_eq!(err.to_string(), "Unknown signal \"INVALID\".");
     /// ```
-    #[error("pkill: invalid signal specification")]
-    InvalidSignal,
+    #[error("Unknown signal \"{0}\".")]
+    InvalidSignal(String),
 
     /// 无效的用户名
     ///
@@ -329,7 +329,7 @@ impl PkillError {
         match self {
             // 语法错误（退出码 2）
             PkillError::InvalidRegex(_)
-            | PkillError::InvalidSignal
+            | PkillError::InvalidSignal(_)
             | PkillError::InvalidUser(_)
             | PkillError::InvalidGroup(_)
             | PkillError::InvalidArgument(_)
@@ -337,11 +337,12 @@ impl PkillError {
             | PkillError::MutuallyExclusiveOptions => exit_code::SYNTAX_ERROR,
             // PID 文件无效返回退出码 1（与系统 pkill 一致）
             PkillError::PidfileNotValid => exit_code::NO_MATCH,
+            // pgrep 错误使用其内部退出码（保持兼容性）
+            PkillError::Pgrep(e) => e.exit_code(),
             // 致命错误（退出码 3）
             PkillError::PermissionDenied { .. }
             | PkillError::NoSuchProcess { .. }
-            | PkillError::Io(_)
-            | PkillError::Pgrep(_) => exit_code::FATAL_ERROR,
+            | PkillError::Io(_) => exit_code::FATAL_ERROR,
         }
     }
 }
@@ -445,7 +446,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_invalid_signal_returns_2() {
-        let err = PkillError::InvalidSignal;
+        let err = PkillError::InvalidSignal("INVALID".to_string());
         assert_eq!(
             err.exit_code(),
             exit_code::SYNTAX_ERROR,
@@ -523,7 +524,7 @@ mod tests {
         // 所有语法错误应返回退出码 2
         let syntax_errors: Vec<PkillError> = vec![
             PkillError::InvalidRegex("test".to_string()),
-            PkillError::InvalidSignal,
+            PkillError::InvalidSignal("test".to_string()),
             PkillError::InvalidUser("test".to_string()),
             PkillError::InvalidGroup("test".to_string()),
             PkillError::InvalidArgument("test".to_string()),
@@ -573,10 +574,10 @@ mod tests {
 
     #[test]
     fn test_display_invalid_signal() {
-        let err = PkillError::InvalidSignal;
+        let err = PkillError::InvalidSignal("INVALID".to_string());
         assert_eq!(
             err.to_string(),
-            "pkill: invalid signal specification",
+            "Unknown signal \"INVALID\".",
             "错误消息格式应与原生 pkill 一致"
         );
     }
@@ -702,7 +703,7 @@ mod tests {
     #[test]
     fn test_result_with_question_mark_operator() {
         fn inner() -> Result<i32> {
-            Err(PkillError::InvalidSignal)
+            Err(PkillError::InvalidSignal("test".to_string()))
         }
 
         fn outer() -> Result<i32> {

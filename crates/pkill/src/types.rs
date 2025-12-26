@@ -227,17 +227,20 @@ impl Signal {
 
     /// 从编号解析信号
     ///
-    /// 根据信号编号（0-31）返回对应的信号定义。
+    /// 根据信号编号返回对应的信号定义。
     /// 信号 0 是特殊信号，用于检查进程是否存在而不实际发送信号。
+    /// 信号 1-31 是标准 POSIX 信号。
+    /// 信号 32-64 是实时信号（SIGRTMIN 到 SIGRTMAX）。
+    /// 原生 pkill 接受任意非负信号编号。
     ///
     /// # 参数
     ///
-    /// * `number` - 信号编号，有效范围为 0-31
+    /// * `number` - 信号编号，有效范围为非负整数
     ///
     /// # 返回值
     ///
     /// * `Some(Signal)` - 有效编号对应的信号
-    /// * `None` - 编号超出有效范围（负数或大于 31）
+    /// * `None` - 编号为负数
     ///
     /// # 示例
     ///
@@ -258,14 +261,23 @@ impl Signal {
     /// let sig = Signal::from_number(1).unwrap();
     /// assert_eq!(sig.name, "HUP");
     ///
+    /// // 实时信号
+    /// let sig = Signal::from_number(34).unwrap();
+    /// assert_eq!(sig.number, 34);
+    ///
+    /// // 大信号编号（原生 pkill 接受）
+    /// let sig = Signal::from_number(999).unwrap();
+    /// assert_eq!(sig.number, 999);
+    ///
     /// // 边界值
     /// assert!(Signal::from_number(0).is_some());   // 信号 0
     /// assert!(Signal::from_number(1).is_some());   // 最小标准信号
-    /// assert!(Signal::from_number(31).is_some());  // 最大有效值
+    /// assert!(Signal::from_number(31).is_some());  // 最大标准信号
+    /// assert!(Signal::from_number(64).is_some());  // 最大实时信号
+    /// assert!(Signal::from_number(999).is_some()); // 大信号编号
     ///
     /// // 无效编号
     /// assert!(Signal::from_number(-1).is_none());
-    /// assert!(Signal::from_number(32).is_none());
     /// ```
     pub fn from_number(number: i32) -> Option<Self> {
         // 信号 0 是特殊信号，用于检查进程是否存在
@@ -276,10 +288,12 @@ impl Signal {
             });
         }
 
-        if !(1..=31).contains(&number) {
+        // 负数无效
+        if number < 0 {
             return None;
         }
 
+        // 标准信号 1-31
         for &(num, short_name, _) in SIGNALS {
             if num == number {
                 return Some(Self {
@@ -289,7 +303,27 @@ impl Signal {
             }
         }
 
-        None
+        // 实时信号 32-64，使用数字作为名称
+        // 使用静态字符串来避免生命周期问题
+        static RT_NAMES: [&str; 33] = [
+            "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45",
+            "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59",
+            "60", "61", "62", "63", "64",
+        ];
+
+        if (32..=64).contains(&number) {
+            return Some(Self {
+                number,
+                name: RT_NAMES[(number - 32) as usize],
+            });
+        }
+
+        // 对于超出 64 的信号编号，原生 pkill 也接受
+        // 使用 leak 来创建静态字符串（这些是罕见情况，内存泄漏可接受）
+        Some(Self {
+            number,
+            name: Box::leak(number.to_string().into_boxed_str()),
+        })
     }
 
     /// 解析信号规范（名称或编号）
@@ -536,8 +570,10 @@ mod tests {
         fn test_from_number_invalid() {
             assert!(Signal::from_number(-1).is_none());
             assert!(Signal::from_number(-15).is_none());
-            assert!(Signal::from_number(32).is_none());
-            assert!(Signal::from_number(100).is_none());
+            // 原生 pkill 接受任意非负信号编号
+            assert!(Signal::from_number(65).is_some());
+            assert!(Signal::from_number(100).is_some());
+            assert!(Signal::from_number(999).is_some());
         }
 
         /// 测试信号 0（检查进程是否存在）
@@ -611,10 +647,17 @@ mod tests {
         /// 测试无效规范解析
         #[test]
         fn test_parse_invalid() {
-            assert!(Signal::parse("32").is_none());
-            assert!(Signal::parse("-32").is_none());
+            // 负数会被转换为正数（兼容传统格式如 -9）
+            assert!(Signal::parse("-1").is_some()); // -1 -> 1 (HUP)
             assert!(Signal::parse("INVALID").is_none());
             assert!(Signal::parse("").is_none());
+        }
+
+        /// 测试大信号编号（原生 pkill 接受任意非负信号编号）
+        #[test]
+        fn test_parse_large_signal_number() {
+            let sig = Signal::parse("999").unwrap();
+            assert_eq!(sig.number, 999);
         }
 
         /// 测试信号 0 解析
