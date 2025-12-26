@@ -63,7 +63,12 @@ pub struct Cli {
     pub require_handler: bool,
 
     /// 使用 sigqueue 发送信号并传递整数值
-    #[arg(short = 'q', long = "queue", value_name = "value", allow_hyphen_values = true)]
+    #[arg(
+        short = 'q',
+        long = "queue",
+        value_name = "value",
+        allow_hyphen_values = true
+    )]
     pub queue: Option<String>,
 
     /// 显示被信号影响的进程
@@ -325,9 +330,7 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
 /// 如果选项需要值参数返回 true
 fn is_option_expecting_value_strict(arg: &str) -> bool {
     // 需要值的短选项（不包括 -q，单独处理）
-    let short_options_with_value = [
-        "-O", "-g", "-G", "-P", "-s", "-t", "-u", "-U", "-F", "-r",
-    ];
+    let short_options_with_value = ["-O", "-g", "-G", "-P", "-s", "-t", "-u", "-U", "-F", "-r"];
     // 需要值的长选项（不包括 --queue）
     let long_options_with_value = [
         "--older",
