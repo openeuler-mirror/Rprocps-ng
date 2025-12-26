@@ -69,12 +69,15 @@ fn main() -> ExitCode {
     let config = match cli::parse() {
         Ok(config) => config,
         Err(e) => {
-            // 输出错误信息到标准错误
-            eprintln!("{e}");
-            // 对于语法错误，输出帮助提示
             let code = e.exit_code();
-            if code == pkill::exit_code::SYNTAX_ERROR {
-                eprintln!("Try `pkill --help' for more information.");
+            // 对于互斥选项错误，帮助信息已经打印过了，不需要额外输出
+            if !matches!(e, pkill::error::PkillError::MutuallyExclusiveOptions) {
+                // 输出错误信息到标准错误
+                eprintln!("{e}");
+                // 对于语法错误，输出帮助提示
+                if code == pkill::exit_code::SYNTAX_ERROR {
+                    eprintln!("Try `pkill --help' for more information.");
+                }
             }
             // 返回适当的退出码
             return ExitCode::from(code as u8);

@@ -209,6 +209,52 @@ pub fn print_help() {
     println!("For more details see pgrep(1).");
 }
 
+/// 打印帮助信息到标准错误
+///
+/// 用于错误情况下（如互斥选项冲突）输出帮助信息。
+/// 与系统 pkill 行为一致，错误时帮助信息输出到 stderr。
+pub fn print_help_stderr() {
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!(" pkill [options] <pattern>");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -<sig>                    signal to send (either number or name)");
+    eprintln!(" -H, --require-handler     match only if signal handler is present");
+    eprintln!(" -q, --queue <value>       integer value to be sent with the signal");
+    eprintln!(" -e, --echo                display what is killed");
+    eprintln!(" -c, --count               count of matching processes");
+    eprintln!(" -f, --full                use full process name to match");
+    eprintln!(" -g, --pgroup <PGID,...>   match listed process group IDs");
+    eprintln!(" -G, --group <GID,...>     match real group IDs");
+    eprintln!(" -i, --ignore-case         match case insensitively");
+    eprintln!(" -n, --newest              select most recently started");
+    eprintln!(" -o, --oldest              select least recently started");
+    eprintln!(" -O, --older <seconds>     select where older than seconds");
+    eprintln!(" -P, --parent <PPID,...>   match only child processes of the given parent");
+    eprintln!(" -s, --session <SID,...>   match session IDs");
+    eprintln!("     --signal <sig>        signal to send (either number or name)");
+    eprintln!(" -t, --terminal <tty,...>  match by controlling terminal");
+    eprintln!(" -u, --euid <ID,...>       match by effective IDs");
+    eprintln!(" -U, --uid <ID,...>        match by real IDs");
+    eprintln!(" -x, --exact               match exactly with the command name");
+    eprintln!(" -F, --pidfile <file>      read PIDs from file");
+    eprintln!(" -L, --logpidfile          fail if PID file is not locked");
+    eprintln!(" -r, --runstates <state>   match runstates [D,S,Z,...]");
+    eprintln!(" -A, --ignore-ancestors    exclude our ancestors from results");
+    eprintln!(" --cgroup <grp,...>        match by cgroup v2 names");
+    eprintln!(" --ns <PID>                match the processes that belong to the same");
+    eprintln!("                           namespace as <pid>");
+    eprintln!(" --nslist <ns,...>         list which namespaces will be considered for");
+    eprintln!("                           the --ns option.");
+    eprintln!("                           Available namespaces: ipc, mnt, net, pid, user, uts");
+    eprintln!();
+    eprintln!(" -h, --help     display this help and exit");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see pgrep(1).");
+}
+
 /// 预处理命令行参数，将传统信号格式转换为标准格式
 ///
 /// 例如：`-9` -> `--signal 9`，`-TERM` -> `--signal TERM`

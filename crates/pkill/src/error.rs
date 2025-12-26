@@ -282,6 +282,22 @@ pub enum PkillError {
     /// ```
     #[error("pkill: no matching criteria specified")]
     NoMatchingCriteria,
+
+    /// 互斥选项冲突
+    ///
+    /// 当用户同时使用了互斥的选项时返回此错误。
+    /// 与 procps-ng 保持一致，只打印帮助信息，不打印额外的错误消息。
+    ///
+    /// # 退出码
+    ///
+    /// 返回退出码 2（语法错误）
+    ///
+    /// # 注意
+    ///
+    /// 此错误类型的 Display 实现返回空字符串，因为帮助信息已经在
+    /// 检测到冲突时打印过了。
+    #[error("")]
+    MutuallyExclusiveOptions,
 }
 
 impl PkillError {
@@ -317,7 +333,8 @@ impl PkillError {
             | PkillError::InvalidUser(_)
             | PkillError::InvalidGroup(_)
             | PkillError::InvalidArgument(_)
-            | PkillError::NoMatchingCriteria => exit_code::SYNTAX_ERROR,
+            | PkillError::NoMatchingCriteria
+            | PkillError::MutuallyExclusiveOptions => exit_code::SYNTAX_ERROR,
             // PID 文件无效返回退出码 1（与系统 pkill 一致）
             PkillError::PidfileNotValid => exit_code::NO_MATCH,
             // 致命错误（退出码 3）
