@@ -74,8 +74,16 @@ fn main() -> ExitCode {
             if !matches!(e, pkill::error::PkillError::MutuallyExclusiveOptions) {
                 // 输出错误信息到标准错误
                 eprintln!("{e}");
-                // 对于语法错误，输出帮助提示
-                if code == pkill::exit_code::SYNTAX_ERROR {
+                // 对于无效信号错误，输出帮助信息（与原生 pkill 一致）
+                if matches!(e, pkill::error::PkillError::InvalidSignal(_)) {
+                    cli::print_help_stderr();
+                }
+                // 对于缺少匹配条件或无效参数错误，输出帮助提示（与原生 pkill 一致）
+                if matches!(
+                    e,
+                    pkill::error::PkillError::NoMatchingCriteria
+                        | pkill::error::PkillError::InvalidArgument(_)
+                ) {
                     eprintln!("Try `pkill --help' for more information.");
                 }
             }
@@ -90,13 +98,8 @@ fn main() -> ExitCode {
         Err(e) => {
             // 输出错误信息到标准错误
             eprintln!("{e}");
-            // 对于语法错误，输出帮助提示
-            let code = e.exit_code();
-            if code == pkill::exit_code::SYNTAX_ERROR {
-                eprintln!("Try `pkill --help' for more information.");
-            }
             // 返回适当的退出码
-            return ExitCode::from(code as u8);
+            return ExitCode::from(e.exit_code() as u8);
         }
     };
 

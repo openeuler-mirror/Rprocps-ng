@@ -273,14 +273,15 @@ impl Config {
     pub fn from_cli(cli: &Cli) -> Result<Self> {
         // 检查互斥选项：-n 和 -o 不能同时使用
         if cli.newest && cli.oldest {
-            // 与系统 pkill 一致：打印帮助信息到 stderr 并返回错误
+            // 与系统 pkill 一致：先输出空行，再打印帮助信息到 stderr
+            eprintln!();
             crate::cli::print_help_stderr();
             return Err(PkillError::MutuallyExclusiveOptions);
         }
 
         // 解析信号
         let signal = if let Some(ref sig_str) = cli.signal {
-            Signal::parse(sig_str).ok_or(PkillError::InvalidSignal)?
+            Signal::parse(sig_str).ok_or_else(|| PkillError::InvalidSignal(sig_str.clone()))?
         } else {
             Signal::default()
         };
@@ -847,7 +848,7 @@ mod tests {
         };
         let result = Config::from_cli(&cli);
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), PkillError::InvalidSignal));
+        assert!(matches!(result.unwrap_err(), PkillError::InvalidSignal(_)));
     }
 
     // ==================== 匹配模式测试 ====================

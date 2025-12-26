@@ -214,7 +214,6 @@ pub fn print_help() {
 /// 用于错误情况下（如互斥选项冲突）输出帮助信息。
 /// 与系统 pkill 行为一致，错误时帮助信息输出到 stderr。
 pub fn print_help_stderr() {
-    eprintln!();
     eprintln!("Usage:");
     eprintln!(" pkill [options] <pattern>");
     eprintln!();
@@ -408,9 +407,9 @@ fn is_option_expecting_value_strict(arg: &str) -> bool {
 ///
 /// 如果是有效的信号格式返回 true
 fn is_signal_format(s: &str) -> bool {
-    // 纯数字（0-31），信号 0 用于检查进程是否存在
+    // 纯数字（非负整数），原生 pkill 接受任意非负信号编号
     if let Ok(num) = s.parse::<i32>() {
-        return (0..=31).contains(&num);
+        return num >= 0;
     }
 
     // 信号名称（如 TERM, KILL, SIGTERM, SIGKILL）
@@ -649,8 +648,11 @@ mod tests {
         assert!(is_signal_format("15"));
         assert!(is_signal_format("1"));
         assert!(is_signal_format("31"));
-        assert!(!is_signal_format("32"));
-        assert!(!is_signal_format("100"));
+        assert!(is_signal_format("32")); // 实时信号
+        assert!(is_signal_format("64")); // 最大实时信号
+        assert!(is_signal_format("65")); // 原生 pkill 接受任意非负信号编号
+        assert!(is_signal_format("999")); // 原生 pkill 接受任意非负信号编号
+        assert!(!is_signal_format("-1")); // 负数无效
     }
 
     #[test]
