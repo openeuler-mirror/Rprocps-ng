@@ -63,8 +63,8 @@ pub struct Cli {
     pub require_handler: bool,
 
     /// 使用 sigqueue 发送信号并传递整数值
-    #[arg(short = 'q', long = "queue", value_name = "value")]
-    pub queue: Option<i32>,
+    #[arg(short = 'q', long = "queue", value_name = "value", allow_hyphen_values = true)]
+    pub queue: Option<String>,
 
     /// 显示被信号影响的进程
     #[arg(short = 'e', long = "echo")]
@@ -208,6 +208,10 @@ pub fn print_help() {
 ///
 /// 例如：`-9` -> `--signal 9`，`-TERM` -> `--signal TERM`
 ///
+/// 注意：为了与原生 pkill 兼容，`-q` 后面的信号格式参数的解释取决于上下文：
+/// - 如果信号格式后面紧跟的是非选项参数，则信号格式被解释为信号
+/// - 如果信号格式后面紧跟的是选项（以 `-` 开头），则信号格式被当作 `-q` 的值
+///
 /// # 参数
 ///
 /// * `args` - 原始命令行参数
@@ -217,23 +221,132 @@ pub fn print_help() {
 /// 处理后的参数列表
 fn preprocess_args(args: Vec<String>) -> Vec<String> {
     let mut result = Vec::new();
+    let mut i = 0;
+    let mut deferred_queue: Option<usize> = None; // 记录 -q 在 result 中的位置
 
-    for arg in args {
+    while i < args.len() {
+        let arg = &args[i];
+
+        // 检查是否是需要值的选项（不包括 -q/--queue）
+        if is_option_expecting_value_strict(arg) {
+            result.push(arg.clone());
+            i += 1;
+            // 跳过下一个参数（选项的值）
+            if i < args.len() {
+                result.push(args[i].clone());
+                i += 1;
+            }
+            continue;
+        }
+
+        // 检查是否是 -q 或 --queue
+        if arg == "-q" || arg == "--queue" {
+            deferred_queue = Some(result.len());
+            result.push(arg.clone());
+            i += 1;
+
+            // 处理 -q 后面的参数
+            if i < args.len() {
+                let next_arg = &args[i];
+
+                // 检查是否是信号格式
+                if next_arg.starts_with('-') && next_arg.len() > 1 && !next_arg.starts_with("--") {
+                    let rest = &next_arg[1..];
+                    if is_signal_format(rest) {
+                        // 检查信号格式后面的参数
+                        let after_signal = if i + 1 < args.len() {
+                            Some(&args[i + 1])
+                        } else {
+                            None
+                        };
+
+                        // 如果后面是选项（以 `-` 开头），则信号格式作为 -q 的值
+                        // 如果后面是非选项或没有更多参数，则信号格式被解释为信号
+                        if let Some(after) = after_signal {
+                            if after.starts_with('-') {
+                                // 后面是选项，信号格式作为 -q 的值
+                                result.push(next_arg.clone());
+                                deferred_queue = None;
+                                i += 1;
+                                continue;
+                            }
+                        }
+
+                        // 后面是非选项或没有更多参数，信号格式被解释为信号
+                        // 把信号插入到 -q 之前
+                        if let Some(queue_pos) = deferred_queue {
+                            result.insert(queue_pos, rest.to_string());
+                            result.insert(queue_pos, "--signal".to_string());
+                        }
+                        i += 1;
+                        // -q 仍然等待值，继续处理
+                        continue;
+                    }
+                }
+
+                // 非信号格式，直接作为 -q 的值
+                result.push(next_arg.clone());
+                deferred_queue = None;
+                i += 1;
+            }
+            continue;
+        }
+
+        // 检查是否是传统信号格式（如 -9, -TERM, -SIGKILL）
         if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
             let rest = &arg[1..];
-
-            // 检查是否是传统信号格式（如 -9, -TERM, -SIGKILL）
             if is_signal_format(rest) {
                 // 转换为 --signal <signal> 格式
                 result.push("--signal".to_string());
                 result.push(rest.to_string());
+                i += 1;
                 continue;
             }
         }
-        result.push(arg);
+
+        result.push(arg.clone());
+        i += 1;
     }
 
     result
+}
+
+/// 检查选项是否需要一个值参数（不包括 -q/--queue）
+///
+/// 这些选项的值不应该被转换为信号。
+/// 注意：-q/--queue 单独处理，因为原生 pkill 会将信号格式优先解释为信号。
+///
+/// # 参数
+///
+/// * `arg` - 命令行参数
+///
+/// # 返回
+///
+/// 如果选项需要值参数返回 true
+fn is_option_expecting_value_strict(arg: &str) -> bool {
+    // 需要值的短选项（不包括 -q，单独处理）
+    let short_options_with_value = [
+        "-O", "-g", "-G", "-P", "-s", "-t", "-u", "-U", "-F", "-r",
+    ];
+    // 需要值的长选项（不包括 --queue）
+    let long_options_with_value = [
+        "--older",
+        "--pgroup",
+        "--group",
+        "--parent",
+        "--session",
+        "--terminal",
+        "--euid",
+        "--uid",
+        "--pidfile",
+        "--runstates",
+        "--signal",
+        "--cgroup",
+        "--ns",
+        "--nslist",
+    ];
+
+    short_options_with_value.contains(&arg) || long_options_with_value.contains(&arg)
 }
 
 /// 检查字符串是否是信号格式（数字或信号名称）
@@ -319,8 +432,47 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
         std::process::exit(0);
     }
 
+    // 验证必须有匹配条件
+    validate_pattern_required(&cli)?;
+
     // 从 Cli 构建 Config
     Config::from_cli(&cli)
+}
+
+/// 验证必须有模式参数或过滤条件
+///
+/// 如果没有模式参数，且没有任何过滤条件，则报错。
+/// 与原生 pkill 行为一致。
+///
+/// # 参数
+///
+/// * `cli` - 解析后的命令行参数
+///
+/// # 返回
+///
+/// 成功时返回 `Ok(())`，失败时返回 `NoMatchingCriteria` 错误
+fn validate_pattern_required(cli: &Cli) -> Result<()> {
+    // 如果没有模式参数，且没有任何过滤条件，则报错
+    if cli.pattern.is_none() {
+        // 检查是否有任何过滤条件
+        let has_filter = cli.euid.is_some()
+            || cli.uid.is_some()
+            || cli.pgroup.is_some()
+            || cli.group.is_some()
+            || cli.terminal.is_some()
+            || cli.parent.is_some()
+            || cli.session.is_some()
+            || cli.runstates.is_some()
+            || cli.pidfile.is_some()
+            || cli.ns.is_some()
+            || cli.cgroup.is_some();
+
+        if !has_filter {
+            return Err(PkillError::NoMatchingCriteria);
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -915,5 +1067,59 @@ mod tests {
     fn test_print_help_no_panic() {
         // 只测试不会 panic
         print_help();
+    }
+
+    // ==================== NoMatchingCriteria 测试 ====================
+
+    #[test]
+    fn test_parse_from_no_pattern_no_filter() {
+        // 没有模式参数且没有过滤条件，应该返回 NoMatchingCriteria 错误
+        let result = parse_from(vec!["pkill".to_string()]);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            PkillError::NoMatchingCriteria
+        ));
+    }
+
+    #[test]
+    fn test_parse_from_no_pattern_with_count() {
+        // 只有 -c 选项，没有模式参数，应该返回 NoMatchingCriteria 错误
+        let result = parse_from(vec!["pkill".to_string(), "-c".to_string()]);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            PkillError::NoMatchingCriteria
+        ));
+    }
+
+    #[test]
+    fn test_parse_from_no_pattern_with_filter() {
+        // 没有模式参数但有过滤条件，应该成功
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-u".to_string(),
+            "1000".to_string(),
+        ]);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_parse_from_queue_negative_value_no_pattern() {
+        // 测试 --queue -1 xyznoexist 的情况
+        // -1 被解释为信号，xyznoexist 变成 --queue 的值，没有模式参数
+        // 应该返回 NoMatchingCriteria 错误
+        let result = parse_from(vec![
+            "pkill".to_string(),
+            "-c".to_string(),
+            "--queue".to_string(),
+            "-1".to_string(),
+            "xyznoexist".to_string(),
+        ]);
+        assert!(result.is_err());
+        assert!(matches!(
+            result.unwrap_err(),
+            PkillError::NoMatchingCriteria
+        ));
     }
 }
