@@ -2,6 +2,8 @@
 //!
 //! 协调各模块执行 pkill 主逻辑。
 
+use std::fs;
+
 use pgrep::collector::ProcessCollector;
 use pgrep::matcher::{ProcessInfo, ProcessMatcher};
 use pgrep::pidfile::read_pidfile_with_lock_check;
@@ -11,6 +13,44 @@ use crate::config::Config;
 use crate::error::{exit_code, PkillError, Result};
 use crate::signal::SignalSender;
 use crate::types::SelectMode;
+
+/// 检查进程是否有指定信号的处理器
+///
+/// 通过读取 /proc/[pid]/status 中的 SigCgt 字段来判断。
+/// SigCgt 是一个十六进制位掩码，表示进程捕获的信号。
+///
+/// # 参数
+///
+/// * `pid` - 进程 ID
+/// * `signal` - 信号编号
+///
+/// # 返回
+///
+/// 如果进程有该信号的处理器返回 `true`，否则返回 `false`
+fn has_signal_handler(pid: i32, signal: i32) -> bool {
+    // 读取 /proc/[pid]/status
+    let status_path = format!("/proc/{}/status", pid);
+    let content = match fs::read_to_string(&status_path) {
+        Ok(c) => c,
+        Err(_) => return false,
+    };
+
+    // 查找 SigCgt 行
+    for line in content.lines() {
+        if let Some(value) = line.strip_prefix("SigCgt:") {
+            let value = value.trim();
+            // 解析十六进制值
+            if let Ok(sigcgt) = u64::from_str_radix(value, 16) {
+                // 检查信号对应的位是否被设置
+                // 信号 N 对应第 N-1 位
+                let bit = 1u64 << (signal - 1);
+                return (sigcgt & bit) != 0;
+            }
+        }
+    }
+
+    false
+}
 
 /// pkill 运行器
 ///
@@ -128,6 +168,7 @@ impl Runner {
                 self.matcher.matches(p)
             })
             .filter(|p| self.passes_older_filter(p))
+            .filter(|p| self.passes_require_handler_filter(p.pid))
             .map(|p| MatchResult {
                 pid: p.pid,
                 name: p.name,
@@ -195,6 +236,25 @@ impl Runner {
             let process_age = uptime_seconds.saturating_sub(process_start_seconds);
 
             process_age >= older_than
+        } else {
+            true
+        }
+    }
+
+    /// 检查进程是否满足 require_handler 过滤条件
+    ///
+    /// 如果启用了 require_handler 选项，只匹配有指定信号处理器的进程。
+    ///
+    /// # 参数
+    ///
+    /// * `pid` - 进程 ID
+    ///
+    /// # 返回
+    ///
+    /// 如果进程满足条件则返回 `true`
+    fn passes_require_handler_filter(&self, pid: i32) -> bool {
+        if self.config.require_handler {
+            has_signal_handler(pid, self.config.signal.number)
         } else {
             true
         }

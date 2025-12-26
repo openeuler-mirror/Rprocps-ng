@@ -89,6 +89,12 @@ fn test_logpidfile_file_not_exist() {
     let mut comparator = Comparator::new("pkill");
     comparator.compare_all(
         "test_logpidfile_file_not_exist",
-        &["-c", "-F", "/nonexistent/path/to/pidfile.pid", "-L", SAFE_PATTERN],
+        &[
+            "-c",
+            "-F",
+            "/nonexistent/path/to/pidfile.pid",
+            "-L",
+            SAFE_PATTERN,
+        ],
     );
 }
