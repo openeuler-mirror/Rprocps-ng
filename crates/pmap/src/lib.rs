@@ -204,6 +204,7 @@
 // 模块声明
 pub mod cli;
 pub mod config;
+pub mod error;
 pub mod formatter;
 pub mod rc;
 pub mod runner;
@@ -255,3 +256,9 @@ pub use types::MappingTotals;
 
 /// RC 文件操作选项
 pub use types::RcOption;
+
+/// pmap 错误类型
+pub use error::PmapError;
+
+/// pmap Result 类型别名
+pub use error::Result as PmapResult;
