@@ -282,7 +282,6 @@ impl PmapRunner {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
