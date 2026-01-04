@@ -59,13 +59,38 @@
 //! ## 使用命令行参数
 //!
 //! ```no_run
-//! use pmap::{ArgParser, PmapRunner};
+//! use pmap::{parse, PmapRunner, ConfigBuilder};
+//! use pmap::types::{DisplayFormat, RcOption};
 //!
 //! # fn main() -> Result<(), String> {
 //! // 解析命令行参数
-//! let args: Vec<String> = std::env::args().collect();
-//! let mut parser = ArgParser::new(args);
-//! let config = parser.parse()?;
+//! let cli = parse();
+//!
+//! // 处理帮助和版本选项
+//! if cli.help {
+//!     pmap::print_help();
+//!     return Ok(());
+//! }
+//! if cli.version {
+//!     pmap::print_version();
+//!     return Ok(());
+//! }
+//!
+//! // 从 Cli 构建 Config
+//! let mut builder = ConfigBuilder::new().pids(cli.pids);
+//!
+//! // 设置显示格式
+//! if cli.everything {
+//!     builder = builder.format(DisplayFormat::Everything);
+//! } else if cli.detailed {
+//!     builder = builder.format(DisplayFormat::Detailed);
+//! } else if cli.extended {
+//!     builder = builder.format(DisplayFormat::Extended);
+//! } else if cli.device {
+//!     builder = builder.format(DisplayFormat::Device);
+//! }
+//!
+//! let config = builder.build().map_err(|e| e.to_string())?;
 //!
 //! // 运行 pmap
 //! let runner = PmapRunner::new(config);
@@ -215,8 +240,20 @@ pub mod types;
 // 这些是库的公共 API，用户可以直接使用这些类型和函数
 // 而无需深入了解内部模块结构。
 
-/// 命令行参数解析器
+/// 命令行参数结构体
+pub use cli::Cli;
+
+/// 命令行参数解析器（兼容层）
 pub use cli::ArgParser;
+
+/// 解析命令行参数
+pub use cli::parse;
+
+/// 从迭代器解析命令行参数
+pub use cli::parse_from;
+
+/// 尝试从迭代器解析命令行参数
+pub use cli::try_parse_from;
 
 /// 打印帮助信息
 pub use cli::print_help;
