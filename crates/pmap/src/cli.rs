@@ -545,22 +545,14 @@ mod tests {
 
     #[test]
     fn test_preprocess_args_xx() {
-        let args = vec![
-            "pmap".to_string(),
-            "-XX".to_string(),
-            "1234".to_string(),
-        ];
+        let args = vec!["pmap".to_string(), "-XX".to_string(), "1234".to_string()];
         let processed = preprocess_args(&args);
         assert_eq!(processed, vec!["pmap", "--everything", "1234"]);
     }
 
     #[test]
     fn test_preprocess_args_no_xx() {
-        let args = vec![
-            "pmap".to_string(),
-            "-x".to_string(),
-            "1234".to_string(),
-        ];
+        let args = vec!["pmap".to_string(), "-x".to_string(), "1234".to_string()];
         let processed = preprocess_args(&args);
         assert_eq!(processed, vec!["pmap", "-x", "1234"]);
     }
@@ -577,7 +569,6 @@ mod tests {
         assert_eq!(processed, vec!["pmap", "-X", "--everything", "1234"]);
     }
 }
-
 
 // ==================== 兼容层 ====================
 // 为了保持与现有代码的兼容性，提供 ArgParser 适配器
