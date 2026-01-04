@@ -3,6 +3,7 @@
 //! 本模块负责读取和创建 pmap 的配置文件（RC 文件）。
 //! RC 文件默认位于 ~/.pmaprc
 
+use crate::error::{PmapError, Result};
 use crate::types::{Config, DisplayFormat};
 use std::fs;
 use std::path::PathBuf;
@@ -42,18 +43,21 @@ impl RcManager {
     ///
     /// # 返回值
     ///
-    /// 成功时返回解析后的配置，失败时返回错误信息。
+    /// 成功时返回解析后的配置，失败时返回 PmapError。
     ///
     /// # 错误
     ///
-    /// - 无法确定 HOME 目录
-    /// - 文件不存在或无法读取
-    /// - 配置格式无效
-    pub fn read_default() -> Result<Config, String> {
-        let path =
-            Self::default_rc_path().ok_or_else(|| "Cannot determine HOME directory".to_string())?;
+    /// - `PmapError::Io`: 无法确定 HOME 目录或文件不存在
+    /// - `PmapError::Parse`: 配置格式无效
+    pub fn read_default() -> Result<Config> {
+        let path = Self::default_rc_path().ok_or_else(|| {
+            PmapError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Cannot determine HOME directory",
+            ))
+        })?;
 
-        Self::read_from(path.to_str().unwrap())
+        Self::read_from(path.to_str().unwrap_or("~/.pmaprc"))
     }
 
     /// 从指定文件读取 RC 配置
@@ -64,10 +68,19 @@ impl RcManager {
     ///
     /// # 返回值
     ///
-    /// 成功时返回解析后的配置，失败时返回错误信息。
-    pub fn read_from(path: &str) -> Result<Config, String> {
-        let content = fs::read_to_string(path)
-            .map_err(|e| format!("Failed to read RC file '{}': {}", path, e))?;
+    /// 成功时返回解析后的配置，失败时返回 PmapError。
+    ///
+    /// # 错误
+    ///
+    /// - `PmapError::Io`: 文件不存在或无法读取
+    /// - `PmapError::Parse`: 配置格式无效
+    pub fn read_from(path: &str) -> Result<Config> {
+        let content = fs::read_to_string(path).map_err(|e| {
+            PmapError::Io(std::io::Error::new(
+                e.kind(),
+                format!("Failed to read RC file '{}': {}", path, e),
+            ))
+        })?;
 
         Self::parse_rc_content(&content)
     }
@@ -78,12 +91,20 @@ impl RcManager {
     ///
     /// # 返回值
     ///
-    /// 成功时返回 Ok(())，失败时返回错误信息。
-    pub fn create_default() -> Result<(), String> {
-        let path =
-            Self::default_rc_path().ok_or_else(|| "Cannot determine HOME directory".to_string())?;
+    /// 成功时返回 Ok(())，失败时返回 PmapError。
+    ///
+    /// # 错误
+    ///
+    /// - `PmapError::Io`: 无法确定 HOME 目录或无法写入文件
+    pub fn create_default() -> Result<()> {
+        let path = Self::default_rc_path().ok_or_else(|| {
+            PmapError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Cannot determine HOME directory",
+            ))
+        })?;
 
-        Self::create_to(path.to_str().unwrap())
+        Self::create_to(path.to_str().unwrap_or("~/.pmaprc"))
     }
 
     /// 创建 RC 文件到指定路径
@@ -94,13 +115,21 @@ impl RcManager {
     ///
     /// # 返回值
     ///
-    /// 成功时返回 Ok(())，失败时返回错误信息。
-    pub fn create_to(path: &str) -> Result<(), String> {
+    /// 成功时返回 Ok(())，失败时返回 PmapError。
+    ///
+    /// # 错误
+    ///
+    /// - `PmapError::Io`: 无法写入文件
+    pub fn create_to(path: &str) -> Result<()> {
         let config = Config::default();
         let content = Self::generate_rc_content(&config);
 
-        fs::write(path, content)
-            .map_err(|e| format!("Failed to write RC file '{}': {}", path, e))?;
+        fs::write(path, content).map_err(|e| {
+            PmapError::Io(std::io::Error::new(
+                e.kind(),
+                format!("Failed to write RC file '{}': {}", path, e),
+            ))
+        })?;
 
         Ok(())
     }
@@ -113,7 +142,7 @@ impl RcManager {
     ///
     /// # 返回值
     ///
-    /// 成功时返回解析后的配置，失败时返回错误信息。
+    /// 成功时返回解析后的配置，失败时返回 PmapError::Parse。
     ///
     /// # RC 文件格式
     ///
@@ -123,7 +152,7 @@ impl RcManager {
     /// show_path = true
     /// quiet = false
     /// ```
-    pub fn parse_rc_content(content: &str) -> Result<Config, String> {
+    pub fn parse_rc_content(content: &str) -> Result<Config> {
         let mut config = Config::default();
 
         for (line_num, line) in content.lines().enumerate() {
@@ -137,11 +166,11 @@ impl RcManager {
             // 解析 key = value 格式
             let parts: Vec<&str> = line.splitn(2, '=').collect();
             if parts.len() != 2 {
-                return Err(format!(
+                return Err(PmapError::Parse(format!(
                     "Invalid format at line {}: '{}'",
                     line_num + 1,
                     line
-                ));
+                )));
             }
 
             let key = parts[0].trim();
@@ -150,33 +179,37 @@ impl RcManager {
             match key {
                 "format" => {
                     config.format = Self::parse_format(value).ok_or_else(|| {
-                        format!("Invalid format value at line {}: '{}'", line_num + 1, value)
+                        PmapError::Parse(format!(
+                            "Invalid format value at line {}: '{}'",
+                            line_num + 1,
+                            value
+                        ))
                     })?;
                 }
                 "show_path" => {
                     config.show_path = Self::parse_bool(value).ok_or_else(|| {
-                        format!(
+                        PmapError::Parse(format!(
                             "Invalid boolean value at line {}: '{}'",
                             line_num + 1,
                             value
-                        )
+                        ))
                     })?;
                 }
                 "quiet" => {
                     config.quiet = Self::parse_bool(value).ok_or_else(|| {
-                        format!(
+                        PmapError::Parse(format!(
                             "Invalid boolean value at line {}: '{}'",
                             line_num + 1,
                             value
-                        )
+                        ))
                     })?;
                 }
                 _ => {
-                    return Err(format!(
+                    return Err(PmapError::Parse(format!(
                         "Unknown configuration key at line {}: '{}'",
                         line_num + 1,
                         key
-                    ));
+                    )));
                 }
             }
         }
@@ -385,7 +418,9 @@ quiet = false
         let content = "format = invalid\n";
         let result = RcManager::parse_rc_content(content);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Invalid format value"));
+        let err = result.unwrap_err();
+        assert!(err.is_parse_error());
+        assert!(err.to_string().contains("Invalid format value"));
     }
 
     #[test]
@@ -393,7 +428,9 @@ quiet = false
         let content = "show_path = maybe\n";
         let result = RcManager::parse_rc_content(content);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Invalid boolean value"));
+        let err = result.unwrap_err();
+        assert!(err.is_parse_error());
+        assert!(err.to_string().contains("Invalid boolean value"));
     }
 
     #[test]
@@ -401,7 +438,9 @@ quiet = false
         let content = "unknown_key = value\n";
         let result = RcManager::parse_rc_content(content);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Unknown configuration key"));
+        let err = result.unwrap_err();
+        assert!(err.is_parse_error());
+        assert!(err.to_string().contains("Unknown configuration key"));
     }
 
     #[test]
@@ -409,7 +448,9 @@ quiet = false
         let content = "invalid line without equals\n";
         let result = RcManager::parse_rc_content(content);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Invalid format"));
+        let err = result.unwrap_err();
+        assert!(err.is_parse_error());
+        assert!(err.to_string().contains("Invalid format"));
     }
 
     #[test]
@@ -479,5 +520,25 @@ quiet = false
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(!config.show_path); // 默认值
         assert!(!config.quiet); // 默认值
+    }
+
+    // ==================== 错误类型测试 ====================
+
+    #[test]
+    fn test_read_from_nonexistent_file() {
+        let result = RcManager::read_from("/nonexistent/path/to/file.pmaprc");
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.is_io_error());
+    }
+
+    #[test]
+    fn test_error_exit_codes() {
+        // 测试解析错误的退出码
+        let content = "invalid line\n";
+        let result = RcManager::parse_rc_content(content);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert_eq!(err.exit_code(), 1);
     }
 }

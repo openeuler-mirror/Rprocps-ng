@@ -360,21 +360,21 @@ impl PmapRunner {
             }
             RcOption::Read => {
                 // 读取默认 RC 文件
-                let config = RcManager::read_default()?;
+                let config = RcManager::read_default().map_err(|e| e.to_string())?;
                 println!("Default RC file configuration:");
                 self.print_rc_config(&config);
                 Ok(0)
             }
             RcOption::ReadFrom(path) => {
                 // 读取指定 RC 文件
-                let config = RcManager::read_from(path)?;
+                let config = RcManager::read_from(path).map_err(|e| e.to_string())?;
                 println!("RC file '{}' configuration:", path);
                 self.print_rc_config(&config);
                 Ok(0)
             }
             RcOption::Create => {
                 // 创建默认 RC 文件
-                RcManager::create_default()?;
+                RcManager::create_default().map_err(|e| e.to_string())?;
                 if let Some(path) = RcManager::default_rc_path() {
                     println!("Created default RC file: {}", path.display());
                 } else {
@@ -384,7 +384,7 @@ impl PmapRunner {
             }
             RcOption::CreateTo(path) => {
                 // 创建指定 RC 文件
-                RcManager::create_to(path)?;
+                RcManager::create_to(path).map_err(|e| e.to_string())?;
                 println!("Created RC file: {}", path);
                 Ok(0)
             }

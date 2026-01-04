@@ -154,9 +154,9 @@
 //! ## 管理 RC 配置文件
 //!
 //! ```no_run
-//! use pmap::{Config, RcManager};
+//! use pmap::{Config, RcManager, PmapResult};
 //!
-//! # fn main() -> Result<(), String> {
+//! # fn main() -> PmapResult<()> {
 //! // 创建默认 RC 文件
 //! RcManager::create_default()?;
 //!
