@@ -97,7 +97,10 @@ fn test_basic_regex_contains_digit() {
 fn test_basic_regex_exact_match() {
     let mut comparator = Comparator::new("pkill");
     // 使用 -0 信号，只检查进程是否存在，不发送任何信号
-    comparator.compare_all("test_basic_regex_exact_match", &["-0", "-c", "^(init|systemd)$"]);
+    comparator.compare_all(
+        "test_basic_regex_exact_match",
+        &["-0", "-c", "^(init|systemd)$"],
+    );
 }
 
 /// 测试正则表达式：匹配任意字符
