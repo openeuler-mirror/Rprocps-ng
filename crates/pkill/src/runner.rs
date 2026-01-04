@@ -125,6 +125,10 @@ impl Runner {
             }
             Err(e) => {
                 eprintln!("{}", e);
+                // 对于 PidfileNotValid 错误，输出帮助提示（与原生 pkill 一致）
+                if matches!(e, PkillError::PidfileNotValid) {
+                    eprintln!("Try `pkill --help' for more information.");
+                }
                 e.exit_code()
             }
         }

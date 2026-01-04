@@ -272,7 +272,7 @@ pub fn print_help_stderr() {
 fn preprocess_args(args: Vec<String>) -> Vec<String> {
     let mut result = Vec::new();
     let mut i = 0;
-    let mut deferred_queue: Option<usize> = None; // 记录 -q 在 result 中的位置
+    let mut deferred_queue: Option<usize>; // 记录 -q 在 result 中的位置
 
     while i < args.len() {
         let arg = &args[i];
@@ -316,7 +316,6 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
                             if after.starts_with('-') {
                                 // 后面是选项，信号格式作为 -q 的值
                                 result.push(next_arg.clone());
-                                deferred_queue = None;
                                 i += 1;
                                 continue;
                             }
@@ -336,7 +335,6 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
 
                 // 非信号格式，直接作为 -q 的值
                 result.push(next_arg.clone());
-                deferred_queue = None;
                 i += 1;
             }
             continue;
