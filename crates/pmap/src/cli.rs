@@ -582,8 +582,7 @@ mod tests {
 // ==================== 兼容层 ====================
 // 为了保持与现有代码的兼容性，提供 ArgParser 适配器
 
-use crate::config::ConfigBuilder;
-use crate::types::{AddressRange, Config, DisplayFormat, RcOption};
+use crate::types::Config;
 
 /// 命令行参数解析器（兼容层）
 ///
@@ -640,53 +639,7 @@ impl ArgParser {
             return Err("version".to_string());
         }
 
-        // 构建配置
-        self.build_config(&cli)
-    }
-
-    /// 从 Cli 构建 Config
-    fn build_config(&self, cli: &Cli) -> Result<Config, String> {
-        let mut builder = ConfigBuilder::new();
-
-        // 设置 PID 列表
-        builder = builder.pids(cli.pids.clone());
-
-        // 设置显示格式（优先级：-XX > -X > -x > -d）
-        if cli.everything {
-            builder = builder.format(DisplayFormat::Everything);
-        } else if cli.detailed {
-            builder = builder.format(DisplayFormat::Detailed);
-        } else if cli.extended {
-            builder = builder.format(DisplayFormat::Extended);
-        } else if cli.device {
-            builder = builder.format(DisplayFormat::Device);
-        }
-
-        // 设置其他选项
-        builder = builder.quiet(cli.quiet);
-        builder = builder.show_path(cli.show_path);
-
-        // 解析地址范围
-        if let Some(ref range_str) = cli.range {
-            let range = AddressRange::parse(range_str).map_err(|e| e.to_string())?;
-            builder = builder.range(range.low, range.high);
-        }
-
-        // 设置 RC 选项
-        let rc_option = if cli.create_rc {
-            RcOption::Create
-        } else if let Some(ref path) = cli.create_rc_to {
-            RcOption::CreateTo(path.clone())
-        } else if cli.read_rc {
-            RcOption::Read
-        } else if let Some(ref path) = cli.read_rc_from {
-            RcOption::ReadFrom(path.clone())
-        } else {
-            RcOption::None
-        };
-        builder = builder.rc_option(rc_option);
-
-        // 构建并验证配置
-        builder.build().map_err(|e| e.to_string())
+        // 使用 Config::from_cli() 构建配置
+        Config::from_cli(&cli).map_err(|e| e.to_string())
     }
 }

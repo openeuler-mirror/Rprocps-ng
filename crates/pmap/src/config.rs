@@ -2,14 +2,111 @@
 //!
 //! 提供配置的构建、验证和管理功能。
 
-use crate::types::{AddressRange, Config};
-use anyhow::{anyhow, Result};
+use crate::cli::Cli;
+use crate::error::{PmapError, Result};
+use crate::types::{AddressRange, Config, DisplayFormat, RcOption};
 
 impl Config {
+    /// 从 CLI 参数构建配置
+    ///
+    /// 根据命令行参数创建配置对象。此方法处理显示格式的优先级：
+    /// -XX > -X > -x > -d
+    ///
+    /// # 参数
+    ///
+    /// - `cli`: 解析后的命令行参数
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回配置对象，失败返回错误信息。
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use pmap::cli::Cli;
+    /// use pmap::types::{Config, DisplayFormat};
+    ///
+    /// // 假设 cli 是从命令行解析得到的
+    /// // let config = Config::from_cli(&cli)?;
+    /// ```
+    pub fn from_cli(cli: &Cli) -> Result<Self> {
+        let mut config = Config::new();
+
+        // 设置 PID 列表
+        config.pids = cli.pids.clone();
+
+        // 设置显示格式（优先级：-XX > -X > -x > -d）
+        config.format = Self::determine_format(cli);
+
+        // 设置其他选项
+        config.quiet = cli.quiet;
+        config.show_path = cli.show_path;
+
+        // 解析地址范围
+        if let Some(ref range_str) = cli.range {
+            config.range = Some(AddressRange::parse(range_str)?);
+        }
+
+        // 设置 RC 选项
+        config.rc_option = Self::determine_rc_option(cli);
+
+        Ok(config)
+    }
+
+    /// 确定显示格式
+    ///
+    /// 根据 CLI 参数确定显示格式，遵循优先级：-XX > -X > -x > -d
+    ///
+    /// # 参数
+    ///
+    /// - `cli`: 解析后的命令行参数
+    ///
+    /// # 返回值
+    ///
+    /// 返回确定的显示格式
+    fn determine_format(cli: &Cli) -> DisplayFormat {
+        if cli.everything {
+            DisplayFormat::Everything
+        } else if cli.detailed {
+            DisplayFormat::Detailed
+        } else if cli.extended {
+            DisplayFormat::Extended
+        } else if cli.device {
+            DisplayFormat::Device
+        } else {
+            DisplayFormat::Default
+        }
+    }
+
+    /// 确定 RC 选项
+    ///
+    /// 根据 CLI 参数确定 RC 文件操作选项
+    ///
+    /// # 参数
+    ///
+    /// - `cli`: 解析后的命令行参数
+    ///
+    /// # 返回值
+    ///
+    /// 返回确定的 RC 选项
+    fn determine_rc_option(cli: &Cli) -> RcOption {
+        if cli.create_rc {
+            RcOption::Create
+        } else if let Some(ref path) = cli.create_rc_to {
+            RcOption::CreateTo(path.clone())
+        } else if cli.read_rc {
+            RcOption::Read
+        } else if let Some(ref path) = cli.read_rc_from {
+            RcOption::ReadFrom(path.clone())
+        } else {
+            RcOption::None
+        }
+    }
+
     /// 验证配置的有效性
     ///
     /// 检查所有配置项是否有效，包括：
-    /// - PID 列表不为空且所有 PID 有效
+    /// - PID 列表不为空且所有 PID 有效（除非是 RC 创建操作）
     /// - 地址范围有效（如果指定）
     ///
     /// # 返回值
@@ -32,11 +129,11 @@ impl Config {
         // 如果是创建 RC 文件操作，不允许有 PID
         if matches!(
             self.rc_option,
-            crate::types::RcOption::Create | crate::types::RcOption::CreateTo(_)
+            RcOption::Create | RcOption::CreateTo(_)
         ) {
             if !self.pids.is_empty() {
-                return Err(anyhow!(
-                    "创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）"
+                return Err(PmapError::InvalidArgument(
+                    "创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）".to_string()
                 ));
             }
         } else {
@@ -58,12 +155,16 @@ impl Config {
     /// 如果 PID 列表有效返回 Ok(())，否则返回错误信息。
     pub fn validate_pids(&self) -> Result<()> {
         if self.pids.is_empty() {
-            return Err(anyhow!("至少需要指定一个进程 ID"));
+            return Err(PmapError::InvalidArgument(
+                "至少需要指定一个进程 ID".to_string()
+            ));
         }
 
         for &pid in &self.pids {
             if pid <= 0 {
-                return Err(anyhow!("无效的进程 ID: {}（必须是正数）", pid));
+                return Err(PmapError::InvalidArgument(
+                    format!("无效的进程 ID: {}（必须是正数）", pid)
+                ));
             }
         }
 
@@ -82,10 +183,12 @@ impl Config {
         if let Some(range) = &self.range {
             if let Some(high) = range.high {
                 if range.low > high {
-                    return Err(anyhow!(
-                        "无效的地址范围: 起始地址 0x{:x} 大于结束地址 0x{:x}",
-                        range.low,
-                        high
+                    return Err(PmapError::InvalidArgument(
+                        format!(
+                            "无效的地址范围: 起始地址 0x{:x} 大于结束地址 0x{:x}",
+                            range.low,
+                            high
+                        )
                     ));
                 }
             }
@@ -157,7 +260,7 @@ impl ConfigBuilder {
     }
 
     /// 设置显示格式
-    pub fn format(mut self, format: crate::types::DisplayFormat) -> Self {
+    pub fn format(mut self, format: DisplayFormat) -> Self {
         self.config.format = format;
         self
     }
@@ -181,7 +284,7 @@ impl ConfigBuilder {
     }
 
     /// 设置 RC 选项
-    pub fn rc_option(mut self, rc_option: crate::types::RcOption) -> Self {
+    pub fn rc_option(mut self, rc_option: RcOption) -> Self {
         self.config.rc_option = rc_option;
         self
     }
@@ -213,7 +316,189 @@ impl Default for ConfigBuilder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::DisplayFormat;
+    use crate::cli::try_parse_from;
+
+    // ==================== from_cli() 测试 ====================
+
+    /// 辅助函数：从参数列表创建 Cli
+    fn cli_from_args(args: &[&str]) -> Cli {
+        let mut full_args = vec!["pmap"];
+        full_args.extend(args);
+        try_parse_from(full_args).unwrap()
+    }
+
+    #[test]
+    fn test_from_cli_basic() {
+        let cli = cli_from_args(&["1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.pids, vec![1234]);
+        assert_eq!(config.format, DisplayFormat::Default);
+        assert!(!config.quiet);
+        assert!(!config.show_path);
+        assert!(config.range.is_none());
+        assert_eq!(config.rc_option, RcOption::None);
+    }
+
+    #[test]
+    fn test_from_cli_multiple_pids() {
+        let cli = cli_from_args(&["1234", "5678", "9012"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.pids, vec![1234, 5678, 9012]);
+    }
+
+    #[test]
+    fn test_from_cli_extended_format() {
+        let cli = cli_from_args(&["-x", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Extended);
+    }
+
+    #[test]
+    fn test_from_cli_detailed_format() {
+        let cli = cli_from_args(&["-X", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Detailed);
+    }
+
+    #[test]
+    fn test_from_cli_everything_format() {
+        let cli = cli_from_args(&["-XX", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Everything);
+    }
+
+    #[test]
+    fn test_from_cli_device_format() {
+        let cli = cli_from_args(&["-d", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Device);
+    }
+
+    #[test]
+    fn test_from_cli_format_priority_xx_over_x() {
+        // -XX 优先于 -X
+        let cli = cli_from_args(&["-X", "-XX", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Everything);
+    }
+
+    #[test]
+    fn test_from_cli_format_priority_x_over_extended() {
+        // -X 优先于 -x
+        let cli = cli_from_args(&["-x", "-X", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Detailed);
+    }
+
+    #[test]
+    fn test_from_cli_format_priority_extended_over_device() {
+        // -x 优先于 -d
+        let cli = cli_from_args(&["-d", "-x", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Extended);
+    }
+
+    #[test]
+    fn test_from_cli_format_priority_all() {
+        // 测试所有格式选项同时存在时，-XX 优先
+        let cli = cli_from_args(&["-d", "-x", "-X", "-XX", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, DisplayFormat::Everything);
+    }
+
+    #[test]
+    fn test_from_cli_quiet_mode() {
+        let cli = cli_from_args(&["-q", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.quiet);
+    }
+
+    #[test]
+    fn test_from_cli_show_path() {
+        let cli = cli_from_args(&["-p", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.show_path);
+    }
+
+    #[test]
+    fn test_from_cli_range() {
+        let cli = cli_from_args(&["-A", "0x1000,0x2000", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(0x2000));
+    }
+
+    #[test]
+    fn test_from_cli_range_low_only() {
+        let cli = cli_from_args(&["-A", "0x1000", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, None);
+    }
+
+    #[test]
+    fn test_from_cli_rc_read() {
+        let cli = cli_from_args(&["-c", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.rc_option, RcOption::Read);
+    }
+
+    #[test]
+    fn test_from_cli_rc_read_from() {
+        let cli = cli_from_args(&["-C", "/tmp/pmaprc", "1234"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.rc_option, RcOption::ReadFrom("/tmp/pmaprc".to_string()));
+    }
+
+    #[test]
+    fn test_from_cli_rc_create() {
+        let cli = cli_from_args(&["-n"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.rc_option, RcOption::Create);
+    }
+
+    #[test]
+    fn test_from_cli_rc_create_to() {
+        let cli = cli_from_args(&["-N", "/tmp/pmaprc"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.rc_option, RcOption::CreateTo("/tmp/pmaprc".to_string()));
+    }
+
+    #[test]
+    fn test_from_cli_combined_options() {
+        let cli = cli_from_args(&["-x", "-q", "-p", "-A", "0x1000", "1234", "5678"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.pids, vec![1234, 5678]);
+        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(config.quiet);
+        assert!(config.show_path);
+        assert!(config.range.is_some());
+    }
+
+    // ==================== Config::new() 测试 ====================
 
     #[test]
     fn test_config_new() {
@@ -221,6 +506,8 @@ mod tests {
         assert!(config.pids.is_empty());
         assert_eq!(config.format, DisplayFormat::Default);
     }
+
+    // ==================== validate_pids() 测试 ====================
 
     #[test]
     fn test_validate_pids_valid() {
@@ -276,6 +563,8 @@ mod tests {
         assert!(config_empty.validate_pids().is_err());
     }
 
+    // ==================== validate_range() 测试 ====================
+
     #[test]
     fn test_validate_range_valid() {
         let config = Config::new()
@@ -302,6 +591,8 @@ mod tests {
         assert!(result.unwrap_err().to_string().contains("无效的地址范围"));
     }
 
+    // ==================== validate() 测试 ====================
+
     #[test]
     fn test_validate_complete() {
         let valid_config = Config::new().with_pids(vec![1, 2, 3]);
@@ -310,6 +601,40 @@ mod tests {
         let invalid_config = Config::new();
         assert!(invalid_config.validate().is_err());
     }
+
+    #[test]
+    fn test_validate_rc_create_no_pids() {
+        let config = Config::new().with_rc_option(RcOption::Create);
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_validate_rc_create_with_pids_error() {
+        let config = Config::new()
+            .with_pids(vec![1234])
+            .with_rc_option(RcOption::Create);
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("创建 RC 文件时不允许指定进程 ID"));
+    }
+
+    #[test]
+    fn test_validate_rc_create_to_no_pids() {
+        let config = Config::new().with_rc_option(RcOption::CreateTo("/tmp/pmaprc".to_string()));
+        assert!(config.validate().is_ok());
+    }
+
+    #[test]
+    fn test_validate_rc_create_to_with_pids_error() {
+        let config = Config::new()
+            .with_pids(vec![1234])
+            .with_rc_option(RcOption::CreateTo("/tmp/pmaprc".to_string()));
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("创建 RC 文件时不允许指定进程 ID"));
+    }
+
+    // ==================== ConfigBuilder 测试 ====================
 
     #[test]
     fn test_config_builder() {
@@ -341,5 +666,40 @@ mod tests {
 
         assert!(config.pids.is_empty());
         assert_eq!(config.format, DisplayFormat::Extended);
+    }
+
+    #[test]
+    fn test_config_builder_with_range() {
+        let config = ConfigBuilder::new()
+            .pids(vec![1234])
+            .range(0x1000, Some(0x2000))
+            .build()
+            .expect("Failed to build config");
+
+        assert!(config.range.is_some());
+        let range = config.range.unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(0x2000));
+    }
+
+    #[test]
+    fn test_config_builder_with_rc_option() {
+        let config = ConfigBuilder::new()
+            .rc_option(RcOption::Create)
+            .build()
+            .expect("Failed to build config");
+
+        assert_eq!(config.rc_option, RcOption::Create);
+    }
+
+    #[test]
+    fn test_config_builder_quiet() {
+        let config = ConfigBuilder::new()
+            .pids(vec![1234])
+            .quiet(true)
+            .build()
+            .expect("Failed to build config");
+
+        assert!(config.quiet);
     }
 }
