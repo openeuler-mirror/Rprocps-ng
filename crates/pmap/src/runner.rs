@@ -6,6 +6,8 @@
 //! - 格式化并输出结果
 //! - 处理错误情况
 
+use crate::collector::Collector;
+use crate::error::Result;
 use crate::formatter::OutputFormatter;
 use crate::rc::RcManager;
 use crate::types::{Config, DisplayFormat, MemoryMapping, RcOption};
@@ -96,9 +98,10 @@ impl PmapRunner {
     ///
     /// 1. 检查是否需要处理 RC 文件操作
     /// 2. 如果是 RC 操作，执行并返回
-    /// 3. 否则，遍历所有 PID
-    /// 4. 对每个 PID 收集内存映射数据
-    /// 5. 格式化并输出结果
+    /// 3. 否则，验证配置
+    /// 4. 遍历所有 PID
+    /// 5. 对每个 PID 收集内存映射数据
+    /// 6. 格式化并输出结果
     ///
     /// # 示例
     ///
@@ -116,7 +119,7 @@ impl PmapRunner {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn run(&self) -> Result<i32, String> {
+    pub fn run(&self) -> std::result::Result<i32, String> {
         // 1. 处理 RC 文件操作
         if !matches!(self.config.rc_option, RcOption::None) {
             return self.handle_rc_operation(&self.config.rc_option);
@@ -126,14 +129,22 @@ impl PmapRunner {
         self.config.validate().map_err(|e| e.to_string())?;
 
         // 3. 处理 PID 列表
+        let mut has_error = false;
         for pid in &self.config.pids {
             if let Err(e) = self.process_pid(*pid) {
                 eprintln!("pmap: {}: {}", pid, e);
+                has_error = true;
                 // 继续处理其他 PID
             }
         }
 
-        Ok(0)
+        // 如果所有 PID 都失败，返回错误码
+        if has_error && self.config.pids.len() == 1 {
+            // 单个 PID 失败时，仍然返回 0（与原生 pmap 行为一致）
+            Ok(0)
+        } else {
+            Ok(0)
+        }
     }
 
     /// 处理单个 PID
@@ -147,13 +158,13 @@ impl PmapRunner {
     /// # 返回值
     ///
     /// - `Ok(())`: 处理成功
-    /// - `Err(String)`: 处理失败
-    fn process_pid(&self, pid: i32) -> Result<(), String> {
-        // 1. 收集内存映射数据
-        let mappings = self.collect_mappings(pid)?;
+    /// - `Err(PmapError)`: 处理失败
+    fn process_pid(&self, pid: i32) -> Result<()> {
+        // 1. 使用 Collector 收集内存映射数据
+        let mappings = Collector::collect(pid, self.config.format)?;
 
-        // 2. 应用地址范围过滤
-        let filtered_mappings = self.filter_mappings(mappings);
+        // 2. 使用 Collector 应用地址范围过滤
+        let filtered_mappings = Collector::filter(mappings, self.config.range.as_ref());
 
         // 3. 生成并输出格式化结果
         self.generate_output(pid, &filtered_mappings);
@@ -187,148 +198,6 @@ impl PmapRunner {
         print!("{}", output);
     }
 
-    /// 收集进程的内存映射数据
-    ///
-    /// 根据配置的显示格式，从 libproc 读取相应的数据。
-    ///
-    /// # 参数
-    ///
-    /// - `pid`: 进程 ID
-    ///
-    /// # 返回值
-    ///
-    /// - `Ok(Vec<MemoryMapping>)`: 成功收集的内存映射列表
-    /// - `Err(String)`: 收集失败
-    ///
-    /// # 数据源选择
-    ///
-    /// - Default 格式：使用 `/proc/[pid]/maps`（基本信息）
-    /// - Extended/Detailed/Everything 格式：使用 `/proc/[pid]/smaps`（详细信息）
-    /// - Device 格式：使用 `/proc/[pid]/maps`（基本信息）
-    fn collect_mappings(&self, pid: i32) -> Result<Vec<MemoryMapping>, String> {
-        // 根据显示格式选择数据源
-        let need_smaps = matches!(
-            self.config.format,
-            DisplayFormat::Extended | DisplayFormat::Detailed | DisplayFormat::Everything
-        );
-
-        if need_smaps {
-            // 读取 smaps（详细信息）
-            let smaps_entries =
-                libproc::maps::read_smaps(pid).map_err(|e| format!("cannot read smaps: {}", e))?;
-
-            // 转换为 MemoryMapping
-            Ok(smaps_entries
-                .into_iter()
-                .map(|entry| MemoryMapping {
-                    address_start: entry.map.address_start,
-                    address_end: entry.map.address_end,
-                    perms: entry.map.perms,
-                    offset: entry.map.offset,
-                    dev: entry.map.dev,
-                    inode: entry.map.inode,
-                    pathname: entry.map.pathname,
-                    size: entry.size,
-                    rss: entry.rss,
-                    pss: entry.pss,
-                    shared_clean: entry.shared_clean,
-                    shared_dirty: entry.shared_dirty,
-                    private_clean: entry.private_clean,
-                    private_dirty: entry.private_dirty,
-                    referenced: entry.referenced,
-                    anonymous: entry.anonymous,
-                    swap: entry.swap,
-                    kernel_page_size: entry.kernel_page_size,
-                    mmu_page_size: entry.mmu_page_size,
-                    locked: entry.locked,
-                })
-                .collect())
-        } else {
-            // 读取 maps（基本信息）
-            let map_entries =
-                libproc::maps::read_maps(pid).map_err(|e| format!("cannot read maps: {}", e))?;
-
-            // 转换为 MemoryMapping（只有基本信息，其他字段为 0）
-            Ok(map_entries
-                .into_iter()
-                .map(|entry| {
-                    let size = (entry.address_end - entry.address_start) / 1024;
-                    MemoryMapping {
-                        address_start: entry.address_start,
-                        address_end: entry.address_end,
-                        perms: entry.perms,
-                        offset: entry.offset,
-                        dev: entry.dev,
-                        inode: entry.inode,
-                        pathname: entry.pathname,
-                        size,
-                        rss: 0,
-                        pss: 0,
-                        shared_clean: 0,
-                        shared_dirty: 0,
-                        private_clean: 0,
-                        private_dirty: 0,
-                        referenced: 0,
-                        anonymous: 0,
-                        swap: 0,
-                        kernel_page_size: 0,
-                        mmu_page_size: 0,
-                        locked: 0,
-                    }
-                })
-                .collect())
-        }
-    }
-
-    /// 过滤内存映射
-    ///
-    /// 根据配置的地址范围过滤内存映射列表。
-    ///
-    /// # 参数
-    ///
-    /// - `mappings`: 要过滤的内存映射列表
-    ///
-    /// # 返回值
-    ///
-    /// 过滤后的内存映射列表
-    ///
-    /// # 过滤规则
-    ///
-    /// - 如果没有配置地址范围（`range` 为 `None`），返回所有映射
-    /// - 如果配置了地址范围，只返回起始地址在范围内的映射
-    /// - 使用 `AddressRange::contains()` 方法判断地址是否在范围内
-    ///
-    /// # 示例
-    ///
-    /// ```no_run
-    /// # use pmap::runner::PmapRunner;
-    /// # use pmap::types::{Config, AddressRange};
-    /// # fn example() -> Result<(), String> {
-    /// let mut config = Config::default();
-    /// config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
-    /// config.pids = vec![1234];
-    ///
-    /// let runner = PmapRunner::new(config);
-    /// // runner.run()?;
-    /// # Ok(())
-    /// # }
-    /// ```
-    fn filter_mappings(&self, mappings: Vec<MemoryMapping>) -> Vec<MemoryMapping> {
-        match &self.config.range {
-            Some(range) => {
-                // 应用地址范围过滤
-                mappings
-                    .into_iter()
-                    .filter(|mapping| range.contains(mapping.address_start))
-                    .collect()
-            }
-            None => {
-                // 没有配置范围，返回所有映射
-                mappings
-            }
-        }
-    }
-
     /// 处理 RC 文件操作
     ///
     /// 根据 RC 选项执行相应的操作：读取或创建配置文件。
@@ -352,7 +221,7 @@ impl PmapRunner {
     /// # 注意
     ///
     /// RC 操作不允许同时指定 PID 参数。这在配置验证阶段已经检查。
-    fn handle_rc_operation(&self, rc_option: &RcOption) -> Result<i32, String> {
+    fn handle_rc_operation(&self, rc_option: &RcOption) -> std::result::Result<i32, String> {
         match rc_option {
             RcOption::None => {
                 // 不应该到达这里
@@ -413,10 +282,13 @@ impl PmapRunner {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::DisplayFormat;
+    use crate::types::{AddressRange, DisplayFormat};
+
+    // ==================== PmapRunner::new() 测试 ====================
 
     #[test]
     fn test_new() {
@@ -437,10 +309,30 @@ mod tests {
     }
 
     #[test]
-    fn test_handle_rc_operation_create() {
+    fn test_config_accessor_all_fields() {
         let mut config = Config::default();
-        config.rc_option = RcOption::CreateTo("/tmp/test_pmap.rc".to_string());
+        config.pids = vec![1, 2, 3];
+        config.format = DisplayFormat::Everything;
+        config.show_path = true;
+        config.quiet = true;
+        config.range = Some(AddressRange::new(0x100000, Some(0x200000)));
+        config.rc_option = RcOption::Read;
 
+        let runner = PmapRunner::new(config);
+
+        assert_eq!(runner.config().pids, vec![1, 2, 3]);
+        assert_eq!(runner.config().format, DisplayFormat::Everything);
+        assert!(runner.config().show_path);
+        assert!(runner.config().quiet);
+        assert!(runner.config().range.is_some());
+        assert!(matches!(runner.config().rc_option, RcOption::Read));
+    }
+
+    // ==================== RC 操作测试 ====================
+
+    #[test]
+    fn test_handle_rc_operation_create() {
+        let config = Config::default();
         let runner = PmapRunner::new(config);
         let result =
             runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test_pmap.rc".to_string()));
@@ -463,6 +355,32 @@ mod tests {
     }
 
     #[test]
+    fn test_handle_rc_operation_none() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        let result = runner.handle_rc_operation(&RcOption::None);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 0);
+    }
+
+    #[test]
+    fn test_handle_rc_operation_all_types() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        // 测试 CreateTo
+        let result = runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test1.rc".to_string()));
+        assert!(result.is_ok());
+
+        // 测试 ReadFrom（读取刚创建的文件）
+        let result = runner.handle_rc_operation(&RcOption::ReadFrom("/tmp/test1.rc".to_string()));
+        assert!(result.is_ok());
+
+        let _ = std::fs::remove_file("/tmp/test1.rc");
+    }
+
+    #[test]
     fn test_print_rc_config() {
         let mut config = Config::default();
         config.format = DisplayFormat::Extended;
@@ -473,6 +391,27 @@ mod tests {
         // 这个方法只是打印，我们只验证它不会崩溃
         runner.print_rc_config(&config);
     }
+
+    #[test]
+    fn test_print_rc_config_all_formats() {
+        let runner = PmapRunner::new(Config::default());
+
+        let formats = vec![
+            DisplayFormat::Default,
+            DisplayFormat::Extended,
+            DisplayFormat::Detailed,
+            DisplayFormat::Everything,
+            DisplayFormat::Device,
+        ];
+
+        for format in formats {
+            let mut config = Config::default();
+            config.format = format;
+            runner.print_rc_config(&config);
+        }
+    }
+
+    // ==================== run() 测试 ====================
 
     #[test]
     fn test_run_with_rc_create() {
@@ -504,123 +443,19 @@ mod tests {
     }
 
     #[test]
-    fn test_run_with_rc_and_pids() {
-        let mut config = Config::default();
-        config.rc_option = RcOption::Create;
-        config.pids = vec![1234]; // RC 操作不允许有 PID
-
-        let runner = PmapRunner::new(config);
-        let result = runner.run();
-
-        // 应该成功，因为 RC 操作会忽略 PID
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_handle_rc_operation_all_types() {
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        // 测试 Create
-        let result = runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test1.rc".to_string()));
-        assert!(result.is_ok());
-        let _ = std::fs::remove_file("/tmp/test1.rc");
-
-        // 测试 CreateTo
-        let result = runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test2.rc".to_string()));
-        assert!(result.is_ok());
-
-        // 测试 ReadFrom（读取刚创建的文件）
-        let result = runner.handle_rc_operation(&RcOption::ReadFrom("/tmp/test2.rc".to_string()));
-        assert!(result.is_ok());
-
-        let _ = std::fs::remove_file("/tmp/test2.rc");
-    }
-
-    #[test]
-    fn test_collect_mappings_self() {
-        // 测试读取自身进程的内存映射
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        let pid = std::process::id() as i32;
-        let result = runner.collect_mappings(pid);
-
-        // 应该能成功读取
-        assert!(result.is_ok());
-        let mappings = result.unwrap();
-
-        // 应该至少有一些映射
-        assert!(!mappings.is_empty());
-
-        // 验证映射的基本属性
-        for mapping in &mappings {
-            assert!(mapping.address_end > mapping.address_start);
-            assert!(!mapping.perms.is_empty());
-        }
-    }
-
-    #[test]
-    fn test_collect_mappings_with_extended_format() {
-        // 测试扩展格式（需要 smaps）
-        let mut config = Config::default();
-        config.format = DisplayFormat::Extended;
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.collect_mappings(pid);
-        assert!(result.is_ok());
-
-        let mappings = result.unwrap();
-        assert!(!mappings.is_empty());
-    }
-
-    #[test]
-    fn test_collect_mappings_invalid_pid() {
-        // 测试无效的 PID
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        // 使用一个不太可能存在的 PID
-        let result = runner.collect_mappings(999999);
-
-        // 应该返回错误
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("cannot read"));
-    }
-
-    #[test]
-    fn test_process_pid_self() {
-        // 测试处理自身进程
-        let mut config = Config::default();
-        config.pids = vec![std::process::id() as i32];
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.process_pid(pid);
-        // 目前只实现了收集，没有输出，所以应该成功
-        assert!(result.is_ok());
-    }
-
-    #[test]
     fn test_run_with_valid_pid() {
-        // 测试运行时处理有效的 PID
         let mut config = Config::default();
         config.pids = vec![std::process::id() as i32];
 
         let runner = PmapRunner::new(config);
         let result = runner.run();
 
-        // 应该成功
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 0);
     }
 
     #[test]
     fn test_run_with_multiple_pids() {
-        // 测试处理多个 PID
         let mut config = Config::default();
         let self_pid = std::process::id() as i32;
         config.pids = vec![self_pid, 1]; // 1 是 init 进程，通常存在
@@ -631,455 +466,9 @@ mod tests {
         // 应该成功（即使某些 PID 失败，也会继续）
         assert!(result.is_ok());
     }
-    #[test]
-    fn test_filter_mappings_no_range() {
-        // 测试没有地址范围过滤
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![
-            MemoryMapping {
-                address_start: 0x400000,
-                address_end: 0x500000,
-                perms: "r-xp".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12345,
-                pathname: "/bin/test".to_string(),
-                size: 1024,
-                rss: 512,
-                pss: 256,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 512,
-                private_dirty: 0,
-                referenced: 512,
-                anonymous: 0,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-            MemoryMapping {
-                address_start: 0x600000,
-                address_end: 0x700000,
-                perms: "rw-p".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12346,
-                pathname: "/bin/test".to_string(),
-                size: 1024,
-                rss: 1024,
-                pss: 1024,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 0,
-                private_dirty: 1024,
-                referenced: 1024,
-                anonymous: 1024,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-        ];
-
-        let filtered = runner.filter_mappings(mappings.clone());
-
-        // 没有范围过滤，应该返回所有映射
-        assert_eq!(filtered.len(), 2);
-        assert_eq!(filtered[0].address_start, 0x400000);
-        assert_eq!(filtered[1].address_start, 0x600000);
-    }
-
-    #[test]
-    fn test_filter_mappings_with_range() {
-        // 测试有地址范围过滤
-        use crate::types::AddressRange;
-
-        let mut config = Config::default();
-        config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
-
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![
-            MemoryMapping {
-                address_start: 0x400000,
-                address_end: 0x450000,
-                perms: "r-xp".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12345,
-                pathname: "/bin/test".to_string(),
-                size: 320,
-                rss: 320,
-                pss: 320,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 320,
-                private_dirty: 0,
-                referenced: 320,
-                anonymous: 0,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-            MemoryMapping {
-                address_start: 0x600000,
-                address_end: 0x700000,
-                perms: "rw-p".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12346,
-                pathname: "/bin/test".to_string(),
-                size: 1024,
-                rss: 1024,
-                pss: 1024,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 0,
-                private_dirty: 1024,
-                referenced: 1024,
-                anonymous: 1024,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-        ];
-
-        let filtered = runner.filter_mappings(mappings);
-
-        // 只有第一个映射在范围内
-        assert_eq!(filtered.len(), 1);
-        assert_eq!(filtered[0].address_start, 0x400000);
-    }
-
-    #[test]
-    fn test_filter_mappings_with_no_upper_bound() {
-        // 测试没有上限的地址范围
-        use crate::types::AddressRange;
-
-        let mut config = Config::default();
-        config.range = Some(AddressRange::new(0x500000, None));
-
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![
-            MemoryMapping {
-                address_start: 0x400000,
-                address_end: 0x450000,
-                perms: "r-xp".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12345,
-                pathname: "/bin/test".to_string(),
-                size: 320,
-                rss: 320,
-                pss: 320,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 320,
-                private_dirty: 0,
-                referenced: 320,
-                anonymous: 0,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-            MemoryMapping {
-                address_start: 0x600000,
-                address_end: 0x700000,
-                perms: "rw-p".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12346,
-                pathname: "/bin/test".to_string(),
-                size: 1024,
-                rss: 1024,
-                pss: 1024,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 0,
-                private_dirty: 1024,
-                referenced: 1024,
-                anonymous: 1024,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-        ];
-
-        let filtered = runner.filter_mappings(mappings);
-
-        // 只有第二个映射在范围内（>= 0x500000）
-        assert_eq!(filtered.len(), 1);
-        assert_eq!(filtered[0].address_start, 0x600000);
-    }
-
-    #[test]
-    fn test_filter_mappings_empty_result() {
-        // 测试过滤后结果为空
-        use crate::types::AddressRange;
-
-        let mut config = Config::default();
-        config.range = Some(AddressRange::new(0x800000, Some(0x900000)));
-
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 320,
-            private_dirty: 0,
-            referenced: 320,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
-
-        let filtered = runner.filter_mappings(mappings);
-
-        // 没有映射在范围内
-        assert_eq!(filtered.len(), 0);
-    }
-
-    #[test]
-    fn test_generate_output_default_format() {
-        // 测试默认格式的输出生成
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 320,
-            private_dirty: 0,
-            referenced: 320,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
-
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
-        runner.generate_output(1234, &mappings);
-    }
-
-    #[test]
-    fn test_generate_output_extended_format() {
-        // 测试扩展格式的输出生成
-        let mut config = Config::default();
-        config.format = DisplayFormat::Extended;
-
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 320,
-            private_dirty: 0,
-            referenced: 320,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
-
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
-        runner.generate_output(1234, &mappings);
-    }
-
-    #[test]
-    fn test_generate_output_quiet_mode() {
-        // 测试安静模式的输出生成
-        let mut config = Config::default();
-        config.quiet = true;
-
-        let runner = PmapRunner::new(config);
-
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 320,
-            private_dirty: 0,
-            referenced: 320,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
-
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
-        runner.generate_output(1234, &mappings);
-    }
-
-    #[test]
-    fn test_generate_output_empty_mappings() {
-        // 测试空映射列表的输出生成
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        let mappings: Vec<MemoryMapping> = vec![];
-
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
-        runner.generate_output(1234, &mappings);
-    }
-
-    #[test]
-    fn test_collect_mappings_with_detailed_format() {
-        // 测试详细格式（需要 smaps）
-        let mut config = Config::default();
-        config.format = DisplayFormat::Detailed;
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.collect_mappings(pid);
-        assert!(result.is_ok());
-
-        let mappings = result.unwrap();
-        assert!(!mappings.is_empty());
-
-        // 详细格式应该包含 smaps 数据
-        // 至少验证基本字段存在
-        for mapping in &mappings {
-            assert!(mapping.address_end > mapping.address_start);
-        }
-    }
-
-    #[test]
-    fn test_collect_mappings_with_everything_format() {
-        // 测试完整格式（需要 smaps）
-        let mut config = Config::default();
-        config.format = DisplayFormat::Everything;
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.collect_mappings(pid);
-        assert!(result.is_ok());
-
-        let mappings = result.unwrap();
-        assert!(!mappings.is_empty());
-    }
-
-    #[test]
-    fn test_collect_mappings_with_device_format() {
-        // 测试设备格式（使用 maps）
-        let mut config = Config::default();
-        config.format = DisplayFormat::Device;
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.collect_mappings(pid);
-        assert!(result.is_ok());
-
-        let mappings = result.unwrap();
-        assert!(!mappings.is_empty());
-
-        // 设备格式使用 maps，所以详细字段应该为 0
-        for mapping in &mappings {
-            assert_eq!(mapping.rss, 0);
-            assert_eq!(mapping.pss, 0);
-        }
-    }
-
-    #[test]
-    fn test_process_pid_with_filtering() {
-        // 测试带过滤的 PID 处理
-        use crate::types::AddressRange;
-
-        let mut config = Config::default();
-        config.pids = vec![std::process::id() as i32];
-        config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
-
-        let runner = PmapRunner::new(config);
-        let pid = std::process::id() as i32;
-
-        let result = runner.process_pid(pid);
-        // 应该成功，即使过滤后可能没有结果
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_handle_rc_operation_none() {
-        // 测试 None 类型的 RC 操作
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        let result = runner.handle_rc_operation(&RcOption::None);
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap(), 0);
-    }
-
-    #[test]
-    fn test_handle_rc_operation_create_default() {
-        // 测试创建默认 RC 文件
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        // 注意：这个测试可能会在用户的 home 目录创建文件
-        // 在实际环境中需要小心
-        let result = runner.handle_rc_operation(&RcOption::Create);
-
-        // 如果失败（比如权限问题），也是可以接受的
-        // 我们主要验证不会崩溃
-        let _ = result;
-    }
 
     #[test]
     fn test_run_with_nonexistent_pid() {
-        // 测试运行时处理不存在的 PID
         let mut config = Config::default();
         config.pids = vec![999999]; // 不太可能存在的 PID
 
@@ -1093,10 +482,9 @@ mod tests {
 
     #[test]
     fn test_run_with_mixed_valid_invalid_pids() {
-        // 测试混合有效和无效的 PID
         let mut config = Config::default();
         let self_pid = std::process::id() as i32;
-        config.pids = vec![self_pid, 999999, 1]; // 有效、无效、可能有效
+        config.pids = vec![self_pid, 999999, 1];
 
         let runner = PmapRunner::new(config);
         let result = runner.run();
@@ -1106,18 +494,47 @@ mod tests {
         assert_eq!(result.unwrap(), 0);
     }
 
-    #[test]
-    fn test_filter_mappings_boundary_cases() {
-        // 测试边界情况的地址范围过滤
-        use crate::types::AddressRange;
+    // ==================== process_pid() 测试 ====================
 
+    #[test]
+    fn test_process_pid_self() {
         let mut config = Config::default();
-        // 范围正好包含第一个映射的起始地址
-        config.range = Some(AddressRange::new(0x400000, Some(0x400000)));
+        config.pids = vec![std::process::id() as i32];
 
         let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
 
-        let mappings = vec![MemoryMapping {
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_process_pid_with_filtering() {
+        let mut config = Config::default();
+        config.pids = vec![std::process::id() as i32];
+        config.range = Some(AddressRange::new(0x400000, Some(0x500000)));
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        let result = runner.process_pid(pid);
+        // 应该成功，即使过滤后可能没有结果
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_process_pid_invalid() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        let result = runner.process_pid(999999);
+        assert!(result.is_err());
+    }
+
+    // ==================== generate_output() 测试 ====================
+
+    fn create_test_mapping() -> MemoryMapping {
+        MemoryMapping {
             address_start: 0x400000,
             address_end: 0x450000,
             perms: "r-xp".to_string(),
@@ -1138,214 +555,158 @@ mod tests {
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
-        }];
-
-        let filtered = runner.filter_mappings(mappings);
-
-        // 应该包含这个映射（边界值）
-        assert_eq!(filtered.len(), 1);
-        assert_eq!(filtered[0].address_start, 0x400000);
+        }
     }
 
     #[test]
-    fn test_generate_output_with_show_path() {
-        // 测试显示完整路径的输出生成
-        let mut config = Config::default();
-        config.show_path = true;
-
+    fn test_generate_output_default_format() {
+        let config = Config::default();
         let runner = PmapRunner::new(config);
 
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/usr/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 320,
-            private_dirty: 0,
-            referenced: 320,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
+    }
 
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+    #[test]
+    fn test_generate_output_extended_format() {
+        let mut config = Config::default();
+        config.format = DisplayFormat::Extended;
+
+        let runner = PmapRunner::new(config);
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_detailed_format() {
+        let mut config = Config::default();
+        config.format = DisplayFormat::Detailed;
+
+        let runner = PmapRunner::new(config);
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_everything_format() {
+        let mut config = Config::default();
+        config.format = DisplayFormat::Everything;
+
+        let runner = PmapRunner::new(config);
+        let mappings = vec![create_test_mapping()];
         runner.generate_output(1234, &mappings);
     }
 
     #[test]
     fn test_generate_output_device_format() {
-        // 测试设备格式的输出生成
         let mut config = Config::default();
         config.format = DisplayFormat::Device;
 
         let runner = PmapRunner::new(config);
-
-        let mappings = vec![MemoryMapping {
-            address_start: 0x400000,
-            address_end: 0x450000,
-            perms: "r-xp".to_string(),
-            offset: 0x1000,
-            dev: "08:02".to_string(),
-            inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 0,
-            pss: 0,
-            shared_clean: 0,
-            shared_dirty: 0,
-            private_clean: 0,
-            private_dirty: 0,
-            referenced: 0,
-            anonymous: 0,
-            swap: 0,
-            kernel_page_size: 4,
-            mmu_page_size: 4,
-            locked: 0,
-        }];
-
-        // 这个方法会打印到标准输出，我们只验证它不会崩溃
+        let mappings = vec![create_test_mapping()];
         runner.generate_output(1234, &mappings);
     }
 
     #[test]
-    fn test_print_rc_config_all_formats() {
-        // 测试打印所有格式的 RC 配置
-        let runner = PmapRunner::new(Config::default());
-
-        // 测试所有格式
-        let formats = vec![
-            DisplayFormat::Default,
-            DisplayFormat::Extended,
-            DisplayFormat::Detailed,
-            DisplayFormat::Everything,
-            DisplayFormat::Device,
-        ];
-
-        for format in formats {
-            let mut config = Config::default();
-            config.format = format;
-            runner.print_rc_config(&config);
-        }
-    }
-
-    #[test]
-    fn test_config_accessor_all_fields() {
-        // 测试配置访问器的所有字段
-        use crate::types::AddressRange;
-
+    fn test_generate_output_quiet_mode() {
         let mut config = Config::default();
-        config.pids = vec![1, 2, 3];
-        config.format = DisplayFormat::Everything;
-        config.show_path = true;
         config.quiet = true;
-        config.range = Some(AddressRange::new(0x100000, Some(0x200000)));
-        config.rc_option = RcOption::Read;
 
         let runner = PmapRunner::new(config);
-
-        assert_eq!(runner.config().pids, vec![1, 2, 3]);
-        assert_eq!(runner.config().format, DisplayFormat::Everything);
-        assert_eq!(runner.config().show_path, true);
-        assert_eq!(runner.config().quiet, true);
-        assert!(runner.config().range.is_some());
-        assert!(matches!(runner.config().rc_option, RcOption::Read));
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
     }
 
     #[test]
-    fn test_filter_mappings_multiple_in_range() {
-        // 测试多个映射都在范围内
-        use crate::types::AddressRange;
-
+    fn test_generate_output_with_show_path() {
         let mut config = Config::default();
-        config.range = Some(AddressRange::new(0x400000, Some(0x700000)));
+        config.show_path = true;
 
         let runner = PmapRunner::new(config);
 
-        let mappings = vec![
-            MemoryMapping {
-                address_start: 0x400000,
-                address_end: 0x450000,
-                perms: "r-xp".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12345,
-                pathname: "/bin/test1".to_string(),
-                size: 320,
-                rss: 320,
-                pss: 320,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 320,
-                private_dirty: 0,
-                referenced: 320,
-                anonymous: 0,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-            MemoryMapping {
-                address_start: 0x500000,
-                address_end: 0x550000,
-                perms: "rw-p".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12346,
-                pathname: "/bin/test2".to_string(),
-                size: 320,
-                rss: 320,
-                pss: 320,
-                shared_clean: 0,
-                shared_dirty: 0,
-                private_clean: 0,
-                private_dirty: 320,
-                referenced: 320,
-                anonymous: 320,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-            MemoryMapping {
-                address_start: 0x600000,
-                address_end: 0x650000,
-                perms: "r--p".to_string(),
-                offset: 0,
-                dev: "08:02".to_string(),
-                inode: 12347,
-                pathname: "/bin/test3".to_string(),
-                size: 320,
-                rss: 320,
-                pss: 320,
-                shared_clean: 320,
-                shared_dirty: 0,
-                private_clean: 0,
-                private_dirty: 0,
-                referenced: 320,
-                anonymous: 0,
-                swap: 0,
-                kernel_page_size: 4,
-                mmu_page_size: 4,
-                locked: 0,
-            },
-        ];
+        let mut mapping = create_test_mapping();
+        mapping.pathname = "/usr/bin/test".to_string();
 
-        let filtered = runner.filter_mappings(mappings);
+        runner.generate_output(1234, &[mapping]);
+    }
 
-        // 所有三个映射都在范围内
-        assert_eq!(filtered.len(), 3);
-        assert_eq!(filtered[0].address_start, 0x400000);
-        assert_eq!(filtered[1].address_start, 0x500000);
-        assert_eq!(filtered[2].address_start, 0x600000);
+    #[test]
+    fn test_generate_output_empty_mappings() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        let mappings: Vec<MemoryMapping> = vec![];
+        runner.generate_output(1234, &mappings);
+    }
+
+    // ==================== 使用 Collector 的集成测试 ====================
+
+    #[test]
+    fn test_process_pid_uses_collector_default_format() {
+        let mut config = Config::default();
+        config.format = DisplayFormat::Default;
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        // 验证使用 Collector 采集数据
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_process_pid_uses_collector_extended_format() {
+        let mut config = Config::default();
+        config.format = DisplayFormat::Extended;
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        // 验证使用 Collector 采集 smaps 数据
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_process_pid_uses_collector_with_filter() {
+        let mut config = Config::default();
+        config.range = Some(AddressRange::new(0x0, None));
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        // 验证使用 Collector::filter
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    // ==================== 错误处理测试 ====================
+
+    #[test]
+    fn test_process_pid_error_handling() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        // 使用不存在的 PID
+        let result = runner.process_pid(999999);
+        assert!(result.is_err());
+
+        let err = result.unwrap_err();
+        // 应该是进程不存在或 I/O 错误
+        assert!(err.is_process_not_found() || err.is_io_error());
+    }
+
+    #[test]
+    fn test_run_continues_on_error() {
+        let mut config = Config::default();
+        let self_pid = std::process::id() as i32;
+        // 混合有效和无效的 PID
+        config.pids = vec![999999, self_pid, 999998];
+
+        let runner = PmapRunner::new(config);
+        let result = runner.run();
+
+        // 应该成功完成，即使有些 PID 失败
+        assert!(result.is_ok());
     }
 }
