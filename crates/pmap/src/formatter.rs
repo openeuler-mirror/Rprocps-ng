@@ -92,10 +92,8 @@ impl OutputFormatter {
     fn format_default(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
-        if !self.quiet {
-            output.push_str(&self.format_header_default(pid));
-        }
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
 
         // 输出每个映射
         for mapping in mappings {
@@ -111,11 +109,12 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化默认格式的头部
-    fn format_header_default(&self, pid: i32) -> String {
+    /// 格式化进程信息行（PID: cmdline）
+    fn format_process_info(&self, pid: i32) -> String {
         let cmdline = self.get_cmdline(pid);
         format!("{}:   {}\n", pid, cmdline)
     }
+
 
     /// 格式化默认格式的单个映射
     fn format_mapping_default(&self, mapping: &MemoryMapping) -> String {
@@ -130,7 +129,7 @@ impl OutputFormatter {
     /// 格式化默认格式的尾部
     fn format_footer_default(&self, totals: &MappingTotals) -> String {
         let size = self.format_size_with_k(totals.total_size);
-        format!(" total            {}\n", size)
+        format!(" total           {}\n", size)
     }
 
     /// 计算映射总计
@@ -149,7 +148,7 @@ impl OutputFormatter {
 
     /// 格式化大小（带 K 后缀，右对齐 7 位）
     fn format_size_with_k(&self, kb: u64) -> String {
-        format!("{:>7}K", kb)
+        format!("{:>6}K", kb)
     }
 
     /// 格式化大小（不带 K 后缀，右对齐 7 位）
@@ -167,12 +166,10 @@ impl OutputFormatter {
         if perms.len() >= 4 {
             let chars: Vec<char> = perms.chars().collect();
             format!(
-                "{}{}{}{}{}",
+                "{}{}{}--",
                 chars.first().unwrap_or(&'-'),
                 chars.get(1).unwrap_or(&'-'),
                 chars.get(2).unwrap_or(&'-'),
-                '-',
-                chars.get(3).unwrap_or(&'-')
             )
         } else {
             format!("{:5}", perms)
@@ -181,11 +178,24 @@ impl OutputFormatter {
 
     /// 格式化路径名
     fn format_pathname(&self, pathname: &str) -> String {
-        if self.show_path {
-            pathname.to_string()
-        } else {
-            // 只显示文件名，不显示完整路径
-            pathname.rsplit('/').next().unwrap_or(pathname).to_string()
+        // 处理特殊映射名称，匹配原生 pmap 的格式
+        if pathname.is_empty() {
+            return "  [ anon ]".to_string();
+        }
+
+        // 特殊映射的处理
+        match pathname {
+            "[heap]" => "  [ anon ]".to_string(),
+            "[stack]" => "  [ stack ]".to_string(),
+            "[vvar]" | "[vdso]" => "  [ anon ]".to_string(),
+            _ => {
+                if self.show_path {
+                    pathname.to_string()
+                } else {
+                    // 只显示文件名，不显示完整路径
+                    pathname.rsplit('/').next().unwrap_or(pathname).to_string()
+                }
+            }
         }
     }
 
@@ -193,9 +203,12 @@ impl OutputFormatter {
     fn format_extended(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
+
+        // 输出列标题（除非是安静模式）
         if !self.quiet {
-            output.push_str(&self.format_header_extended(pid));
+            output.push_str("Address           Kbytes     RSS   Dirty Mode  Mapping\n");
         }
 
         // 输出每个映射
@@ -212,14 +225,6 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化扩展格式的头部
-    fn format_header_extended(&self, pid: i32) -> String {
-        let mut output = String::new();
-        let cmdline = self.get_cmdline(pid);
-        output.push_str(&format!("{}:   {}\n", pid, cmdline));
-        output.push_str("Address           Kbytes     RSS   Dirty Mode  Mapping\n");
-        output
-    }
 
     /// 格式化扩展格式的单个映射
     fn format_mapping_extended(&self, mapping: &MemoryMapping) -> String {
@@ -448,9 +453,12 @@ impl OutputFormatter {
     fn format_device(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
+
+        // 输出列标题（除非是安静模式）
         if !self.quiet {
-            output.push_str(&self.format_header_device(pid));
+            output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
         }
 
         // 输出每个映射
@@ -470,14 +478,6 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化设备格式的头部
-    fn format_header_device(&self, pid: i32) -> String {
-        let mut output = String::new();
-        let cmdline = self.get_cmdline(pid);
-        output.push_str(&format!("{}:   {}\n", pid, cmdline));
-        output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
-        output
-    }
 
     /// 格式化设备格式的单个映射
     fn format_mapping_device(&self, mapping: &MemoryMapping) -> String {
@@ -603,9 +603,9 @@ mod tests {
     #[test]
     fn test_format_size_with_k() {
         let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
-        assert_eq!(formatter.format_size_with_k(884), "    884K");
-        assert_eq!(formatter.format_size_with_k(4), "      4K");
-        assert_eq!(formatter.format_size_with_k(12345), "  12345K");
+        assert_eq!(formatter.format_size_with_k(884), "   884K");
+        assert_eq!(formatter.format_size_with_k(4), "     4K");
+        assert_eq!(formatter.format_size_with_k(12345), " 12345K");
     }
 
     #[test]
@@ -619,12 +619,12 @@ mod tests {
     #[test]
     fn test_format_perms() {
         let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
-        assert_eq!(formatter.format_perms("r-xp"), "r-x-p");
-        assert_eq!(formatter.format_perms("rw-p"), "rw--p");
-        assert_eq!(formatter.format_perms("r--p"), "r---p");
-        assert_eq!(formatter.format_perms("rwxp"), "rwx-p");
-        assert_eq!(formatter.format_perms("---p"), "----p");
-        assert_eq!(formatter.format_perms("r-xs"), "r-x-s");
+        assert_eq!(formatter.format_perms("r-xp"), "r-x--");
+        assert_eq!(formatter.format_perms("rw-p"), "rw---");
+        assert_eq!(formatter.format_perms("r--p"), "r----");
+        assert_eq!(formatter.format_perms("rwxp"), "rwx--");
+        assert_eq!(formatter.format_perms("---p"), "-----");
+        assert_eq!(formatter.format_perms("r-xs"), "r-x--");
     }
 
     #[test]
@@ -645,9 +645,9 @@ mod tests {
             formatter.format_pathname("/usr/lib/x86_64-linux-gnu/libc.so.6"),
             "libc.so.6"
         );
-        assert_eq!(formatter.format_pathname("[heap]"), "[heap]");
-        assert_eq!(formatter.format_pathname("[stack]"), "[stack]");
-        assert_eq!(formatter.format_pathname("  [ anon ]"), "  [ anon ]");
+        assert_eq!(formatter.format_pathname("[heap]"), "  [ anon ]");
+        assert_eq!(formatter.format_pathname("[stack]"), "  [ stack ]");
+        assert_eq!(formatter.format_pathname(""), "  [ anon ]");
     }
 
     #[test]
@@ -739,7 +739,7 @@ mod tests {
         assert!(output.contains("1234:"));
         assert!(output.contains("0000000000400000"));
         assert!(output.contains("328K"));
-        assert!(output.contains("r-x-p"));
+        assert!(output.contains("r-x--"));
         assert!(output.contains("bash"));
         assert!(output.contains("total"));
     }
@@ -750,10 +750,10 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式仍然输出进程信息行，但不输出尾部
+        assert!(output.contains("1234:"));
         assert!(!output.contains("total"));
-        // 但应该包含映射内容
+        // 应该包含映射内容
         assert!(output.contains("0000000000400000"));
     }
 
@@ -819,7 +819,7 @@ mod tests {
         // 检查映射内容
         assert!(output.contains("0000000000400000"));
         assert!(output.contains("884"));
-        assert!(output.contains("r-x-p"));
+        assert!(output.contains("r-x--"));
         assert!(output.contains("bash"));
 
         // 检查尾部
@@ -833,11 +833,11 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式仍然输出进程信息行，但不输出列标题和尾部
+        assert!(output.contains("1234:"));
         assert!(!output.contains("Address"));
         assert!(!output.contains("total kB"));
-        // 但应该包含映射内容
+        // 应该包含映射内容
         assert!(output.contains("0000000000400000"));
     }
 
@@ -870,7 +870,7 @@ mod tests {
         let output = formatter.format(1234, &mappings);
         // Dirty = private_dirty + shared_dirty = 70 + 10 = 80
         assert!(output.contains("     80"));
-        assert!(output.contains("[heap]"));
+        assert!(output.contains("[ anon ]"));
     }
 
     // ==================== 详细格式测试 ====================
@@ -1012,11 +1012,11 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式仍然输出进程信息行，但不输出列标题和尾部
+        assert!(output.contains("1234:"));
         assert!(!output.contains("Address"));
         assert!(!output.contains("mapped:"));
-        // 但应该包含映射内容
+        // 应该包含映射内容
         assert!(output.contains("0000000000400000"));
     }
 
@@ -1152,8 +1152,8 @@ mod tests {
         let mappings: Vec<MemoryMapping> = vec![];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式下应该是空的
-        assert!(output.is_empty());
+        // 安静模式下仍然输出进程信息行
+        assert!(output.contains("1234:"));
     }
 
     // ==================== 获取进程命令行测试 ====================
