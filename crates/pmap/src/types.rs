@@ -120,9 +120,8 @@ impl AddressRange {
             (10, s)
         };
 
-        u64::from_str_radix(num_str, radix).map_err(|e| {
-            PmapError::Parse(format!("invalid address '{}': {}", s, e))
-        })
+        u64::from_str_radix(num_str, radix)
+            .map_err(|e| PmapError::Parse(format!("invalid address '{}': {}", s, e)))
     }
 
     /// 检查给定地址是否在范围内

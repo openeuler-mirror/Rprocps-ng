@@ -127,13 +127,10 @@ impl Config {
     /// ```
     pub fn validate(&self) -> Result<()> {
         // 如果是创建 RC 文件操作，不允许有 PID
-        if matches!(
-            self.rc_option,
-            RcOption::Create | RcOption::CreateTo(_)
-        ) {
+        if matches!(self.rc_option, RcOption::Create | RcOption::CreateTo(_)) {
             if !self.pids.is_empty() {
                 return Err(PmapError::InvalidArgument(
-                    "创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）".to_string()
+                    "创建 RC 文件时不允许指定进程 ID（-n 和 -N 选项不接受 PID 参数）".to_string(),
                 ));
             }
         } else {
@@ -156,15 +153,16 @@ impl Config {
     pub fn validate_pids(&self) -> Result<()> {
         if self.pids.is_empty() {
             return Err(PmapError::InvalidArgument(
-                "至少需要指定一个进程 ID".to_string()
+                "至少需要指定一个进程 ID".to_string(),
             ));
         }
 
         for &pid in &self.pids {
             if pid <= 0 {
-                return Err(PmapError::InvalidArgument(
-                    format!("无效的进程 ID: {}（必须是正数）", pid)
-                ));
+                return Err(PmapError::InvalidArgument(format!(
+                    "无效的进程 ID: {}（必须是正数）",
+                    pid
+                )));
             }
         }
 
@@ -183,13 +181,10 @@ impl Config {
         if let Some(range) = &self.range {
             if let Some(high) = range.high {
                 if range.low > high {
-                    return Err(PmapError::InvalidArgument(
-                        format!(
-                            "无效的地址范围: 起始地址 0x{:x} 大于结束地址 0x{:x}",
-                            range.low,
-                            high
-                        )
-                    ));
+                    return Err(PmapError::InvalidArgument(format!(
+                        "无效的地址范围: 起始地址 0x{:x} 大于结束地址 0x{:x}",
+                        range.low, high
+                    )));
                 }
             }
         }
@@ -467,7 +462,10 @@ mod tests {
         let cli = cli_from_args(&["-C", "/tmp/pmaprc", "1234"]);
         let config = Config::from_cli(&cli).unwrap();
 
-        assert_eq!(config.rc_option, RcOption::ReadFrom("/tmp/pmaprc".to_string()));
+        assert_eq!(
+            config.rc_option,
+            RcOption::ReadFrom("/tmp/pmaprc".to_string())
+        );
     }
 
     #[test]
@@ -483,7 +481,10 @@ mod tests {
         let cli = cli_from_args(&["-N", "/tmp/pmaprc"]);
         let config = Config::from_cli(&cli).unwrap();
 
-        assert_eq!(config.rc_option, RcOption::CreateTo("/tmp/pmaprc".to_string()));
+        assert_eq!(
+            config.rc_option,
+            RcOption::CreateTo("/tmp/pmaprc".to_string())
+        );
     }
 
     #[test]
@@ -615,7 +616,10 @@ mod tests {
             .with_rc_option(RcOption::Create);
         let result = config.validate();
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("创建 RC 文件时不允许指定进程 ID"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("创建 RC 文件时不允许指定进程 ID"));
     }
 
     #[test]
@@ -631,7 +635,10 @@ mod tests {
             .with_rc_option(RcOption::CreateTo("/tmp/pmaprc".to_string()));
         let result = config.validate();
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("创建 RC 文件时不允许指定进程 ID"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("创建 RC 文件时不允许指定进程 ID"));
     }
 
     // ==================== ConfigBuilder 测试 ====================
