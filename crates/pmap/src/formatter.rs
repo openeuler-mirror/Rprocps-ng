@@ -625,7 +625,7 @@ impl OutputFormatter {
         // 计算前后各保留多少字符
         let ellipsis = "...";
         let available = max_len - ellipsis.len();
-        let prefix_len = (available + 1) / 2;
+        let prefix_len = available.div_ceil(2);
         let suffix_len = available / 2;
 
         let prefix: String = path.chars().take(prefix_len).collect();

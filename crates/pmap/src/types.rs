@@ -7,9 +7,10 @@ use crate::error::{PmapError, Result};
 /// 显示格式
 ///
 /// 定义 pmap 支持的不同输出格式。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DisplayFormat {
     /// 默认格式：地址范围、大小、权限、映射名称
+    #[default]
     Default,
 
     /// 扩展格式 (-x)：包含 RSS、Dirty 等信息
@@ -23,12 +24,6 @@ pub enum DisplayFormat {
 
     /// 设备格式 (-d)：显示设备号和 inode
     Device,
-}
-
-impl Default for DisplayFormat {
-    fn default() -> Self {
-        Self::Default
-    }
 }
 
 /// 地址范围
@@ -154,9 +149,10 @@ impl AddressRange {
 /// RC 文件选项
 ///
 /// 定义如何处理配置文件（RC 文件）。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum RcOption {
     /// 不使用 RC 文件
+    #[default]
     None,
 
     /// 读取默认 RC 文件
@@ -170,12 +166,6 @@ pub enum RcOption {
 
     /// 创建新的 RC 文件到指定路径
     CreateTo(String),
-}
-
-impl Default for RcOption {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// 内存映射信息
