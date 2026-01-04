@@ -23,24 +23,8 @@
 //! - `-N, --create-rc-to=<file>`: 创建新的 rc 到文件
 //! - `-h, --help`: 显示帮助信息并退出
 //! - `-V, --version`: 显示版本信息并退出
-//!
-//! # 示例
-//!
-//! ```bash
-//! # 显示进程 1234 的内存映射
-//! pmap 1234
-//!
-//! # 显示扩展格式
-//! pmap -x 1234
-//!
-//! # 显示多个进程
-//! pmap 1234 5678
-//!
-//! # 过滤地址范围
-//! pmap -A 0x400000,0x500000 1234
-//! ```
 
-use pmap::{print_help, print_version, ArgParser, PmapRunner};
+use pmap::{parse, print_help, print_version, Config, PmapRunner};
 use std::process::ExitCode;
 
 /// 主程序入口
@@ -48,52 +32,41 @@ use std::process::ExitCode;
 /// # 执行流程
 ///
 /// 1. 解析命令行参数
-/// 2. 处理特殊选项（--help, --version）
-/// 3. 构建配置
+/// 2. 处理特殊选项（-h, -V）
+/// 3. 从 CLI 构建 Config
 /// 4. 创建并运行 PmapRunner
 /// 5. 返回退出码
-///
-/// # 退出码
-///
-/// - `0`: 成功
-/// - `1`: 一般错误（配置错误、运行时错误等）
-///
-/// # 错误处理
-///
-/// 所有错误都会打印到标准错误输出（stderr），然后返回非零退出码。
 fn main() -> ExitCode {
-    // 1. 获取命令行参数
-    let args: Vec<String> = std::env::args().collect();
+    // 1. 解析命令行参数
+    let cli = parse();
 
-    // 2. 创建参数解析器并解析配置
-    let mut parser = ArgParser::new(args);
+    // 2. 处理 -h/--help 选项
+    if cli.help {
+        print_help();
+        return ExitCode::SUCCESS;
+    }
 
-    let config = match parser.parse() {
+    // 3. 处理 -V/--version 选项
+    if cli.version {
+        print_version();
+        return ExitCode::SUCCESS;
+    }
+
+    // 4. 从 CLI 构建 Config
+    let config = match Config::from_cli(&cli) {
         Ok(c) => c,
         Err(e) => {
-            // 3. 处理特殊错误：help 和 version
-            if e == "help" {
-                print_help();
-                return ExitCode::SUCCESS;
-            } else if e == "version" {
-                print_version();
-                return ExitCode::SUCCESS;
-            }
-
-            // 4. 处理其他错误
             eprintln!("pmap: {}", e);
             eprintln!("Try 'pmap --help' for more information.");
             return ExitCode::FAILURE;
         }
     };
 
-    // 6. 创建运行器
+    // 5. 创建运行器并执行
     let runner = PmapRunner::new(config);
 
-    // 7. 运行 pmap
     match runner.run() {
         Ok(exit_code) => {
-            // 成功执行，返回运行器返回的退出码
             if exit_code == 0 {
                 ExitCode::SUCCESS
             } else {
@@ -101,7 +74,6 @@ fn main() -> ExitCode {
             }
         }
         Err(e) => {
-            // 运行时错误
             eprintln!("pmap: {}", e);
             ExitCode::FAILURE
         }
