@@ -228,6 +228,7 @@
 
 // 模块声明
 pub mod cli;
+pub mod collector;
 pub mod config;
 pub mod error;
 pub mod formatter;
@@ -299,3 +300,6 @@ pub use error::PmapError;
 
 /// pmap Result 类型别名
 pub use error::Result as PmapResult;
+
+/// 内存映射数据采集器
+pub use collector::Collector;
