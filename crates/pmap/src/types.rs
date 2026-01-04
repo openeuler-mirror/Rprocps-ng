@@ -2,6 +2,8 @@
 //!
 //! 本模块定义了 pmap 使用的所有核心数据类型。
 
+use crate::error::{PmapError, Result};
+
 /// 显示格式
 ///
 /// 定义 pmap 支持的不同输出格式。
@@ -50,6 +52,82 @@ impl AddressRange {
     /// - `high`: 结束地址（可选）
     pub fn new(low: u64, high: Option<u64>) -> Self {
         Self { low, high }
+    }
+
+    /// 从字符串解析地址范围
+    ///
+    /// 支持的格式：
+    /// - `low`: 只有起始地址，无上限
+    /// - `low,high`: 起始地址和结束地址
+    ///
+    /// 地址可以是十进制或十六进制（以 0x 或 0X 开头）。
+    ///
+    /// # 参数
+    ///
+    /// - `s`: 要解析的字符串
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 AddressRange，失败返回 PmapError::Parse。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::AddressRange;
+    ///
+    /// // 只有起始地址
+    /// let range = AddressRange::parse("0x1000").unwrap();
+    /// assert_eq!(range.low, 0x1000);
+    /// assert_eq!(range.high, None);
+    ///
+    /// // 起始和结束地址
+    /// let range = AddressRange::parse("0x1000,0x2000").unwrap();
+    /// assert_eq!(range.low, 0x1000);
+    /// assert_eq!(range.high, Some(0x2000));
+    ///
+    /// // 十进制地址
+    /// let range = AddressRange::parse("4096,8192").unwrap();
+    /// assert_eq!(range.low, 4096);
+    /// assert_eq!(range.high, Some(8192));
+    /// ```
+    pub fn parse(s: &str) -> Result<Self> {
+        let parts: Vec<&str> = s.split(',').collect();
+
+        match parts.len() {
+            1 => {
+                let low = Self::parse_address(parts[0])?;
+                Ok(Self::new(low, None))
+            }
+            2 => {
+                let low = Self::parse_address(parts[0])?;
+                let high = Self::parse_address(parts[1])?;
+                Ok(Self::new(low, Some(high)))
+            }
+            _ => Err(PmapError::Parse(format!(
+                "invalid address range format: '{}' (expected 'low' or 'low,high')",
+                s
+            ))),
+        }
+    }
+
+    /// 解析单个地址
+    ///
+    /// 支持十进制和十六进制（0x 或 0X 前缀）格式。
+    fn parse_address(s: &str) -> Result<u64> {
+        let s = s.trim();
+        if s.is_empty() {
+            return Err(PmapError::Parse("empty address".to_string()));
+        }
+
+        let (radix, num_str) = if s.starts_with("0x") || s.starts_with("0X") {
+            (16, &s[2..])
+        } else {
+            (10, s)
+        };
+
+        u64::from_str_radix(num_str, radix).map_err(|e| {
+            PmapError::Parse(format!("invalid address '{}': {}", s, e))
+        })
     }
 
     /// 检查给定地址是否在范围内
@@ -351,6 +429,83 @@ mod tests {
         assert!(debug_str.contains("Default"));
     }
 
+    // ==================== AddressRange::parse() 测试 ====================
+
+    #[test]
+    fn test_address_range_parse_hex_only_low() {
+        let range = AddressRange::parse("0x1000").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, None);
+    }
+
+    #[test]
+    fn test_address_range_parse_hex_uppercase() {
+        let range = AddressRange::parse("0X1000").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, None);
+    }
+
+    #[test]
+    fn test_address_range_parse_hex_with_high() {
+        let range = AddressRange::parse("0x1000,0x2000").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(0x2000));
+    }
+
+    #[test]
+    fn test_address_range_parse_decimal_only_low() {
+        let range = AddressRange::parse("4096").unwrap();
+        assert_eq!(range.low, 4096);
+        assert_eq!(range.high, None);
+    }
+
+    #[test]
+    fn test_address_range_parse_decimal_with_high() {
+        let range = AddressRange::parse("4096,8192").unwrap();
+        assert_eq!(range.low, 4096);
+        assert_eq!(range.high, Some(8192));
+    }
+
+    #[test]
+    fn test_address_range_parse_mixed_formats() {
+        let range = AddressRange::parse("0x1000,8192").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(8192));
+    }
+
+    #[test]
+    fn test_address_range_parse_with_whitespace() {
+        let range = AddressRange::parse(" 0x1000 , 0x2000 ").unwrap();
+        assert_eq!(range.low, 0x1000);
+        assert_eq!(range.high, Some(0x2000));
+    }
+
+    #[test]
+    fn test_address_range_parse_empty_error() {
+        let result = AddressRange::parse("");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_address_range_parse_invalid_format_error() {
+        let result = AddressRange::parse("0x1000,0x2000,0x3000");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_address_range_parse_invalid_hex_error() {
+        let result = AddressRange::parse("0xGGGG");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_address_range_parse_invalid_decimal_error() {
+        let result = AddressRange::parse("abc");
+        assert!(result.is_err());
+    }
+
+    // ==================== AddressRange::contains() 测试 ====================
+
     #[test]
     fn test_address_range_contains() {
         let range = AddressRange::new(0x1000, Some(0x2000));
@@ -371,6 +526,8 @@ mod tests {
         assert!(range.contains(0xFFFFFFFF));
         assert!(range.contains(u64::MAX));
     }
+
+    // ==================== Config 测试 ====================
 
     #[test]
     fn test_config_default() {
