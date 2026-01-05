@@ -52,7 +52,7 @@ impl AddressRange {
     /// 从字符串解析地址范围
     ///
     /// 支持的格式：
-    /// - `low`: 只有起始地址，无上限
+    /// - `low`: 只有起始地址，high 默认等于 low（精确匹配）
     /// - `low,high`: 起始地址和结束地址
     ///
     /// 地址可以是十进制或十六进制（以 0x 或 0X 开头）。
@@ -70,10 +70,10 @@ impl AddressRange {
     /// ```rust
     /// use pmap::types::AddressRange;
     ///
-    /// // 只有起始地址
+    /// // 只有起始地址（high 默认等于 low，精确匹配）
     /// let range = AddressRange::parse("0x1000").unwrap();
     /// assert_eq!(range.low, 0x1000);
-    /// assert_eq!(range.high, None);
+    /// assert_eq!(range.high, Some(0x1000));
     ///
     /// // 起始和结束地址
     /// let range = AddressRange::parse("0x1000,0x2000").unwrap();
@@ -91,7 +91,8 @@ impl AddressRange {
         match parts.len() {
             1 => {
                 let low = Self::parse_address(parts[0])?;
-                Ok(Self::new(low, None))
+                // 原生 pmap 行为：只指定 low 时，high 默认等于 low（精确匹配）
+                Ok(Self::new(low, Some(low)))
             }
             2 => {
                 let low = Self::parse_address(parts[0])?;
@@ -498,14 +499,16 @@ mod tests {
     fn test_address_range_parse_hex_only_low() {
         let range = AddressRange::parse("0x1000").unwrap();
         assert_eq!(range.low, 0x1000);
-        assert_eq!(range.high, None);
+        // 原生 pmap 行为：只指定 low 时，high 默认等于 low（精确匹配）
+        assert_eq!(range.high, Some(0x1000));
     }
 
     #[test]
     fn test_address_range_parse_hex_uppercase() {
         let range = AddressRange::parse("0X1000").unwrap();
         assert_eq!(range.low, 0x1000);
-        assert_eq!(range.high, None);
+        // 原生 pmap 行为：只指定 low 时，high 默认等于 low（精确匹配）
+        assert_eq!(range.high, Some(0x1000));
     }
 
     #[test]
@@ -519,7 +522,8 @@ mod tests {
     fn test_address_range_parse_decimal_only_low() {
         let range = AddressRange::parse("4096").unwrap();
         assert_eq!(range.low, 4096);
-        assert_eq!(range.high, None);
+        // 原生 pmap 行为：只指定 low 时，high 默认等于 low（精确匹配）
+        assert_eq!(range.high, Some(4096));
     }
 
     #[test]

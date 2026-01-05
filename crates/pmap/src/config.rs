@@ -446,7 +446,8 @@ mod tests {
         assert!(config.range.is_some());
         let range = config.range.unwrap();
         assert_eq!(range.low, 0x1000);
-        assert_eq!(range.high, None);
+        // 原生 pmap 行为：只指定 low 时，high 默认等于 low（精确匹配）
+        assert_eq!(range.high, Some(0x1000));
     }
 
     #[test]
