@@ -30,6 +30,9 @@ impl Config {
     /// // let config = Config::from_cli(&cli)?;
     /// ```
     pub fn from_cli(cli: &Cli) -> Result<Self> {
+        // 检查互斥选项
+        Self::check_mutually_exclusive_options(cli)?;
+
         let mut config = Config::new();
 
         // 设置 PID 列表
@@ -51,6 +54,46 @@ impl Config {
         config.rc_option = Self::determine_rc_option(cli);
 
         Ok(config)
+    }
+
+    /// 检查互斥选项
+    ///
+    /// 原生 pmap 中，-c, -C, -d, -n, -N, -x, -X 选项是互斥的。
+    fn check_mutually_exclusive_options(cli: &Cli) -> Result<()> {
+        let mut count = 0;
+
+        // RC 相关选项
+        if cli.read_rc {
+            count += 1;
+        }
+        if cli.read_rc_from.is_some() {
+            count += 1;
+        }
+        if cli.create_rc {
+            count += 1;
+        }
+        if cli.create_rc_to.is_some() {
+            count += 1;
+        }
+
+        // 显示格式选项
+        if cli.extended {
+            count += 1;
+        }
+        if cli.detailed || cli.everything {
+            count += 1;
+        }
+        if cli.device {
+            count += 1;
+        }
+
+        if count > 1 {
+            return Err(PmapError::InvalidArgument(
+                "options -c, -C, -d, -n, -N, -x, -X are mutually exclusive".to_string(),
+            ));
+        }
+
+        Ok(())
     }
 
     /// 确定显示格式
@@ -377,8 +420,9 @@ mod tests {
 
     #[test]
     fn test_from_cli_format_priority_xx_over_x() {
-        // -XX 优先于 -X
-        let cli = cli_from_args(&["-X", "-XX", "1234"]);
+        // -XX 和 -X 是互斥的，但 -XX 会被转换为 --everything
+        // 所以这个测试只测试 -XX 单独使用
+        let cli = cli_from_args(&["-XX", "1234"]);
         let config = Config::from_cli(&cli).unwrap();
 
         assert_eq!(config.format, DisplayFormat::Everything);
@@ -386,29 +430,32 @@ mod tests {
 
     #[test]
     fn test_from_cli_format_priority_x_over_extended() {
-        // -X 优先于 -x
+        // -X 和 -x 是互斥的，所以这个测试应该验证互斥检查
         let cli = cli_from_args(&["-x", "-X", "1234"]);
-        let config = Config::from_cli(&cli).unwrap();
+        let result = Config::from_cli(&cli);
 
-        assert_eq!(config.format, DisplayFormat::Detailed);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
     }
 
     #[test]
     fn test_from_cli_format_priority_extended_over_device() {
-        // -x 优先于 -d
+        // -x 和 -d 是互斥的，所以这个测试应该验证互斥检查
         let cli = cli_from_args(&["-d", "-x", "1234"]);
-        let config = Config::from_cli(&cli).unwrap();
+        let result = Config::from_cli(&cli);
 
-        assert_eq!(config.format, DisplayFormat::Extended);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
     }
 
     #[test]
     fn test_from_cli_format_priority_all() {
-        // 测试所有格式选项同时存在时，-XX 优先
+        // 所有格式选项是互斥的，所以这个测试应该验证互斥检查
         let cli = cli_from_args(&["-d", "-x", "-X", "-XX", "1234"]);
-        let config = Config::from_cli(&cli).unwrap();
+        let result = Config::from_cli(&cli);
 
-        assert_eq!(config.format, DisplayFormat::Everything);
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
     }
 
     #[test]

@@ -63,7 +63,19 @@ fn main() -> ExitCode {
     // 4. 从 CLI 构建 Config
     let config = match Config::from_cli(&cli) {
         Ok(c) => c,
-        Err(_e) => {
+        Err(e) => {
+            let error_msg = e.to_string();
+            // 检查是否是互斥选项错误
+            if error_msg.contains("mutually exclusive") {
+                // 提取原始错误消息（去掉 "无效参数: " 前缀）
+                let msg = if let Some(pos) = error_msg.find("options") {
+                    &error_msg[pos..]
+                } else {
+                    &error_msg
+                };
+                eprintln!("pmap: {}", msg);
+                return ExitCode::FAILURE;
+            }
             // 对于空PID列表的错误，不输出错误消息，直接显示帮助
             // 原生pmap在没有PID时不显示错误消息
             // 不输出任何错误消息，直接显示帮助

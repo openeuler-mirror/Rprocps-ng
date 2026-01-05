@@ -2,6 +2,27 @@
 //!
 //! 本模块负责读取和创建 pmap 的配置文件（RC 文件）。
 //! RC 文件默认位于 ~/.pmaprc
+//!
+//! RC 文件格式（与原生 pmap 兼容）：
+//! ```text
+//! # pmap's Config File
+//!
+//! # All the entries are case sensitive.
+//! # Unsupported entries are ignored!
+//!
+//! [Fields Display]
+//!
+//! # To enable a field uncomment its entry
+//!
+//! #Perm
+//! #Offset
+//! ...
+//!
+//! [Mapping]
+//!
+//! # to show paths in the mapping column uncomment the following line
+//! #ShowPath
+//! ```
 
 use crate::error::{PmapError, Result};
 use crate::types::{Config, DisplayFormat};
@@ -13,24 +34,99 @@ use std::path::PathBuf;
 /// 负责处理配置文件的读取和创建。
 pub struct RcManager;
 
+/// RC 文件中可配置的字段
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RcField {
+    Perm,
+    Offset,
+    Device,
+    Inode,
+    Size,
+    Rss,
+    Pss,
+    SharedClean,
+    SharedDirty,
+    PrivateClean,
+    PrivateDirty,
+    Referenced,
+    Anonymous,
+    AnonHugePages,
+    Swap,
+    KernelPageSize,
+    MmuPageSize,
+    Locked,
+    VmFlags,
+    Mapping,
+}
+
+impl RcField {
+    /// 从字符串解析字段名
+    fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "Perm" => Some(Self::Perm),
+            "Offset" => Some(Self::Offset),
+            "Device" => Some(Self::Device),
+            "Inode" => Some(Self::Inode),
+            "Size" => Some(Self::Size),
+            "Rss" => Some(Self::Rss),
+            "Pss" => Some(Self::Pss),
+            "Shared_Clean" => Some(Self::SharedClean),
+            "Shared_Dirty" => Some(Self::SharedDirty),
+            "Private_Clean" => Some(Self::PrivateClean),
+            "Private_Dirty" => Some(Self::PrivateDirty),
+            "Referenced" => Some(Self::Referenced),
+            "Anonymous" => Some(Self::Anonymous),
+            "AnonHugePages" => Some(Self::AnonHugePages),
+            "Swap" => Some(Self::Swap),
+            "KernelPageSize" => Some(Self::KernelPageSize),
+            "MMUPageSize" => Some(Self::MmuPageSize),
+            "Locked" => Some(Self::Locked),
+            "VmFlags" => Some(Self::VmFlags),
+            "Mapping" => Some(Self::Mapping),
+            _ => None,
+        }
+    }
+
+    /// 转换为字符串
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Perm => "Perm",
+            Self::Offset => "Offset",
+            Self::Device => "Device",
+            Self::Inode => "Inode",
+            Self::Size => "Size",
+            Self::Rss => "Rss",
+            Self::Pss => "Pss",
+            Self::SharedClean => "Shared_Clean",
+            Self::SharedDirty => "Shared_Dirty",
+            Self::PrivateClean => "Private_Clean",
+            Self::PrivateDirty => "Private_Dirty",
+            Self::Referenced => "Referenced",
+            Self::Anonymous => "Anonymous",
+            Self::AnonHugePages => "AnonHugePages",
+            Self::Swap => "Swap",
+            Self::KernelPageSize => "KernelPageSize",
+            Self::MmuPageSize => "MMUPageSize",
+            Self::Locked => "Locked",
+            Self::VmFlags => "VmFlags",
+            Self::Mapping => "Mapping",
+        }
+    }
+}
+
+/// RC 文件配置
+#[derive(Debug, Clone, Default)]
+pub struct RcConfig {
+    /// 启用的字段列表
+    pub enabled_fields: Vec<RcField>,
+    /// 是否显示路径
+    pub show_path: bool,
+}
+
 impl RcManager {
     /// 获取默认 RC 文件路径
     ///
     /// 返回 ~/.pmaprc 的完整路径。
-    ///
-    /// # 返回值
-    ///
-    /// 默认 RC 文件的路径，如果无法确定 HOME 目录则返回 None。
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use pmap::rc::RcManager;
-    ///
-    /// if let Some(path) = RcManager::default_rc_path() {
-    ///     println!("Default RC path: {:?}", path);
-    /// }
-    /// ```
     pub fn default_rc_path() -> Option<PathBuf> {
         std::env::var("HOME")
             .ok()
@@ -40,15 +136,6 @@ impl RcManager {
     /// 读取默认 RC 文件
     ///
     /// 从 ~/.pmaprc 读取配置。
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回解析后的配置，失败时返回 PmapError。
-    ///
-    /// # 错误
-    ///
-    /// - `PmapError::Io`: 无法确定 HOME 目录或文件不存在
-    /// - `PmapError::Parse`: 配置格式无效
     pub fn read_default() -> Result<Config> {
         let path = Self::default_rc_path().ok_or_else(|| {
             PmapError::Io(std::io::Error::new(
@@ -61,19 +148,6 @@ impl RcManager {
     }
 
     /// 从指定文件读取 RC 配置
-    ///
-    /// # 参数
-    ///
-    /// - `path`: RC 文件路径
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回解析后的配置，失败时返回 PmapError。
-    ///
-    /// # 错误
-    ///
-    /// - `PmapError::Io`: 文件不存在或无法读取
-    /// - `PmapError::Parse`: 配置格式无效
     pub fn read_from(path: &str) -> Result<Config> {
         let content = fs::read_to_string(path).map_err(|e| {
             PmapError::Io(std::io::Error::new(
@@ -86,16 +160,6 @@ impl RcManager {
     }
 
     /// 创建默认 RC 文件
-    ///
-    /// 在 ~/.pmaprc 创建新的配置文件。
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回 Ok(())，失败时返回 PmapError。
-    ///
-    /// # 错误
-    ///
-    /// - `PmapError::Io`: 无法确定 HOME 目录或无法写入文件
     pub fn create_default() -> Result<()> {
         let path = Self::default_rc_path().ok_or_else(|| {
             PmapError::Io(std::io::Error::new(
@@ -108,21 +172,8 @@ impl RcManager {
     }
 
     /// 创建 RC 文件到指定路径
-    ///
-    /// # 参数
-    ///
-    /// - `path`: 目标文件路径
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回 Ok(())，失败时返回 PmapError。
-    ///
-    /// # 错误
-    ///
-    /// - `PmapError::Io`: 无法写入文件
     pub fn create_to(path: &str) -> Result<()> {
-        let config = Config::default();
-        let content = Self::generate_rc_content(&config);
+        let content = Self::generate_rc_content();
 
         fs::write(path, content).map_err(|e| {
             PmapError::Io(std::io::Error::new(
@@ -136,26 +187,13 @@ impl RcManager {
 
     /// 解析 RC 文件内容
     ///
-    /// # 参数
-    ///
-    /// - `content`: RC 文件的文本内容
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回解析后的配置，失败时返回 PmapError::Parse。
-    ///
-    /// # RC 文件格式
-    ///
-    /// ```text
-    /// # pmap configuration file
-    /// format = extended
-    /// show_path = true
-    /// quiet = false
-    /// ```
+    /// 原生 pmap 的 RC 文件格式是 INI 风格的配置文件。
     pub fn parse_rc_content(content: &str) -> Result<Config> {
         let mut config = Config::default();
+        let mut rc_config = RcConfig::default();
+        let mut current_section = String::new();
 
-        for (line_num, line) in content.lines().enumerate() {
+        for line in content.lines() {
             let line = line.trim();
 
             // 跳过空行和注释
@@ -163,114 +201,126 @@ impl RcManager {
                 continue;
             }
 
-            // 解析 key = value 格式
-            let parts: Vec<&str> = line.splitn(2, '=').collect();
-            if parts.len() != 2 {
-                return Err(PmapError::Parse(format!(
-                    "Invalid format at line {}: '{}'",
-                    line_num + 1,
-                    line
-                )));
+            // 检查是否是节标题
+            if line.starts_with('[') && line.ends_with(']') {
+                current_section = line[1..line.len() - 1].to_string();
+                continue;
             }
 
-            let key = parts[0].trim();
-            let value = parts[1].trim();
-
-            match key {
-                "format" => {
-                    config.format = Self::parse_format(value).ok_or_else(|| {
-                        PmapError::Parse(format!(
-                            "Invalid format value at line {}: '{}'",
-                            line_num + 1,
-                            value
-                        ))
-                    })?;
+            // 根据当前节解析内容
+            match current_section.as_str() {
+                "Fields Display" => {
+                    // 字段名（未注释的行表示启用该字段）
+                    if let Some(field) = RcField::from_str(line) {
+                        rc_config.enabled_fields.push(field);
+                    }
                 }
-                "show_path" => {
-                    config.show_path = Self::parse_bool(value).ok_or_else(|| {
-                        PmapError::Parse(format!(
-                            "Invalid boolean value at line {}: '{}'",
-                            line_num + 1,
-                            value
-                        ))
-                    })?;
-                }
-                "quiet" => {
-                    config.quiet = Self::parse_bool(value).ok_or_else(|| {
-                        PmapError::Parse(format!(
-                            "Invalid boolean value at line {}: '{}'",
-                            line_num + 1,
-                            value
-                        ))
-                    })?;
+                "Mapping" => {
+                    // ShowPath 选项
+                    if line == "ShowPath" {
+                        rc_config.show_path = true;
+                    }
                 }
                 _ => {
-                    return Err(PmapError::Parse(format!(
-                        "Unknown configuration key at line {}: '{}'",
-                        line_num + 1,
-                        key
-                    )));
+                    // 忽略未知节
                 }
             }
         }
+
+        // 根据启用的字段确定显示格式
+        config.format = Self::determine_format_from_fields(&rc_config.enabled_fields);
+        config.show_path = rc_config.show_path;
 
         Ok(config)
     }
 
+    /// 根据启用的字段确定显示格式
+    fn determine_format_from_fields(fields: &[RcField]) -> DisplayFormat {
+        if fields.is_empty() {
+            return DisplayFormat::Default;
+        }
+
+        // 检查是否包含扩展格式的字段
+        let has_extended_fields = fields.iter().any(|f| {
+            matches!(
+                f,
+                RcField::Rss
+                    | RcField::Pss
+                    | RcField::SharedClean
+                    | RcField::SharedDirty
+                    | RcField::PrivateClean
+                    | RcField::PrivateDirty
+            )
+        });
+
+        // 检查是否包含设备格式的字段
+        let has_device_fields = fields
+            .iter()
+            .any(|f| matches!(f, RcField::Device | RcField::Inode | RcField::Offset));
+
+        if has_extended_fields {
+            DisplayFormat::Extended
+        } else if has_device_fields {
+            DisplayFormat::Device
+        } else {
+            DisplayFormat::Default
+        }
+    }
+
     /// 生成 RC 文件内容
     ///
-    /// # 参数
-    ///
-    /// - `config`: 要保存的配置
-    ///
-    /// # 返回值
-    ///
-    /// RC 文件的文本内容
-    pub fn generate_rc_content(config: &Config) -> String {
+    /// 生成与原生 pmap 兼容的 RC 文件格式。
+    pub fn generate_rc_content() -> String {
         let mut content = String::new();
 
-        content.push_str("# pmap configuration file\n");
-        content.push_str("# Generated by pmap\n");
+        content.push_str("# pmap's Config File\n");
+        content.push('\n');
+        content.push_str("# All the entries are case sensitive.\n");
+        content.push_str("# Unsupported entries are ignored!\n");
+        content.push('\n');
+        content.push_str("[Fields Display]\n");
+        content.push('\n');
+        content.push_str("# To enable a field uncomment its entry\n");
         content.push('\n');
 
-        // 格式
-        let format_str = match config.format {
-            DisplayFormat::Default => "default",
-            DisplayFormat::Extended => "extended",
-            DisplayFormat::Detailed => "detailed",
-            DisplayFormat::Everything => "everything",
-            DisplayFormat::Device => "device",
-        };
-        content.push_str(&format!("format = {}\n", format_str));
+        // 所有可用字段（默认注释掉）
+        let fields = [
+            RcField::Perm,
+            RcField::Offset,
+            RcField::Device,
+            RcField::Inode,
+            RcField::Size,
+            RcField::Rss,
+            RcField::Pss,
+            RcField::SharedClean,
+            RcField::SharedDirty,
+            RcField::PrivateClean,
+            RcField::PrivateDirty,
+            RcField::Referenced,
+            RcField::Anonymous,
+            RcField::AnonHugePages,
+            RcField::Swap,
+            RcField::KernelPageSize,
+            RcField::MmuPageSize,
+            RcField::Locked,
+            RcField::VmFlags,
+            RcField::Mapping,
+        ];
 
-        // 显示路径
-        content.push_str(&format!("show_path = {}\n", config.show_path));
+        for field in &fields {
+            content.push_str(&format!("#{}\n", field.as_str()));
+        }
 
-        // 安静模式
-        content.push_str(&format!("quiet = {}\n", config.quiet));
+        content.push('\n');
+        content.push('\n');
+        content.push_str("[Mapping]\n");
+        content.push('\n');
+        content.push_str("# to show paths in the mapping column uncomment the following line\n");
+        content.push_str("#ShowPath\n");
+        content.push('\n');
+        content.push('\n');
 
         content
-    }
-
-    /// 解析格式字符串
-    fn parse_format(s: &str) -> Option<DisplayFormat> {
-        match s.to_lowercase().as_str() {
-            "default" => Some(DisplayFormat::Default),
-            "extended" => Some(DisplayFormat::Extended),
-            "detailed" => Some(DisplayFormat::Detailed),
-            "everything" => Some(DisplayFormat::Everything),
-            "device" => Some(DisplayFormat::Device),
-            _ => None,
-        }
-    }
-
-    /// 解析布尔值字符串
-    fn parse_bool(s: &str) -> Option<bool> {
-        match s.to_lowercase().as_str() {
-            "true" | "yes" | "1" | "on" => Some(true),
-            "false" | "no" | "0" | "off" => Some(false),
-            _ => None,
-        }
     }
 }
 
@@ -280,249 +330,87 @@ mod tests {
 
     #[test]
     fn test_default_rc_path() {
-        // 这个测试依赖于环境变量，所以我们只验证它返回一个值
         if let Some(path) = RcManager::default_rc_path() {
             assert!(path.to_string_lossy().ends_with(".pmaprc"));
         }
     }
 
     #[test]
-    fn test_parse_format() {
-        assert_eq!(
-            RcManager::parse_format("default"),
-            Some(DisplayFormat::Default)
-        );
-        assert_eq!(
-            RcManager::parse_format("extended"),
-            Some(DisplayFormat::Extended)
-        );
-        assert_eq!(
-            RcManager::parse_format("detailed"),
-            Some(DisplayFormat::Detailed)
-        );
-        assert_eq!(
-            RcManager::parse_format("everything"),
-            Some(DisplayFormat::Everything)
-        );
-        assert_eq!(
-            RcManager::parse_format("device"),
-            Some(DisplayFormat::Device)
-        );
-        assert_eq!(
-            RcManager::parse_format("DEFAULT"),
-            Some(DisplayFormat::Default)
-        );
-        assert_eq!(RcManager::parse_format("invalid"), None);
+    fn test_rc_field_from_str() {
+        assert_eq!(RcField::from_str("Perm"), Some(RcField::Perm));
+        assert_eq!(RcField::from_str("Rss"), Some(RcField::Rss));
+        assert_eq!(RcField::from_str("Shared_Clean"), Some(RcField::SharedClean));
+        assert_eq!(RcField::from_str("MMUPageSize"), Some(RcField::MmuPageSize));
+        assert_eq!(RcField::from_str("Unknown"), None);
     }
 
     #[test]
-    fn test_parse_bool() {
-        assert_eq!(RcManager::parse_bool("true"), Some(true));
-        assert_eq!(RcManager::parse_bool("yes"), Some(true));
-        assert_eq!(RcManager::parse_bool("1"), Some(true));
-        assert_eq!(RcManager::parse_bool("on"), Some(true));
-        assert_eq!(RcManager::parse_bool("TRUE"), Some(true));
-
-        assert_eq!(RcManager::parse_bool("false"), Some(false));
-        assert_eq!(RcManager::parse_bool("no"), Some(false));
-        assert_eq!(RcManager::parse_bool("0"), Some(false));
-        assert_eq!(RcManager::parse_bool("off"), Some(false));
-        assert_eq!(RcManager::parse_bool("FALSE"), Some(false));
-
-        assert_eq!(RcManager::parse_bool("invalid"), None);
+    fn test_rc_field_as_str() {
+        assert_eq!(RcField::Perm.as_str(), "Perm");
+        assert_eq!(RcField::SharedClean.as_str(), "Shared_Clean");
+        assert_eq!(RcField::MmuPageSize.as_str(), "MMUPageSize");
     }
 
     #[test]
-    fn test_parse_rc_content_valid() {
+    fn test_parse_rc_content_empty() {
+        let content = "";
+        let config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(config.format, DisplayFormat::Default);
+        assert!(!config.show_path);
+    }
+
+    #[test]
+    fn test_parse_rc_content_with_fields() {
         let content = r#"
-# pmap configuration file
-format = extended
-show_path = true
-quiet = false
-"#;
+[Fields Display]
+Rss
+Pss
 
+[Mapping]
+ShowPath
+"#;
         let config = RcManager::parse_rc_content(content).unwrap();
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(config.show_path);
-        assert!(!config.quiet);
     }
 
     #[test]
-    fn test_parse_rc_content_default_format() {
-        let content = "format = default\n";
+    fn test_parse_rc_content_device_format() {
+        let content = r#"
+[Fields Display]
+Device
+Inode
+Offset
+"#;
         let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Default);
-    }
-
-    #[test]
-    fn test_parse_rc_content_all_formats() {
-        let formats = vec![
-            ("default", DisplayFormat::Default),
-            ("extended", DisplayFormat::Extended),
-            ("detailed", DisplayFormat::Detailed),
-            ("everything", DisplayFormat::Everything),
-            ("device", DisplayFormat::Device),
-        ];
-
-        for (format_str, expected) in formats {
-            let content = format!("format = {}\n", format_str);
-            let config = RcManager::parse_rc_content(&content).unwrap();
-            assert_eq!(config.format, expected);
-        }
+        assert_eq!(config.format, DisplayFormat::Device);
     }
 
     #[test]
     fn test_parse_rc_content_with_comments() {
         let content = r#"
 # This is a comment
-format = extended
+[Fields Display]
 # Another comment
-show_path = true
-# Final comment
-quiet = false
+#Rss
+Pss
 "#;
-
         let config = RcManager::parse_rc_content(content).unwrap();
+        // 只有 Pss 被启用
         assert_eq!(config.format, DisplayFormat::Extended);
-        assert!(config.show_path);
-        assert!(!config.quiet);
     }
 
     #[test]
-    fn test_parse_rc_content_empty_lines() {
-        let content = r#"
-format = extended
+    fn test_generate_rc_content() {
+        let content = RcManager::generate_rc_content();
 
-show_path = true
-
-quiet = false
-
-"#;
-
-        let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Extended);
-        assert!(config.show_path);
-        assert!(!config.quiet);
+        assert!(content.contains("# pmap's Config File"));
+        assert!(content.contains("[Fields Display]"));
+        assert!(content.contains("#Perm"));
+        assert!(content.contains("#Rss"));
+        assert!(content.contains("[Mapping]"));
+        assert!(content.contains("#ShowPath"));
     }
-
-    #[test]
-    fn test_parse_rc_content_whitespace() {
-        let content = "  format  =  extended  \n  show_path  =  true  \n";
-        let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Extended);
-        assert!(config.show_path);
-    }
-
-    #[test]
-    fn test_parse_rc_content_invalid_format() {
-        let content = "format = invalid\n";
-        let result = RcManager::parse_rc_content(content);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_parse_error());
-        assert!(err.to_string().contains("Invalid format value"));
-    }
-
-    #[test]
-    fn test_parse_rc_content_invalid_bool() {
-        let content = "show_path = maybe\n";
-        let result = RcManager::parse_rc_content(content);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_parse_error());
-        assert!(err.to_string().contains("Invalid boolean value"));
-    }
-
-    #[test]
-    fn test_parse_rc_content_unknown_key() {
-        let content = "unknown_key = value\n";
-        let result = RcManager::parse_rc_content(content);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_parse_error());
-        assert!(err.to_string().contains("Unknown configuration key"));
-    }
-
-    #[test]
-    fn test_parse_rc_content_invalid_line() {
-        let content = "invalid line without equals\n";
-        let result = RcManager::parse_rc_content(content);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_parse_error());
-        assert!(err.to_string().contains("Invalid format"));
-    }
-
-    #[test]
-    fn test_generate_rc_content_default() {
-        let config = Config::default();
-        let content = RcManager::generate_rc_content(&config);
-
-        assert!(content.contains("# pmap configuration file"));
-        assert!(content.contains("format = default"));
-        assert!(content.contains("show_path = false"));
-        assert!(content.contains("quiet = false"));
-    }
-
-    #[test]
-    fn test_generate_rc_content_extended() {
-        let config = Config::default()
-            .with_format(DisplayFormat::Extended)
-            .with_show_path(true)
-            .with_quiet(true);
-
-        let content = RcManager::generate_rc_content(&config);
-
-        assert!(content.contains("format = extended"));
-        assert!(content.contains("show_path = true"));
-        assert!(content.contains("quiet = true"));
-    }
-
-    #[test]
-    fn test_generate_rc_content_all_formats() {
-        let formats = vec![
-            (DisplayFormat::Default, "default"),
-            (DisplayFormat::Extended, "extended"),
-            (DisplayFormat::Detailed, "detailed"),
-            (DisplayFormat::Everything, "everything"),
-            (DisplayFormat::Device, "device"),
-        ];
-
-        for (format, expected_str) in formats {
-            let config = Config::default().with_format(format);
-            let content = RcManager::generate_rc_content(&config);
-            assert!(content.contains(&format!("format = {}", expected_str)));
-        }
-    }
-
-    #[test]
-    fn test_roundtrip_parse_generate() {
-        // 测试生成和解析的往返转换
-        let original = Config::default()
-            .with_format(DisplayFormat::Extended)
-            .with_show_path(true)
-            .with_quiet(false);
-
-        let content = RcManager::generate_rc_content(&original);
-        let parsed = RcManager::parse_rc_content(&content).unwrap();
-
-        assert_eq!(parsed.format, original.format);
-        assert_eq!(parsed.show_path, original.show_path);
-        assert_eq!(parsed.quiet, original.quiet);
-    }
-
-    #[test]
-    fn test_parse_rc_content_partial() {
-        // 只设置部分选项，其他使用默认值
-        let content = "format = extended\n";
-        let config = RcManager::parse_rc_content(content).unwrap();
-
-        assert_eq!(config.format, DisplayFormat::Extended);
-        assert!(!config.show_path); // 默认值
-        assert!(!config.quiet); // 默认值
-    }
-
-    // ==================== 错误类型测试 ====================
 
     #[test]
     fn test_read_from_nonexistent_file() {
@@ -530,15 +418,5 @@ quiet = false
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(err.is_io_error());
-    }
-
-    #[test]
-    fn test_error_exit_codes() {
-        // 测试解析错误的退出码
-        let content = "invalid line\n";
-        let result = RcManager::parse_rc_content(content);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert_eq!(err.exit_code(), 1);
     }
 }
