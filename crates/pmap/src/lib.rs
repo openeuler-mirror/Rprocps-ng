@@ -102,7 +102,10 @@ pub mod runner;
 pub mod types;
 
 // 重新导出 CLI 相关
-pub use cli::{parse, parse_from, print_help, print_version, try_parse_from, ArgParser, Cli};
+pub use cli::{
+    parse, parse_from, print_help, print_help_no_leading_newline, print_version, try_parse,
+    try_parse_from, ArgParser, Cli,
+};
 
 // 重新导出配置相关
 pub use config::{ConfigBuilder, ConfigExt};

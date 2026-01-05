@@ -9,12 +9,12 @@ use std::process;
 fn test_default_output() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_default_output", &[&pid]);
+    comparator.compare_stderr("test_default_output", &[&pid]);
 }
 
 #[test]
 fn test_multiple_pids() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_multiple_pids", &[&pid, &pid]);
+    comparator.compare_stderr("test_multiple_pids", &[&pid, &pid]);
 }

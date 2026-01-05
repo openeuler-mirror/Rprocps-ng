@@ -130,18 +130,29 @@ impl PmapRunner {
 
         // 3. 处理 PID 列表
         let mut has_error = false;
+        let mut last_error_code = 1;
+        
         for pid in &self.config.pids {
             if let Err(e) = self.process_pid(*pid) {
-                eprintln!("pmap: {}: {}", pid, e);
+                // 只在非"进程不存在"错误时输出到stderr
+                // 原生pmap对于不存在的PID不输出错误消息
+                if !e.is_process_not_found() {
+                    eprintln!("pmap: {}: {}", pid, e);
+                }
                 has_error = true;
+                // 记录错误码
+                last_error_code = e.exit_code();
                 // 继续处理其他 PID
             }
         }
 
-        // 如果所有 PID 都失败，返回错误码
+        // 如果有错误，返回相应的错误码
         if has_error && self.config.pids.len() == 1 {
-            // 单个 PID 失败时，仍然返回 0（与原生 pmap 行为一致）
-            Ok(0)
+            // 单个 PID 失败时，返回该错误的退出码
+            Ok(last_error_code)
+        } else if has_error {
+            // 多个 PID 时，如果有失败，返回最后一个错误码
+            Ok(last_error_code)
         } else {
             Ok(0)
         }
