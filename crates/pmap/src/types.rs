@@ -202,6 +202,9 @@ pub struct MemoryMapping {
     /// 按比例共享内存大小（KB）
     pub pss: u64,
 
+    /// PSS 中的脏页面（KB）
+    pub pss_dirty: u64,
+
     /// 共享的干净页面（KB）
     pub shared_clean: u64,
 
@@ -220,8 +223,29 @@ pub struct MemoryMapping {
     /// 匿名内存（KB）
     pub anonymous: u64,
 
+    /// KSM 合并的内存（KB）
+    pub ksm: u64,
+
+    /// 延迟释放的内存（KB）
+    pub lazy_free: u64,
+
+    /// 共享内存大页映射（KB）
+    pub shmem_pmd_mapped: u64,
+
+    /// 文件大页映射（KB）
+    pub file_pmd_mapped: u64,
+
+    /// 共享大页（KB）
+    pub shared_hugetlb: u64,
+
+    /// 私有大页（KB）
+    pub private_hugetlb: u64,
+
     /// 交换到磁盘的内存（KB）
     pub swap: u64,
+
+    /// 交换的 PSS（KB）
+    pub swap_pss: u64,
 
     /// 内核页面大小（KB）
     pub kernel_page_size: u64,
@@ -231,6 +255,9 @@ pub struct MemoryMapping {
 
     /// 被锁定的内存（KB）
     pub locked: u64,
+
+    /// 是否符合透明大页条件
+    pub thp_eligible: u64,
 }
 
 impl MemoryMapping {
@@ -259,6 +286,9 @@ pub struct MappingTotals {
     /// 总按比例共享内存（KB）
     pub total_pss: u64,
 
+    /// 总 PSS 脏页面（KB）
+    pub total_pss_dirty: u64,
+
     /// 总共享干净页面（KB）
     pub total_shared_clean: u64,
 
@@ -277,11 +307,35 @@ pub struct MappingTotals {
     /// 总匿名内存（KB）
     pub total_anonymous: u64,
 
+    /// 总 KSM 内存（KB）
+    pub total_ksm: u64,
+
+    /// 总延迟释放内存（KB）
+    pub total_lazy_free: u64,
+
+    /// 总共享内存大页映射（KB）
+    pub total_shmem_pmd_mapped: u64,
+
+    /// 总文件大页映射（KB）
+    pub total_file_pmd_mapped: u64,
+
+    /// 总共享大页（KB）
+    pub total_shared_hugetlb: u64,
+
+    /// 总私有大页（KB）
+    pub total_private_hugetlb: u64,
+
     /// 总交换内存（KB）
     pub total_swap: u64,
 
+    /// 总交换 PSS（KB）
+    pub total_swap_pss: u64,
+
     /// 总锁定内存（KB）
     pub total_locked: u64,
+
+    /// 总 THP 符合条件的映射数量
+    pub total_thp_eligible: u64,
 
     /// 映射数量
     pub count: usize,
@@ -298,14 +352,23 @@ impl MappingTotals {
         self.total_size += mapping.size;
         self.total_rss += mapping.rss;
         self.total_pss += mapping.pss;
+        self.total_pss_dirty += mapping.pss_dirty;
         self.total_shared_clean += mapping.shared_clean;
         self.total_shared_dirty += mapping.shared_dirty;
         self.total_private_clean += mapping.private_clean;
         self.total_private_dirty += mapping.private_dirty;
         self.total_referenced += mapping.referenced;
         self.total_anonymous += mapping.anonymous;
+        self.total_ksm += mapping.ksm;
+        self.total_lazy_free += mapping.lazy_free;
+        self.total_shmem_pmd_mapped += mapping.shmem_pmd_mapped;
+        self.total_file_pmd_mapped += mapping.file_pmd_mapped;
+        self.total_shared_hugetlb += mapping.shared_hugetlb;
+        self.total_private_hugetlb += mapping.private_hugetlb;
         self.total_swap += mapping.swap;
+        self.total_swap_pss += mapping.swap_pss;
         self.total_locked += mapping.locked;
+        self.total_thp_eligible += mapping.thp_eligible;
         self.count += 1;
     }
 }
@@ -543,16 +606,25 @@ mod tests {
             size: 328,
             rss: 296,
             pss: 296,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 0,
             private_clean: 296,
             private_dirty: 0,
             referenced: 296,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         };
 
         // 0x00452000 - 0x00400000 = 0x52000 = 335872 bytes
@@ -576,16 +648,25 @@ mod tests {
             size: 328,
             rss: 296,
             pss: 296,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 0,
             private_clean: 296,
             private_dirty: 0,
             referenced: 296,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         };
 
         totals.add_mapping(&mapping);

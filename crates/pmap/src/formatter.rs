@@ -115,18 +115,26 @@ impl OutputFormatter {
         format!("{}:   {}\n", pid, cmdline)
     }
 
+    /// 格式化默认格式的头部（仅列标题，不含进程信息）
+    fn format_header_default(&self, _pid: i32) -> String {
+        // 默认格式没有列标题
+        String::new()
+    }
 
     /// 格式化默认格式的单个映射
     fn format_mapping_default(&self, mapping: &MemoryMapping) -> String {
         let addr = self.format_address(mapping.address_start);
         let size = self.format_size_with_k(mapping.size);
         let perms = self.format_perms(&mapping.perms);
-        let pathname = self.format_pathname(&mapping.pathname);
+        let pathname = self.format_pathname_default(&mapping.pathname);
 
         format!("{} {} {} {}\n", addr, size, perms, pathname)
     }
 
     /// 格式化默认格式的尾部
+    ///
+    /// 原生 pmap 的 total 行格式：` total            XXXXXK`
+    /// ` total`(6字符) + 11个空格 + 大小(右对齐7字符含K)
     fn format_footer_default(&self, totals: &MappingTotals) -> String {
         let size = self.format_size_with_k(totals.total_size);
         format!(" total           {}\n", size)
@@ -146,7 +154,9 @@ impl OutputFormatter {
         format!("{:016x}", addr)
     }
 
-    /// 格式化大小（带 K 后缀，右对齐 7 位）
+    /// 格式化大小（带 K 后缀，右对齐 6 位）
+    ///
+    /// 原生 pmap 使用 6 位宽度，例如：`  1160K`
     fn format_size_with_k(&self, kb: u64) -> String {
         format!("{:>6}K", kb)
     }
@@ -158,11 +168,13 @@ impl OutputFormatter {
 
     /// 格式化权限（5字符）
     ///
-    /// 原生 pmap 的权限格式是 5 个字符：r/- w/- x/- - p/s
-    /// 例如：r-x--, rw---, r----, rwx-p
+    /// 原生 pmap 的权限格式是 5 个字符：r/- w/- x/- - -
+    /// 例如：r-x--, rw---, r----, rwx--
+    /// 注意：原生 pmap 不显示 p/s 标志，最后一位始终是 '-'
     fn format_perms(&self, perms: &str) -> String {
         // 输入格式: "r-xp" (4字符)
         // 输出格式: "r-x--" (5字符)
+        // 原生 pmap 不显示 private/shared 标志
         if perms.len() >= 4 {
             let chars: Vec<char> = perms.chars().collect();
             format!(
@@ -177,7 +189,39 @@ impl OutputFormatter {
     }
 
     /// 格式化路径名
+    ///
+    /// 原生 pmap 的路径名格式规则（详细模式 -X）：
+    /// - 空路径名不显示任何内容（空字符串）
+    /// - `[heap]`、`[stack]`、`[vvar]`、`[vdso]` 保持原样显示
+    /// - 有文件路径时，根据 show_path 决定显示完整路径还是文件名
     fn format_pathname(&self, pathname: &str) -> String {
+        // 空路径名不显示任何内容
+        if pathname.is_empty() {
+            return String::new();
+        }
+
+        // 特殊映射保持原样
+        if pathname.starts_with('[') && pathname.ends_with(']') {
+            return pathname.to_string();
+        }
+
+        if self.show_path {
+            pathname.to_string()
+        } else {
+            // 只显示文件名，不显示完整路径
+            pathname.rsplit('/').next().unwrap_or(pathname).to_string()
+        }
+    }
+
+    /// 格式化默认模式的路径名
+    ///
+    /// 默认模式下的路径名格式规则：
+    /// - 空路径名显示为 `  [ anon ]`
+    /// - `[heap]` 显示为 `  [ anon ]`（匿名堆内存）
+    /// - `[stack]` 显示为 `  [ stack ]`
+    /// - `[vvar]` 和 `[vdso]` 显示为 `  [ anon ]`
+    /// - 有文件路径时，根据 show_path 决定显示完整路径还是文件名
+    fn format_pathname_default(&self, pathname: &str) -> String {
         // 处理特殊映射名称，匹配原生 pmap 的格式
         if pathname.is_empty() {
             return "  [ anon ]".to_string();
@@ -225,6 +269,13 @@ impl OutputFormatter {
         output
     }
 
+    /// 格式化扩展格式的头部（仅列标题）
+    fn format_header_extended(&self, pid: i32) -> String {
+        let mut output = String::new();
+        output.push_str(&self.format_process_info(pid));
+        output.push_str("Address           Kbytes     RSS   Dirty Mode  Mapping\n");
+        output
+    }
 
     /// 格式化扩展格式的单个映射
     fn format_mapping_extended(&self, mapping: &MemoryMapping) -> String {
@@ -235,7 +286,7 @@ impl OutputFormatter {
         let dirty = mapping.private_dirty + mapping.shared_dirty;
         let dirty_str = self.format_size(dirty);
         let perms = self.format_perms(&mapping.perms);
-        let pathname = self.format_pathname(&mapping.pathname);
+        let pathname = self.format_pathname_default(&mapping.pathname);
 
         format!(
             "{} {} {} {} {} {}\n",
@@ -262,9 +313,14 @@ impl OutputFormatter {
     fn format_detailed(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
+
+        // 输出列标题（除非是安静模式）
         if !self.quiet {
-            output.push_str(&self.format_header_detailed(pid));
+            output.push_str(
+                "     Address Perm   Offset Device  Inode  Size  Rss  Pss Pss_Dirty Referenced Anonymous KSM LazyFree ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible Mapping\n",
+            );
         }
 
         // 输出每个映射
@@ -284,62 +340,107 @@ impl OutputFormatter {
     /// 格式化详细格式的头部
     fn format_header_detailed(&self, pid: i32) -> String {
         let mut output = String::new();
-        let cmdline = self.get_cmdline(pid);
-        output.push_str(&format!("{}:   {}\n", pid, cmdline));
+        output.push_str(&self.format_process_info(pid));
         output.push_str(
-            "         Address Perm   Offset Device  Inode  Size  Rss Pss Referenced Anonymous Swap Mapping\n",
+            "     Address Perm   Offset Device  Inode  Size  Rss  Pss Pss_Dirty Referenced Anonymous KSM LazyFree ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible Mapping\n",
         );
         output
     }
 
     /// 格式化详细格式的单个映射
     fn format_mapping_detailed(&self, mapping: &MemoryMapping) -> String {
-        let addr = format!("{:>16x}", mapping.address_start);
+        let addr = format!("{:>12x}", mapping.address_start);
         let perms = &mapping.perms;
         let offset = format!("{:08x}", mapping.offset);
-        let device = &mapping.dev;
-        let inode = format!("{:>6}", mapping.inode);
-        let size = format!("{:>5}", mapping.size);
-        let rss = format!("{:>4}", mapping.rss);
-        let pss = format!("{:>3}", mapping.pss);
-        let referenced = format!("{:>10}", mapping.referenced);
-        let anonymous = format!("{:>9}", mapping.anonymous);
-        let swap = format!("{:>4}", mapping.swap);
-        let pathname = self.format_pathname(&mapping.pathname);
+        
+        // 根据 quiet 模式使用不同的格式宽度
+        if self.quiet {
+            // 安静模式：紧凑格式
+            let device = &mapping.dev;
+            let inode = format!("{:>6}", mapping.inode);
+            let size = format!("{:>5}", mapping.size);
+            let rss = format!("{:>4}", mapping.rss);
+            let pss = format!("{:>3}", mapping.pss);
+            let pss_dirty = format!("{:>2}", mapping.pss_dirty);
+            let referenced = format!("{:>4}", mapping.referenced);
+            let anonymous = format!("{:>2}", mapping.anonymous);
+            let ksm = format!("{}", mapping.ksm);
+            let lazy_free = format!("{}", mapping.lazy_free);
+            let shmem_pmd_mapped = format!("{}", mapping.shmem_pmd_mapped);
+            let file_pmd_mapped = format!("{:>4}", mapping.file_pmd_mapped);
+            let shared_hugetlb = format!("{}", mapping.shared_hugetlb);
+            let private_hugetlb = format!("{}", mapping.private_hugetlb);
+            let swap = format!("{}", mapping.swap);
+            let swap_pss = format!("{}", mapping.swap_pss);
+            let locked = format!("{}", mapping.locked);
+            let thp_eligible = format!("{}", mapping.thp_eligible);
+            let pathname = self.format_pathname(&mapping.pathname);
 
-        format!(
-            "{} {} {} {} {} {} {} {} {} {} {} {}\n",
-            addr,
-            perms,
-            offset,
-            device,
-            inode,
-            size,
-            rss,
-            pss,
-            referenced,
-            anonymous,
-            swap,
-            pathname
-        )
+            format!(
+                "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+                addr, perms, offset, device, inode, size, rss, pss, pss_dirty,
+                referenced, anonymous, ksm, lazy_free, shmem_pmd_mapped,
+                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap,
+                swap_pss, locked, thp_eligible, pathname
+            )
+        } else {
+            // 非安静模式：宽格式（与头部对齐）
+            let device = format!("{:>6}", mapping.dev);
+            let inode = format!("{:>6}", mapping.inode);
+            let size = format!("{:>5}", mapping.size);
+            let rss = format!("{:>4}", mapping.rss);
+            let pss = format!("{:>4}", mapping.pss);
+            let pss_dirty = format!("{:>9}", mapping.pss_dirty);
+            let referenced = format!("{:>10}", mapping.referenced);
+            let anonymous = format!("{:>9}", mapping.anonymous);
+            let ksm = format!("{:>3}", mapping.ksm);
+            let lazy_free = format!("{:>8}", mapping.lazy_free);
+            let shmem_pmd_mapped = format!("{:>14}", mapping.shmem_pmd_mapped);
+            let file_pmd_mapped = format!("{:>13}", mapping.file_pmd_mapped);
+            let shared_hugetlb = format!("{:>14}", mapping.shared_hugetlb);
+            let private_hugetlb = format!("{:>15}", mapping.private_hugetlb);
+            let swap = format!("{:>4}", mapping.swap);
+            let swap_pss = format!("{:>7}", mapping.swap_pss);
+            let locked = format!("{:>6}", mapping.locked);
+            let thp_eligible = format!("{:>11}", mapping.thp_eligible);
+            let pathname = self.format_pathname(&mapping.pathname);
+
+            format!(
+                "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+                addr, perms, offset, device, inode, size, rss, pss, pss_dirty,
+                referenced, anonymous, ksm, lazy_free, shmem_pmd_mapped,
+                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap,
+                swap_pss, locked, thp_eligible, pathname
+            )
+        }
     }
 
     /// 格式化详细格式的尾部
     fn format_footer_detailed(&self, totals: &MappingTotals) -> String {
         let mut output = String::new();
         output.push_str(
-            "                                        ====== ==== === ========== ========= ====\n",
+            "                                         ===== ===== ==== ========= ========== ========= === ======== ============== ============= ============== =============== ==== ======= ====== =========== \n",
         );
         let size = format!("{:>5}", totals.total_size);
-        let rss = format!("{:>4}", totals.total_rss);
-        let pss = format!("{:>3}", totals.total_pss);
+        let rss = format!("{:>5}", totals.total_rss);
+        let pss = format!("{:>4}", totals.total_pss);
+        let pss_dirty = format!("{:>9}", totals.total_pss_dirty);
         let referenced = format!("{:>10}", totals.total_referenced);
         let anonymous = format!("{:>9}", totals.total_anonymous);
+        let ksm = format!("{:>3}", totals.total_ksm);
+        let lazy_free = format!("{:>8}", totals.total_lazy_free);
+        let shmem_pmd_mapped = format!("{:>14}", totals.total_shmem_pmd_mapped);
+        let file_pmd_mapped = format!("{:>13}", totals.total_file_pmd_mapped);
+        let shared_hugetlb = format!("{:>14}", totals.total_shared_hugetlb);
+        let private_hugetlb = format!("{:>15}", totals.total_private_hugetlb);
         let swap = format!("{:>4}", totals.total_swap);
+        let swap_pss = format!("{:>7}", totals.total_swap_pss);
+        let locked = format!("{:>6}", totals.total_locked);
+        let thp_eligible = format!("{:>11}", totals.total_thp_eligible);
 
         output.push_str(&format!(
-            "                                        {} {} {} {} {} {} KB\n",
-            size, rss, pss, referenced, anonymous, swap
+            "                                         {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} KB \n",
+            size, rss, pss, pss_dirty, referenced, anonymous, ksm, lazy_free, shmem_pmd_mapped, file_pmd_mapped, shared_hugetlb, private_hugetlb, swap, swap_pss, locked, thp_eligible
         ));
         output
     }
@@ -453,12 +554,9 @@ impl OutputFormatter {
     fn format_device(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
-
-        // 输出列标题（除非是安静模式）
+        // 输出头部（除非是安静模式）
         if !self.quiet {
-            output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
+            output.push_str(&self.format_header_device(pid));
         }
 
         // 输出每个映射
@@ -478,6 +576,14 @@ impl OutputFormatter {
         output
     }
 
+    /// 格式化设备格式的头部
+    fn format_header_device(&self, pid: i32) -> String {
+        let mut output = String::new();
+        let cmdline = self.get_cmdline(pid);
+        output.push_str(&format!("{}:   {}\n", pid, cmdline));
+        output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
+        output
+    }
 
     /// 格式化设备格式的单个映射
     fn format_mapping_device(&self, mapping: &MemoryMapping) -> String {
@@ -486,7 +592,7 @@ impl OutputFormatter {
         let perms = self.format_perms(&mapping.perms);
         let offset = self.format_offset(mapping.offset);
         let device = self.format_device_number(&mapping.dev);
-        let pathname = self.format_pathname(&mapping.pathname);
+        let pathname = self.format_pathname_default(&mapping.pathname);
 
         format!(
             "{} {} {} {} {} {}\n",
@@ -560,16 +666,25 @@ mod tests {
             size: 328,
             rss: 296,
             pss: 296,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 0,
             private_clean: 296,
             private_dirty: 0,
             referenced: 296,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         }
     }
 
@@ -640,14 +755,29 @@ mod tests {
     #[test]
     fn test_format_pathname_no_show_path() {
         let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // format_pathname 用于详细模式，保持原样
         assert_eq!(formatter.format_pathname("/usr/bin/bash"), "bash");
         assert_eq!(
             formatter.format_pathname("/usr/lib/x86_64-linux-gnu/libc.so.6"),
             "libc.so.6"
         );
-        assert_eq!(formatter.format_pathname("[heap]"), "  [ anon ]");
-        assert_eq!(formatter.format_pathname("[stack]"), "  [ stack ]");
-        assert_eq!(formatter.format_pathname(""), "  [ anon ]");
+        assert_eq!(formatter.format_pathname("[heap]"), "[heap]");
+        assert_eq!(formatter.format_pathname("[stack]"), "[stack]");
+        assert_eq!(formatter.format_pathname(""), "");
+    }
+
+    #[test]
+    fn test_format_pathname_default_no_show_path() {
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        // format_pathname_default 用于默认模式，转换特殊名称
+        assert_eq!(formatter.format_pathname_default("/usr/bin/bash"), "bash");
+        assert_eq!(
+            formatter.format_pathname_default("/usr/lib/x86_64-linux-gnu/libc.so.6"),
+            "libc.so.6"
+        );
+        assert_eq!(formatter.format_pathname_default("[heap]"), "  [ anon ]");
+        assert_eq!(formatter.format_pathname_default("[stack]"), "  [ stack ]");
+        assert_eq!(formatter.format_pathname_default(""), "  [ anon ]");
     }
 
     #[test]
@@ -687,16 +817,25 @@ mod tests {
                 size: 328,
                 rss: 296,
                 pss: 296,
+                pss_dirty: 0,
                 shared_clean: 0,
                 shared_dirty: 0,
                 private_clean: 296,
                 private_dirty: 0,
                 referenced: 296,
                 anonymous: 0,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 4,
                 mmu_page_size: 4,
                 locked: 0,
+                thp_eligible: 0,
             },
             MemoryMapping {
                 address_start: 0x600000,
@@ -709,16 +848,25 @@ mod tests {
                 size: 4,
                 rss: 4,
                 pss: 4,
+                pss_dirty: 0,
                 shared_clean: 0,
                 shared_dirty: 0,
                 private_clean: 4,
                 private_dirty: 0,
                 referenced: 4,
                 anonymous: 0,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 4,
                 mmu_page_size: 4,
                 locked: 0,
+                thp_eligible: 0,
             },
         ];
 
@@ -750,8 +898,9 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式仍然输出进程信息行，但不输出尾部
+        // 安静模式仍然包含进程信息行（与原生 pmap 一致）
         assert!(output.contains("1234:"));
+        // 但不应该包含尾部
         assert!(!output.contains("total"));
         // 应该包含映射内容
         assert!(output.contains("0000000000400000"));
@@ -794,16 +943,25 @@ mod tests {
             size: 884,
             rss: 884,
             pss: 884,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 0,
             private_clean: 884,
             private_dirty: 0,
             referenced: 884,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -833,8 +991,9 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式仍然输出进程信息行，但不输出列标题和尾部
+        // 安静模式仍然包含进程信息行（与原生 pmap 一致）
         assert!(output.contains("1234:"));
+        // 但不应该包含列标题和尾部
         assert!(!output.contains("Address"));
         assert!(!output.contains("total kB"));
         // 应该包含映射内容
@@ -855,21 +1014,31 @@ mod tests {
             size: 100,
             rss: 80,
             pss: 80,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 10,
             private_clean: 0,
             private_dirty: 70,
             referenced: 80,
             anonymous: 80,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         }];
 
         let output = formatter.format(1234, &mappings);
         // Dirty = private_dirty + shared_dirty = 70 + 10 = 80
         assert!(output.contains("     80"));
+        // 扩展模式下 [heap] 被转换为 [ anon ]（与原生 pmap 一致）
         assert!(output.contains("[ anon ]"));
     }
 
@@ -911,11 +1080,12 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式仍然包含进程信息行（与原生 pmap 一致）
+        assert!(output.contains("1234:"));
+        // 但不应该包含列标题和尾部
         assert!(!output.contains("Address"));
         assert!(!output.contains("KB"));
-        // 但应该包含映射内容
+        // 应该包含映射内容
         assert!(output.contains("400000"));
     }
 
@@ -975,16 +1145,25 @@ mod tests {
             size: 884,
             rss: 800,
             pss: 750,
+            pss_dirty: 0,
             shared_clean: 100,
             shared_dirty: 50,
             private_clean: 600,
             private_dirty: 50,
             referenced: 800,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1012,11 +1191,11 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式仍然输出进程信息行，但不输出列标题和尾部
-        assert!(output.contains("1234:"));
+        // 安静模式不应该包含头部和尾部
+        assert!(!output.contains("1234:"));
         assert!(!output.contains("Address"));
         assert!(!output.contains("mapped:"));
-        // 应该包含映射内容
+        // 但应该包含映射内容
         assert!(output.contains("0000000000400000"));
     }
 
@@ -1034,16 +1213,25 @@ mod tests {
             size: 4,
             rss: 4,
             pss: 4,
+            pss_dirty: 0,
             shared_clean: 0,
             shared_dirty: 0,
             private_clean: 4,
             private_dirty: 0,
             referenced: 4,
             anonymous: 0,
+            ksm: 0,
+            lazy_free: 0,
+            shmem_pmd_mapped: 0,
+            file_pmd_mapped: 0,
+            shared_hugetlb: 0,
+            private_hugetlb: 0,
             swap: 0,
+            swap_pss: 0,
             kernel_page_size: 4,
             mmu_page_size: 4,
             locked: 0,
+            thp_eligible: 0,
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1068,16 +1256,25 @@ mod tests {
                 size: 884,
                 rss: 800,
                 pss: 750,
+                pss_dirty: 0,
                 shared_clean: 100,
                 shared_dirty: 50,
                 private_clean: 600,
                 private_dirty: 50,
                 referenced: 800,
                 anonymous: 0,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 4,
                 mmu_page_size: 4,
                 locked: 0,
+                thp_eligible: 0,
             },
             MemoryMapping {
                 address_start: 0x600000,
@@ -1090,16 +1287,25 @@ mod tests {
                 size: 100,
                 rss: 80,
                 pss: 80,
+                pss_dirty: 0,
                 shared_clean: 10,
                 shared_dirty: 5,
                 private_clean: 20,
                 private_dirty: 45,
                 referenced: 80,
                 anonymous: 80,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 4,
                 mmu_page_size: 4,
                 locked: 0,
+                thp_eligible: 0,
             },
             MemoryMapping {
                 address_start: 0x700000,
@@ -1112,16 +1318,25 @@ mod tests {
                 size: 50,
                 rss: 50,
                 pss: 50,
+                pss_dirty: 0,
                 shared_clean: 0,
                 shared_dirty: 0,
                 private_clean: 0,
                 private_dirty: 0,
                 referenced: 50,
                 anonymous: 0,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 4,
                 mmu_page_size: 4,
                 locked: 0,
+                thp_eligible: 0,
             },
         ];
 
@@ -1152,8 +1367,10 @@ mod tests {
         let mappings: Vec<MemoryMapping> = vec![];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式下仍然输出进程信息行
+        // 安静模式仍然包含进程信息行（与原生 pmap 一致）
         assert!(output.contains("1234:"));
+        // 但不应该包含尾部
+        assert!(!output.contains("total"));
     }
 
     // ==================== 获取进程命令行测试 ====================
