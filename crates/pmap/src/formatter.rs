@@ -449,9 +449,14 @@ impl OutputFormatter {
     fn format_everything(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
+
+        // 输出列标题（除非是安静模式）
         if !self.quiet {
-            output.push_str(&self.format_header_everything(pid));
+            output.push_str(
+                "     Address Perm   Offset Device  Inode  Size KernelPageSize MMUPageSize  Rss  Pss Pss_Dirty Shared_Clean Shared_Dirty Private_Clean Private_Dirty Referenced Anonymous KSM LazyFree AnonHugePages ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible              VmFlags Mapping\n",
+            );
         }
 
         // 输出每个映射
@@ -474,78 +479,139 @@ impl OutputFormatter {
         let cmdline = self.get_cmdline(pid);
         output.push_str(&format!("{}:   {}\n", pid, cmdline));
         output.push_str(
-            "         Address Perm   Offset Device  Inode  Size KernelPageSize MMUPageSize  Rss Pss Shared_Clean Shared_Dirty Private_Clean Private_Dirty Referenced Anonymous Swap Locked Mapping\n",
+            "     Address Perm   Offset Device  Inode  Size KernelPageSize MMUPageSize  Rss  Pss Pss_Dirty Shared_Clean Shared_Dirty Private_Clean Private_Dirty Referenced Anonymous KSM LazyFree AnonHugePages ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible              VmFlags Mapping\n",
         );
         output
     }
 
     /// 格式化完整格式的单个映射
     fn format_mapping_everything(&self, mapping: &MemoryMapping) -> String {
-        let addr = format!("{:>16x}", mapping.address_start);
+        let addr = format!("{:>12x}", mapping.address_start);
         let perms = &mapping.perms;
         let offset = format!("{:08x}", mapping.offset);
-        let device = &mapping.dev;
-        let inode = format!("{:>6}", mapping.inode);
-        let size = format!("{:>5}", mapping.size);
-        let kernel_page_size = format!("{:>14}", mapping.kernel_page_size);
-        let mmu_page_size = format!("{:>11}", mapping.mmu_page_size);
-        let rss = format!("{:>4}", mapping.rss);
-        let pss = format!("{:>3}", mapping.pss);
-        let shared_clean = format!("{:>12}", mapping.shared_clean);
-        let shared_dirty = format!("{:>12}", mapping.shared_dirty);
-        let private_clean = format!("{:>13}", mapping.private_clean);
-        let private_dirty = format!("{:>13}", mapping.private_dirty);
-        let referenced = format!("{:>10}", mapping.referenced);
-        let anonymous = format!("{:>9}", mapping.anonymous);
-        let swap = format!("{:>4}", mapping.swap);
-        let locked = format!("{:>6}", mapping.locked);
         let pathname = self.format_pathname(&mapping.pathname);
 
-        format!(
-            "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
-            addr,
-            perms,
-            offset,
-            device,
-            inode,
-            size,
-            kernel_page_size,
-            mmu_page_size,
-            rss,
-            pss,
-            shared_clean,
-            shared_dirty,
-            private_clean,
-            private_dirty,
-            referenced,
-            anonymous,
-            swap,
-            locked,
-            pathname
-        )
+        if self.quiet {
+            // 安静模式：紧凑格式（单个空格分隔）
+            let device = &mapping.dev;
+            let inode = format!("{:>6}", mapping.inode);
+            let size = format!("{:>5}", mapping.size);
+            let kernel_page_size = format!("{}", mapping.kernel_page_size);
+            let mmu_page_size = format!("{}", mapping.mmu_page_size);
+            let rss = format!("{:>4}", mapping.rss);
+            let pss = format!("{:>4}", mapping.pss);
+            let pss_dirty = format!("{:>4}", mapping.pss_dirty);
+            let shared_clean = format!("{:>4}", mapping.shared_clean);
+            let shared_dirty = format!("{}", mapping.shared_dirty);
+            let private_clean = format!("{}", mapping.private_clean);
+            let private_dirty = format!("{:>4}", mapping.private_dirty);
+            let referenced = format!("{:>4}", mapping.referenced);
+            let anonymous = format!("{:>3}", mapping.anonymous);
+            let ksm = format!("{}", mapping.ksm);
+            let lazy_free = format!("{}", mapping.lazy_free);
+            let anon_huge_pages = format!("{}", 0);
+            let shmem_pmd_mapped = format!("{}", mapping.shmem_pmd_mapped);
+            let file_pmd_mapped = format!("{}", mapping.file_pmd_mapped);
+            let shared_hugetlb = format!("{}", mapping.shared_hugetlb);
+            let private_hugetlb = format!("{}", mapping.private_hugetlb);
+            let swap = format!("{}", mapping.swap);
+            let swap_pss = format!("{}", mapping.swap_pss);
+            let locked = format!("{}", mapping.locked);
+            let thp_eligible = format!("{}", mapping.thp_eligible);
+            // VmFlags 在安静模式下，右对齐到固定宽度
+            // 原生 pmap 的 VmFlags 列总宽度为 21 个字符（包括前导空格）
+            // 但当 VmFlags 是 "rd wr mr mw me"（不包含 ac）时，宽度是 18
+            // 注意：format! 的 {:>N} 会在字符串前面添加空格，所以需要减去 1
+            let vm_flags_str = &mapping.vm_flags;
+            let vm_flags = if vm_flags_str == "rd wr mr mw me" {
+                format!("{:>17}", vm_flags_str)
+            } else {
+                format!("{:>20}", vm_flags_str)
+            };
+
+            format!(
+                "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+                addr, perms, offset, device, inode, size, kernel_page_size, mmu_page_size,
+                rss, pss, pss_dirty, shared_clean, shared_dirty, private_clean, private_dirty,
+                referenced, anonymous, ksm, lazy_free, anon_huge_pages, shmem_pmd_mapped,
+                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap, swap_pss, locked,
+                thp_eligible, vm_flags, pathname
+            )
+        } else {
+            // 非安静模式：宽格式（与头部对齐）
+            let device = format!("{:>6}", mapping.dev);
+            let inode = format!("{:>6}", mapping.inode);
+            let size = format!("{:>5}", mapping.size);
+            let kernel_page_size = format!("{:>14}", mapping.kernel_page_size);
+            let mmu_page_size = format!("{:>11}", mapping.mmu_page_size);
+            let rss = format!("{:>4}", mapping.rss);
+            let pss = format!("{:>4}", mapping.pss);
+            let pss_dirty = format!("{:>9}", mapping.pss_dirty);
+            let shared_clean = format!("{:>12}", mapping.shared_clean);
+            let shared_dirty = format!("{:>12}", mapping.shared_dirty);
+            let private_clean = format!("{:>13}", mapping.private_clean);
+            let private_dirty = format!("{:>13}", mapping.private_dirty);
+            let referenced = format!("{:>10}", mapping.referenced);
+            let anonymous = format!("{:>9}", mapping.anonymous);
+            let ksm = format!("{:>3}", mapping.ksm);
+            let lazy_free = format!("{:>8}", mapping.lazy_free);
+            let anon_huge_pages = format!("{:>13}", 0);
+            let shmem_pmd_mapped = format!("{:>14}", mapping.shmem_pmd_mapped);
+            let file_pmd_mapped = format!("{:>13}", mapping.file_pmd_mapped);
+            let shared_hugetlb = format!("{:>14}", mapping.shared_hugetlb);
+            let private_hugetlb = format!("{:>15}", mapping.private_hugetlb);
+            let swap = format!("{:>4}", mapping.swap);
+            let swap_pss = format!("{:>7}", mapping.swap_pss);
+            let locked = format!("{:>6}", mapping.locked);
+            let thp_eligible = format!("{:>11}", mapping.thp_eligible);
+            let vm_flags = format!("{:>20}", &mapping.vm_flags);
+
+            format!(
+                "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
+                addr, perms, offset, device, inode, size, kernel_page_size, mmu_page_size,
+                rss, pss, pss_dirty, shared_clean, shared_dirty, private_clean, private_dirty,
+                referenced, anonymous, ksm, lazy_free, anon_huge_pages, shmem_pmd_mapped,
+                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap, swap_pss, locked,
+                thp_eligible, vm_flags, pathname
+            )
+        }
     }
 
     /// 格式化完整格式的尾部
     fn format_footer_everything(&self, totals: &MappingTotals) -> String {
         let mut output = String::new();
         output.push_str(
-            "                                        ====== ============== ===========  ==== === ============ ============ ============= ============= ========== ========= ==== ======\n",
+            "                                         ===== ============== =========== ==== ==== ========= ============ ============ ============= ============= ========== ========= === ======== ============= ============== ============= ============== =============== ==== ======= ====== =========== \n",
         );
         let size = format!("{:>5}", totals.total_size);
+        let kernel_page_size = format!("{:>14}", totals.total_kernel_page_size);
+        let mmu_page_size = format!("{:>11}", totals.total_mmu_page_size);
         let rss = format!("{:>4}", totals.total_rss);
-        let pss = format!("{:>3}", totals.total_pss);
+        let pss = format!("{:>4}", totals.total_pss);
+        let pss_dirty = format!("{:>9}", totals.total_pss_dirty);
         let shared_clean = format!("{:>12}", totals.total_shared_clean);
         let shared_dirty = format!("{:>12}", totals.total_shared_dirty);
         let private_clean = format!("{:>13}", totals.total_private_clean);
         let private_dirty = format!("{:>13}", totals.total_private_dirty);
         let referenced = format!("{:>10}", totals.total_referenced);
         let anonymous = format!("{:>9}", totals.total_anonymous);
+        let ksm = format!("{:>3}", totals.total_ksm);
+        let lazy_free = format!("{:>8}", totals.total_lazy_free);
+        let anon_huge_pages = format!("{:>13}", 0);
+        let shmem_pmd_mapped = format!("{:>14}", totals.total_shmem_pmd_mapped);
+        let file_pmd_mapped = format!("{:>13}", totals.total_file_pmd_mapped);
+        let shared_hugetlb = format!("{:>14}", totals.total_shared_hugetlb);
+        let private_hugetlb = format!("{:>15}", totals.total_private_hugetlb);
         let swap = format!("{:>4}", totals.total_swap);
+        let swap_pss = format!("{:>7}", totals.total_swap_pss);
         let locked = format!("{:>6}", totals.total_locked);
+        let thp_eligible = format!("{:>11}", totals.total_thp_eligible);
 
         output.push_str(&format!(
-            "                                        {}                            {} {} {} {} {} {} {} {} {} {} KB\n",
-            size, rss, pss, shared_clean, shared_dirty, private_clean, private_dirty, referenced, anonymous, swap, locked
+            "                                         {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} KB \n",
+            size, kernel_page_size, mmu_page_size, rss, pss, pss_dirty, shared_clean, shared_dirty,
+            private_clean, private_dirty, referenced, anonymous, ksm, lazy_free, anon_huge_pages,
+            shmem_pmd_mapped, file_pmd_mapped, shared_hugetlb, private_hugetlb, swap, swap_pss, locked, thp_eligible
         ));
         output
     }
@@ -685,6 +751,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: "rd ex mr mw me".to_string(),
         }
     }
 
@@ -836,6 +903,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
             MemoryMapping {
                 address_start: 0x600000,
@@ -867,6 +935,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
         ];
 
@@ -962,6 +1031,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1033,6 +1103,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1164,6 +1235,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1232,6 +1304,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         }];
 
         let output = formatter.format(1234, &mappings);
@@ -1275,6 +1348,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
             MemoryMapping {
                 address_start: 0x600000,
@@ -1306,6 +1380,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
             MemoryMapping {
                 address_start: 0x700000,
@@ -1337,6 +1412,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
         ];
 

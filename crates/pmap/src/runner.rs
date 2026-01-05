@@ -574,6 +574,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         }
     }
 

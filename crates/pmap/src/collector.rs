@@ -155,6 +155,7 @@ impl Collector {
                     mmu_page_size: 0,
                     locked: 0,
                     thp_eligible: 0,
+                    vm_flags: String::new(),
                 }
             })
             .collect())
@@ -217,6 +218,7 @@ impl Collector {
                 mmu_page_size: entry.mmu_page_size,
                 locked: entry.locked,
                 thp_eligible: entry.thp_eligible,
+                vm_flags: entry.vm_flags,
             })
             .collect())
     }
@@ -440,6 +442,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
             MemoryMapping {
                 address_start: 0x500000,
@@ -471,6 +474,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
             MemoryMapping {
                 address_start: 0x600000,
@@ -502,6 +506,7 @@ mod tests {
                 mmu_page_size: 4,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             },
         ]
     }

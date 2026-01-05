@@ -258,6 +258,9 @@ pub struct MemoryMapping {
 
     /// 是否符合透明大页条件
     pub thp_eligible: u64,
+
+    /// 虚拟内存标志
+    pub vm_flags: String,
 }
 
 impl MemoryMapping {
@@ -331,6 +334,12 @@ pub struct MappingTotals {
     /// 总交换 PSS（KB）
     pub total_swap_pss: u64,
 
+    /// 总内核页面大小（KB）
+    pub total_kernel_page_size: u64,
+
+    /// 总 MMU 页面大小（KB）
+    pub total_mmu_page_size: u64,
+
     /// 总锁定内存（KB）
     pub total_locked: u64,
 
@@ -367,6 +376,8 @@ impl MappingTotals {
         self.total_private_hugetlb += mapping.private_hugetlb;
         self.total_swap += mapping.swap;
         self.total_swap_pss += mapping.swap_pss;
+        self.total_kernel_page_size += mapping.kernel_page_size;
+        self.total_mmu_page_size += mapping.mmu_page_size;
         self.total_locked += mapping.locked;
         self.total_thp_eligible += mapping.thp_eligible;
         self.count += 1;
@@ -625,6 +636,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         };
 
         // 0x00452000 - 0x00400000 = 0x52000 = 335872 bytes
@@ -667,6 +679,7 @@ mod tests {
             mmu_page_size: 4,
             locked: 0,
             thp_eligible: 0,
+            vm_flags: String::new(),
         };
 
         totals.add_mapping(&mapping);
