@@ -157,6 +157,9 @@ pub struct SmapsEntry {
     /// 按比例共享内存大小（KB）
     pub pss: u64,
 
+    /// PSS 中的脏页面（KB）
+    pub pss_dirty: u64,
+
     /// 共享的干净页面（KB）
     pub shared_clean: u64,
 
@@ -175,8 +178,29 @@ pub struct SmapsEntry {
     /// 匿名内存（KB）
     pub anonymous: u64,
 
+    /// KSM 合并的内存（KB）
+    pub ksm: u64,
+
+    /// 延迟释放的内存（KB）
+    pub lazy_free: u64,
+
+    /// 共享内存大页映射（KB）
+    pub shmem_pmd_mapped: u64,
+
+    /// 文件大页映射（KB）
+    pub file_pmd_mapped: u64,
+
+    /// 共享大页（KB）
+    pub shared_hugetlb: u64,
+
+    /// 私有大页（KB）
+    pub private_hugetlb: u64,
+
     /// 交换到磁盘的内存（KB）
     pub swap: u64,
+
+    /// 交换的 PSS（KB）
+    pub swap_pss: u64,
 
     /// 内核页面大小（KB）
     pub kernel_page_size: u64,
@@ -186,6 +210,9 @@ pub struct SmapsEntry {
 
     /// 被锁定的内存（KB）
     pub locked: u64,
+
+    /// 是否符合透明大页条件
+    pub thp_eligible: u64,
 }
 
 /// 读取进程的内存映射
@@ -346,16 +373,25 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                 size: 0,
                 rss: 0,
                 pss: 0,
+                pss_dirty: 0,
                 shared_clean: 0,
                 shared_dirty: 0,
                 private_clean: 0,
                 private_dirty: 0,
                 referenced: 0,
                 anonymous: 0,
+                ksm: 0,
+                lazy_free: 0,
+                shmem_pmd_mapped: 0,
+                file_pmd_mapped: 0,
+                shared_hugetlb: 0,
+                private_hugetlb: 0,
                 swap: 0,
+                swap_pss: 0,
                 kernel_page_size: 0,
                 mmu_page_size: 0,
                 locked: 0,
+                thp_eligible: 0,
             };
 
             // 解析后续的统计信息行
@@ -377,16 +413,25 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                         "Size" => entry.size = value,
                         "Rss" => entry.rss = value,
                         "Pss" => entry.pss = value,
+                        "Pss_Dirty" => entry.pss_dirty = value,
                         "Shared_Clean" => entry.shared_clean = value,
                         "Shared_Dirty" => entry.shared_dirty = value,
                         "Private_Clean" => entry.private_clean = value,
                         "Private_Dirty" => entry.private_dirty = value,
                         "Referenced" => entry.referenced = value,
                         "Anonymous" => entry.anonymous = value,
+                        "KSM" => entry.ksm = value,
+                        "LazyFree" => entry.lazy_free = value,
+                        "ShmemPmdMapped" => entry.shmem_pmd_mapped = value,
+                        "FilePmdMapped" => entry.file_pmd_mapped = value,
+                        "Shared_Hugetlb" => entry.shared_hugetlb = value,
+                        "Private_Hugetlb" => entry.private_hugetlb = value,
                         "Swap" => entry.swap = value,
+                        "SwapPss" => entry.swap_pss = value,
                         "KernelPageSize" => entry.kernel_page_size = value,
                         "MMUPageSize" => entry.mmu_page_size = value,
                         "Locked" => entry.locked = value,
+                        "THPeligible" => entry.thp_eligible = value,
                         _ => {} // 忽略未知字段
                     }
                 }

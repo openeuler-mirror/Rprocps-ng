@@ -9,5 +9,5 @@ use std::process;
 fn test_detailed() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_detailed", &["-X", &pid]);
+    comparator.compare_stderr("test_detailed", &["-X", &pid]);
 }
