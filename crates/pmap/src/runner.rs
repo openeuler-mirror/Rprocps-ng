@@ -10,7 +10,7 @@ use crate::collector::Collector;
 use crate::error::Result;
 use crate::formatter::OutputFormatter;
 use crate::rc::RcManager;
-use crate::types::{Config, DisplayFormat, MemoryMapping, RcOption};
+use crate::types::{Config, MemoryMapping, RcOption};
 
 /// pmap 主运行器
 ///
@@ -96,9 +96,9 @@ impl PmapRunner {
     ///
     /// # 执行流程
     ///
-    /// 1. 检查是否需要处理 RC 文件操作
-    /// 2. 如果是 RC 操作，执行并返回
-    /// 3. 否则，验证配置
+    /// 1. 检查是否需要处理 RC 文件创建操作（-n/-N）
+    /// 2. 如果是 RC 读取操作（-c/-C），读取配置但继续正常处理
+    /// 3. 验证配置
     /// 4. 遍历所有 PID
     /// 5. 对每个 PID 收集内存映射数据
     /// 6. 格式化并输出结果
@@ -120,9 +120,18 @@ impl PmapRunner {
     /// # }
     /// ```
     pub fn run(&self) -> std::result::Result<i32, String> {
-        // 1. 处理 RC 文件操作
-        if !matches!(self.config.rc_option, RcOption::None) {
-            return self.handle_rc_operation(&self.config.rc_option);
+        // 1. 处理 RC 文件创建操作（-n/-N 不需要 PID，直接返回）
+        match &self.config.rc_option {
+            RcOption::Create | RcOption::CreateTo(_) => {
+                return self.handle_rc_create_operation(&self.config.rc_option);
+            }
+            RcOption::Read | RcOption::ReadFrom(_) => {
+                // 读取 RC 文件但继续正常处理（原生 pmap 行为）
+                // RC 文件的配置已经在 Config::from_cli 中应用
+                // 这里只需要处理读取时的错误输出
+                self.handle_rc_read_operation(&self.config.rc_option);
+            }
+            RcOption::None => {}
         }
 
         // 2. 验证配置
@@ -209,87 +218,83 @@ impl PmapRunner {
         print!("{}", output);
     }
 
-    /// 处理 RC 文件操作
+    /// 处理 RC 文件读取操作
     ///
-    /// 根据 RC 选项执行相应的操作：读取或创建配置文件。
+    /// 读取 RC 文件时，如果有语法错误，输出警告到 stderr，但继续执行。
+    /// 这与原生 pmap 的行为一致。
     ///
     /// # 参数
     ///
-    /// - `rc_option`: RC 操作类型
+    /// - `rc_option`: RC 操作类型（Read 或 ReadFrom）
+    fn handle_rc_read_operation(&self, rc_option: &RcOption) {
+        let result = match rc_option {
+            RcOption::Read => RcManager::read_default(),
+            RcOption::ReadFrom(path) => RcManager::read_from(path),
+            _ => return,
+        };
+
+        // 如果读取失败，输出警告但继续执行
+        // 原生 pmap 会输出类似 "pmap: syntax error found in the config - line X" 的警告
+        if let Err(e) = result {
+            let error_msg = e.to_string();
+            // 检查是否是解析错误
+            if error_msg.contains("line") {
+                eprintln!("pmap: syntax error found in the config - {}", error_msg);
+            }
+            // 其他错误（如文件不存在）静默忽略，与原生 pmap 行为一致
+        }
+    }
+
+    /// 处理 RC 文件创建操作
+    ///
+    /// 创建 RC 文件。如果文件已存在，返回错误。
+    /// 这与原生 pmap 的行为一致。
+    ///
+    /// # 参数
+    ///
+    /// - `rc_option`: RC 操作类型（Create 或 CreateTo）
     ///
     /// # 返回值
     ///
     /// - `Ok(0)`: 操作成功
-    /// - `Err(String)`: 操作失败
-    ///
-    /// # RC 操作类型
-    ///
-    /// - `Read`: 读取默认 RC 文件
-    /// - `ReadFrom(path)`: 读取指定 RC 文件
-    /// - `Create`: 创建默认 RC 文件
-    /// - `CreateTo(path)`: 创建指定 RC 文件
-    ///
-    /// # 注意
-    ///
-    /// RC 操作不允许同时指定 PID 参数。这在配置验证阶段已经检查。
-    fn handle_rc_operation(&self, rc_option: &RcOption) -> std::result::Result<i32, String> {
-        match rc_option {
-            RcOption::None => {
-                // 不应该到达这里
-                Ok(0)
-            }
-            RcOption::Read => {
-                // 读取默认 RC 文件
-                let config = RcManager::read_default().map_err(|e| e.to_string())?;
-                println!("Default RC file configuration:");
-                self.print_rc_config(&config);
-                Ok(0)
-            }
-            RcOption::ReadFrom(path) => {
-                // 读取指定 RC 文件
-                let config = RcManager::read_from(path).map_err(|e| e.to_string())?;
-                println!("RC file '{}' configuration:", path);
-                self.print_rc_config(&config);
-                Ok(0)
-            }
+    /// - `Ok(1)`: 文件已存在或其他错误
+    fn handle_rc_create_operation(&self, rc_option: &RcOption) -> std::result::Result<i32, String> {
+        let (path, is_default) = match rc_option {
             RcOption::Create => {
-                // 创建默认 RC 文件
-                RcManager::create_default().map_err(|e| e.to_string())?;
-                if let Some(path) = RcManager::default_rc_path() {
-                    println!("Created default RC file: {}", path.display());
-                } else {
-                    println!("Created default RC file");
-                }
-                Ok(0)
+                let path = RcManager::default_rc_path().ok_or_else(|| {
+                    "pmap: couldn't determine home directory".to_string()
+                })?;
+                (path, true)
             }
-            RcOption::CreateTo(path) => {
-                // 创建指定 RC 文件
-                RcManager::create_to(path).map_err(|e| e.to_string())?;
-                println!("Created RC file: {}", path);
-                Ok(0)
-            }
-        }
-    }
-
-    /// 打印 RC 配置信息
-    ///
-    /// 以易读的格式打印配置文件的内容。
-    ///
-    /// # 参数
-    ///
-    /// - `config`: 要打印的配置
-    fn print_rc_config(&self, config: &Config) {
-        let format_str = match config.format {
-            DisplayFormat::Default => "default",
-            DisplayFormat::Extended => "extended",
-            DisplayFormat::Detailed => "detailed",
-            DisplayFormat::Everything => "everything",
-            DisplayFormat::Device => "device",
+            RcOption::CreateTo(p) => (std::path::PathBuf::from(p), false),
+            _ => return Ok(0),
         };
 
-        println!("  format: {}", format_str);
-        println!("  show_path: {}", config.show_path);
-        println!("  quiet: {}", config.quiet);
+        // 检查文件是否已存在（原生 pmap 行为）
+        if path.exists() {
+            eprintln!("pmap: the file already exists - delete or rename it first");
+            if is_default {
+                eprintln!("pmap: couldn't create ~/.pmaprc");
+            } else {
+                eprintln!("pmap: couldn't create {}", path.display());
+            }
+            return Ok(1);
+        }
+
+        // 创建文件
+        let result = if is_default {
+            RcManager::create_default()
+        } else {
+            RcManager::create_to(path.to_str().unwrap_or(""))
+        };
+
+        match result {
+            Ok(()) => Ok(0),
+            Err(e) => {
+                eprintln!("pmap: {}", e);
+                Ok(1)
+            }
+        }
     }
 }
 
@@ -341,101 +346,101 @@ mod tests {
     // ==================== RC 操作测试 ====================
 
     #[test]
-    fn test_handle_rc_operation_create() {
+    fn test_handle_rc_create_operation_new_file() {
         let config = Config::default();
         let runner = PmapRunner::new(config);
+        
+        // 确保文件不存在
+        let _ = std::fs::remove_file("/tmp/test_pmap_rc_create.rc");
+        
         let result =
-            runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test_pmap.rc".to_string()));
+            runner.handle_rc_create_operation(&RcOption::CreateTo("/tmp/test_pmap_rc_create.rc".to_string()));
 
         // 清理测试文件
-        let _ = std::fs::remove_file("/tmp/test_pmap.rc");
+        let _ = std::fs::remove_file("/tmp/test_pmap_rc_create.rc");
 
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 0);
     }
 
     #[test]
-    fn test_handle_rc_operation_read_nonexistent() {
+    fn test_handle_rc_create_operation_file_exists() {
         let config = Config::default();
         let runner = PmapRunner::new(config);
+        
+        // 创建一个已存在的文件
+        let test_path = "/tmp/test_pmap_rc_exists.rc";
+        std::fs::write(test_path, "test").unwrap();
+        
+        let result = runner.handle_rc_create_operation(&RcOption::CreateTo(test_path.to_string()));
 
-        let result =
-            runner.handle_rc_operation(&RcOption::ReadFrom("/nonexistent/file.rc".to_string()));
-        assert!(result.is_err());
+        // 清理测试文件
+        let _ = std::fs::remove_file(test_path);
+
+        // 文件已存在时应该返回退出码 1
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1);
     }
 
     #[test]
-    fn test_handle_rc_operation_none() {
+    fn test_handle_rc_read_operation_nonexistent() {
         let config = Config::default();
         let runner = PmapRunner::new(config);
 
-        let result = runner.handle_rc_operation(&RcOption::None);
+        // 读取不存在的文件不会导致错误，只是静默忽略
+        runner.handle_rc_read_operation(&RcOption::ReadFrom("/nonexistent/file.rc".to_string()));
+        // 不会 panic
+    }
+
+    #[test]
+    fn test_handle_rc_create_operation_none() {
+        let config = Config::default();
+        let runner = PmapRunner::new(config);
+
+        let result = runner.handle_rc_create_operation(&RcOption::None);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 0);
-    }
-
-    #[test]
-    fn test_handle_rc_operation_all_types() {
-        let config = Config::default();
-        let runner = PmapRunner::new(config);
-
-        // 测试 CreateTo
-        let result = runner.handle_rc_operation(&RcOption::CreateTo("/tmp/test1.rc".to_string()));
-        assert!(result.is_ok());
-
-        // 测试 ReadFrom（读取刚创建的文件）
-        let result = runner.handle_rc_operation(&RcOption::ReadFrom("/tmp/test1.rc".to_string()));
-        assert!(result.is_ok());
-
-        let _ = std::fs::remove_file("/tmp/test1.rc");
-    }
-
-    #[test]
-    fn test_print_rc_config() {
-        let mut config = Config::default();
-        config.format = DisplayFormat::Extended;
-        config.show_path = true;
-        config.quiet = false;
-
-        let runner = PmapRunner::new(Config::default());
-        // 这个方法只是打印，我们只验证它不会崩溃
-        runner.print_rc_config(&config);
-    }
-
-    #[test]
-    fn test_print_rc_config_all_formats() {
-        let runner = PmapRunner::new(Config::default());
-
-        let formats = vec![
-            DisplayFormat::Default,
-            DisplayFormat::Extended,
-            DisplayFormat::Detailed,
-            DisplayFormat::Everything,
-            DisplayFormat::Device,
-        ];
-
-        for format in formats {
-            let mut config = Config::default();
-            config.format = format;
-            runner.print_rc_config(&config);
-        }
     }
 
     // ==================== run() 测试 ====================
 
     #[test]
     fn test_run_with_rc_create() {
+        let test_path = "/tmp/test_pmap_run_rc.rc";
+        // 确保文件不存在
+        let _ = std::fs::remove_file(test_path);
+        
         let mut config = Config::default();
-        config.rc_option = RcOption::CreateTo("/tmp/test_pmap_run.rc".to_string());
+        config.rc_option = RcOption::CreateTo(test_path.to_string());
 
         let runner = PmapRunner::new(config);
         let result = runner.run();
 
         // 清理测试文件
-        let _ = std::fs::remove_file("/tmp/test_pmap_run.rc");
+        let _ = std::fs::remove_file(test_path);
 
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), 0);
+    }
+
+    #[test]
+    fn test_run_with_rc_create_file_exists() {
+        let test_path = "/tmp/test_pmap_run_rc_exists.rc";
+        // 创建一个已存在的文件
+        std::fs::write(test_path, "test").unwrap();
+        
+        let mut config = Config::default();
+        config.rc_option = RcOption::CreateTo(test_path.to_string());
+
+        let runner = PmapRunner::new(config);
+        let result = runner.run();
+
+        // 清理测试文件
+        let _ = std::fs::remove_file(test_path);
+
+        // 文件已存在时应该返回退出码 1
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1);
     }
 
     #[test]
