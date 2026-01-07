@@ -128,6 +128,17 @@ pub fn parse() -> Cli {
     parse_from(std::env::args())
 }
 
+/// 尝试解析命令行参数
+///
+/// 这是模块级别的便捷函数，等同于 `Cli::try_parse_args()`。
+///
+/// # 返回值
+///
+/// 成功返回 Cli 结构体，失败返回 clap::Error
+pub fn try_parse() -> Result<Cli, clap::Error> {
+    try_parse_from(std::env::args())
+}
+
 /// 从迭代器解析命令行参数
 ///
 /// 此函数处理 -XX 特殊选项的预处理。
@@ -187,33 +198,61 @@ fn preprocess_args(args: &[String]) -> Vec<String> {
     result
 }
 
-/// 打印帮助信息到标准输出
+/// 打印帮助信息到标准错误（不带前导空行和Usage后的空行）
+///
+/// 格式完全对齐 procps-ng pmap 的输出
+pub fn print_help_no_leading_newline() {
+    eprintln!("Usage:");
+    eprintln!(" pmap [options] PID [PID ...]");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -x, --extended              show details");
+    eprintln!(" -X                          show even more details");
+    eprintln!("            WARNING: format changes according to /proc/PID/smaps");
+    eprintln!(" -XX                         show everything the kernel provides");
+    eprintln!(" -c, --read-rc               read the default rc");
+    eprintln!(" -C, --read-rc-from=<file>   read the rc from file");
+    eprintln!(" -n, --create-rc             create new default rc");
+    eprintln!(" -N, --create-rc-to=<file>   create new rc to file");
+    eprintln!("            NOTE: pid arguments are not allowed with -n, -N");
+    eprintln!(" -d, --device                show the device format");
+    eprintln!(" -q, --quiet                 do not display header and footer");
+    eprintln!(" -p, --show-path             show path in the mapping");
+    eprintln!(" -A, --range=<low>[,<high>]  limit results to the given range");
+    eprintln!();
+    eprintln!(" -h, --help     display this help and exit");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see pmap(1).");
+}
+
+/// 打印帮助信息到标准错误
 ///
 /// 格式完全对齐 procps-ng pmap 的输出
 pub fn print_help() {
-    println!();
-    println!("Usage:");
-    println!(" pmap [options] PID [PID ...]");
-    println!();
-    println!("Options:");
-    println!(" -x, --extended              show details");
-    println!(" -X                          show even more details");
-    println!("            WARNING: format changes according to /proc/PID/smaps");
-    println!(" -XX                         show everything the kernel provides");
-    println!(" -c, --read-rc               read the default rc");
-    println!(" -C, --read-rc-from=<file>   read the rc from file");
-    println!(" -n, --create-rc             create new default rc");
-    println!(" -N, --create-rc-to=<file>   create new rc to file");
-    println!("            NOTE: pid arguments are not allowed with -n, -N");
-    println!(" -d, --device                show the device format");
-    println!(" -q, --quiet                 do not display header and footer");
-    println!(" -p, --show-path             show path in the mapping");
-    println!(" -A, --range=<low>[,<high>]  limit results to the given range");
-    println!();
-    println!(" -h, --help     display this help and exit");
-    println!(" -V, --version  output version information and exit");
-    println!();
-    println!("For more details see pmap(1).");
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!(" pmap [options] PID [PID ...]");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -x, --extended              show details");
+    eprintln!(" -X                          show even more details");
+    eprintln!("            WARNING: format changes according to /proc/PID/smaps");
+    eprintln!(" -XX                         show everything the kernel provides");
+    eprintln!(" -c, --read-rc               read the default rc");
+    eprintln!(" -C, --read-rc-from=<file>   read the rc from file");
+    eprintln!(" -n, --create-rc             create new default rc");
+    eprintln!(" -N, --create-rc-to=<file>   create new rc to file");
+    eprintln!("            NOTE: pid arguments are not allowed with -n, -N");
+    eprintln!(" -d, --device                show the device format");
+    eprintln!(" -q, --quiet                 do not display header and footer");
+    eprintln!(" -p, --show-path             show path in the mapping");
+    eprintln!(" -A, --range=<low>[,<high>]  limit results to the given range");
+    eprintln!();
+    eprintln!(" -h, --help     display this help and exit");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see pmap(1).");
 }
 
 /// 打印版本信息到标准输出

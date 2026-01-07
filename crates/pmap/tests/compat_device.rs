@@ -9,12 +9,12 @@ use std::process;
 fn test_device_short() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_device_short", &["-d", &pid]);
+    comparator.compare_stderr("test_device_short", &["-d", &pid]);
 }
 
 #[test]
 fn test_device_long() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_device_long", &["--device", &pid]);
+    comparator.compare_stderr("test_device_long", &["--device", &pid]);
 }

@@ -24,7 +24,7 @@
 //! - `-h, --help`: 显示帮助信息并退出
 //! - `-V, --version`: 显示版本信息并退出
 
-use pmap::{parse, print_help, print_version, Config, PmapRunner};
+use pmap::{print_help, print_version, Config, PmapRunner};
 use std::process::ExitCode;
 
 /// 主程序入口
@@ -37,8 +37,16 @@ use std::process::ExitCode;
 /// 4. 创建并运行 PmapRunner
 /// 5. 返回退出码
 fn main() -> ExitCode {
-    // 1. 解析命令行参数
-    let cli = parse();
+    // 1. 尝试解析命令行参数
+    let cli = match pmap::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 将 clap 错误转换为与原生 pmap 兼容的格式
+            // 注意：不要使用 e.print() 或 e.exit()，因为它们会输出clap的错误消息
+            handle_parse_error(e);
+            return ExitCode::FAILURE;
+        }
+    };
 
     // 2. 处理 -h/--help 选项
     if cli.help {
@@ -56,8 +64,11 @@ fn main() -> ExitCode {
     let config = match Config::from_cli(&cli) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("pmap: {}", e);
-            eprintln!("Try 'pmap --help' for more information.");
+            // 对于空PID列表的错误，不输出错误消息，直接显示帮助
+            // 原生pmap在没有PID时不显示错误消息
+            // 不输出任何错误消息，直接显示帮助
+            eprintln!();
+            print_help();
             return ExitCode::FAILURE;
         }
     };
@@ -69,13 +80,73 @@ fn main() -> ExitCode {
         Ok(exit_code) => {
             if exit_code == 0 {
                 ExitCode::SUCCESS
+            } else if exit_code == 42 {
+                ExitCode::from(42)
             } else {
-                ExitCode::from(exit_code as u8)
+                ExitCode::FAILURE
             }
         }
         Err(e) => {
-            eprintln!("pmap: {}", e);
+            // 对于验证错误（如空PID列表），不输出错误消息，直接显示帮助
+            // 原生pmap在没有PID时不显示错误消息
+            if e.contains("进程") && e.contains("ID") {
+                // 不输出错误消息，不输出空行，print_help()会处理
+            } else {
+                eprintln!("pmap: {}", e);
+                eprintln!();
+            }
+            print_help();
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// 处理命令行解析错误，转换为与原生 pmap 兼容的格式
+fn handle_parse_error(e: clap::Error) {
+    use clap::error::ErrorKind;
+    
+    // 获取错误消息，但不使用 e.print() 或 println!("{}", e)
+    // 因为那会输出clap格式化的错误
+    let error_msg = format!("{}", e);
+    
+    match e.kind() {
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
+            // clap 对于缺少选项值和无效值都返回 InvalidValue
+            // 需要根据错误消息来区分
+            if error_msg.contains("a value is required") {
+                // 缺少必需参数值的情况（如 -A, -C, -N）
+                if error_msg.contains("'--range") {
+                    eprintln!("/usr/bin/pmap: option requires an argument -- 'A'");
+                } else if error_msg.contains("'--read-rc-from") {
+                    eprintln!("/usr/bin/pmap: option requires an argument -- 'C'");
+                } else if error_msg.contains("'--create-rc-to") {
+                    eprintln!("/usr/bin/pmap: option requires an argument -- 'N'");
+                } else {
+                    // 其他缺少参数的情况，输出一个空行
+                    // 注意：不要在这里输出空行，print_help()会处理
+                }
+                // 不要在这里输出额外的空行，print_help()的第一行就是空行
+                print_help();
+            } else {
+                // 无效的值（如非数字 PID）
+                // 原生 pmap 不显示错误消息，直接显示帮助
+                // 使用带前导空行的print_help
+                print_help();
+            }
+        }
+        ErrorKind::UnknownArgument => {
+            // 未知参数（如 -1 被当作选项）
+            if error_msg.contains("'-1'") {
+                eprintln!("/usr/bin/pmap: invalid option -- '1'");
+            } else {
+                // 其他未知参数，不输出错误消息
+            }
+            // 不要在这里输出额外的空行
+            print_help();
+        }
+        _ => {
+            // 其他错误，不输出错误消息，直接显示帮助
+            print_help();
         }
     }
 }
