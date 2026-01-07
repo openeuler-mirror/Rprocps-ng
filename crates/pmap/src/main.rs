@@ -24,7 +24,7 @@
 //! - `-h, --help`: 显示帮助信息并退出
 //! - `-V, --version`: 显示版本信息并退出
 
-use pmap::{print_help, print_version, Config, PmapRunner};
+use pmap::{print_help, print_help_to_stderr, print_version, Config, PmapRunner};
 use std::process::ExitCode;
 
 /// 主程序入口
@@ -63,12 +63,12 @@ fn main() -> ExitCode {
     // 4. 从 CLI 构建 Config
     let config = match Config::from_cli(&cli) {
         Ok(c) => c,
-        Err(e) => {
+        Err(_e) => {
             // 对于空PID列表的错误，不输出错误消息，直接显示帮助
             // 原生pmap在没有PID时不显示错误消息
             // 不输出任何错误消息，直接显示帮助
             eprintln!();
-            print_help();
+            print_help_to_stderr();
             return ExitCode::FAILURE;
         }
     };
@@ -90,12 +90,12 @@ fn main() -> ExitCode {
             // 对于验证错误（如空PID列表），不输出错误消息，直接显示帮助
             // 原生pmap在没有PID时不显示错误消息
             if e.contains("进程") && e.contains("ID") {
-                // 不输出错误消息，不输出空行，print_help()会处理
+                // 不输出错误消息，不输出空行，print_help_to_stderr()会处理
             } else {
                 eprintln!("pmap: {}", e);
                 eprintln!();
             }
-            print_help();
+            print_help_to_stderr();
             ExitCode::FAILURE
         }
     }
@@ -123,15 +123,15 @@ fn handle_parse_error(e: clap::Error) {
                     eprintln!("/usr/bin/pmap: option requires an argument -- 'N'");
                 } else {
                     // 其他缺少参数的情况，输出一个空行
-                    // 注意：不要在这里输出空行，print_help()会处理
+                    // 注意：不要在这里输出空行，print_help_to_stderr()会处理
                 }
-                // 不要在这里输出额外的空行，print_help()的第一行就是空行
-                print_help();
+                // 不要在这里输出额外的空行，print_help_to_stderr()的第一行就是空行
+                print_help_to_stderr();
             } else {
                 // 无效的值（如非数字 PID）
                 // 原生 pmap 不显示错误消息，直接显示帮助
-                // 使用带前导空行的print_help
-                print_help();
+                // 使用带前导空行的print_help_to_stderr
+                print_help_to_stderr();
             }
         }
         ErrorKind::UnknownArgument => {
@@ -142,11 +142,11 @@ fn handle_parse_error(e: clap::Error) {
                 // 其他未知参数，不输出错误消息
             }
             // 不要在这里输出额外的空行
-            print_help();
+            print_help_to_stderr();
         }
         _ => {
             // 其他错误，不输出错误消息，直接显示帮助
-            print_help();
+            print_help_to_stderr();
         }
     }
 }
