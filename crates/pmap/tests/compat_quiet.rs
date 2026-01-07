@@ -9,26 +9,26 @@ use std::process;
 fn test_quiet_short() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_quiet_short", &["-q", &pid]);
+    comparator.compare_stderr("test_quiet_short", &["-q", &pid]);
 }
 
 #[test]
 fn test_quiet_long() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_quiet_long", &["--quiet", &pid]);
+    comparator.compare_stderr("test_quiet_long", &["--quiet", &pid]);
 }
 
 #[test]
 fn test_quiet_with_extended() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_quiet_with_extended", &["-q", "-x", &pid]);
+    comparator.compare_stderr("test_quiet_with_extended", &["-q", "-x", &pid]);
 }
 
 #[test]
 fn test_quiet_with_device() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_quiet_with_device", &["-q", "-d", &pid]);
+    comparator.compare_stderr("test_quiet_with_device", &["-q", "-d", &pid]);
 }

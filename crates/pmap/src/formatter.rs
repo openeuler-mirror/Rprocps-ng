@@ -115,12 +115,6 @@ impl OutputFormatter {
         format!("{}:   {}\n", pid, cmdline)
     }
 
-    /// 格式化默认格式的头部（仅列标题，不含进程信息）
-    fn format_header_default(&self, _pid: i32) -> String {
-        // 默认格式没有列标题
-        String::new()
-    }
-
     /// 格式化默认格式的单个映射
     fn format_mapping_default(&self, mapping: &MemoryMapping) -> String {
         let addr = self.format_address(mapping.address_start);
@@ -269,14 +263,6 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化扩展格式的头部（仅列标题）
-    fn format_header_extended(&self, pid: i32) -> String {
-        let mut output = String::new();
-        output.push_str(&self.format_process_info(pid));
-        output.push_str("Address           Kbytes     RSS   Dirty Mode  Mapping\n");
-        output
-    }
-
     /// 格式化扩展格式的单个映射
     fn format_mapping_extended(&self, mapping: &MemoryMapping) -> String {
         let addr = self.format_address(mapping.address_start);
@@ -334,16 +320,6 @@ impl OutputFormatter {
             output.push_str(&self.format_footer_detailed(&totals));
         }
 
-        output
-    }
-
-    /// 格式化详细格式的头部
-    fn format_header_detailed(&self, pid: i32) -> String {
-        let mut output = String::new();
-        output.push_str(&self.format_process_info(pid));
-        output.push_str(
-            "     Address Perm   Offset Device  Inode  Size  Rss  Pss Pss_Dirty Referenced Anonymous KSM LazyFree ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible Mapping\n",
-        );
         output
     }
 
@@ -470,17 +446,6 @@ impl OutputFormatter {
             output.push_str(&self.format_footer_everything(&totals));
         }
 
-        output
-    }
-
-    /// 格式化完整格式的头部
-    fn format_header_everything(&self, pid: i32) -> String {
-        let mut output = String::new();
-        let cmdline = self.get_cmdline(pid);
-        output.push_str(&format!("{}:   {}\n", pid, cmdline));
-        output.push_str(
-            "     Address Perm   Offset Device  Inode  Size KernelPageSize MMUPageSize  Rss  Pss Pss_Dirty Shared_Clean Shared_Dirty Private_Clean Private_Dirty Referenced Anonymous KSM LazyFree AnonHugePages ShmemPmdMapped FilePmdMapped Shared_Hugetlb Private_Hugetlb Swap SwapPss Locked THPeligible              VmFlags Mapping\n",
-        );
         output
     }
 
@@ -620,9 +585,12 @@ impl OutputFormatter {
     fn format_device(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
 
-        // 输出头部（除非是安静模式）
+        // 输出进程信息行（始终输出，与原生 pmap 行为一致）
+        output.push_str(&self.format_process_info(pid));
+
+        // 输出列标题（除非是安静模式）
         if !self.quiet {
-            output.push_str(&self.format_header_device(pid));
+            output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
         }
 
         // 输出每个映射
@@ -639,15 +607,6 @@ impl OutputFormatter {
             ));
         }
 
-        output
-    }
-
-    /// 格式化设备格式的头部
-    fn format_header_device(&self, pid: i32) -> String {
-        let mut output = String::new();
-        let cmdline = self.get_cmdline(pid);
-        output.push_str(&format!("{}:   {}\n", pid, cmdline));
-        output.push_str("Address           Kbytes Mode  Offset           Device    Mapping\n");
         output
     }
 
@@ -1192,8 +1151,8 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式不应该包含列标题和尾部，但应该包含进程信息行
+        assert!(output.contains("1234:"));
         assert!(!output.contains("KernelPageSize"));
         assert!(!output.contains("KB"));
         // 但应该包含映射内容
@@ -1263,8 +1222,8 @@ mod tests {
         let mappings = vec![create_test_mapping()];
 
         let output = formatter.format(1234, &mappings);
-        // 安静模式不应该包含头部和尾部
-        assert!(!output.contains("1234:"));
+        // 安静模式不应该包含列标题和尾部，但应该包含进程信息行
+        assert!(output.contains("1234:"));
         assert!(!output.contains("Address"));
         assert!(!output.contains("mapped:"));
         // 但应该包含映射内容

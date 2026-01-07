@@ -485,9 +485,10 @@ mod tests {
         let runner = PmapRunner::new(config);
         let result = runner.run();
 
-        // 应该成功返回，但会在 stderr 输出错误
+        // 应该成功返回，但退出码非零（进程不存在）
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), 0);
+        // 原生 pmap 对于不存在的 PID 返回非零退出码
+        assert_ne!(result.unwrap(), 0);
     }
 
     #[test]
@@ -499,9 +500,10 @@ mod tests {
         let runner = PmapRunner::new(config);
         let result = runner.run();
 
-        // 应该成功，继续处理所有 PID
+        // 应该成功返回，但由于有失败的 PID，退出码非零
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), 0);
+        // 原生 pmap 在有任何 PID 失败时返回非零退出码
+        assert_ne!(result.unwrap(), 0);
     }
 
     // ==================== process_pid() 测试 ====================
