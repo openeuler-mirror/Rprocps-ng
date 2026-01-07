@@ -213,6 +213,9 @@ pub struct SmapsEntry {
 
     /// 是否符合透明大页条件
     pub thp_eligible: u64,
+
+    /// 虚拟内存标志
+    pub vm_flags: String,
 }
 
 /// 读取进程的内存映射
@@ -392,6 +395,7 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                 mmu_page_size: 0,
                 locked: 0,
                 thp_eligible: 0,
+                vm_flags: String::new(),
             };
 
             // 解析后续的统计信息行
@@ -408,7 +412,12 @@ pub fn read_smaps(pid: i32) -> io::Result<Vec<SmapsEntry>> {
                 }
 
                 // 解析统计信息行
-                if let Some((key, value)) = parse_smaps_field(next_line) {
+                // VmFlags 是特殊的，它的值是字符串而不是数字
+                if next_line.trim().starts_with("VmFlags:") {
+                    if let Some(colon_pos) = next_line.find(':') {
+                        entry.vm_flags = next_line[colon_pos + 1..].trim().to_string();
+                    }
+                } else if let Some((key, value)) = parse_smaps_field(next_line) {
                     match key {
                         "Size" => entry.size = value,
                         "Rss" => entry.rss = value,
