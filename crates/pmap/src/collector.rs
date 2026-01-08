@@ -27,7 +27,7 @@
 //! ```
 
 use crate::error::{PmapError, Result};
-use crate::types::{AddressRange, DisplayFormat, MemoryMapping};
+use crate::types::{AddressRange, DisplayFormat, MemoryMapping, RcConfig};
 
 /// 内存映射数据采集器
 ///
@@ -292,6 +292,62 @@ impl Collector {
             format,
             DisplayFormat::Extended | DisplayFormat::Detailed | DisplayFormat::Everything
         )
+    }
+
+    /// 根据 RcConfig 采集进程的内存映射数据
+    ///
+    /// 根据 RcConfig 中启用的字段选择合适的数据源，并将数据转换为 `MemoryMapping` 类型。
+    /// 如果启用的字段中有任何一个需要 smaps 数据，则使用 `/proc/[pid]/smaps`；
+    /// 否则使用 `/proc/[pid]/maps`。
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    /// - `rc_config`: RC 配置，包含启用的字段列表
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Vec<MemoryMapping>)`: 成功采集的内存映射列表
+    /// - `Err(PmapError)`: 采集失败
+    ///
+    /// # 数据源选择
+    ///
+    /// - 如果 `rc_config.needs_smaps()` 返回 `true`：使用 `/proc/[pid]/smaps`
+    /// - 否则：使用 `/proc/[pid]/maps`
+    ///
+    /// # 错误
+    ///
+    /// - `PmapError::ProcessNotFound`: 进程不存在
+    /// - `PmapError::PermissionDenied`: 权限不足
+    /// - `PmapError::Io`: I/O 错误
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use pmap::collector::Collector;
+    /// use pmap::types::{RcConfig, RcField};
+    ///
+    /// // 只有 maps 字段，使用 maps 数据源
+    /// let rc_config = RcConfig {
+    ///     enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Mapping],
+    ///     show_path: false,
+    /// };
+    /// let mappings = Collector::collect_with_rc_config(1234, &rc_config)?;
+    ///
+    /// // 包含 smaps 字段，使用 smaps 数据源
+    /// let rc_config = RcConfig {
+    ///     enabled_fields: vec![RcField::Perm, RcField::Rss, RcField::Mapping],
+    ///     show_path: false,
+    /// };
+    /// let mappings = Collector::collect_with_rc_config(1234, &rc_config)?;
+    /// # Ok::<(), pmap::error::PmapError>(())
+    /// ```
+    pub fn collect_with_rc_config(pid: i32, rc_config: &RcConfig) -> Result<Vec<MemoryMapping>> {
+        if rc_config.needs_smaps() {
+            Self::collect_from_smaps(pid)
+        } else {
+            Self::collect_from_maps(pid)
+        }
     }
 }
 
@@ -572,5 +628,82 @@ mod tests {
         let filtered = Collector::filter(mappings, Some(&range));
 
         assert_eq!(filtered.len(), 0);
+    }
+
+    // ==================== collect_with_rc_config() 测试 ====================
+
+    #[test]
+    fn test_collect_with_rc_config_maps_only() {
+        use crate::types::RcField;
+
+        let pid = std::process::id() as i32;
+        let rc_config = crate::types::RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Mapping],
+            show_path: false,
+        };
+
+        let result = Collector::collect_with_rc_config(pid, &rc_config);
+        assert!(result.is_ok());
+        let mappings = result.unwrap();
+        assert!(!mappings.is_empty());
+
+        // maps 数据源不包含 smaps 字段，所以 rss/pss 应该为 0
+        for mapping in &mappings {
+            assert_eq!(mapping.rss, 0);
+            assert_eq!(mapping.pss, 0);
+        }
+    }
+
+    #[test]
+    fn test_collect_with_rc_config_smaps_fields() {
+        use crate::types::RcField;
+
+        let pid = std::process::id() as i32;
+        let rc_config = crate::types::RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Rss, RcField::Pss, RcField::Mapping],
+            show_path: false,
+        };
+
+        let result = Collector::collect_with_rc_config(pid, &rc_config);
+        assert!(result.is_ok());
+        let mappings = result.unwrap();
+        assert!(!mappings.is_empty());
+
+        // smaps 数据源包含 smaps 字段，size 应该大于 0
+        for mapping in &mappings {
+            assert!(mapping.size > 0);
+        }
+    }
+
+    #[test]
+    fn test_collect_with_rc_config_empty_fields() {
+        let pid = std::process::id() as i32;
+        let rc_config = crate::types::RcConfig::default();
+
+        // 空字段列表不需要 smaps，应该使用 maps
+        let result = Collector::collect_with_rc_config(pid, &rc_config);
+        assert!(result.is_ok());
+        let mappings = result.unwrap();
+        assert!(!mappings.is_empty());
+
+        // maps 数据源不包含 smaps 字段
+        for mapping in &mappings {
+            assert_eq!(mapping.rss, 0);
+            assert_eq!(mapping.pss, 0);
+        }
+    }
+
+    #[test]
+    fn test_collect_with_rc_config_nonexistent_process() {
+        use crate::types::RcField;
+
+        let rc_config = crate::types::RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Size],
+            show_path: false,
+        };
+
+        // 使用一个不太可能存在的 PID
+        let result = Collector::collect_with_rc_config(999999, &rc_config);
+        assert!(result.is_err());
     }
 }

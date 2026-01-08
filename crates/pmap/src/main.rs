@@ -116,11 +116,11 @@ fn main() -> ExitCode {
 /// 处理命令行解析错误，转换为与原生 pmap 兼容的格式
 fn handle_parse_error(e: clap::Error) {
     use clap::error::ErrorKind;
-    
+
     // 获取错误消息，但不使用 e.print() 或 println!("{}", e)
     // 因为那会输出clap格式化的错误
     let error_msg = format!("{}", e);
-    
+
     match e.kind() {
         ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
             // clap 对于缺少选项值和无效值都返回 InvalidValue

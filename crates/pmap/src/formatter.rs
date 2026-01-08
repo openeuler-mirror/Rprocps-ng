@@ -1,9 +1,9 @@
 //! 输出格式化模块
 //!
 //! 本模块负责将内存映射数据格式化为不同的输出格式。
-//! 支持多种显示格式：默认、扩展、详细、完整和设备格式。
+//! 支持多种显示格式：默认、扩展、详细、完整、设备格式和自定义格式。
 
-use crate::types::{DisplayFormat, MappingTotals, MemoryMapping};
+use crate::types::{DisplayFormat, MappingTotals, MemoryMapping, RcConfig, RcField};
 use std::fs;
 
 /// 输出格式化器
@@ -27,6 +27,9 @@ pub struct OutputFormatter {
 
     /// 是否安静模式（不显示头部和尾部）
     quiet: bool,
+
+    /// RC 配置（用于自定义格式）
+    rc_config: Option<RcConfig>,
 }
 
 impl OutputFormatter {
@@ -51,6 +54,35 @@ impl OutputFormatter {
             format,
             show_path,
             quiet,
+            rc_config: None,
+        }
+    }
+
+    /// 创建自定义格式化器
+    ///
+    /// # 参数
+    ///
+    /// - `rc_config`: RC 配置
+    /// - `quiet`: 是否安静模式
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use pmap::formatter::OutputFormatter;
+    /// use pmap::types::{RcConfig, RcField};
+    ///
+    /// let rc_config = RcConfig {
+    ///     enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Rss],
+    ///     show_path: false,
+    /// };
+    /// let formatter = OutputFormatter::new_custom(&rc_config, false);
+    /// ```
+    pub fn new_custom(rc_config: &RcConfig, quiet: bool) -> Self {
+        Self {
+            format: DisplayFormat::Custom,
+            show_path: rc_config.show_path,
+            quiet,
+            rc_config: Some(rc_config.clone()),
         }
     }
 
@@ -73,6 +105,7 @@ impl OutputFormatter {
             DisplayFormat::Detailed => self.format_detailed(pid, mappings),
             DisplayFormat::Everything => self.format_everything(pid, mappings),
             DisplayFormat::Device => self.format_device(pid, mappings),
+            DisplayFormat::Custom => self.format_custom(pid, mappings),
         }
     }
 
@@ -328,7 +361,7 @@ impl OutputFormatter {
         let addr = format!("{:>12x}", mapping.address_start);
         let perms = &mapping.perms;
         let offset = format!("{:08x}", mapping.offset);
-        
+
         // 根据 quiet 模式使用不同的格式宽度
         if self.quiet {
             // 安静模式：紧凑格式
@@ -354,10 +387,28 @@ impl OutputFormatter {
 
             format!(
                 "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
-                addr, perms, offset, device, inode, size, rss, pss, pss_dirty,
-                referenced, anonymous, ksm, lazy_free, shmem_pmd_mapped,
-                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap,
-                swap_pss, locked, thp_eligible, pathname
+                addr,
+                perms,
+                offset,
+                device,
+                inode,
+                size,
+                rss,
+                pss,
+                pss_dirty,
+                referenced,
+                anonymous,
+                ksm,
+                lazy_free,
+                shmem_pmd_mapped,
+                file_pmd_mapped,
+                shared_hugetlb,
+                private_hugetlb,
+                swap,
+                swap_pss,
+                locked,
+                thp_eligible,
+                pathname
             )
         } else {
             // 非安静模式：宽格式（与头部对齐）
@@ -383,10 +434,28 @@ impl OutputFormatter {
 
             format!(
                 "{} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
-                addr, perms, offset, device, inode, size, rss, pss, pss_dirty,
-                referenced, anonymous, ksm, lazy_free, shmem_pmd_mapped,
-                file_pmd_mapped, shared_hugetlb, private_hugetlb, swap,
-                swap_pss, locked, thp_eligible, pathname
+                addr,
+                perms,
+                offset,
+                device,
+                inode,
+                size,
+                rss,
+                pss,
+                pss_dirty,
+                referenced,
+                anonymous,
+                ksm,
+                lazy_free,
+                shmem_pmd_mapped,
+                file_pmd_mapped,
+                shared_hugetlb,
+                private_hugetlb,
+                swap,
+                swap_pss,
+                locked,
+                thp_eligible,
+                pathname
             )
         }
     }
@@ -672,6 +741,242 @@ impl OutputFormatter {
         }
         // 如果解析失败，返回原始字符串
         format!("{:9}", dev)
+    }
+
+    // ==================== 自定义格式输出方法 ====================
+
+    /// 格式化自定义格式输出
+    ///
+    /// 根据 RC 配置中启用的字段生成自定义输出格式。
+    /// Address 始终作为第一列，Mapping 如果启用则作为最后一列。
+    fn format_custom(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+        let mut output = String::new();
+
+        // 输出进程信息行（始终输出）
+        output.push_str(&self.format_process_info(pid));
+
+        // 获取 RC 配置
+        let rc_config = match &self.rc_config {
+            Some(config) => config,
+            None => return output, // 没有 RC 配置，返回空输出
+        };
+
+        // 输出列标题（除非是安静模式）
+        if !self.quiet {
+            output.push_str(&self.format_custom_header(rc_config));
+        }
+
+        // 输出每个映射
+        for mapping in mappings {
+            output.push_str(&self.format_mapping_custom(mapping, rc_config));
+        }
+
+        // 输出尾部（除非是安静模式，且有可求和的字段）
+        if !self.quiet && self.has_summable_fields(rc_config) {
+            let totals = self.calculate_totals(mappings);
+            output.push_str(&self.format_footer_custom(&totals, rc_config));
+        }
+
+        output
+    }
+
+    /// 格式化自定义格式的列标题
+    fn format_custom_header(&self, rc_config: &RcConfig) -> String {
+        let mut header = String::new();
+
+        // Address 始终是第一列（12 字符宽度，右对齐）
+        header.push_str("     Address");
+
+        // 按 RC 配置中的字段顺序输出列标题（排除 Mapping，它在最后）
+        for field in &rc_config.enabled_fields {
+            if *field == RcField::Mapping {
+                continue; // Mapping 在最后处理
+            }
+            header.push(' ');
+            header.push_str(&self.format_header_field(field));
+        }
+
+        // 如果启用了 Mapping，添加到最后
+        if rc_config.enabled_fields.contains(&RcField::Mapping) {
+            header.push_str(" Mapping");
+        }
+
+        // 原生 pmap 在列标题行末尾有一个空格
+        header.push(' ');
+        header.push('\n');
+        header
+    }
+
+    /// 格式化单个字段的列标题
+    fn format_header_field(&self, field: &RcField) -> String {
+        let width = field.column_width();
+        let name = field.header_name();
+        // 原生 pmap 的列标题格式：右对齐到列宽
+        format!("{:>width$}", name, width = width)
+    }
+
+    /// 格式化自定义格式的单个映射
+    fn format_mapping_custom(&self, mapping: &MemoryMapping, rc_config: &RcConfig) -> String {
+        let mut line = String::new();
+
+        // Address 始终是第一列（12 字符宽度，右对齐）
+        line.push_str(&format!("{:>12x}", mapping.address_start));
+
+        // 按 RC 配置中的字段顺序输出值（排除 Mapping，它在最后）
+        for field in &rc_config.enabled_fields {
+            if *field == RcField::Mapping {
+                continue; // Mapping 在最后处理
+            }
+            line.push(' ');
+            line.push_str(&self.format_field_value(mapping, field));
+        }
+
+        // 如果启用了 Mapping，添加到最后
+        if rc_config.enabled_fields.contains(&RcField::Mapping) {
+            let pathname = self.format_pathname(&mapping.pathname);
+            if !pathname.is_empty() {
+                line.push(' ');
+                line.push_str(&pathname);
+            }
+        }
+
+        line.push('\n');
+        line
+    }
+
+    /// 格式化单个字段的值
+    ///
+    /// 根据字段类型格式化映射数据，与原生 pmap 输出格式一致。
+    fn format_field_value(&self, mapping: &MemoryMapping, field: &RcField) -> String {
+        let width = field.column_width();
+        match field {
+            // Perm: 4 字符，左对齐（原生 pmap 使用原始 4 字符权限，不是 5 字符格式）
+            RcField::Perm => format!("{:<width$}", &mapping.perms, width = width),
+            // Offset: 8 字符，右对齐，前导零填充
+            RcField::Offset => format!("{:0>width$x}", mapping.offset, width = width),
+            // Device: 6 字符，右对齐（原始格式如 "fd:00"）
+            RcField::Device => format!("{:>width$}", mapping.dev, width = width),
+            // Inode: 6 字符，右对齐
+            RcField::Inode => format!("{:>width$}", mapping.inode, width = width),
+            // 数值字段：右对齐到列宽
+            RcField::Size => format!("{:>width$}", mapping.size, width = width),
+            RcField::Rss => format!("{:>width$}", mapping.rss, width = width),
+            RcField::Pss => format!("{:>width$}", mapping.pss, width = width),
+            RcField::SharedClean => format!("{:>width$}", mapping.shared_clean, width = width),
+            RcField::SharedDirty => format!("{:>width$}", mapping.shared_dirty, width = width),
+            RcField::PrivateClean => format!("{:>width$}", mapping.private_clean, width = width),
+            RcField::PrivateDirty => format!("{:>width$}", mapping.private_dirty, width = width),
+            RcField::Referenced => format!("{:>width$}", mapping.referenced, width = width),
+            RcField::Anonymous => format!("{:>width$}", mapping.anonymous, width = width),
+            RcField::AnonHugePages => format!("{:>width$}", 0u64, width = width), // 暂时使用 0
+            RcField::Swap => format!("{:>width$}", mapping.swap, width = width),
+            RcField::KernelPageSize => format!("{:>width$}", mapping.kernel_page_size, width = width),
+            RcField::MmuPageSize => format!("{:>width$}", mapping.mmu_page_size, width = width),
+            RcField::Locked => format!("{:>width$}", mapping.locked, width = width),
+            RcField::VmFlags => format!("{:>width$}", mapping.vm_flags, width = width),
+            RcField::Mapping => String::new(), // Mapping 单独处理
+        }
+    }
+
+    /// 格式化自定义格式的统计总计
+    ///
+    /// 生成分隔线和总计行，与原生 pmap 输出格式一致。
+    fn format_footer_custom(&self, totals: &MappingTotals, rc_config: &RcConfig) -> String {
+        let mut footer = String::new();
+
+        // 分隔线：Address 列位置留空（12 字符）
+        footer.push_str("            ");
+        for field in &rc_config.enabled_fields {
+            if *field == RcField::Mapping {
+                continue;
+            }
+            let width = field.column_width();
+            footer.push(' ');
+            // 只为数值字段添加分隔线（=====）
+            if self.is_summable_field(field) {
+                footer.push_str(&"=".repeat(width));
+            } else {
+                footer.push_str(&" ".repeat(width));
+            }
+        }
+        footer.push_str(" \n");
+
+        // 总计行：Address 列位置留空（12 字符）
+        footer.push_str("            ");
+        for field in &rc_config.enabled_fields {
+            if *field == RcField::Mapping {
+                continue;
+            }
+            footer.push(' ');
+            footer.push_str(&self.format_total_value(totals, field));
+        }
+        footer.push_str(" KB \n");
+
+        footer
+    }
+
+    /// 判断字段是否可以求和（用于生成分隔线和总计）
+    ///
+    /// 只有数值类型的字段才能求和，非数值字段（如 Perm、Offset、Device、VmFlags）不能求和。
+    fn is_summable_field(&self, field: &RcField) -> bool {
+        matches!(
+            field,
+            RcField::Size
+                | RcField::Rss
+                | RcField::Pss
+                | RcField::SharedClean
+                | RcField::SharedDirty
+                | RcField::PrivateClean
+                | RcField::PrivateDirty
+                | RcField::Referenced
+                | RcField::Anonymous
+                | RcField::AnonHugePages
+                | RcField::Swap
+                | RcField::KernelPageSize
+                | RcField::MmuPageSize
+                | RcField::Locked
+                | RcField::Inode // Inode 在总计行显示映射数量
+        )
+    }
+
+    /// 判断 RC 配置中是否有可求和的字段
+    ///
+    /// 如果没有可求和的字段，则不输出尾部（分隔线和总计行）。
+    fn has_summable_fields(&self, rc_config: &RcConfig) -> bool {
+        rc_config
+            .enabled_fields
+            .iter()
+            .any(|field| self.is_summable_field(field))
+    }
+
+    /// 格式化总计值
+    fn format_total_value(&self, totals: &MappingTotals, field: &RcField) -> String {
+        let width = field.column_width();
+        match field {
+            // 非数值字段：显示空格
+            RcField::Perm => format!("{:width$}", "", width = width),
+            RcField::Offset => format!("{:width$}", "", width = width),
+            RcField::Device => format!("{:width$}", "", width = width),
+            RcField::VmFlags => format!("{:width$}", "", width = width),
+            // Inode：显示映射数量
+            RcField::Inode => format!("{:>width$}", totals.count, width = width),
+            // 数值字段：显示总计
+            RcField::Size => format!("{:>width$}", totals.total_size, width = width),
+            RcField::Rss => format!("{:>width$}", totals.total_rss, width = width),
+            RcField::Pss => format!("{:>width$}", totals.total_pss, width = width),
+            RcField::SharedClean => format!("{:>width$}", totals.total_shared_clean, width = width),
+            RcField::SharedDirty => format!("{:>width$}", totals.total_shared_dirty, width = width),
+            RcField::PrivateClean => format!("{:>width$}", totals.total_private_clean, width = width),
+            RcField::PrivateDirty => format!("{:>width$}", totals.total_private_dirty, width = width),
+            RcField::Referenced => format!("{:>width$}", totals.total_referenced, width = width),
+            RcField::Anonymous => format!("{:>width$}", totals.total_anonymous, width = width),
+            RcField::AnonHugePages => format!("{:>width$}", 0u64, width = width),
+            RcField::Swap => format!("{:>width$}", totals.total_swap, width = width),
+            RcField::KernelPageSize => format!("{:>width$}", totals.total_kernel_page_size, width = width),
+            RcField::MmuPageSize => format!("{:>width$}", totals.total_mmu_page_size, width = width),
+            RcField::Locked => format!("{:>width$}", totals.total_locked, width = width),
+            RcField::Mapping => String::new(),
+        }
     }
 }
 

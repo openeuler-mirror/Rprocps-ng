@@ -4,7 +4,7 @@
 
 use crate::cli::Cli;
 use crate::error::{PmapError, Result};
-use crate::types::{AddressRange, Config, DisplayFormat, RcOption};
+use crate::types::{AddressRange, Config, DisplayFormat, RcConfig, RcOption};
 
 impl Config {
     /// 从 CLI 参数构建配置
@@ -327,6 +327,12 @@ impl ConfigBuilder {
         self
     }
 
+    /// 设置 RC 配置
+    pub fn rc_config(mut self, rc_config: Option<RcConfig>) -> Self {
+        self.config.rc_config = rc_config;
+        self
+    }
+
     /// 构建并验证配置
     ///
     /// # 返回值
@@ -435,7 +441,10 @@ mod tests {
         let result = Config::from_cli(&cli);
 
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("mutually exclusive"));
     }
 
     #[test]
@@ -445,7 +454,10 @@ mod tests {
         let result = Config::from_cli(&cli);
 
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("mutually exclusive"));
     }
 
     #[test]
@@ -455,7 +467,10 @@ mod tests {
         let result = Config::from_cli(&cli);
 
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("mutually exclusive"));
+        assert!(result
+            .unwrap_err()
+            .to_string()
+            .contains("mutually exclusive"));
     }
 
     #[test]

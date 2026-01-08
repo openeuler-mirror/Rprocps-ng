@@ -10,10 +10,8 @@ use std::process;
 
 /// 测试 -c 选项（读取默认 RC 文件）
 ///
-/// 注意：原生 pmap 的 -c 选项会根据 RC 文件中启用的字段生成自定义输出格式。
-/// 这是一个复杂的功能，目前暂时跳过此测试。
+/// 原生 pmap 的 -c 选项会根据 RC 文件中启用的字段生成自定义输出格式。
 #[test]
-#[ignore = "RC 文件自定义输出格式功能尚未完全实现"]
 fn test_read_rc_short() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
@@ -22,10 +20,8 @@ fn test_read_rc_short() {
 
 /// 测试 --read-rc 选项（读取默认 RC 文件）
 ///
-/// 注意：原生 pmap 的 --read-rc 选项会根据 RC 文件中启用的字段生成自定义输出格式。
-/// 这是一个复杂的功能，目前暂时跳过此测试。
+/// 原生 pmap 的 --read-rc 选项会根据 RC 文件中启用的字段生成自定义输出格式。
 #[test]
-#[ignore = "RC 文件自定义输出格式功能尚未完全实现"]
 fn test_read_rc_long() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");

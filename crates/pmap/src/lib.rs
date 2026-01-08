@@ -69,14 +69,15 @@
 //! ## 管理 RC 配置文件
 //!
 //! ```rust,no_run
-//! use pmap::{RcManager, PmapResult};
+//! use pmap::{RcManager, PmapResult, RcConfig};
 //!
 //! // 创建默认 RC 文件
 //! RcManager::create_default().expect("创建失败");
 //!
 //! // 读取 RC 文件
-//! let config = RcManager::read_default().expect("读取失败");
-//! println!("Format: {:?}", config.format);
+//! let rc_config: RcConfig = RcManager::read_default().expect("读取失败");
+//! println!("Enabled fields: {:?}", rc_config.enabled_fields);
+//! println!("Show path: {}", rc_config.show_path);
 //! ```
 //!
 //! # 与 libproc 的集成
@@ -109,7 +110,7 @@ pub use cli::{
 
 // 重新导出配置相关
 pub use config::{ConfigBuilder, ConfigExt};
-pub use types::{AddressRange, Config, DisplayFormat, RcOption};
+pub use types::{AddressRange, Config, DisplayFormat, RcConfig, RcField, RcOption};
 
 // 重新导出错误类型
 pub use error::{PmapError, Result as PmapResult};
