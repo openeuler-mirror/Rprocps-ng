@@ -25,7 +25,7 @@
 //! ```
 
 use crate::error::{PmapError, Result};
-use crate::types::{Config, DisplayFormat};
+use crate::types::{RcConfig, RcField};
 use std::fs;
 use std::path::PathBuf;
 
@@ -33,95 +33,6 @@ use std::path::PathBuf;
 ///
 /// 负责处理配置文件的读取和创建。
 pub struct RcManager;
-
-/// RC 文件中可配置的字段
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RcField {
-    Perm,
-    Offset,
-    Device,
-    Inode,
-    Size,
-    Rss,
-    Pss,
-    SharedClean,
-    SharedDirty,
-    PrivateClean,
-    PrivateDirty,
-    Referenced,
-    Anonymous,
-    AnonHugePages,
-    Swap,
-    KernelPageSize,
-    MmuPageSize,
-    Locked,
-    VmFlags,
-    Mapping,
-}
-
-impl RcField {
-    /// 从字符串解析字段名
-    fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "Perm" => Some(Self::Perm),
-            "Offset" => Some(Self::Offset),
-            "Device" => Some(Self::Device),
-            "Inode" => Some(Self::Inode),
-            "Size" => Some(Self::Size),
-            "Rss" => Some(Self::Rss),
-            "Pss" => Some(Self::Pss),
-            "Shared_Clean" => Some(Self::SharedClean),
-            "Shared_Dirty" => Some(Self::SharedDirty),
-            "Private_Clean" => Some(Self::PrivateClean),
-            "Private_Dirty" => Some(Self::PrivateDirty),
-            "Referenced" => Some(Self::Referenced),
-            "Anonymous" => Some(Self::Anonymous),
-            "AnonHugePages" => Some(Self::AnonHugePages),
-            "Swap" => Some(Self::Swap),
-            "KernelPageSize" => Some(Self::KernelPageSize),
-            "MMUPageSize" => Some(Self::MmuPageSize),
-            "Locked" => Some(Self::Locked),
-            "VmFlags" => Some(Self::VmFlags),
-            "Mapping" => Some(Self::Mapping),
-            _ => None,
-        }
-    }
-
-    /// 转换为字符串
-    fn as_str(&self) -> &'static str {
-        match self {
-            Self::Perm => "Perm",
-            Self::Offset => "Offset",
-            Self::Device => "Device",
-            Self::Inode => "Inode",
-            Self::Size => "Size",
-            Self::Rss => "Rss",
-            Self::Pss => "Pss",
-            Self::SharedClean => "Shared_Clean",
-            Self::SharedDirty => "Shared_Dirty",
-            Self::PrivateClean => "Private_Clean",
-            Self::PrivateDirty => "Private_Dirty",
-            Self::Referenced => "Referenced",
-            Self::Anonymous => "Anonymous",
-            Self::AnonHugePages => "AnonHugePages",
-            Self::Swap => "Swap",
-            Self::KernelPageSize => "KernelPageSize",
-            Self::MmuPageSize => "MMUPageSize",
-            Self::Locked => "Locked",
-            Self::VmFlags => "VmFlags",
-            Self::Mapping => "Mapping",
-        }
-    }
-}
-
-/// RC 文件配置
-#[derive(Debug, Clone, Default)]
-pub struct RcConfig {
-    /// 启用的字段列表
-    pub enabled_fields: Vec<RcField>,
-    /// 是否显示路径
-    pub show_path: bool,
-}
 
 impl RcManager {
     /// 获取默认 RC 文件路径
@@ -135,8 +46,8 @@ impl RcManager {
 
     /// 读取默认 RC 文件
     ///
-    /// 从 ~/.pmaprc 读取配置。
-    pub fn read_default() -> Result<Config> {
+    /// 从 ~/.pmaprc 读取配置，返回 RcConfig。
+    pub fn read_default() -> Result<RcConfig> {
         let path = Self::default_rc_path().ok_or_else(|| {
             PmapError::Io(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
@@ -148,7 +59,9 @@ impl RcManager {
     }
 
     /// 从指定文件读取 RC 配置
-    pub fn read_from(path: &str) -> Result<Config> {
+    ///
+    /// 返回 RcConfig，包含启用的字段列表（按顺序）和 show_path 选项。
+    pub fn read_from(path: &str) -> Result<RcConfig> {
         let content = fs::read_to_string(path).map_err(|e| {
             PmapError::Io(std::io::Error::new(
                 e.kind(),
@@ -188,8 +101,38 @@ impl RcManager {
     /// 解析 RC 文件内容
     ///
     /// 原生 pmap 的 RC 文件格式是 INI 风格的配置文件。
-    pub fn parse_rc_content(content: &str) -> Result<Config> {
-        let mut config = Config::default();
+    /// 返回 RcConfig，包含启用的字段列表（按顺序）和 show_path 选项。
+    ///
+    /// # 参数
+    ///
+    /// - `content`: RC 文件的内容字符串
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 RcConfig，包含：
+    /// - `enabled_fields`: 启用的字段列表，按在 RC 文件中出现的顺序排列
+    /// - `show_path`: 是否显示完整路径
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::rc::RcManager;
+    ///
+    /// let content = r#"
+    /// [Fields Display]
+    /// Rss
+    /// Pss
+    /// Size
+    ///
+    /// [Mapping]
+    /// ShowPath
+    /// "#;
+    ///
+    /// let rc_config = RcManager::parse_rc_content(content).unwrap();
+    /// assert_eq!(rc_config.enabled_fields.len(), 3);
+    /// assert!(rc_config.show_path);
+    /// ```
+    pub fn parse_rc_content(content: &str) -> Result<RcConfig> {
         let mut rc_config = RcConfig::default();
         let mut current_section = String::new();
 
@@ -211,7 +154,8 @@ impl RcManager {
             match current_section.as_str() {
                 "Fields Display" => {
                     // 字段名（未注释的行表示启用该字段）
-                    if let Some(field) = RcField::from_str(line) {
+                    // 未知字段会被静默忽略（RcField::parse 返回 None）
+                    if let Some(field) = RcField::parse(line) {
                         rc_config.enabled_fields.push(field);
                     }
                 }
@@ -227,44 +171,7 @@ impl RcManager {
             }
         }
 
-        // 根据启用的字段确定显示格式
-        config.format = Self::determine_format_from_fields(&rc_config.enabled_fields);
-        config.show_path = rc_config.show_path;
-
-        Ok(config)
-    }
-
-    /// 根据启用的字段确定显示格式
-    fn determine_format_from_fields(fields: &[RcField]) -> DisplayFormat {
-        if fields.is_empty() {
-            return DisplayFormat::Default;
-        }
-
-        // 检查是否包含扩展格式的字段
-        let has_extended_fields = fields.iter().any(|f| {
-            matches!(
-                f,
-                RcField::Rss
-                    | RcField::Pss
-                    | RcField::SharedClean
-                    | RcField::SharedDirty
-                    | RcField::PrivateClean
-                    | RcField::PrivateDirty
-            )
-        });
-
-        // 检查是否包含设备格式的字段
-        let has_device_fields = fields
-            .iter()
-            .any(|f| matches!(f, RcField::Device | RcField::Inode | RcField::Offset));
-
-        if has_extended_fields {
-            DisplayFormat::Extended
-        } else if has_device_fields {
-            DisplayFormat::Device
-        } else {
-            DisplayFormat::Default
-        }
+        Ok(rc_config)
     }
 
     /// 生成 RC 文件内容
@@ -337,11 +244,11 @@ mod tests {
 
     #[test]
     fn test_rc_field_from_str() {
-        assert_eq!(RcField::from_str("Perm"), Some(RcField::Perm));
-        assert_eq!(RcField::from_str("Rss"), Some(RcField::Rss));
-        assert_eq!(RcField::from_str("Shared_Clean"), Some(RcField::SharedClean));
-        assert_eq!(RcField::from_str("MMUPageSize"), Some(RcField::MmuPageSize));
-        assert_eq!(RcField::from_str("Unknown"), None);
+        assert_eq!(RcField::parse("Perm"), Some(RcField::Perm));
+        assert_eq!(RcField::parse("Rss"), Some(RcField::Rss));
+        assert_eq!(RcField::parse("Shared_Clean"), Some(RcField::SharedClean));
+        assert_eq!(RcField::parse("MMUPageSize"), Some(RcField::MmuPageSize));
+        assert_eq!(RcField::parse("Unknown"), None);
     }
 
     #[test]
@@ -354,9 +261,9 @@ mod tests {
     #[test]
     fn test_parse_rc_content_empty() {
         let content = "";
-        let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Default);
-        assert!(!config.show_path);
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert!(rc_config.enabled_fields.is_empty());
+        assert!(!rc_config.show_path);
     }
 
     #[test]
@@ -369,21 +276,26 @@ Pss
 [Mapping]
 ShowPath
 "#;
-        let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Extended);
-        assert!(config.show_path);
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 2);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Rss);
+        assert_eq!(rc_config.enabled_fields[1], RcField::Pss);
+        assert!(rc_config.show_path);
     }
 
     #[test]
-    fn test_parse_rc_content_device_format() {
+    fn test_parse_rc_content_device_fields() {
         let content = r#"
 [Fields Display]
 Device
 Inode
 Offset
 "#;
-        let config = RcManager::parse_rc_content(content).unwrap();
-        assert_eq!(config.format, DisplayFormat::Device);
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 3);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Device);
+        assert_eq!(rc_config.enabled_fields[1], RcField::Inode);
+        assert_eq!(rc_config.enabled_fields[2], RcField::Offset);
     }
 
     #[test]
@@ -395,9 +307,121 @@ Offset
 #Rss
 Pss
 "#;
-        let config = RcManager::parse_rc_content(content).unwrap();
-        // 只有 Pss 被启用
-        assert_eq!(config.format, DisplayFormat::Extended);
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        // 只有 Pss 被启用（#Rss 是注释）
+        assert_eq!(rc_config.enabled_fields.len(), 1);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Pss);
+    }
+
+    #[test]
+    fn test_parse_rc_content_preserves_field_order() {
+        let content = r#"
+[Fields Display]
+Size
+Rss
+Pss
+Mapping
+"#;
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 4);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Size);
+        assert_eq!(rc_config.enabled_fields[1], RcField::Rss);
+        assert_eq!(rc_config.enabled_fields[2], RcField::Pss);
+        assert_eq!(rc_config.enabled_fields[3], RcField::Mapping);
+    }
+
+    #[test]
+    fn test_parse_rc_content_ignores_unknown_fields() {
+        let content = r#"
+[Fields Display]
+Rss
+UnknownField
+Pss
+AnotherUnknown
+Size
+"#;
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        // 只有已知字段被解析，未知字段被忽略
+        assert_eq!(rc_config.enabled_fields.len(), 3);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Rss);
+        assert_eq!(rc_config.enabled_fields[1], RcField::Pss);
+        assert_eq!(rc_config.enabled_fields[2], RcField::Size);
+    }
+
+    #[test]
+    fn test_parse_rc_content_ignores_unknown_sections() {
+        let content = r#"
+[Unknown Section]
+SomeValue
+
+[Fields Display]
+Rss
+
+[Another Unknown]
+AnotherValue
+
+[Mapping]
+ShowPath
+"#;
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 1);
+        assert_eq!(rc_config.enabled_fields[0], RcField::Rss);
+        assert!(rc_config.show_path);
+    }
+
+    #[test]
+    fn test_parse_rc_content_all_fields() {
+        let content = r#"
+[Fields Display]
+Perm
+Offset
+Device
+Inode
+Size
+Rss
+Pss
+Shared_Clean
+Shared_Dirty
+Private_Clean
+Private_Dirty
+Referenced
+Anonymous
+AnonHugePages
+Swap
+KernelPageSize
+MMUPageSize
+Locked
+VmFlags
+Mapping
+
+[Mapping]
+ShowPath
+"#;
+        let rc_config = RcManager::parse_rc_content(content).unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 20);
+        assert!(rc_config.show_path);
+        
+        // 验证所有字段都被正确解析
+        assert_eq!(rc_config.enabled_fields[0], RcField::Perm);
+        assert_eq!(rc_config.enabled_fields[1], RcField::Offset);
+        assert_eq!(rc_config.enabled_fields[2], RcField::Device);
+        assert_eq!(rc_config.enabled_fields[3], RcField::Inode);
+        assert_eq!(rc_config.enabled_fields[4], RcField::Size);
+        assert_eq!(rc_config.enabled_fields[5], RcField::Rss);
+        assert_eq!(rc_config.enabled_fields[6], RcField::Pss);
+        assert_eq!(rc_config.enabled_fields[7], RcField::SharedClean);
+        assert_eq!(rc_config.enabled_fields[8], RcField::SharedDirty);
+        assert_eq!(rc_config.enabled_fields[9], RcField::PrivateClean);
+        assert_eq!(rc_config.enabled_fields[10], RcField::PrivateDirty);
+        assert_eq!(rc_config.enabled_fields[11], RcField::Referenced);
+        assert_eq!(rc_config.enabled_fields[12], RcField::Anonymous);
+        assert_eq!(rc_config.enabled_fields[13], RcField::AnonHugePages);
+        assert_eq!(rc_config.enabled_fields[14], RcField::Swap);
+        assert_eq!(rc_config.enabled_fields[15], RcField::KernelPageSize);
+        assert_eq!(rc_config.enabled_fields[16], RcField::MmuPageSize);
+        assert_eq!(rc_config.enabled_fields[17], RcField::Locked);
+        assert_eq!(rc_config.enabled_fields[18], RcField::VmFlags);
+        assert_eq!(rc_config.enabled_fields[19], RcField::Mapping);
     }
 
     #[test]

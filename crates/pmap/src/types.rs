@@ -24,6 +24,9 @@ pub enum DisplayFormat {
 
     /// 设备格式 (-d)：显示设备号和 inode
     Device,
+
+    /// 自定义格式 (-c/-C)：根据 RC 文件配置生成的自定义输出格式
+    Custom,
 }
 
 /// 地址范围
@@ -166,6 +169,296 @@ pub enum RcOption {
 
     /// 创建新的 RC 文件到指定路径
     CreateTo(String),
+}
+
+/// RC 文件中可配置的字段
+///
+/// 定义 RC 文件中可以启用的所有字段类型。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RcField {
+    /// 权限字段
+    Perm,
+    /// 偏移量字段
+    Offset,
+    /// 设备号字段
+    Device,
+    /// Inode 字段
+    Inode,
+    /// 大小字段
+    Size,
+    /// RSS 字段
+    Rss,
+    /// PSS 字段
+    Pss,
+    /// 共享干净页面字段
+    SharedClean,
+    /// 共享脏页面字段
+    SharedDirty,
+    /// 私有干净页面字段
+    PrivateClean,
+    /// 私有脏页面字段
+    PrivateDirty,
+    /// 被引用内存字段
+    Referenced,
+    /// 匿名内存字段
+    Anonymous,
+    /// 匿名大页字段
+    AnonHugePages,
+    /// 交换内存字段
+    Swap,
+    /// 内核页面大小字段
+    KernelPageSize,
+    /// MMU 页面大小字段
+    MmuPageSize,
+    /// 锁定内存字段
+    Locked,
+    /// 虚拟内存标志字段
+    VmFlags,
+    /// 映射名称字段
+    Mapping,
+}
+
+impl RcField {
+    /// 从字符串解析字段名
+    ///
+    /// 注意：此方法返回 Option<Self> 而不是 Result，因为未知字段应该被静默忽略。
+    /// 这与 FromStr trait 的语义不同，因此我们使用自定义方法名。
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "Perm" => Some(Self::Perm),
+            "Offset" => Some(Self::Offset),
+            "Device" => Some(Self::Device),
+            "Inode" => Some(Self::Inode),
+            "Size" => Some(Self::Size),
+            "Rss" => Some(Self::Rss),
+            "Pss" => Some(Self::Pss),
+            "Shared_Clean" => Some(Self::SharedClean),
+            "Shared_Dirty" => Some(Self::SharedDirty),
+            "Private_Clean" => Some(Self::PrivateClean),
+            "Private_Dirty" => Some(Self::PrivateDirty),
+            "Referenced" => Some(Self::Referenced),
+            "Anonymous" => Some(Self::Anonymous),
+            "AnonHugePages" => Some(Self::AnonHugePages),
+            "Swap" => Some(Self::Swap),
+            "KernelPageSize" => Some(Self::KernelPageSize),
+            "MMUPageSize" => Some(Self::MmuPageSize),
+            "Locked" => Some(Self::Locked),
+            "VmFlags" => Some(Self::VmFlags),
+            "Mapping" => Some(Self::Mapping),
+            _ => None,
+        }
+    }
+
+    /// 转换为字符串（用于 RC 文件）
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Perm => "Perm",
+            Self::Offset => "Offset",
+            Self::Device => "Device",
+            Self::Inode => "Inode",
+            Self::Size => "Size",
+            Self::Rss => "Rss",
+            Self::Pss => "Pss",
+            Self::SharedClean => "Shared_Clean",
+            Self::SharedDirty => "Shared_Dirty",
+            Self::PrivateClean => "Private_Clean",
+            Self::PrivateDirty => "Private_Dirty",
+            Self::Referenced => "Referenced",
+            Self::Anonymous => "Anonymous",
+            Self::AnonHugePages => "AnonHugePages",
+            Self::Swap => "Swap",
+            Self::KernelPageSize => "KernelPageSize",
+            Self::MmuPageSize => "MMUPageSize",
+            Self::Locked => "Locked",
+            Self::VmFlags => "VmFlags",
+            Self::Mapping => "Mapping",
+        }
+    }
+
+    /// 返回列标题名称
+    ///
+    /// 返回与原生 pmap 相同的列标题名称。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::RcField;
+    ///
+    /// assert_eq!(RcField::Perm.header_name(), "Perm");
+    /// assert_eq!(RcField::SharedClean.header_name(), "Shared_Clean");
+    /// assert_eq!(RcField::MmuPageSize.header_name(), "MMUPageSize");
+    /// ```
+    pub fn header_name(&self) -> &'static str {
+        match self {
+            Self::Perm => "Perm",
+            Self::Offset => "Offset",
+            Self::Device => "Device",
+            Self::Inode => "Inode",
+            Self::Size => "Size",
+            Self::Rss => "Rss",
+            Self::Pss => "Pss",
+            Self::SharedClean => "Shared_Clean",
+            Self::SharedDirty => "Shared_Dirty",
+            Self::PrivateClean => "Private_Clean",
+            Self::PrivateDirty => "Private_Dirty",
+            Self::Referenced => "Referenced",
+            Self::Anonymous => "Anonymous",
+            Self::AnonHugePages => "AnonHugePages",
+            Self::Swap => "Swap",
+            Self::KernelPageSize => "KernelPageSize",
+            Self::MmuPageSize => "MMUPageSize",
+            Self::Locked => "Locked",
+            Self::VmFlags => "VmFlags",
+            Self::Mapping => "Mapping",
+        }
+    }
+
+    /// 返回列宽
+    ///
+    /// 返回与原生 pmap 相同的列宽。
+    /// 注意：Mapping 字段的列宽是动态的，这里返回 0 表示动态宽度。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::RcField;
+    ///
+    /// assert_eq!(RcField::Perm.column_width(), 4);
+    /// assert_eq!(RcField::Offset.column_width(), 8);
+    /// assert_eq!(RcField::SharedClean.column_width(), 12);
+    /// assert_eq!(RcField::Mapping.column_width(), 0); // 动态宽度
+    /// ```
+    pub fn column_width(&self) -> usize {
+        match self {
+            Self::Perm => 4,
+            Self::Offset => 8,
+            Self::Device => 6,
+            Self::Inode => 6,
+            Self::Size => 5,
+            Self::Rss => 5,
+            Self::Pss => 4,
+            Self::SharedClean => 12,
+            Self::SharedDirty => 12,
+            Self::PrivateClean => 13,
+            Self::PrivateDirty => 13,
+            Self::Referenced => 10,
+            Self::Anonymous => 9,
+            Self::AnonHugePages => 13,
+            Self::Swap => 4,
+            Self::KernelPageSize => 14,
+            Self::MmuPageSize => 11,
+            Self::Locked => 6,
+            Self::VmFlags => 20,
+            Self::Mapping => 0, // 动态宽度
+        }
+    }
+
+    /// 判断是否需要 smaps 数据
+    ///
+    /// 返回该字段是否需要从 /proc/PID/smaps 读取数据。
+    /// 如果返回 false，则可以从 /proc/PID/maps 读取。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::RcField;
+    ///
+    /// // 不需要 smaps 的字段
+    /// assert!(!RcField::Perm.needs_smaps());
+    /// assert!(!RcField::Offset.needs_smaps());
+    /// assert!(!RcField::Device.needs_smaps());
+    /// assert!(!RcField::Inode.needs_smaps());
+    /// assert!(!RcField::Size.needs_smaps());
+    /// assert!(!RcField::Mapping.needs_smaps());
+    ///
+    /// // 需要 smaps 的字段
+    /// assert!(RcField::Rss.needs_smaps());
+    /// assert!(RcField::Pss.needs_smaps());
+    /// assert!(RcField::SharedClean.needs_smaps());
+    /// assert!(RcField::VmFlags.needs_smaps());
+    /// ```
+    pub fn needs_smaps(&self) -> bool {
+        match self {
+            // 不需要 smaps 的字段（可以从 maps 获取）
+            Self::Perm | Self::Offset | Self::Device | Self::Inode | Self::Size | Self::Mapping => {
+                false
+            }
+            // 需要 smaps 的字段
+            Self::Rss
+            | Self::Pss
+            | Self::SharedClean
+            | Self::SharedDirty
+            | Self::PrivateClean
+            | Self::PrivateDirty
+            | Self::Referenced
+            | Self::Anonymous
+            | Self::AnonHugePages
+            | Self::Swap
+            | Self::KernelPageSize
+            | Self::MmuPageSize
+            | Self::Locked
+            | Self::VmFlags => true,
+        }
+    }
+
+    /// 判断是否是左对齐字段
+    ///
+    /// 返回该字段是否应该左对齐。
+    /// 大多数字段是右对齐的，只有 Perm 和 Mapping 是左对齐的。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::RcField;
+    ///
+    /// assert!(RcField::Perm.is_left_aligned());
+    /// assert!(RcField::Mapping.is_left_aligned());
+    /// assert!(!RcField::Size.is_left_aligned());
+    /// assert!(!RcField::Rss.is_left_aligned());
+    /// ```
+    pub fn is_left_aligned(&self) -> bool {
+        matches!(self, Self::Perm | Self::Mapping)
+    }
+}
+
+/// RC 文件配置
+///
+/// 从 RC 文件解析出的配置对象，包含启用的字段列表和显示选项。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RcConfig {
+    /// 启用的字段列表（按顺序）
+    pub enabled_fields: Vec<RcField>,
+    /// 是否显示完整路径
+    pub show_path: bool,
+}
+
+impl RcConfig {
+    /// 检查是否需要 smaps 数据
+    ///
+    /// 如果启用的字段中有任何一个需要 smaps 数据，则返回 true。
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use pmap::types::{RcConfig, RcField};
+    ///
+    /// // 只有 maps 字段
+    /// let config = RcConfig {
+    ///     enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Mapping],
+    ///     show_path: false,
+    /// };
+    /// assert!(!config.needs_smaps());
+    ///
+    /// // 包含 smaps 字段
+    /// let config = RcConfig {
+    ///     enabled_fields: vec![RcField::Perm, RcField::Rss, RcField::Mapping],
+    ///     show_path: false,
+    /// };
+    /// assert!(config.needs_smaps());
+    /// ```
+    pub fn needs_smaps(&self) -> bool {
+        self.enabled_fields.iter().any(|f| f.needs_smaps())
+    }
 }
 
 /// 内存映射信息
@@ -407,6 +700,9 @@ pub struct Config {
 
     /// RC 文件选项
     pub rc_option: RcOption,
+
+    /// RC 配置（当使用 -c/-C 选项时）
+    pub rc_config: Option<RcConfig>,
 }
 
 impl Config {
@@ -450,6 +746,12 @@ impl Config {
         self.rc_option = rc_option;
         self
     }
+
+    /// 设置 RC 配置
+    pub fn with_rc_config(mut self, rc_config: Option<RcConfig>) -> Self {
+        self.rc_config = rc_config;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -468,6 +770,7 @@ mod tests {
             DisplayFormat::Detailed,
             DisplayFormat::Everything,
             DisplayFormat::Device,
+            DisplayFormat::Custom,
         ];
 
         // 验证每个格式都是唯一的
@@ -491,6 +794,10 @@ mod tests {
         // 测试 Debug
         let debug_str = format!("{:?}", DisplayFormat::Default);
         assert!(debug_str.contains("Default"));
+
+        // 测试 Custom 变体
+        let custom_debug = format!("{:?}", DisplayFormat::Custom);
+        assert!(custom_debug.contains("Custom"));
     }
 
     // ==================== AddressRange::parse() 测试 ====================
@@ -706,5 +1013,288 @@ mod tests {
         assert_eq!(config.format, DisplayFormat::Extended);
         assert!(config.show_path);
         assert!(config.quiet);
+    }
+
+    // ==================== RcField 测试 ====================
+
+    #[test]
+    fn test_rc_field_from_str() {
+        assert_eq!(RcField::parse("Perm"), Some(RcField::Perm));
+        assert_eq!(RcField::parse("Offset"), Some(RcField::Offset));
+        assert_eq!(RcField::parse("Device"), Some(RcField::Device));
+        assert_eq!(RcField::parse("Inode"), Some(RcField::Inode));
+        assert_eq!(RcField::parse("Size"), Some(RcField::Size));
+        assert_eq!(RcField::parse("Rss"), Some(RcField::Rss));
+        assert_eq!(RcField::parse("Pss"), Some(RcField::Pss));
+        assert_eq!(RcField::parse("Shared_Clean"), Some(RcField::SharedClean));
+        assert_eq!(RcField::parse("Shared_Dirty"), Some(RcField::SharedDirty));
+        assert_eq!(RcField::parse("Private_Clean"), Some(RcField::PrivateClean));
+        assert_eq!(RcField::parse("Private_Dirty"), Some(RcField::PrivateDirty));
+        assert_eq!(RcField::parse("Referenced"), Some(RcField::Referenced));
+        assert_eq!(RcField::parse("Anonymous"), Some(RcField::Anonymous));
+        assert_eq!(
+            RcField::parse("AnonHugePages"),
+            Some(RcField::AnonHugePages)
+        );
+        assert_eq!(RcField::parse("Swap"), Some(RcField::Swap));
+        assert_eq!(
+            RcField::parse("KernelPageSize"),
+            Some(RcField::KernelPageSize)
+        );
+        assert_eq!(RcField::parse("MMUPageSize"), Some(RcField::MmuPageSize));
+        assert_eq!(RcField::parse("Locked"), Some(RcField::Locked));
+        assert_eq!(RcField::parse("VmFlags"), Some(RcField::VmFlags));
+        assert_eq!(RcField::parse("Mapping"), Some(RcField::Mapping));
+        assert_eq!(RcField::parse("Unknown"), None);
+        assert_eq!(RcField::parse(""), None);
+    }
+
+    #[test]
+    fn test_rc_field_as_str() {
+        assert_eq!(RcField::Perm.as_str(), "Perm");
+        assert_eq!(RcField::Offset.as_str(), "Offset");
+        assert_eq!(RcField::Device.as_str(), "Device");
+        assert_eq!(RcField::Inode.as_str(), "Inode");
+        assert_eq!(RcField::Size.as_str(), "Size");
+        assert_eq!(RcField::Rss.as_str(), "Rss");
+        assert_eq!(RcField::Pss.as_str(), "Pss");
+        assert_eq!(RcField::SharedClean.as_str(), "Shared_Clean");
+        assert_eq!(RcField::SharedDirty.as_str(), "Shared_Dirty");
+        assert_eq!(RcField::PrivateClean.as_str(), "Private_Clean");
+        assert_eq!(RcField::PrivateDirty.as_str(), "Private_Dirty");
+        assert_eq!(RcField::Referenced.as_str(), "Referenced");
+        assert_eq!(RcField::Anonymous.as_str(), "Anonymous");
+        assert_eq!(RcField::AnonHugePages.as_str(), "AnonHugePages");
+        assert_eq!(RcField::Swap.as_str(), "Swap");
+        assert_eq!(RcField::KernelPageSize.as_str(), "KernelPageSize");
+        assert_eq!(RcField::MmuPageSize.as_str(), "MMUPageSize");
+        assert_eq!(RcField::Locked.as_str(), "Locked");
+        assert_eq!(RcField::VmFlags.as_str(), "VmFlags");
+        assert_eq!(RcField::Mapping.as_str(), "Mapping");
+    }
+
+    #[test]
+    fn test_rc_field_roundtrip() {
+        // 测试所有字段的往返转换
+        let fields = [
+            RcField::Perm,
+            RcField::Offset,
+            RcField::Device,
+            RcField::Inode,
+            RcField::Size,
+            RcField::Rss,
+            RcField::Pss,
+            RcField::SharedClean,
+            RcField::SharedDirty,
+            RcField::PrivateClean,
+            RcField::PrivateDirty,
+            RcField::Referenced,
+            RcField::Anonymous,
+            RcField::AnonHugePages,
+            RcField::Swap,
+            RcField::KernelPageSize,
+            RcField::MmuPageSize,
+            RcField::Locked,
+            RcField::VmFlags,
+            RcField::Mapping,
+        ];
+
+        for field in &fields {
+            let str_repr = field.as_str();
+            let parsed = RcField::parse(str_repr);
+            assert_eq!(parsed, Some(*field), "Roundtrip failed for {:?}", field);
+        }
+    }
+
+    // ==================== RcConfig 测试 ====================
+
+    #[test]
+    fn test_rc_config_default() {
+        let config = RcConfig::default();
+        assert!(config.enabled_fields.is_empty());
+        assert!(!config.show_path);
+    }
+
+    #[test]
+    fn test_rc_config_with_fields() {
+        let config = RcConfig {
+            enabled_fields: vec![RcField::Rss, RcField::Pss, RcField::Size],
+            show_path: true,
+        };
+
+        assert_eq!(config.enabled_fields.len(), 3);
+        assert_eq!(config.enabled_fields[0], RcField::Rss);
+        assert_eq!(config.enabled_fields[1], RcField::Pss);
+        assert_eq!(config.enabled_fields[2], RcField::Size);
+        assert!(config.show_path);
+    }
+
+    #[test]
+    fn test_config_with_rc_config() {
+        let rc_config = RcConfig {
+            enabled_fields: vec![RcField::Rss, RcField::Pss],
+            show_path: true,
+        };
+
+        let config = Config::new()
+            .with_pids(vec![1234])
+            .with_format(DisplayFormat::Custom)
+            .with_rc_config(Some(rc_config.clone()));
+
+        assert_eq!(config.format, DisplayFormat::Custom);
+        assert!(config.rc_config.is_some());
+        let stored_rc = config.rc_config.unwrap();
+        assert_eq!(stored_rc.enabled_fields.len(), 2);
+        assert!(stored_rc.show_path);
+    }
+
+    #[test]
+    fn test_config_default_rc_config_is_none() {
+        let config = Config::default();
+        assert!(config.rc_config.is_none());
+    }
+
+    // ==================== RcField 列信息方法测试 ====================
+
+    #[test]
+    fn test_rc_field_header_name() {
+        assert_eq!(RcField::Perm.header_name(), "Perm");
+        assert_eq!(RcField::Offset.header_name(), "Offset");
+        assert_eq!(RcField::Device.header_name(), "Device");
+        assert_eq!(RcField::Inode.header_name(), "Inode");
+        assert_eq!(RcField::Size.header_name(), "Size");
+        assert_eq!(RcField::Rss.header_name(), "Rss");
+        assert_eq!(RcField::Pss.header_name(), "Pss");
+        assert_eq!(RcField::SharedClean.header_name(), "Shared_Clean");
+        assert_eq!(RcField::SharedDirty.header_name(), "Shared_Dirty");
+        assert_eq!(RcField::PrivateClean.header_name(), "Private_Clean");
+        assert_eq!(RcField::PrivateDirty.header_name(), "Private_Dirty");
+        assert_eq!(RcField::Referenced.header_name(), "Referenced");
+        assert_eq!(RcField::Anonymous.header_name(), "Anonymous");
+        assert_eq!(RcField::AnonHugePages.header_name(), "AnonHugePages");
+        assert_eq!(RcField::Swap.header_name(), "Swap");
+        assert_eq!(RcField::KernelPageSize.header_name(), "KernelPageSize");
+        assert_eq!(RcField::MmuPageSize.header_name(), "MMUPageSize");
+        assert_eq!(RcField::Locked.header_name(), "Locked");
+        assert_eq!(RcField::VmFlags.header_name(), "VmFlags");
+        assert_eq!(RcField::Mapping.header_name(), "Mapping");
+    }
+
+    #[test]
+    fn test_rc_field_column_width() {
+        assert_eq!(RcField::Perm.column_width(), 4);
+        assert_eq!(RcField::Offset.column_width(), 8);
+        assert_eq!(RcField::Device.column_width(), 6);
+        assert_eq!(RcField::Inode.column_width(), 6);
+        assert_eq!(RcField::Size.column_width(), 5);
+        assert_eq!(RcField::Rss.column_width(), 5);
+        assert_eq!(RcField::Pss.column_width(), 4);
+        assert_eq!(RcField::SharedClean.column_width(), 12);
+        assert_eq!(RcField::SharedDirty.column_width(), 12);
+        assert_eq!(RcField::PrivateClean.column_width(), 13);
+        assert_eq!(RcField::PrivateDirty.column_width(), 13);
+        assert_eq!(RcField::Referenced.column_width(), 10);
+        assert_eq!(RcField::Anonymous.column_width(), 9);
+        assert_eq!(RcField::AnonHugePages.column_width(), 13);
+        assert_eq!(RcField::Swap.column_width(), 4);
+        assert_eq!(RcField::KernelPageSize.column_width(), 14);
+        assert_eq!(RcField::MmuPageSize.column_width(), 11);
+        assert_eq!(RcField::Locked.column_width(), 6);
+        assert_eq!(RcField::VmFlags.column_width(), 20);
+        assert_eq!(RcField::Mapping.column_width(), 0); // 动态宽度
+    }
+
+    #[test]
+    fn test_rc_field_needs_smaps() {
+        // 不需要 smaps 的字段
+        assert!(!RcField::Perm.needs_smaps());
+        assert!(!RcField::Offset.needs_smaps());
+        assert!(!RcField::Device.needs_smaps());
+        assert!(!RcField::Inode.needs_smaps());
+        assert!(!RcField::Size.needs_smaps());
+        assert!(!RcField::Mapping.needs_smaps());
+
+        // 需要 smaps 的字段
+        assert!(RcField::Rss.needs_smaps());
+        assert!(RcField::Pss.needs_smaps());
+        assert!(RcField::SharedClean.needs_smaps());
+        assert!(RcField::SharedDirty.needs_smaps());
+        assert!(RcField::PrivateClean.needs_smaps());
+        assert!(RcField::PrivateDirty.needs_smaps());
+        assert!(RcField::Referenced.needs_smaps());
+        assert!(RcField::Anonymous.needs_smaps());
+        assert!(RcField::AnonHugePages.needs_smaps());
+        assert!(RcField::Swap.needs_smaps());
+        assert!(RcField::KernelPageSize.needs_smaps());
+        assert!(RcField::MmuPageSize.needs_smaps());
+        assert!(RcField::Locked.needs_smaps());
+        assert!(RcField::VmFlags.needs_smaps());
+    }
+
+    #[test]
+    fn test_rc_field_is_left_aligned() {
+        // 左对齐字段
+        assert!(RcField::Perm.is_left_aligned());
+        assert!(RcField::Mapping.is_left_aligned());
+
+        // 右对齐字段
+        assert!(!RcField::Offset.is_left_aligned());
+        assert!(!RcField::Device.is_left_aligned());
+        assert!(!RcField::Inode.is_left_aligned());
+        assert!(!RcField::Size.is_left_aligned());
+        assert!(!RcField::Rss.is_left_aligned());
+        assert!(!RcField::Pss.is_left_aligned());
+        assert!(!RcField::SharedClean.is_left_aligned());
+        assert!(!RcField::SharedDirty.is_left_aligned());
+        assert!(!RcField::PrivateClean.is_left_aligned());
+        assert!(!RcField::PrivateDirty.is_left_aligned());
+        assert!(!RcField::Referenced.is_left_aligned());
+        assert!(!RcField::Anonymous.is_left_aligned());
+        assert!(!RcField::AnonHugePages.is_left_aligned());
+        assert!(!RcField::Swap.is_left_aligned());
+        assert!(!RcField::KernelPageSize.is_left_aligned());
+        assert!(!RcField::MmuPageSize.is_left_aligned());
+        assert!(!RcField::Locked.is_left_aligned());
+        assert!(!RcField::VmFlags.is_left_aligned());
+    }
+
+    // ==================== RcConfig::needs_smaps() 测试 ====================
+
+    #[test]
+    fn test_rc_config_needs_smaps_empty() {
+        let config = RcConfig::default();
+        assert!(!config.needs_smaps());
+    }
+
+    #[test]
+    fn test_rc_config_needs_smaps_only_maps_fields() {
+        let config = RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Mapping],
+            show_path: false,
+        };
+        assert!(!config.needs_smaps());
+    }
+
+    #[test]
+    fn test_rc_config_needs_smaps_with_smaps_fields() {
+        let config = RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Rss, RcField::Mapping],
+            show_path: false,
+        };
+        assert!(config.needs_smaps());
+    }
+
+    #[test]
+    fn test_rc_config_needs_smaps_all_smaps_fields() {
+        let config = RcConfig {
+            enabled_fields: vec![
+                RcField::Rss,
+                RcField::Pss,
+                RcField::SharedClean,
+                RcField::VmFlags,
+            ],
+            show_path: false,
+        };
+        assert!(config.needs_smaps());
     }
 }

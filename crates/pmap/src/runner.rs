@@ -10,7 +10,7 @@ use crate::collector::Collector;
 use crate::error::Result;
 use crate::formatter::OutputFormatter;
 use crate::rc::RcManager;
-use crate::types::{Config, MemoryMapping, RcOption};
+use crate::types::{Config, DisplayFormat, MemoryMapping, RcOption};
 
 /// pmap 主运行器
 ///
@@ -97,7 +97,7 @@ impl PmapRunner {
     /// # 执行流程
     ///
     /// 1. 检查是否需要处理 RC 文件创建操作（-n/-N）
-    /// 2. 如果是 RC 读取操作（-c/-C），读取配置但继续正常处理
+    /// 2. 如果是 RC 读取操作（-c/-C），读取配置并设置自定义格式
     /// 3. 验证配置
     /// 4. 遍历所有 PID
     /// 5. 对每个 PID 收集内存映射数据
@@ -119,17 +119,15 @@ impl PmapRunner {
     /// # Ok(())
     /// # }
     /// ```
-    pub fn run(&self) -> std::result::Result<i32, String> {
+    pub fn run(mut self) -> std::result::Result<i32, String> {
         // 1. 处理 RC 文件创建操作（-n/-N 不需要 PID，直接返回）
         match &self.config.rc_option {
             RcOption::Create | RcOption::CreateTo(_) => {
-                return self.handle_rc_create_operation(&self.config.rc_option);
+                return self.handle_rc_create_operation(&self.config.rc_option.clone());
             }
             RcOption::Read | RcOption::ReadFrom(_) => {
-                // 读取 RC 文件但继续正常处理（原生 pmap 行为）
-                // RC 文件的配置已经在 Config::from_cli 中应用
-                // 这里只需要处理读取时的错误输出
-                self.handle_rc_read_operation(&self.config.rc_option);
+                // 读取 RC 文件并设置自定义格式
+                self.handle_rc_read_and_apply(&self.config.rc_option.clone());
             }
             RcOption::None => {}
         }
@@ -140,7 +138,7 @@ impl PmapRunner {
         // 3. 处理 PID 列表
         let mut has_error = false;
         let mut last_error_code = 1;
-        
+
         for pid in &self.config.pids {
             if let Err(e) = self.process_pid(*pid) {
                 // 只在非"进程不存在"错误时输出到stderr
@@ -181,7 +179,16 @@ impl PmapRunner {
     /// - `Err(PmapError)`: 处理失败
     fn process_pid(&self, pid: i32) -> Result<()> {
         // 1. 使用 Collector 收集内存映射数据
-        let mappings = Collector::collect(pid, self.config.format)?;
+        // 如果是自定义格式，根据 RcConfig 选择数据源
+        let mappings = if self.config.format == DisplayFormat::Custom {
+            if let Some(ref rc_config) = self.config.rc_config {
+                Collector::collect_with_rc_config(pid, rc_config)?
+            } else {
+                Collector::collect(pid, self.config.format)?
+            }
+        } else {
+            Collector::collect(pid, self.config.format)?
+        };
 
         // 2. 使用 Collector 应用地址范围过滤
         let filtered_mappings = Collector::filter(mappings, self.config.range.as_ref());
@@ -203,13 +210,23 @@ impl PmapRunner {
     ///
     /// # 输出行为
     ///
-    /// - 根据配置的格式类型（Default, Extended, Detailed, Everything, Device）生成相应的输出
+    /// - 根据配置的格式类型（Default, Extended, Detailed, Everything, Device, Custom）生成相应的输出
     /// - 如果配置了 quiet 模式，不显示头部和尾部
     /// - 如果配置了 show_path，显示完整路径，否则只显示文件名
+    /// - 如果是 Custom 格式，使用 RcConfig 中的配置生成自定义输出
     fn generate_output(&self, pid: i32, mappings: &[MemoryMapping]) {
         // 创建格式化器
-        let formatter =
-            OutputFormatter::new(self.config.format, self.config.show_path, self.config.quiet);
+        let formatter = if self.config.format == DisplayFormat::Custom {
+            // 自定义格式：使用 RcConfig 创建格式化器
+            if let Some(ref rc_config) = self.config.rc_config {
+                OutputFormatter::new_custom(rc_config, self.config.quiet)
+            } else {
+                // 没有 RcConfig，回退到默认格式
+                OutputFormatter::new(DisplayFormat::Default, self.config.show_path, self.config.quiet)
+            }
+        } else {
+            OutputFormatter::new(self.config.format, self.config.show_path, self.config.quiet)
+        };
 
         // 生成格式化输出
         let output = formatter.format(pid, mappings);
@@ -218,30 +235,39 @@ impl PmapRunner {
         print!("{}", output);
     }
 
-    /// 处理 RC 文件读取操作
+    /// 处理 RC 文件读取并应用配置
     ///
-    /// 读取 RC 文件时，如果有语法错误，输出警告到 stderr，但继续执行。
-    /// 这与原生 pmap 的行为一致。
+    /// 读取 RC 文件，将 RcConfig 存储到 Config 中，并设置 DisplayFormat 为 Custom。
+    /// 如果读取失败，输出警告但继续执行（使用默认格式）。
     ///
     /// # 参数
     ///
     /// - `rc_option`: RC 操作类型（Read 或 ReadFrom）
-    fn handle_rc_read_operation(&self, rc_option: &RcOption) {
+    fn handle_rc_read_and_apply(&mut self, rc_option: &RcOption) {
         let result = match rc_option {
             RcOption::Read => RcManager::read_default(),
             RcOption::ReadFrom(path) => RcManager::read_from(path),
             _ => return,
         };
 
-        // 如果读取失败，输出警告但继续执行
-        // 原生 pmap 会输出类似 "pmap: syntax error found in the config - line X" 的警告
-        if let Err(e) = result {
-            let error_msg = e.to_string();
-            // 检查是否是解析错误
-            if error_msg.contains("line") {
-                eprintln!("pmap: syntax error found in the config - {}", error_msg);
+        match result {
+            Ok(rc_config) => {
+                // 应用 RC 配置中的 show_path 设置
+                if rc_config.show_path {
+                    self.config.show_path = true;
+                }
+                // 存储 RcConfig 并设置自定义格式
+                self.config.rc_config = Some(rc_config);
+                self.config.format = DisplayFormat::Custom;
             }
-            // 其他错误（如文件不存在）静默忽略，与原生 pmap 行为一致
+            Err(e) => {
+                // 读取失败，输出警告但继续执行
+                let error_msg = e.to_string();
+                if error_msg.contains("line") {
+                    eprintln!("pmap: syntax error found in the config - {}", error_msg);
+                }
+                // 其他错误（如文件不存在）静默忽略，与原生 pmap 行为一致
+            }
         }
     }
 
@@ -261,9 +287,8 @@ impl PmapRunner {
     fn handle_rc_create_operation(&self, rc_option: &RcOption) -> std::result::Result<i32, String> {
         let (path, is_default) = match rc_option {
             RcOption::Create => {
-                let path = RcManager::default_rc_path().ok_or_else(|| {
-                    "pmap: couldn't determine home directory".to_string()
-                })?;
+                let path = RcManager::default_rc_path()
+                    .ok_or_else(|| "pmap: couldn't determine home directory".to_string())?;
                 (path, true)
             }
             RcOption::CreateTo(p) => (std::path::PathBuf::from(p), false),
@@ -349,12 +374,13 @@ mod tests {
     fn test_handle_rc_create_operation_new_file() {
         let config = Config::default();
         let runner = PmapRunner::new(config);
-        
+
         // 确保文件不存在
         let _ = std::fs::remove_file("/tmp/test_pmap_rc_create.rc");
-        
-        let result =
-            runner.handle_rc_create_operation(&RcOption::CreateTo("/tmp/test_pmap_rc_create.rc".to_string()));
+
+        let result = runner.handle_rc_create_operation(&RcOption::CreateTo(
+            "/tmp/test_pmap_rc_create.rc".to_string(),
+        ));
 
         // 清理测试文件
         let _ = std::fs::remove_file("/tmp/test_pmap_rc_create.rc");
@@ -367,11 +393,11 @@ mod tests {
     fn test_handle_rc_create_operation_file_exists() {
         let config = Config::default();
         let runner = PmapRunner::new(config);
-        
+
         // 创建一个已存在的文件
         let test_path = "/tmp/test_pmap_rc_exists.rc";
         std::fs::write(test_path, "test").unwrap();
-        
+
         let result = runner.handle_rc_create_operation(&RcOption::CreateTo(test_path.to_string()));
 
         // 清理测试文件
@@ -383,13 +409,46 @@ mod tests {
     }
 
     #[test]
-    fn test_handle_rc_read_operation_nonexistent() {
+    fn test_handle_rc_read_and_apply_nonexistent() {
         let config = Config::default();
-        let runner = PmapRunner::new(config);
+        let mut runner = PmapRunner::new(config);
 
         // 读取不存在的文件不会导致错误，只是静默忽略
-        runner.handle_rc_read_operation(&RcOption::ReadFrom("/nonexistent/file.rc".to_string()));
-        // 不会 panic
+        runner.handle_rc_read_and_apply(&RcOption::ReadFrom("/nonexistent/file.rc".to_string()));
+        // 不会 panic，且格式保持默认
+        assert_eq!(runner.config().format, DisplayFormat::Default);
+    }
+
+    #[test]
+    fn test_handle_rc_read_and_apply_valid_file() {
+        // 创建一个临时 RC 文件
+        let test_path = "/tmp/test_pmap_rc_read_apply.rc";
+        let content = r#"
+[Fields Display]
+Rss
+Pss
+Size
+Mapping
+
+[Mapping]
+ShowPath
+"#;
+        std::fs::write(test_path, content).unwrap();
+
+        let config = Config::default();
+        let mut runner = PmapRunner::new(config);
+
+        runner.handle_rc_read_and_apply(&RcOption::ReadFrom(test_path.to_string()));
+
+        // 清理测试文件
+        let _ = std::fs::remove_file(test_path);
+
+        // 验证配置已应用
+        assert_eq!(runner.config().format, DisplayFormat::Custom);
+        assert!(runner.config().show_path);
+        assert!(runner.config().rc_config.is_some());
+        let rc_config = runner.config().rc_config.as_ref().unwrap();
+        assert_eq!(rc_config.enabled_fields.len(), 4);
     }
 
     #[test]
@@ -409,7 +468,7 @@ mod tests {
         let test_path = "/tmp/test_pmap_run_rc.rc";
         // 确保文件不存在
         let _ = std::fs::remove_file(test_path);
-        
+
         let mut config = Config::default();
         config.rc_option = RcOption::CreateTo(test_path.to_string());
 
@@ -428,7 +487,7 @@ mod tests {
         let test_path = "/tmp/test_pmap_run_rc_exists.rc";
         // 创建一个已存在的文件
         std::fs::write(test_path, "test").unwrap();
-        
+
         let mut config = Config::default();
         config.rc_option = RcOption::CreateTo(test_path.to_string());
 
@@ -664,6 +723,96 @@ mod tests {
 
         let mappings: Vec<MemoryMapping> = vec![];
         runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_custom_format() {
+        use crate::types::{RcConfig, RcField};
+
+        let mut config = Config::default();
+        config.format = DisplayFormat::Custom;
+        config.rc_config = Some(RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Rss, RcField::Mapping],
+            show_path: false,
+        });
+
+        let runner = PmapRunner::new(config);
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_generate_output_custom_format_no_rc_config() {
+        // 测试 Custom 格式但没有 RcConfig 的情况（回退到默认格式）
+        let mut config = Config::default();
+        config.format = DisplayFormat::Custom;
+        config.rc_config = None;
+
+        let runner = PmapRunner::new(config);
+        let mappings = vec![create_test_mapping()];
+        runner.generate_output(1234, &mappings);
+    }
+
+    #[test]
+    fn test_process_pid_custom_format() {
+        use crate::types::{RcConfig, RcField};
+
+        let mut config = Config::default();
+        config.format = DisplayFormat::Custom;
+        config.rc_config = Some(RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Mapping],
+            show_path: false,
+        });
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_process_pid_custom_format_with_smaps_fields() {
+        use crate::types::{RcConfig, RcField};
+
+        let mut config = Config::default();
+        config.format = DisplayFormat::Custom;
+        config.rc_config = Some(RcConfig {
+            enabled_fields: vec![RcField::Perm, RcField::Rss, RcField::Pss, RcField::Mapping],
+            show_path: false,
+        });
+
+        let runner = PmapRunner::new(config);
+        let pid = std::process::id() as i32;
+
+        let result = runner.process_pid(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_run_with_rc_read() {
+        // 创建一个临时 RC 文件
+        let test_path = "/tmp/test_pmap_run_rc_read.rc";
+        let content = r#"
+[Fields Display]
+Perm
+Size
+Mapping
+"#;
+        std::fs::write(test_path, content).unwrap();
+
+        let mut config = Config::default();
+        config.pids = vec![std::process::id() as i32];
+        config.rc_option = RcOption::ReadFrom(test_path.to_string());
+
+        let runner = PmapRunner::new(config);
+        let result = runner.run();
+
+        // 清理测试文件
+        let _ = std::fs::remove_file(test_path);
+
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 0);
     }
 
     // ==================== 使用 Collector 的集成测试 ====================
