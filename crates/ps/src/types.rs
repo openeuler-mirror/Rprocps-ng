@@ -32,10 +32,14 @@ pub struct ProcessInfo {
     pub gid: u32,
     /// 有效组 ID
     pub egid: u32,
-    /// 用户名
+    /// 用户名（有效用户）
     pub user: String,
-    /// 组名
+    /// 真实用户名
+    pub ruser: String,
+    /// 组名（有效组）
     pub group: String,
+    /// 真实组名
+    pub rgroup: String,
 
     // 状态
     /// 进程状态
@@ -48,6 +52,10 @@ pub struct ProcessInfo {
     // 时间
     /// 启动时间（自系统启动以来的时钟滴答数）
     pub start_time: u64,
+    /// 用户态 CPU 时间（时钟滴答）
+    pub utime: u64,
+    /// 内核态 CPU 时间（时钟滴答）
+    pub stime: u64,
     /// CPU 时间（用户时间 + 系统时间，单位：时钟滴答）
     pub cpu_time: u64,
     /// CPU 使用率百分比
@@ -60,6 +68,8 @@ pub struct ProcessInfo {
     pub rss: u64,
     /// 内存使用率百分比
     pub mem_percent: f64,
+    /// 主要页面错误数
+    pub majflt: u64,
 
     // TTY
     /// TTY 设备号
@@ -72,12 +82,16 @@ pub struct ProcessInfo {
     pub comm: String,
     /// 完整命令行
     pub cmdline: Vec<String>,
+    /// 可执行文件路径
+    pub exe: Option<String>,
 
     // 线程
     /// 线程数
     pub num_threads: i32,
     /// 轻量级进程 ID（线程 ID）
     pub lwp: Option<i32>,
+    /// 是否是线程（而非主进程）
+    pub is_thread: bool,
 
     // 其他
     /// 等待通道
@@ -86,6 +100,10 @@ pub struct ProcessInfo {
     pub flags: u32,
     /// 处理器编号
     pub processor: Option<i32>,
+    /// 调度策略
+    pub policy: Option<i32>,
+    /// 环境变量
+    pub environ: Option<Vec<String>>,
 }
 
 impl ProcessInfo {
@@ -99,9 +117,29 @@ impl ProcessInfo {
         self.pid == self.sid
     }
 
+    /// 检查进程是否是进程组领导者
+    pub fn is_process_group_leader(&self) -> bool {
+        self.pid == self.pgid
+    }
+
     /// 检查进程是否正在运行
     pub fn is_running(&self) -> bool {
         self.state == ProcessState::Running
+    }
+
+    /// 检查进程是否是僵尸进程
+    pub fn is_zombie(&self) -> bool {
+        self.state == ProcessState::Zombie
+    }
+
+    /// 检查进程是否已停止
+    pub fn is_stopped(&self) -> bool {
+        matches!(self.state, ProcessState::Stopped | ProcessState::TracingStop)
+    }
+
+    /// 检查进程是否在睡眠
+    pub fn is_sleeping(&self) -> bool {
+        matches!(self.state, ProcessState::Sleeping | ProcessState::DiskSleep)
     }
 
     /// 获取格式化的命令行字符串
@@ -110,6 +148,62 @@ impl ProcessInfo {
             format!("[{}]", self.comm)
         } else {
             self.cmdline.join(" ")
+        }
+    }
+
+    /// 获取带环境变量的命令行字符串
+    pub fn cmdline_with_environ(&self) -> String {
+        let cmd = self.cmdline_string();
+        if let Some(ref env) = self.environ {
+            if !env.is_empty() {
+                return format!("{} {}", cmd, env.join(" "));
+            }
+        }
+        cmd
+    }
+
+    /// 获取状态字符串（包含附加标志）
+    pub fn stat_string(&self) -> String {
+        let mut stat = String::new();
+        stat.push(self.state.to_char());
+
+        // 添加附加状态标志
+        if self.is_session_leader() {
+            stat.push('s');
+        }
+        if self.is_process_group_leader() && !self.is_session_leader() {
+            stat.push('+');
+        }
+        if self.nice < 0 {
+            stat.push('<');
+        } else if self.nice > 0 {
+            stat.push('N');
+        }
+        if self.num_threads > 1 {
+            stat.push('l');
+        }
+        if !self.has_tty() {
+            // 无控制终端的进程不添加特殊标志
+        }
+
+        stat
+    }
+
+    /// 获取真实用户名（如果有）
+    pub fn real_user(&self) -> &str {
+        if self.ruser.is_empty() {
+            &self.user
+        } else {
+            &self.ruser
+        }
+    }
+
+    /// 获取真实组名（如果有）
+    pub fn real_group(&self) -> &str {
+        if self.rgroup.is_empty() {
+            &self.group
+        } else {
+            &self.rgroup
         }
     }
 }
@@ -167,6 +261,27 @@ impl ProcessState {
             Self::Idle => 'I',
             Self::Unknown => '?',
         }
+    }
+
+    /// 获取状态描述
+    pub fn description(&self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Sleeping => "sleeping",
+            Self::DiskSleep => "disk sleep",
+            Self::Zombie => "zombie",
+            Self::Stopped => "stopped",
+            Self::TracingStop => "tracing stop",
+            Self::Dead => "dead",
+            Self::Idle => "idle",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+impl std::fmt::Display for ProcessState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.to_char())
     }
 }
 
@@ -320,32 +435,131 @@ impl FormatSpecifier {
 
     /// 获取对齐方式（true 为右对齐，false 为左对齐）
     pub fn is_right_aligned(&self) -> bool {
-        match self {
+        matches!(
+            self,
             Self::Pid
-            | Self::Ppid
-            | Self::Pgid
-            | Self::Sid
-            | Self::Uid
-            | Self::Euid
-            | Self::Ruid
-            | Self::Gid
-            | Self::Egid
-            | Self::Rgid
-            | Self::Time
-            | Self::Etime
-            | Self::Pcpu
-            | Self::Pmem
-            | Self::Vsz
-            | Self::Rss
-            | Self::Sz
-            | Self::Nice
-            | Self::Pri
-            | Self::Nlwp
-            | Self::Lwp
-            | Self::Flags
-            | Self::C
-            | Self::Psr => true,
-            _ => false,
+                | Self::Ppid
+                | Self::Pgid
+                | Self::Sid
+                | Self::Uid
+                | Self::Euid
+                | Self::Ruid
+                | Self::Gid
+                | Self::Egid
+                | Self::Rgid
+                | Self::Time
+                | Self::Etime
+                | Self::Pcpu
+                | Self::Pmem
+                | Self::Vsz
+                | Self::Rss
+                | Self::Sz
+                | Self::Nice
+                | Self::Pri
+                | Self::Nlwp
+                | Self::Lwp
+                | Self::Flags
+                | Self::C
+                | Self::Psr
+        )
+    }
+
+    /// 获取对齐方式
+    pub fn alignment(&self) -> Alignment {
+        if self.is_right_aligned() {
+            Alignment::Right
+        } else {
+            Alignment::Left
+        }
+    }
+
+    /// 获取所有格式说明符
+    pub fn all() -> &'static [FormatSpecifier] {
+        &[
+            Self::Pid,
+            Self::Ppid,
+            Self::Pgid,
+            Self::Sid,
+            Self::Uid,
+            Self::Euid,
+            Self::Ruid,
+            Self::User,
+            Self::Euser,
+            Self::Ruser,
+            Self::Gid,
+            Self::Egid,
+            Self::Rgid,
+            Self::Group,
+            Self::Egroup,
+            Self::Rgroup,
+            Self::Tty,
+            Self::Stat,
+            Self::State,
+            Self::Time,
+            Self::Etime,
+            Self::Stime,
+            Self::Comm,
+            Self::Args,
+            Self::Pcpu,
+            Self::Pmem,
+            Self::Vsz,
+            Self::Rss,
+            Self::Sz,
+            Self::Nice,
+            Self::Pri,
+            Self::Nlwp,
+            Self::Lwp,
+            Self::Wchan,
+            Self::Flags,
+            Self::Cls,
+            Self::Psr,
+            Self::C,
+            Self::Addr,
+        ]
+    }
+
+    /// 获取格式说明符的名称（用于 -o 选项）
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Pid => "pid",
+            Self::Ppid => "ppid",
+            Self::Pgid => "pgid",
+            Self::Sid => "sid",
+            Self::Uid => "uid",
+            Self::Euid => "euid",
+            Self::Ruid => "ruid",
+            Self::User => "user",
+            Self::Euser => "euser",
+            Self::Ruser => "ruser",
+            Self::Gid => "gid",
+            Self::Egid => "egid",
+            Self::Rgid => "rgid",
+            Self::Group => "group",
+            Self::Egroup => "egroup",
+            Self::Rgroup => "rgroup",
+            Self::Tty => "tty",
+            Self::Stat => "stat",
+            Self::State => "s",
+            Self::Time => "time",
+            Self::Etime => "etime",
+            Self::Stime => "stime",
+            Self::Comm => "comm",
+            Self::Args => "args",
+            Self::Pcpu => "%cpu",
+            Self::Pmem => "%mem",
+            Self::Vsz => "vsz",
+            Self::Rss => "rss",
+            Self::Sz => "sz",
+            Self::Nice => "ni",
+            Self::Pri => "pri",
+            Self::Nlwp => "nlwp",
+            Self::Lwp => "lwp",
+            Self::Wchan => "wchan",
+            Self::Flags => "f",
+            Self::Cls => "cls",
+            Self::Psr => "psr",
+            Self::C => "c",
+            Self::Addr => "addr",
         }
     }
 }
@@ -413,12 +627,34 @@ impl SortKey {
     pub fn new(field: FormatSpecifier, descending: bool) -> Self {
         Self { field, descending }
     }
+
+    /// 创建升序排序键
+    pub fn ascending(field: FormatSpecifier) -> Self {
+        Self::new(field, false)
+    }
+
+    /// 创建降序排序键
+    pub fn descending(field: FormatSpecifier) -> Self {
+        Self::new(field, true)
+    }
+
+    /// 解析多个排序键（逗号分隔）
+    ///
+    /// 例如: "pid,-pcpu,+rss" 解析为三个排序键
+    pub fn parse_multiple(s: &str) -> Result<Vec<Self>> {
+        s.split(',')
+            .map(|part| part.trim())
+            .filter(|part| !part.is_empty())
+            .map(|part| part.parse())
+            .collect()
+    }
 }
 
 impl FromStr for SortKey {
     type Err = PsError;
 
     fn from_str(s: &str) -> Result<Self> {
+        let s = s.trim();
         let (descending, field_str) = if let Some(rest) = s.strip_prefix('-') {
             (true, rest)
         } else if let Some(rest) = s.strip_prefix('+') {
@@ -431,6 +667,16 @@ impl FromStr for SortKey {
             .map_err(|_| PsError::InvalidSortKey(s.to_string()))?;
 
         Ok(Self { field, descending })
+    }
+}
+
+impl std::fmt::Display for SortKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.descending {
+            write!(f, "-{}", self.field.name())
+        } else {
+            write!(f, "{}", self.field.name())
+        }
     }
 }
 
