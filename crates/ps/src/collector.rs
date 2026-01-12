@@ -385,7 +385,7 @@ mod tests {
     #[test]
     fn test_tty_nr_to_name_pts() {
         // pts/0 的设备号: major=136, minor=0
-        let tty_nr = (136 << 8) | 0;
+        let tty_nr = 136 << 8;
         let name = tty_nr_to_name(tty_nr);
         assert_eq!(name, Some("pts/0".to_string()));
     }
