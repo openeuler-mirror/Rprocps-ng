@@ -71,14 +71,14 @@ impl Runner {
     ///
     /// # 返回值
     ///
-    /// 成功时返回 `Ok(())`，失败时返回错误
+    /// 成功时返回 `Ok(true)`，没有匹配进程时返回 `Ok(false)`，失败时返回错误
     ///
     /// # 错误
     ///
     /// - 数据采集失败（如权限不足）
     /// - 格式化配置无效
     /// - I/O 错误
-    pub fn run(&self) -> Result<()> {
+    pub fn run(&self) -> Result<bool> {
         // 1. 采集进程数据
         let collector = Collector::new();
         let processes = self.collect_processes(&collector)?;
@@ -89,6 +89,11 @@ impl Runner {
         // 3. 筛选进程
         let selector = Selector::new(self.config.selection.clone());
         let mut processes = selector.select(processes);
+
+        // 检查是否有列表选择条件且没有匹配的进程
+        // 与上游 procps-ng ps 保持一致：当使用列表选择条件但没有匹配时返回退出码 1
+        let has_list_selection = self.has_list_selection();
+        let no_matches = processes.is_empty();
 
         // 4. 排序进程
         let sorter = Sorter::new(self.config.sort.keys.clone());
@@ -106,7 +111,23 @@ impl Runner {
         // 6. 输出结果
         print!("{}", output);
 
-        Ok(())
+        // 如果有列表选择条件但没有匹配的进程，返回 false（对应退出码 1）
+        Ok(!(has_list_selection && no_matches))
+    }
+
+    /// 检查是否有列表选择条件
+    ///
+    /// 列表选择条件包括：PID、父 PID、用户、组、终端、命令名、会话 ID
+    fn has_list_selection(&self) -> bool {
+        !self.config.selection.pids.is_empty()
+            || !self.config.selection.ppids.is_empty()
+            || !self.config.selection.effective_users.is_empty()
+            || !self.config.selection.real_users.is_empty()
+            || !self.config.selection.effective_groups.is_empty()
+            || !self.config.selection.real_groups.is_empty()
+            || !self.config.selection.ttys.is_empty()
+            || !self.config.selection.commands.is_empty()
+            || !self.config.selection.sids.is_empty()
     }
 
     /// 采集进程数据
@@ -213,6 +234,8 @@ mod tests {
         // 运行应该成功
         let result = runner.run();
         assert!(result.is_ok());
+        // PID 1 应该存在，所以返回 true
+        assert!(result.unwrap());
     }
 
     #[test]

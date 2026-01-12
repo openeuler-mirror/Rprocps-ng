@@ -83,10 +83,12 @@ fn main() -> ExitCode {
 
     // 6. 创建并运行 Runner
     let runner = Runner::new(config);
-    if let Err(e) = runner.run() {
-        eprintln!("ps: {}", e);
-        return ExitCode::from(e.exit_code() as u8);
+    match runner.run() {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1), // 没有匹配的进程
+        Err(e) => {
+            eprintln!("ps: {}", e);
+            ExitCode::from(e.exit_code() as u8)
+        }
     }
-
-    ExitCode::SUCCESS
 }
