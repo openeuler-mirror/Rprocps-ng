@@ -1,6 +1,32 @@
 //! ps 错误处理模块
 //!
 //! 提供 ps 命令的统一错误类型和错误处理机制。
+//!
+//! # 错误类型
+//!
+//! [`PsError`] 枚举定义了所有可能的错误情况：
+//!
+//! - 参数错误（无效选项、选项冲突）
+//! - 运行时错误（无效 PID、无效用户、I/O 错误）
+//!
+//! # 退出码
+//!
+//! 与上游 procps-ng ps 保持一致：
+//!
+//! - `0`: 成功
+//! - `1`: 一般错误
+//! - `2`: 参数错误
+//!
+//! # 示例
+//!
+//! ```rust
+//! use ps::error::{PsError, Result};
+//!
+//! fn validate_pid(pid: &str) -> Result<i32> {
+//!     pid.parse::<i32>()
+//!         .map_err(|_| PsError::InvalidPid(pid.to_string()))
+//! }
+//! ```
 
 use std::io;
 use thiserror::Error;

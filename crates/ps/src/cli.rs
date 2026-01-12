@@ -1,6 +1,33 @@
 //! 命令行参数解析模块
 //!
 //! 本模块负责解析 ps 命令的所有命令行参数，支持 BSD、UNIX、GNU 三种风格。
+//!
+//! # 参数风格
+//!
+//! ps 命令支持三种参数风格：
+//!
+//! - **BSD 风格**: 不带连字符的参数，如 `aux`、`lax`
+//! - **UNIX 风格**: 带单连字符的参数，如 `-ef`、`-A`
+//! - **GNU 风格**: 带双连字符的参数，如 `--help`、`--version`
+//!
+//! # 示例
+//!
+//! ```rust,no_run
+//! use ps::cli;
+//!
+//! // 解析命令行参数
+//! let args = cli::parse();
+//!
+//! // 处理帮助选项
+//! if let Some(section) = &args.help {
+//!     cli::print_help(Some(section));
+//! }
+//!
+//! // 处理版本选项
+//! if args.version {
+//!     cli::print_version();
+//! }
+//! ```
 
 use clap::Parser;
 

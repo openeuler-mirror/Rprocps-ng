@@ -2,6 +2,32 @@
 //!
 //! 本模块负责从 /proc 文件系统采集进程信息。
 //! 使用 libproc 库提供的类型安全接口访问进程数据。
+//!
+//! # 功能
+//!
+//! - 采集所有进程信息
+//! - 采集指定 PID 的进程信息
+//! - 采集进程的线程信息
+//! - 优雅处理进程退出的情况
+//!
+//! # 示例
+//!
+//! ```rust,no_run
+//! use ps::collector::Collector;
+//!
+//! let collector = Collector::new();
+//!
+//! // 采集所有进程
+//! let all_processes = collector.collect_all().unwrap();
+//!
+//! // 采集指定 PID
+//! let process = collector.collect_one(1).unwrap();
+//! println!("PID 1: {}", process.comm);
+//!
+//! // 采集进程的线程
+//! let threads = collector.collect_threads(1).unwrap();
+//! println!("线程数: {}", threads.len());
+//! ```
 
 use crate::error::Result;
 use crate::types::{ProcessInfo, ProcessState};
