@@ -246,13 +246,7 @@ impl Formatter {
             FormatSpecifier::Time => self.format_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
-            FormatSpecifier::Comm => {
-                if self.format_config.true_command {
-                    process.comm.clone()
-                } else {
-                    process.comm.clone()
-                }
-            }
+            FormatSpecifier::Comm => process.comm.clone(),
             FormatSpecifier::Args => {
                 let cmd = process.cmdline_string();
                 if self.format_config.show_env {
