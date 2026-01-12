@@ -24,13 +24,15 @@ pub struct Config {
 /// 选择配置
 #[derive(Debug, Clone, Default)]
 pub struct SelectionConfig {
-    /// 显示所有进程
+    /// 显示所有进程 (-A, -e)
     pub all: bool,
-    /// 显示所有有 TTY 的进程
+    /// UNIX 风格 -a: 显示所有有 TTY 的进程（除会话领导者）
+    pub unix_all_with_tty: bool,
+    /// BSD 风格 a: 显示所有有 TTY 的进程（包括其他用户）
     pub all_with_tty: bool,
-    /// 显示所有进程（除会话领导者）
+    /// 显示所有进程（除会话领导者）(-d)
     pub all_no_leaders: bool,
-    /// 反向选择
+    /// 反向选择 (-N, --deselect)
     pub deselect: bool,
     /// 按 PID 选择
     pub pids: Vec<i32>,
@@ -50,13 +52,13 @@ pub struct SelectionConfig {
     pub commands: Vec<String>,
     /// 按会话 ID 选择
     pub sids: Vec<i32>,
-    /// 只显示运行中的进程
+    /// 只显示运行中的进程 (BSD r)
     pub running_only: bool,
-    /// 显示没有控制终端的进程
+    /// 显示没有控制终端的进程 (BSD x)
     pub no_tty: bool,
-    /// 显示当前终端的进程
+    /// 显示当前终端的进程 (T)
     pub current_terminal: bool,
-    /// 快速模式
+    /// 快速模式 (-q, --quick-pid)
     pub quick_mode: bool,
 }
 
@@ -296,7 +298,8 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
 
     Ok(SelectionConfig {
         all: cli.all_a || cli.all_e,
-        all_with_tty: cli.all_with_tty || cli.bsd_all_with_tty,
+        unix_all_with_tty: cli.all_with_tty,
+        all_with_tty: cli.bsd_all_with_tty,
         all_no_leaders: cli.all_no_leaders,
         deselect: cli.deselect,
         running_only: cli.bsd_running_only,

@@ -1,11 +1,27 @@
 //! 进程选择模块
 //!
 //! 本模块负责根据配置筛选进程。
+//!
+//! # 选择逻辑
+//!
+//! 进程选择遵循以下规则：
+//! - 同类条件使用 OR 逻辑组合（如多个 PID、多个用户）
+//! - 不同类条件使用 AND 逻辑组合（如 PID 和用户同时指定）
+//! - `-N` 或 `--deselect` 选项反转最终选择结果
 
 use crate::config::SelectionConfig;
 use crate::types::ProcessInfo;
 
 /// 进程选择器
+///
+/// 根据配置筛选进程列表。支持多种选择条件：
+/// - 按 PID、父 PID 选择
+/// - 按用户（有效/真实）选择
+/// - 按组（有效/真实）选择
+/// - 按终端选择
+/// - 按命令名选择
+/// - 按会话 ID 选择
+/// - 按进程状态选择
 pub struct Selector {
     config: SelectionConfig,
     current_uid: u32,
@@ -14,6 +30,12 @@ pub struct Selector {
 
 impl Selector {
     /// 创建新的选择器
+    ///
+    /// # 参数
+    /// - `config`: 选择配置
+    ///
+    /// # 返回
+    /// 新的选择器实例
     pub fn new(config: SelectionConfig) -> Self {
         let current_uid = unsafe { libc::getuid() };
         let current_tty = get_current_tty();
@@ -26,30 +48,71 @@ impl Selector {
     }
 
     /// 筛选进程列表
+    ///
+    /// # 参数
+    /// - `processes`: 待筛选的进程列表
+    ///
+    /// # 返回
+    /// 符合选择条件的进程列表
     pub fn select(&self, processes: Vec<ProcessInfo>) -> Vec<ProcessInfo> {
-        let filtered: Vec<ProcessInfo> = processes
+        processes
             .into_iter()
             .filter(|p| self.matches(p))
-            .collect();
-
-        if self.config.deselect {
-            // 反向选择：返回不匹配的进程
-            // 这里需要重新获取所有进程并排除已匹配的
-            filtered
-        } else {
-            filtered
-        }
+            .collect()
     }
 
     /// 检查单个进程是否匹配选择条件
+    ///
+    /// # 参数
+    /// - `process`: 待检查的进程
+    ///
+    /// # 返回
+    /// 如果进程匹配选择条件则返回 `true`
     pub fn matches(&self, process: &ProcessInfo) -> bool {
-        // 如果指定了 -A 或 -e，显示所有进程
-        if self.config.all {
-            return !self.config.deselect;
+        let base_match = self.matches_internal(process);
+        
+        // 如果指定了 deselect，反转结果
+        if self.config.deselect {
+            !base_match
+        } else {
+            base_match
+        }
+    }
+
+    /// 内部匹配逻辑（不考虑 deselect）
+    fn matches_internal(&self, process: &ProcessInfo) -> bool {
+        // 需求 2.6: BSD 风格 r - 只显示运行中的进程
+        // 这个条件应该在所有其他条件之前检查
+        if self.config.running_only && !process.is_running() {
+            return false;
         }
 
-        // 如果指定了具体的选择条件，使用这些条件
-        let has_specific_selection = !self.config.pids.is_empty()
+        // 需求 2.1: -A 或 -e 显示所有进程
+        if self.config.all {
+            return true;
+        }
+
+        // 需求 2.4: -d 显示所有进程（除会话领导者）
+        if self.config.all_no_leaders {
+            return !process.is_session_leader();
+        }
+
+        // 检查是否有具体的列表选择条件
+        let has_list_selection = self.has_list_selection();
+
+        if has_list_selection {
+            // 有列表选择条件时，使用列表选择逻辑
+            // 需求 2.17: 同类条件 OR，不同类条件 AND
+            return self.matches_list_criteria(process);
+        }
+
+        // 没有列表选择条件时，使用默认/简单选择逻辑
+        self.matches_simple_criteria(process)
+    }
+
+    /// 检查是否有列表选择条件
+    fn has_list_selection(&self) -> bool {
+        !self.config.pids.is_empty()
             || !self.config.ppids.is_empty()
             || !self.config.effective_users.is_empty()
             || !self.config.real_users.is_empty()
@@ -57,151 +120,160 @@ impl Selector {
             || !self.config.real_groups.is_empty()
             || !self.config.ttys.is_empty()
             || !self.config.commands.is_empty()
-            || !self.config.sids.is_empty();
-
-        if has_specific_selection {
-            return self.matches_specific_criteria(process) != self.config.deselect;
-        }
-
-        // 默认选择逻辑
-        let matches = self.matches_default_criteria(process);
-        matches != self.config.deselect
+            || !self.config.sids.is_empty()
     }
 
-    /// 检查是否匹配具体的选择条件
-    fn matches_specific_criteria(&self, process: &ProcessInfo) -> bool {
-        // PID 选择
-        if !self.config.pids.is_empty() && self.config.pids.contains(&process.pid) {
-            return true;
-        }
-
-        // 父 PID 选择
-        if !self.config.ppids.is_empty() && self.config.ppids.contains(&process.ppid) {
-            return true;
-        }
-
-        // 有效用户选择
-        if !self.config.effective_users.is_empty() {
-            for user in &self.config.effective_users {
-                if self.matches_user(user, process.euid, &process.user) {
-                    return true;
-                }
-            }
-        }
-
-        // 真实用户选择
-        if !self.config.real_users.is_empty() {
-            for user in &self.config.real_users {
-                if self.matches_user(user, process.uid, &process.user) {
-                    return true;
-                }
-            }
-        }
-
-        // 有效组选择
-        if !self.config.effective_groups.is_empty() {
-            for group in &self.config.effective_groups {
-                if self.matches_group(group, process.egid, &process.group) {
-                    return true;
-                }
-            }
-        }
-
-        // 真实组选择
-        if !self.config.real_groups.is_empty() {
-            for group in &self.config.real_groups {
-                if self.matches_group(group, process.gid, &process.group) {
-                    return true;
-                }
-            }
-        }
-
-        // 终端选择
-        if !self.config.ttys.is_empty() {
-            if let Some(ref tty_name) = process.tty_name {
-                for tty in &self.config.ttys {
-                    if self.matches_tty(tty, tty_name) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        // 命令名选择
-        if !self.config.commands.is_empty() {
-            for cmd in &self.config.commands {
-                if process.comm == *cmd {
-                    return true;
-                }
-            }
-        }
-
-        // 会话 ID 选择
-        if !self.config.sids.is_empty() && self.config.sids.contains(&process.sid) {
-            return true;
-        }
-
-        false
-    }
-
-    /// 检查是否匹配默认选择条件
-    fn matches_default_criteria(&self, process: &ProcessInfo) -> bool {
-        // 只显示运行中的进程
-        if self.config.running_only && !process.is_running() {
+    /// 检查是否匹配列表选择条件
+    ///
+    /// 需求 2.17: 同类条件使用 OR 逻辑，不同类条件使用 AND 逻辑
+    fn matches_list_criteria(&self, process: &ProcessInfo) -> bool {
+        // 需求 2.8: PID 选择
+        if !self.config.pids.is_empty() && !self.config.pids.contains(&process.pid) {
             return false;
         }
 
-        // 显示当前终端的进程
+        // 需求 2.9: 父 PID 选择
+        if !self.config.ppids.is_empty() && !self.config.ppids.contains(&process.ppid) {
+            return false;
+        }
+
+        // 需求 2.10: 有效用户选择
+        if !self.config.effective_users.is_empty()
+            && !self.matches_any_user(&self.config.effective_users, process.euid, &process.user)
+        {
+            return false;
+        }
+
+        // 需求 2.11: 真实用户选择
+        if !self.config.real_users.is_empty()
+            && !self.matches_any_user(&self.config.real_users, process.uid, process.real_user())
+        {
+            return false;
+        }
+
+        // 需求 2.12: 有效组选择
+        if !self.config.effective_groups.is_empty()
+            && !self.matches_any_group(&self.config.effective_groups, process.egid, &process.group)
+        {
+            return false;
+        }
+
+        // 需求 2.13: 真实组选择
+        if !self.config.real_groups.is_empty()
+            && !self.matches_any_group(&self.config.real_groups, process.gid, process.real_group())
+        {
+            return false;
+        }
+
+        // 需求 2.14: 终端选择
+        if !self.config.ttys.is_empty() && !self.matches_any_tty(&self.config.ttys, process) {
+            return false;
+        }
+
+        // 需求 2.15: 命令名选择
+        if !self.config.commands.is_empty() && !self.config.commands.contains(&process.comm) {
+            return false;
+        }
+
+        // 需求 2.16: 会话 ID 选择
+        if !self.config.sids.is_empty() && !self.config.sids.contains(&process.sid) {
+            return false;
+        }
+
+        true
+    }
+
+    /// 检查是否匹配简单选择条件（无列表选择时使用）
+    fn matches_simple_criteria(&self, process: &ProcessInfo) -> bool {
+        // 显示当前终端的进程 (T 选项)
         if self.config.current_terminal {
-            if let (Some(ref current), Some(ref proc_tty)) =
-                (&self.current_tty, &process.tty_name)
-            {
-                if !self.matches_tty(current, proc_tty) {
-                    return false;
-                }
-            } else {
-                return false;
-            }
+            return self.matches_current_terminal(process);
         }
 
-        // BSD 风格 a: 显示所有有 TTY 的进程
-        if self.config.all_with_tty {
-            if !process.has_tty() {
-                // 如果同时指定了 x，则也显示没有 TTY 的进程
-                if !self.config.no_tty {
-                    return false;
-                }
-            }
-            return true;
+        // 需求 2.2: UNIX -a 显示所有有 TTY 的进程（除会话领导者）
+        if self.config.unix_all_with_tty {
+            return process.has_tty() && !process.is_session_leader();
         }
 
-        // BSD 风格 x: 显示没有控制终端的进程
-        if self.config.no_tty {
-            // x 选项扩展选择范围，包括没有 TTY 的进程
-            // 但如果没有其他选项，只显示当前用户的进程
-            return process.euid == self.current_uid;
+        // 需求 2.3: BSD 风格 a - 显示所有有 TTY 的进程（包括其他用户）
+        // 需求 2.7: BSD 风格 x - 显示没有控制终端的进程
+        if self.config.all_with_tty || self.config.no_tty {
+            return self.matches_bsd_ax_criteria(process);
         }
 
-        // 显示所有进程（除会话领导者）
-        if self.config.all_no_leaders {
-            return !process.is_session_leader();
-        }
+        // 默认选择：只显示当前用户、当前终端的进程
+        self.matches_default_criteria(process)
+    }
 
-        // 默认：只显示当前用户、当前终端的进程
+    /// 检查是否匹配当前终端
+    fn matches_current_terminal(&self, process: &ProcessInfo) -> bool {
+        match (&self.current_tty, &process.tty_name) {
+            (Some(current), Some(proc_tty)) => self.matches_tty(current, proc_tty),
+            _ => false,
+        }
+    }
+
+    /// 检查是否匹配 BSD a/x 条件
+    ///
+    /// BSD 风格选择逻辑：
+    /// - `a` 单独使用：显示所有有 TTY 的进程
+    /// - `x` 单独使用：显示当前用户的所有进程（包括无 TTY 的）
+    /// - `ax` 组合使用：显示所有进程（有 TTY 或无 TTY）
+    fn matches_bsd_ax_criteria(&self, process: &ProcessInfo) -> bool {
+        let has_tty = process.has_tty();
+
+        match (self.config.all_with_tty, self.config.no_tty) {
+            // ax 组合：显示所有进程
+            (true, true) => true,
+            // 只有 a：显示所有有 TTY 的进程
+            (true, false) => has_tty,
+            // 只有 x：显示当前用户的所有进程（包括无 TTY 的）
+            (false, true) => process.euid == self.current_uid,
+            // 不应该到达这里
+            (false, false) => false,
+        }
+    }
+
+    /// 检查是否匹配默认选择条件
+    ///
+    /// 默认情况下，只显示当前用户、当前终端的进程
+    fn matches_default_criteria(&self, process: &ProcessInfo) -> bool {
+        // 必须是当前用户的进程
         if process.euid != self.current_uid {
             return false;
         }
 
-        if let Some(ref current_tty) = self.current_tty {
-            if let Some(ref proc_tty) = process.tty_name {
-                return self.matches_tty(current_tty, proc_tty);
-            }
+        // 必须有控制终端且是当前终端
+        match (&self.current_tty, &process.tty_name) {
+            (Some(current), Some(proc_tty)) => self.matches_tty(current, proc_tty),
+            // 如果当前没有终端，显示当前用户的所有进程
+            (None, _) => true,
+            // 进程没有终端，不显示
+            (Some(_), None) => false,
         }
+    }
 
-        false
+    /// 检查是否匹配任一用户
+    fn matches_any_user(&self, specs: &[String], uid: u32, username: &str) -> bool {
+        specs.iter().any(|spec| self.matches_user(spec, uid, username))
+    }
+
+    /// 检查是否匹配任一组
+    fn matches_any_group(&self, specs: &[String], gid: u32, groupname: &str) -> bool {
+        specs.iter().any(|spec| self.matches_group(spec, gid, groupname))
+    }
+
+    /// 检查是否匹配任一终端
+    fn matches_any_tty(&self, specs: &[String], process: &ProcessInfo) -> bool {
+        match &process.tty_name {
+            Some(tty_name) => specs.iter().any(|spec| self.matches_tty(spec, tty_name)),
+            None => false,
+        }
     }
 
     /// 检查用户是否匹配
+    ///
+    /// 支持用户名或 UID 匹配
     fn matches_user(&self, spec: &str, uid: u32, username: &str) -> bool {
         if let Ok(spec_uid) = spec.parse::<u32>() {
             spec_uid == uid
@@ -211,6 +283,8 @@ impl Selector {
     }
 
     /// 检查组是否匹配
+    ///
+    /// 支持组名或 GID 匹配
     fn matches_group(&self, spec: &str, gid: u32, groupname: &str) -> bool {
         if let Ok(spec_gid) = spec.parse::<u32>() {
             spec_gid == gid
@@ -220,20 +294,47 @@ impl Selector {
     }
 
     /// 检查终端是否匹配
+    ///
+    /// 支持多种格式：
+    /// - `pts/0`
+    /// - `/dev/pts/0`
+    /// - `tty1`
+    /// - `/dev/tty1`
+    /// - `0` (匹配 pts/0)
+    /// - `1` (匹配 tty1)
     fn matches_tty(&self, spec: &str, tty_name: &str) -> bool {
-        // 支持多种格式：pts/0, /dev/pts/0, tty1, /dev/tty1
-        let normalized_spec = spec
-            .trim_start_matches("/dev/")
-            .trim_start_matches("tty");
-        let normalized_tty = tty_name
-            .trim_start_matches("/dev/")
-            .trim_start_matches("tty");
+        // 直接匹配
+        if spec == tty_name {
+            return true;
+        }
 
-        normalized_spec == normalized_tty
-            || spec == tty_name
-            || format!("pts/{}", spec) == tty_name
-            || format!("tty{}", spec) == tty_name
+        // 规范化后匹配
+        let normalized_spec = normalize_tty(spec);
+        let normalized_tty = normalize_tty(tty_name);
+
+        if normalized_spec == normalized_tty {
+            return true;
+        }
+
+        // 尝试数字匹配（如 "0" 匹配 "pts/0"）
+        if spec.parse::<u32>().is_ok()
+            && (tty_name == format!("pts/{}", spec) || tty_name == format!("tty{}", spec))
+        {
+            return true;
+        }
+
+        // 尝试 pts/N 格式匹配
+        if spec.starts_with("pts/") || spec.starts_with("tty") {
+            return spec == tty_name;
+        }
+
+        false
     }
+}
+
+/// 规范化终端名称
+fn normalize_tty(tty: &str) -> &str {
+    tty.trim_start_matches("/dev/")
 }
 
 /// 获取当前终端
@@ -245,5 +346,420 @@ fn get_current_tty() -> Option<String> {
             return Some(path.trim_start_matches("/dev/").to_string());
         }
     }
+    
+    // 尝试从 /proc/self/fd/1 获取终端
+    if let Ok(link) = std::fs::read_link("/proc/self/fd/1") {
+        let path = link.to_string_lossy();
+        if path.starts_with("/dev/") {
+            return Some(path.trim_start_matches("/dev/").to_string());
+        }
+    }
+    
+    // 尝试从 /proc/self/fd/2 获取终端
+    if let Ok(link) = std::fs::read_link("/proc/self/fd/2") {
+        let path = link.to_string_lossy();
+        if path.starts_with("/dev/") {
+            return Some(path.trim_start_matches("/dev/").to_string());
+        }
+    }
+    
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn create_test_process(pid: i32, uid: u32, tty: Option<&str>) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            ppid: 1,
+            pgid: pid,
+            sid: pid,
+            uid,
+            euid: uid,
+            gid: 1000,
+            egid: 1000,
+            user: "testuser".to_string(),
+            group: "testgroup".to_string(),
+            tty_name: tty.map(|s| s.to_string()),
+            comm: "test".to_string(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_select_all() {
+        let config = SelectionConfig {
+            all: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process = create_test_process(1234, 1000, Some("pts/0"));
+        assert!(selector.matches(&process));
+    }
+
+    #[test]
+    fn test_select_by_pid() {
+        let config = SelectionConfig {
+            pids: vec![1234],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process1 = create_test_process(1234, 1000, Some("pts/0"));
+        let process2 = create_test_process(5678, 1000, Some("pts/0"));
+
+        assert!(selector.matches(&process1));
+        assert!(!selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_select_by_ppid() {
+        let config = SelectionConfig {
+            ppids: vec![1],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process = create_test_process(1234, 1000, Some("pts/0"));
+        assert!(selector.matches(&process));
+    }
+
+    #[test]
+    fn test_deselect() {
+        let config = SelectionConfig {
+            all: true,
+            deselect: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process = create_test_process(1234, 1000, Some("pts/0"));
+        // deselect 反转结果，all=true 变成 false
+        assert!(!selector.matches(&process));
+    }
+
+    #[test]
+    fn test_matches_tty() {
+        let config = SelectionConfig::default();
+        let selector = Selector::new(config);
+
+        // 直接匹配
+        assert!(selector.matches_tty("pts/0", "pts/0"));
+        
+        // 带 /dev/ 前缀
+        assert!(selector.matches_tty("/dev/pts/0", "pts/0"));
+        assert!(selector.matches_tty("pts/0", "/dev/pts/0"));
+        
+        // 数字匹配
+        assert!(selector.matches_tty("0", "pts/0"));
+        assert!(selector.matches_tty("1", "tty1"));
+    }
+
+    #[test]
+    fn test_matches_user() {
+        let config = SelectionConfig::default();
+        let selector = Selector::new(config);
+
+        // 用户名匹配
+        assert!(selector.matches_user("testuser", 1000, "testuser"));
+        assert!(!selector.matches_user("otheruser", 1000, "testuser"));
+
+        // UID 匹配
+        assert!(selector.matches_user("1000", 1000, "testuser"));
+        assert!(!selector.matches_user("2000", 1000, "testuser"));
+    }
+
+    #[test]
+    fn test_all_no_leaders() {
+        let config = SelectionConfig {
+            all_no_leaders: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // 会话领导者（pid == sid）
+        let leader = ProcessInfo {
+            pid: 1234,
+            sid: 1234,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&leader));
+
+        // 非会话领导者
+        let non_leader = ProcessInfo {
+            pid: 1234,
+            sid: 1000,
+            ..Default::default()
+        };
+        assert!(selector.matches(&non_leader));
+    }
+
+    #[test]
+    fn test_unix_all_with_tty() {
+        // 需求 2.2: UNIX -a 显示所有有 TTY 的进程（除会话领导者）
+        let config = SelectionConfig {
+            unix_all_with_tty: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // 有 TTY 且非会话领导者 - 应该匹配
+        let process1 = ProcessInfo {
+            pid: 1234,
+            sid: 1000,
+            tty_nr: 1,
+            tty_name: Some("pts/0".to_string()),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        // 有 TTY 但是会话领导者 - 不应该匹配
+        let process2 = ProcessInfo {
+            pid: 1234,
+            sid: 1234,
+            tty_nr: 1,
+            tty_name: Some("pts/0".to_string()),
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+
+        // 无 TTY - 不应该匹配
+        let process3 = ProcessInfo {
+            pid: 1234,
+            sid: 1000,
+            tty_nr: 0,
+            tty_name: None,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process3));
+    }
+
+    #[test]
+    fn test_bsd_all_with_tty() {
+        // 需求 2.3: BSD a 显示所有有 TTY 的进程（包括其他用户）
+        let config = SelectionConfig {
+            all_with_tty: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // 有 TTY - 应该匹配（即使是会话领导者）
+        let process1 = ProcessInfo {
+            pid: 1234,
+            sid: 1234,
+            tty_nr: 1,
+            tty_name: Some("pts/0".to_string()),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        // 无 TTY - 不应该匹配
+        let process2 = ProcessInfo {
+            pid: 1234,
+            sid: 1000,
+            tty_nr: 0,
+            tty_name: None,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_bsd_ax_combination() {
+        // 需求 2.3 + 2.7: BSD ax 组合显示所有进程
+        let config = SelectionConfig {
+            all_with_tty: true,
+            no_tty: true,
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // 有 TTY - 应该匹配
+        let process1 = ProcessInfo {
+            pid: 1234,
+            tty_nr: 1,
+            tty_name: Some("pts/0".to_string()),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        // 无 TTY - 也应该匹配
+        let process2 = ProcessInfo {
+            pid: 1234,
+            tty_nr: 0,
+            tty_name: None,
+            ..Default::default()
+        };
+        assert!(selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_running_only() {
+        // 需求 2.6: BSD r 只显示运行中的进程
+        let config = SelectionConfig {
+            running_only: true,
+            all: true, // 需要配合其他选项使用
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // 运行中的进程 - 应该匹配
+        let running = ProcessInfo {
+            pid: 1234,
+            state: crate::types::ProcessState::Running,
+            ..Default::default()
+        };
+        assert!(selector.matches(&running));
+
+        // 睡眠中的进程 - 不应该匹配
+        let sleeping = ProcessInfo {
+            pid: 1234,
+            state: crate::types::ProcessState::Sleeping,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&sleeping));
+    }
+
+    #[test]
+    fn test_select_by_effective_user() {
+        // 需求 2.10: 按有效用户选择
+        let config = SelectionConfig {
+            effective_users: vec!["testuser".to_string()],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process1 = ProcessInfo {
+            pid: 1234,
+            euid: 1000,
+            user: "testuser".to_string(),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        let process2 = ProcessInfo {
+            pid: 1234,
+            euid: 2000,
+            user: "otheruser".to_string(),
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_select_by_command() {
+        // 需求 2.15: 按命令名选择
+        let config = SelectionConfig {
+            commands: vec!["bash".to_string()],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process1 = ProcessInfo {
+            pid: 1234,
+            comm: "bash".to_string(),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        let process2 = ProcessInfo {
+            pid: 1234,
+            comm: "zsh".to_string(),
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_select_by_session() {
+        // 需求 2.16: 按会话 ID 选择
+        let config = SelectionConfig {
+            sids: vec![1000],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process1 = ProcessInfo {
+            pid: 1234,
+            sid: 1000,
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        let process2 = ProcessInfo {
+            pid: 1234,
+            sid: 2000,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+    }
+
+    #[test]
+    fn test_multiple_criteria_and_logic() {
+        // 需求 2.17: 不同类条件使用 AND 逻辑
+        let config = SelectionConfig {
+            pids: vec![1234],
+            effective_users: vec!["testuser".to_string()],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        // PID 匹配且用户匹配 - 应该匹配
+        let process1 = ProcessInfo {
+            pid: 1234,
+            euid: 1000,
+            user: "testuser".to_string(),
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        // PID 匹配但用户不匹配 - 不应该匹配
+        let process2 = ProcessInfo {
+            pid: 1234,
+            euid: 2000,
+            user: "otheruser".to_string(),
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process2));
+
+        // 用户匹配但 PID 不匹配 - 不应该匹配
+        let process3 = ProcessInfo {
+            pid: 5678,
+            euid: 1000,
+            user: "testuser".to_string(),
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process3));
+    }
+
+    #[test]
+    fn test_multiple_pids_or_logic() {
+        // 需求 2.17: 同类条件使用 OR 逻辑
+        let config = SelectionConfig {
+            pids: vec![1234, 5678],
+            ..Default::default()
+        };
+        let selector = Selector::new(config);
+
+        let process1 = ProcessInfo {
+            pid: 1234,
+            ..Default::default()
+        };
+        assert!(selector.matches(&process1));
+
+        let process2 = ProcessInfo {
+            pid: 5678,
+            ..Default::default()
+        };
+        assert!(selector.matches(&process2));
+
+        let process3 = ProcessInfo {
+            pid: 9999,
+            ..Default::default()
+        };
+        assert!(!selector.matches(&process3));
+    }
 }
