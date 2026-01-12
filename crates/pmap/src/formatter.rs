@@ -365,18 +365,20 @@ impl OutputFormatter {
         // 根据 quiet 模式使用不同的格式宽度
         if self.quiet {
             // 安静模式：紧凑格式
+            // 原生 pmap -X -q 的列宽格式：
+            // Address(12) Perm(4) Offset(8) Device(5) Inode(6) Size(5) Rss(4) Pss(4) PssDirty(3) Referenced(4) Anonymous(3) ...
             let device = &mapping.dev;
             let inode = format!("{:>6}", mapping.inode);
             let size = format!("{:>5}", mapping.size);
             let rss = format!("{:>4}", mapping.rss);
-            let pss = format!("{:>3}", mapping.pss);
-            let pss_dirty = format!("{:>2}", mapping.pss_dirty);
+            let pss = format!("{:>4}", mapping.pss);
+            let pss_dirty = format!("{:>3}", mapping.pss_dirty);
             let referenced = format!("{:>4}", mapping.referenced);
-            let anonymous = format!("{:>2}", mapping.anonymous);
+            let anonymous = format!("{:>3}", mapping.anonymous);
             let ksm = format!("{}", mapping.ksm);
             let lazy_free = format!("{}", mapping.lazy_free);
             let shmem_pmd_mapped = format!("{}", mapping.shmem_pmd_mapped);
-            let file_pmd_mapped = format!("{:>4}", mapping.file_pmd_mapped);
+            let file_pmd_mapped = format!("{}", mapping.file_pmd_mapped);
             let shared_hugetlb = format!("{}", mapping.shared_hugetlb);
             let private_hugetlb = format!("{}", mapping.private_hugetlb);
             let swap = format!("{}", mapping.swap);
@@ -527,6 +529,11 @@ impl OutputFormatter {
 
         if self.quiet {
             // 安静模式：紧凑格式（单个空格分隔）
+            // 原生 pmap -XX -q 的列宽格式：
+            // Address(12) Perm(4) Offset(8) Device(5) Inode(6) Size(5) KernelPageSize(1) MMUPageSize(1)
+            // Rss(4) Pss(4) PssDirty(4) SharedClean(4) SharedDirty(1) PrivateClean(1) PrivateDirty(4)
+            // Referenced(4) Anonymous(3) KSM(1) LazyFree(1) AnonHugePages(1) ShmemPmdMapped(1) FilePmdMapped(1)
+            // SharedHugetlb(1) PrivateHugetlb(1) Swap(1) SwapPss(1) Locked(1) THPeligible(1) VmFlags Mapping
             let device = &mapping.dev;
             let inode = format!("{:>6}", mapping.inode);
             let size = format!("{:>5}", mapping.size);
