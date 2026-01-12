@@ -300,11 +300,6 @@ impl Formatter {
             output.push('\n');
         }
 
-        // 移除最后的换行符（如果有）
-        if output.ends_with('\n') {
-            output.pop();
-        }
-
         output
     }
 
@@ -707,11 +702,6 @@ impl Formatter {
         for (process, prefix) in tree.iter_with_prefix() {
             output.push_str(&self.format_process_with_prefix(process, &widths, &prefix));
             output.push('\n');
-        }
-
-        // 移除最后的换行符（如果有）
-        if output.ends_with('\n') {
-            output.pop();
         }
 
         output
