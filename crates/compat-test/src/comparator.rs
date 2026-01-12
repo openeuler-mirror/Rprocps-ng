@@ -90,6 +90,31 @@ impl Comparator {
         );
     }
 
+    /// 仅对比表头（stdout 第一行）与退出码（带日志记录）
+    pub fn compare_header(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let our_header = our.stdout.lines().next().unwrap_or("");
+        let system_header = system.stdout.lines().next().unwrap_or("");
+
+        let mut result = self.do_compare_stdout(&our, &system);
+        result.stdout_match = Some(our_header == system_header);
+
+        self.log_result(test_name, args, &our, &system, &result);
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
     /// 记录测试结果到日志
     fn log_result(
         &mut self,
