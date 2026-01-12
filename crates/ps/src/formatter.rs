@@ -185,8 +185,29 @@ impl Formatter {
             }
         }
 
-        let specifiers = config.style.columns();
-        Ok(specifiers.into_iter().map(Column::from_specifier).collect())
+        let mut specifiers = config.style.columns();
+
+        // 如果启用了 show_spid (-T 选项)，在 PID 后添加 SPID 列
+        if config.show_spid {
+            if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
+                // 在 PID 后插入 SPID (使用 Lwp 说明符，但表头为 SPID)
+                specifiers.insert(pid_pos + 1, FormatSpecifier::Lwp);
+            }
+        }
+
+        let mut columns: Vec<Column> = specifiers.into_iter().map(Column::from_specifier).collect();
+
+        // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 7
+        if config.show_spid {
+            for column in &mut columns {
+                if column.specifier == FormatSpecifier::Lwp {
+                    column.header = "SPID".to_string();
+                    column.width = 7; // SPID 宽度与 PID 相同
+                }
+            }
+        }
+
+        Ok(columns)
     }
 
     /// 解析格式字符串
@@ -492,7 +513,12 @@ impl Formatter {
             FormatSpecifier::Nice => process.nice.to_string(),
             FormatSpecifier::Pri => process.priority.to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
-            FormatSpecifier::Lwp => process.lwp.map_or("-".to_string(), |l| l.to_string()),
+            FormatSpecifier::Lwp => {
+                // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
+                process
+                    .lwp
+                    .map_or_else(|| process.pid.to_string(), |l| l.to_string())
+            }
             FormatSpecifier::Wchan => process.wchan.as_deref().unwrap_or("-").to_string(),
             FormatSpecifier::Flags => format!("{}", process.flags & 0xf),
             FormatSpecifier::C => self.format_c_value(process),
@@ -546,18 +572,14 @@ impl Formatter {
 
     /// 格式化 CPU 时间
     ///
-    /// 格式：[DD-]HH:MM:SS 或 MM:SS
+    /// 格式：HH:MM:SS（始终显示小时）
     fn format_cpu_time(&self, ticks: u64) -> String {
         let total_seconds = ticks / self.hz;
         let hours = total_seconds / 3600;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
 
-        if hours > 0 {
-            format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
-        } else {
-            format!("{:02}:{:02}", minutes, seconds)
-        }
+        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
     }
 
     /// 格式化运行时间（ELAPSED）
@@ -885,13 +907,13 @@ mod tests {
         let output_config = OutputConfig::default();
         let formatter = Formatter::new(format_config, output_config).unwrap();
 
-        let widths = vec![5, 8, 8, 15];
+        let widths = vec![7, 8, 8, 15];
         let header = formatter.format_header(&widths);
 
         assert!(header.contains("PID"));
-        assert!(header.contains("TT"));
+        assert!(header.contains("TTY"));
         assert!(header.contains("TIME"));
-        assert!(header.contains("COMMAND"));
+        assert!(header.contains("CMD"));
     }
 
     #[test]
@@ -951,7 +973,7 @@ mod tests {
     fn test_column_from_specifier() {
         let column = Column::from_specifier(FormatSpecifier::Pid);
         assert_eq!(column.header, "PID");
-        assert_eq!(column.width, 5);
+        assert_eq!(column.width, 7);
         assert_eq!(column.align, Alignment::Right);
     }
 
@@ -993,7 +1015,7 @@ mod tests {
 
         // 100 ticks at 100 Hz = 1 second
         let time = formatter.format_cpu_time(100);
-        assert_eq!(time, "00:01");
+        assert_eq!(time, "00:00:01");
 
         // 3661 * 100 ticks = 1 hour, 1 minute, 1 second
         let time = formatter.format_cpu_time(366100);
