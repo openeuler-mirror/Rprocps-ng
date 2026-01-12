@@ -134,7 +134,10 @@ impl ProcessInfo {
 
     /// 检查进程是否已停止
     pub fn is_stopped(&self) -> bool {
-        matches!(self.state, ProcessState::Stopped | ProcessState::TracingStop)
+        matches!(
+            self.state,
+            ProcessState::Stopped | ProcessState::TracingStop
+        )
     }
 
     /// 检查进程是否在睡眠

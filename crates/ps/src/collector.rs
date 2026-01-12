@@ -66,7 +66,6 @@ impl Collector {
         self.collect_from_process(&process)
     }
 
-
     /// 从 Process 对象采集信息
     fn collect_from_process(&self, process: &libproc::Process) -> Result<ProcessInfo> {
         use libproc::items::*;
@@ -123,7 +122,10 @@ impl Collector {
 
         // 其他
         info.flags = process.get::<Flags>().unwrap_or(0);
-        info.wchan = process.get::<Wchan>().ok().filter(|s| !s.is_empty() && s != "0");
+        info.wchan = process
+            .get::<Wchan>()
+            .ok()
+            .filter(|s| !s.is_empty() && s != "0");
 
         Ok(info)
     }
@@ -168,7 +170,6 @@ impl Collector {
         Ok(info)
     }
 }
-
 
 /// 将 UID 转换为用户名
 ///

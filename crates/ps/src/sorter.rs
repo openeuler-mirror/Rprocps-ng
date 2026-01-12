@@ -165,9 +165,7 @@ impl Sorter {
             FormatSpecifier::Tty => a.tty_name.cmp(&b.tty_name),
 
             // 状态
-            FormatSpecifier::Stat | FormatSpecifier::State => {
-                (a.state as u8).cmp(&(b.state as u8))
-            }
+            FormatSpecifier::Stat | FormatSpecifier::State => (a.state as u8).cmp(&(b.state as u8)),
 
             // 时间字段
             FormatSpecifier::Time => a.cpu_time.cmp(&b.cpu_time),
@@ -187,16 +185,14 @@ impl Sorter {
             }
 
             // CPU 和内存使用率（浮点数）
-            FormatSpecifier::Pcpu => {
-                a.cpu_percent
-                    .partial_cmp(&b.cpu_percent)
-                    .unwrap_or(Ordering::Equal)
-            }
-            FormatSpecifier::Pmem => {
-                a.mem_percent
-                    .partial_cmp(&b.mem_percent)
-                    .unwrap_or(Ordering::Equal)
-            }
+            FormatSpecifier::Pcpu => a
+                .cpu_percent
+                .partial_cmp(&b.cpu_percent)
+                .unwrap_or(Ordering::Equal),
+            FormatSpecifier::Pmem => a
+                .mem_percent
+                .partial_cmp(&b.mem_percent)
+                .unwrap_or(Ordering::Equal),
 
             // 内存大小
             FormatSpecifier::Vsz => a.vsize.cmp(&b.vsize),
