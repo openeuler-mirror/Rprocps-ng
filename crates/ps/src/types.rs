@@ -383,12 +383,12 @@ impl FormatSpecifier {
             Self::User | Self::Euser | Self::Ruser => "USER",
             Self::Gid | Self::Egid | Self::Rgid => "GID",
             Self::Group | Self::Egroup | Self::Rgroup => "GROUP",
-            Self::Tty => "TT",
+            Self::Tty => "TTY",
             Self::Stat | Self::State => "STAT",
             Self::Time => "TIME",
             Self::Etime => "ELAPSED",
             Self::Stime => "STIME",
-            Self::Comm => "COMMAND",
+            Self::Comm => "CMD",
             Self::Args => "COMMAND",
             Self::Pcpu => "%CPU",
             Self::Pmem => "%MEM",
@@ -411,7 +411,8 @@ impl FormatSpecifier {
     /// 获取默认宽度
     pub fn default_width(&self) -> usize {
         match self {
-            Self::Pid | Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
+            Self::Pid => 7,
+            Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
             Self::User | Self::Euser | Self::Ruser => 8,
             Self::Group | Self::Egroup | Self::Rgroup => 8,

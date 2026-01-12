@@ -106,6 +106,8 @@ pub struct FormatConfig {
     pub numeric: bool,
     /// 与 -l 一起使用时显示调度类
     pub show_class: bool,
+    /// 显示 SPID 列 (-T 选项)
+    pub show_spid: bool,
 }
 
 /// 格式风格
@@ -379,6 +381,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     config.show_env = cli.bsd_show_env;
     config.numeric = cli.bsd_numeric;
     config.show_class = cli.show_class;
+    config.show_spid = cli.current_terminal;
 
     Ok(config)
 }

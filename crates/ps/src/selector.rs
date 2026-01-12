@@ -340,6 +340,11 @@ fn normalize_tty(tty: &str) -> &str {
 
 /// 获取当前终端
 fn get_current_tty() -> Option<String> {
+    // 首先尝试从 /proc/self/stat 获取 tty_nr
+    if let Some(tty) = get_tty_from_stat() {
+        return Some(tty);
+    }
+
     // 尝试从 /proc/self/fd/0 获取终端
     if let Ok(link) = std::fs::read_link("/proc/self/fd/0") {
         let path = link.to_string_lossy();
@@ -365,6 +370,44 @@ fn get_current_tty() -> Option<String> {
     }
 
     None
+}
+
+/// 从 /proc/self/stat 获取 tty_nr 并转换为终端名称
+fn get_tty_from_stat() -> Option<String> {
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+
+    // 找到 comm 字段的结束位置（第一个 ')' 后面）
+    let comm_end = stat.rfind(')')?;
+    let fields: Vec<&str> = stat[comm_end + 2..].split_whitespace().collect();
+
+    // tty_nr 是第 5 个字段（从 comm 后面开始计数，索引为 4）
+    // 格式：state ppid pgrp session tty_nr ...
+    let tty_nr: u32 = fields.get(4)?.parse().ok()?;
+
+    if tty_nr == 0 {
+        return None;
+    }
+
+    // 解析设备号
+    let major = (tty_nr >> 8) & 0xfff;
+    let minor = (tty_nr & 0xff) | ((tty_nr >> 12) & 0xfff00);
+
+    // 根据主设备号确定终端类型
+    match major {
+        136..=143 => {
+            // pts 设备，主设备号 136-143
+            Some(format!("pts/{}", minor))
+        }
+        4 => {
+            // tty 设备
+            if minor < 64 {
+                Some(format!("tty{}", minor))
+            } else {
+                Some(format!("ttyS{}", minor - 64))
+            }
+        }
+        _ => None,
+    }
 }
 
 #[cfg(test)]
