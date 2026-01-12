@@ -119,7 +119,10 @@ impl Column {
     ///
     /// 命令列通常不需要固定宽度。
     pub fn is_command_column(&self) -> bool {
-        matches!(self.specifier, FormatSpecifier::Args | FormatSpecifier::Comm)
+        matches!(
+            self.specifier,
+            FormatSpecifier::Args | FormatSpecifier::Comm
+        )
     }
 }
 
@@ -183,10 +186,7 @@ impl Formatter {
         }
 
         let specifiers = config.style.columns();
-        Ok(specifiers
-            .into_iter()
-            .map(Column::from_specifier)
-            .collect())
+        Ok(specifiers.into_iter().map(Column::from_specifier).collect())
     }
 
     /// 解析格式字符串
@@ -566,16 +566,16 @@ impl Formatter {
     fn format_elapsed_time(&self, start_time: u64) -> String {
         // 计算进程启动的 Unix 时间戳
         let process_start_unix = self.boot_time + (start_time / self.hz);
-        
+
         // 获取当前时间
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        
+
         // 计算运行时间（秒）
         let elapsed = now.saturating_sub(process_start_unix);
-        
+
         let days = elapsed / 86400;
         let hours = (elapsed % 86400) / 3600;
         let minutes = (elapsed % 3600) / 60;
@@ -600,16 +600,16 @@ impl Formatter {
 
         // 计算进程启动的 Unix 时间戳
         let process_start_unix = self.boot_time + (start_time / self.hz);
-        
+
         // 获取当前时间
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
-        
+
         // 计算运行时间（秒）
         let elapsed = now.saturating_sub(process_start_unix);
-        
+
         // 如果运行时间小于 24 小时，显示 HH:MM
         if elapsed < 86400 {
             let start_time_of_day = process_start_unix % 86400;
@@ -719,10 +719,7 @@ impl<'a> ProcessTree<'a> {
         // 创建 PPID 到子进程列表的映射
         let mut children_map: HashMap<i32, Vec<&ProcessInfo>> = HashMap::new();
         for process in processes {
-            children_map
-                .entry(process.ppid)
-                .or_default()
-                .push(process);
+            children_map.entry(process.ppid).or_default().push(process);
         }
 
         // 找出根进程（父进程不在列表中的进程）

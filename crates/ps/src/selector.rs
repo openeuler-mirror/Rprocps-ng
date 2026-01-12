@@ -55,10 +55,7 @@ impl Selector {
     /// # 返回
     /// 符合选择条件的进程列表
     pub fn select(&self, processes: Vec<ProcessInfo>) -> Vec<ProcessInfo> {
-        processes
-            .into_iter()
-            .filter(|p| self.matches(p))
-            .collect()
+        processes.into_iter().filter(|p| self.matches(p)).collect()
     }
 
     /// 检查单个进程是否匹配选择条件
@@ -70,7 +67,7 @@ impl Selector {
     /// 如果进程匹配选择条件则返回 `true`
     pub fn matches(&self, process: &ProcessInfo) -> bool {
         let base_match = self.matches_internal(process);
-        
+
         // 如果指定了 deselect，反转结果
         if self.config.deselect {
             !base_match
@@ -255,12 +252,16 @@ impl Selector {
 
     /// 检查是否匹配任一用户
     fn matches_any_user(&self, specs: &[String], uid: u32, username: &str) -> bool {
-        specs.iter().any(|spec| self.matches_user(spec, uid, username))
+        specs
+            .iter()
+            .any(|spec| self.matches_user(spec, uid, username))
     }
 
     /// 检查是否匹配任一组
     fn matches_any_group(&self, specs: &[String], gid: u32, groupname: &str) -> bool {
-        specs.iter().any(|spec| self.matches_group(spec, gid, groupname))
+        specs
+            .iter()
+            .any(|spec| self.matches_group(spec, gid, groupname))
     }
 
     /// 检查是否匹配任一终端
@@ -346,7 +347,7 @@ fn get_current_tty() -> Option<String> {
             return Some(path.trim_start_matches("/dev/").to_string());
         }
     }
-    
+
     // 尝试从 /proc/self/fd/1 获取终端
     if let Ok(link) = std::fs::read_link("/proc/self/fd/1") {
         let path = link.to_string_lossy();
@@ -354,7 +355,7 @@ fn get_current_tty() -> Option<String> {
             return Some(path.trim_start_matches("/dev/").to_string());
         }
     }
-    
+
     // 尝试从 /proc/self/fd/2 获取终端
     if let Ok(link) = std::fs::read_link("/proc/self/fd/2") {
         let path = link.to_string_lossy();
@@ -362,7 +363,7 @@ fn get_current_tty() -> Option<String> {
             return Some(path.trim_start_matches("/dev/").to_string());
         }
     }
-    
+
     None
 }
 
@@ -448,11 +449,11 @@ mod tests {
 
         // 直接匹配
         assert!(selector.matches_tty("pts/0", "pts/0"));
-        
+
         // 带 /dev/ 前缀
         assert!(selector.matches_tty("/dev/pts/0", "pts/0"));
         assert!(selector.matches_tty("pts/0", "/dev/pts/0"));
-        
+
         // 数字匹配
         assert!(selector.matches_tty("0", "pts/0"));
         assert!(selector.matches_tty("1", "tty1"));

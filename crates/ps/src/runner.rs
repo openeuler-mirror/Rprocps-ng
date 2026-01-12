@@ -95,10 +95,7 @@ impl Runner {
         sorter.sort(&mut processes);
 
         // 5. 格式化输出
-        let formatter = Formatter::new(
-            self.config.format.clone(),
-            self.config.output.clone(),
-        )?;
+        let formatter = Formatter::new(self.config.format.clone(), self.config.output.clone())?;
 
         let output = if self.config.format.show_forest {
             formatter.format_forest(&processes)
@@ -212,7 +209,7 @@ mod tests {
             threads: ThreadsConfig::default(),
         };
         let runner = Runner::new(config);
-        
+
         // 运行应该成功
         let result = runner.run();
         assert!(result.is_ok());
@@ -230,10 +227,10 @@ mod tests {
         };
         let runner = Runner::new(config);
         let collector = Collector::new();
-        
+
         let result = runner.collect_processes(&collector);
         assert!(result.is_ok());
-        
+
         let processes = result.unwrap();
         // 快速模式应该只返回指定的 PID
         assert!(processes.iter().all(|p| p.pid == 1));
@@ -250,10 +247,10 @@ mod tests {
         };
         let runner = Runner::new(config);
         let collector = Collector::new();
-        
+
         let result = runner.collect_processes(&collector);
         assert!(result.is_ok());
-        
+
         let processes = result.unwrap();
         // 普通模式应该返回多个进程
         assert!(processes.len() > 1);
@@ -271,15 +268,15 @@ mod tests {
         };
         let runner = Runner::new(config);
         let collector = Collector::new();
-        
+
         let processes = vec![ProcessInfo {
             pid: 1,
             ..Default::default()
         }];
-        
+
         let result = runner.process_threads(&collector, processes.clone());
         assert!(result.is_ok());
-        
+
         // 线程显示禁用时，应该返回原列表
         let result_processes = result.unwrap();
         assert_eq!(result_processes.len(), processes.len());

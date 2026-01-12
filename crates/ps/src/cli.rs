@@ -49,7 +49,12 @@ pub struct Cli {
     pub real_group: Vec<String>,
 
     /// 按会话或有效组名选择 (-g, --group)
-    #[arg(short = 'g', long = "group", value_name = "group", value_delimiter = ',')]
+    #[arg(
+        short = 'g',
+        long = "group",
+        value_name = "group",
+        value_delimiter = ','
+    )]
     pub effective_group: Vec<String>,
 
     /// 按进程 ID 选择 (-p, --pid)
@@ -61,11 +66,21 @@ pub struct Cli {
     pub ppid: Vec<i32>,
 
     /// 快速模式按进程 ID 选择 (-q, --quick-pid)
-    #[arg(short = 'q', long = "quick-pid", value_name = "PID", value_delimiter = ',')]
+    #[arg(
+        short = 'q',
+        long = "quick-pid",
+        value_name = "PID",
+        value_delimiter = ','
+    )]
     pub quick_pid: Vec<i32>,
 
     /// 按会话 ID 选择 (-s, --sid)
-    #[arg(short = 's', long = "sid", value_name = "session", value_delimiter = ',')]
+    #[arg(
+        short = 's',
+        long = "sid",
+        value_name = "session",
+        value_delimiter = ','
+    )]
     pub sid: Vec<i32>,
 
     /// 按终端选择 (-t, --tty)
@@ -140,7 +155,12 @@ pub struct Cli {
     pub repeat_headers: bool,
 
     /// 设置屏幕宽度 (--cols, --columns, --width)
-    #[arg(long = "cols", visible_alias = "columns", visible_alias = "width", value_name = "num")]
+    #[arg(
+        long = "cols",
+        visible_alias = "columns",
+        visible_alias = "width",
+        value_name = "num"
+    )]
     pub width: Option<usize>,
 
     /// 无限输出宽度 (-w)
