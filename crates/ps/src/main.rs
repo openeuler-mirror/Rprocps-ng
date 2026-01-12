@@ -1,57 +1,51 @@
-//! PS 命令主程序
+//! ps 命令入口点
+//!
+//! 本模块实现 ps 命令的入口逻辑，包括：
+//! - 解析命令行参数
+//! - 处理特殊选项（--help、-V）
+//! - 启动运行器
 
-use ps::{app, cli, config};
+use std::process::ExitCode;
 
-fn main() {
-    // 解析命令行参数
-    let raw_args = cli::RawArgs::from_env();
-    let parsed_args = match cli::parse(raw_args) {
-        Ok(args) => args,
+use ps::{cli, Config, Runner};
+
+fn main() -> ExitCode {
+    // 1. 解析命令行参数
+    let cli_args = cli::parse();
+
+    // 2. 处理 --help 选项
+    if cli_args.help {
+        cli::print_help(None);
+        return ExitCode::SUCCESS;
+    }
+
+    // 3. 处理 -V/--version 选项
+    if cli_args.version {
+        cli::print_version();
+        return ExitCode::SUCCESS;
+    }
+
+    // 4. 处理 L 选项（显示格式说明符）
+    if cli_args.show_format_specifiers {
+        cli::print_format_specifiers();
+        return ExitCode::SUCCESS;
+    }
+
+    // 5. 构建配置
+    let config = match Config::from_cli(&cli_args) {
+        Ok(config) => config,
         Err(e) => {
-            eprintln!("Error: {e}");
-            std::process::exit(1);
+            eprintln!("ps: {}", e);
+            return ExitCode::from(e.exit_code() as u8);
         }
     };
 
-    // 处理特殊命令
-    if let Some(special) = parsed_args.special {
-        handle_special_command(special);
-        return;
+    // 6. 创建并运行 Runner
+    let runner = Runner::new(config);
+    if let Err(e) = runner.run() {
+        eprintln!("ps: {}", e);
+        return ExitCode::from(e.exit_code() as u8);
     }
 
-    // 验证参数
-    if let Err(e) = cli::validate(&parsed_args) {
-        eprintln!("Error: {e}");
-        std::process::exit(1);
-    }
-
-    // 构建配置
-    let config = match config::build(parsed_args) {
-        Ok(cfg) => cfg,
-        Err(e) => {
-            eprintln!("Error: {e}");
-            std::process::exit(1);
-        }
-    };
-
-    // 运行应用
-    let ps_app = app::PsApp::new(config);
-    if let Err(e) = ps_app.run() {
-        eprintln!("Error: {e}");
-        std::process::exit(1);
-    }
-}
-
-fn handle_special_command(cmd: cli::SpecialCommand) {
-    match cmd {
-        cli::SpecialCommand::Help(section) => {
-            cli::print_help(section.as_deref());
-        }
-        cli::SpecialCommand::Version => {
-            cli::print_version();
-        }
-        cli::SpecialCommand::ShowFormatSpecifiers => {
-            cli::print_format_specifiers();
-        }
-    }
+    ExitCode::SUCCESS
 }
