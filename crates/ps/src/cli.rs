@@ -149,8 +149,8 @@ pub struct Cli {
 
     // ==================== 帮助和版本 ====================
     /// 显示帮助信息 (--help)
-    #[arg(long = "help")]
-    pub help: bool,
+    #[arg(long = "help", value_name = "section", num_args = 0..=1, default_missing_value = "")]
+    pub help: Option<String>,
 
     /// 显示版本信息 (-V, --version)
     #[arg(short = 'V', long = "version")]

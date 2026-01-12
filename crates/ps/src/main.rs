@@ -14,8 +14,12 @@ fn main() -> ExitCode {
     let cli_args = cli::parse();
 
     // 2. 处理 --help 选项
-    if cli_args.help {
-        cli::print_help(None);
+    if let Some(section) = &cli_args.help {
+        if section.is_empty() {
+            cli::print_help(None);
+        } else {
+            cli::print_help(Some(section));
+        }
         return ExitCode::SUCCESS;
     }
 
