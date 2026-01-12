@@ -1,6 +1,31 @@
 //! 运行时配置模块
 //!
 //! 本模块负责从命令行参数构建运行时配置。
+//!
+//! # 配置结构
+//!
+//! 配置分为以下几个部分：
+//!
+//! - `SelectionConfig`: 进程选择配置（按 PID、用户、组等筛选）
+//! - `FormatConfig`: 输出格式配置（预定义格式或自定义格式）
+//! - `SortConfig`: 排序配置（排序键和方向）
+//! - `OutputConfig`: 输出选项配置（表头、宽度等）
+//! - `ThreadsConfig`: 线程显示配置
+//!
+//! # 示例
+//!
+//! ```rust,no_run
+//! use ps::cli;
+//! use ps::Config;
+//!
+//! let cli_args = cli::parse();
+//! let config = Config::from_cli(&cli_args).expect("配置解析失败");
+//!
+//! // 检查是否显示所有进程
+//! if config.selection.all {
+//!     println!("显示所有进程");
+//! }
+//! ```
 
 use crate::cli::Cli;
 use crate::error::{PsError, Result};

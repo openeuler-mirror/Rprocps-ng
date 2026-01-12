@@ -809,3 +809,284 @@ impl<'a> ProcessTree<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::ProcessState;
+
+    fn create_test_process(pid: i32, comm: &str, user: &str) -> ProcessInfo {
+        ProcessInfo {
+            pid,
+            ppid: 1,
+            pgid: pid,
+            sid: pid,
+            uid: 1000,
+            euid: 1000,
+            gid: 1000,
+            egid: 1000,
+            user: user.to_string(),
+            group: "users".to_string(),
+            state: ProcessState::Running,
+            nice: 0,
+            priority: 20,
+            start_time: 0,
+            cpu_time: 100,
+            cpu_percent: 1.5,
+            vsize: 1024 * 1024,
+            rss: 512 * 1024,
+            mem_percent: 0.5,
+            tty_name: Some("pts/0".to_string()),
+            comm: comm.to_string(),
+            cmdline: vec![comm.to_string()],
+            num_threads: 1,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_formatter_new_default() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config);
+        assert!(formatter.is_ok());
+    }
+
+    #[test]
+    fn test_formatter_new_custom_format() {
+        let format_config = FormatConfig {
+            style: FormatStyle::Custom,
+            custom_format: Some("pid,comm,args".to_string()),
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config);
+        assert!(formatter.is_ok());
+
+        let formatter = formatter.unwrap();
+        assert_eq!(formatter.columns().len(), 3);
+    }
+
+    #[test]
+    fn test_formatter_invalid_format() {
+        let format_config = FormatConfig {
+            style: FormatStyle::Custom,
+            custom_format: Some("invalid_specifier".to_string()),
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config);
+        assert!(formatter.is_err());
+    }
+
+    #[test]
+    fn test_format_header() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let widths = vec![5, 8, 8, 15];
+        let header = formatter.format_header(&widths);
+
+        assert!(header.contains("PID"));
+        assert!(header.contains("TT"));
+        assert!(header.contains("TIME"));
+        assert!(header.contains("COMMAND"));
+    }
+
+    #[test]
+    fn test_format_process() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let process = create_test_process(1234, "bash", "testuser");
+        let widths = vec![5, 8, 8, 15];
+        let line = formatter.format_process(&process, &widths);
+
+        assert!(line.contains("1234"));
+        assert!(line.contains("pts/0"));
+        assert!(line.contains("bash"));
+    }
+
+    #[test]
+    fn test_format_no_headers() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig {
+            no_headers: true,
+            ..Default::default()
+        };
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let processes = vec![create_test_process(1234, "bash", "testuser")];
+        let output = formatter.format(&processes);
+
+        // 不应该包含表头
+        assert!(!output.contains("PID"));
+        // 应该包含进程数据
+        assert!(output.contains("1234"));
+    }
+
+    #[test]
+    fn test_format_multiple_processes() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let processes = vec![
+            create_test_process(1, "init", "root"),
+            create_test_process(1234, "bash", "testuser"),
+            create_test_process(5678, "vim", "testuser"),
+        ];
+        let output = formatter.format(&processes);
+
+        // 应该包含表头和所有进程
+        assert!(output.contains("PID"));
+        assert!(output.contains("init"));
+        assert!(output.contains("bash"));
+        assert!(output.contains("vim"));
+    }
+
+    #[test]
+    fn test_column_from_specifier() {
+        let column = Column::from_specifier(FormatSpecifier::Pid);
+        assert_eq!(column.header, "PID");
+        assert_eq!(column.width, 5);
+        assert_eq!(column.align, Alignment::Right);
+    }
+
+    #[test]
+    fn test_column_with_custom_header() {
+        let column =
+            Column::from_specifier(FormatSpecifier::Pid).with_header("PROCESS_ID".to_string());
+        assert_eq!(column.display_header(), "PROCESS_ID");
+    }
+
+    #[test]
+    fn test_parse_format_string_comma_separated() {
+        let columns = Formatter::parse_format_string("pid,comm,args").unwrap();
+        assert_eq!(columns.len(), 3);
+        assert_eq!(columns[0].specifier, FormatSpecifier::Pid);
+        assert_eq!(columns[1].specifier, FormatSpecifier::Comm);
+        assert_eq!(columns[2].specifier, FormatSpecifier::Args);
+    }
+
+    #[test]
+    fn test_parse_format_string_space_separated() {
+        let columns = Formatter::parse_format_string("pid comm args").unwrap();
+        assert_eq!(columns.len(), 3);
+    }
+
+    #[test]
+    fn test_parse_format_string_with_custom_header() {
+        let columns = Formatter::parse_format_string("pid=PID,comm=COMMAND").unwrap();
+        assert_eq!(columns.len(), 2);
+        assert_eq!(columns[0].custom_header, Some("PID".to_string()));
+        assert_eq!(columns[1].custom_header, Some("COMMAND".to_string()));
+    }
+
+    #[test]
+    fn test_format_cpu_time() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        // 100 ticks at 100 Hz = 1 second
+        let time = formatter.format_cpu_time(100);
+        assert_eq!(time, "00:01");
+
+        // 3661 * 100 ticks = 1 hour, 1 minute, 1 second
+        let time = formatter.format_cpu_time(366100);
+        assert_eq!(time, "01:01:01");
+    }
+
+    #[test]
+    fn test_format_stat() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        // 运行中的进程
+        let process = ProcessInfo {
+            state: ProcessState::Running,
+            nice: 0,
+            pid: 1234,
+            sid: 1000,
+            pgid: 1234,
+            num_threads: 1,
+            ..Default::default()
+        };
+        let stat = formatter.format_stat(&process);
+        assert!(stat.starts_with('R'));
+
+        // 高优先级进程
+        let process = ProcessInfo {
+            state: ProcessState::Sleeping,
+            nice: -5,
+            ..Default::default()
+        };
+        let stat = formatter.format_stat(&process);
+        assert!(stat.contains('<'));
+
+        // 低优先级进程
+        let process = ProcessInfo {
+            state: ProcessState::Sleeping,
+            nice: 10,
+            ..Default::default()
+        };
+        let stat = formatter.format_stat(&process);
+        assert!(stat.contains('N'));
+
+        // 会话领导者
+        let process = ProcessInfo {
+            state: ProcessState::Sleeping,
+            pid: 1234,
+            sid: 1234,
+            ..Default::default()
+        };
+        let stat = formatter.format_stat(&process);
+        assert!(stat.contains('s'));
+
+        // 多线程进程
+        let process = ProcessInfo {
+            state: ProcessState::Sleeping,
+            num_threads: 4,
+            ..Default::default()
+        };
+        let stat = formatter.format_stat(&process);
+        assert!(stat.contains('l'));
+    }
+
+    #[test]
+    fn test_format_forest() {
+        let format_config = FormatConfig {
+            show_forest: true,
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        // 创建父子进程关系
+        let parent = ProcessInfo {
+            pid: 1,
+            ppid: 0,
+            comm: "init".to_string(),
+            cmdline: vec!["init".to_string()],
+            ..Default::default()
+        };
+        let child = ProcessInfo {
+            pid: 100,
+            ppid: 1,
+            comm: "bash".to_string(),
+            cmdline: vec!["bash".to_string()],
+            ..Default::default()
+        };
+
+        let processes = vec![parent, child];
+        let output = formatter.format_forest(&processes);
+
+        // 应该包含树形结构
+        assert!(output.contains("init"));
+        assert!(output.contains("bash"));
+    }
+}
