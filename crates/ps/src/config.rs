@@ -237,7 +237,7 @@ pub struct SortConfig {
 }
 
 /// 输出配置
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct OutputConfig {
     /// 不打印表头
     pub no_headers: bool,
@@ -249,18 +249,6 @@ pub struct OutputConfig {
     pub unlimited_width: bool,
     /// 包含已终止子进程数据
     pub cumulative: bool,
-}
-
-impl Default for OutputConfig {
-    fn default() -> Self {
-        Self {
-            no_headers: false,
-            repeat_headers: false,
-            width: None,
-            unlimited_width: false,
-            cumulative: false,
-        }
-    }
 }
 
 /// 线程配置
@@ -279,59 +267,52 @@ pub struct ThreadsConfig {
 impl Config {
     /// 从 CLI 参数构建配置
     pub fn from_cli(cli: &Cli) -> Result<Self> {
-        let mut config = Config::default();
-
-        // 构建选择配置
-        config.selection = build_selection_config(cli)?;
-
-        // 构建格式配置
-        config.format = build_format_config(cli)?;
-
-        // 构建排序配置
-        config.sort = build_sort_config(cli)?;
-
-        // 构建输出配置
-        config.output = build_output_config(cli);
-
-        // 构建线程配置
-        config.threads = build_threads_config(cli);
-
-        Ok(config)
+        Ok(Config {
+            selection: build_selection_config(cli)?,
+            format: build_format_config(cli)?,
+            sort: build_sort_config(cli)?,
+            output: build_output_config(cli),
+            threads: build_threads_config(cli),
+        })
     }
 }
 
 fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
-    let mut config = SelectionConfig::default();
-
-    // 基本选择选项
-    config.all = cli.all_a || cli.all_e;
-    config.all_with_tty = cli.all_with_tty || cli.bsd_all_with_tty;
-    config.all_no_leaders = cli.all_no_leaders;
-    config.deselect = cli.deselect;
-    config.running_only = cli.bsd_running_only;
-    config.no_tty = cli.bsd_no_tty;
-    config.current_terminal = cli.current_terminal;
-
-    // 列表选择选项
-    config.pids = cli.pid.clone();
-    config.pids.extend(cli.bsd_pid.clone());
-    if !cli.quick_pid.is_empty() {
-        config.pids.extend(cli.quick_pid.clone());
-        config.quick_mode = true;
+    // 合并 PID 列表
+    let mut pids = cli.pid.clone();
+    pids.extend(cli.bsd_pid.clone());
+    let quick_mode = !cli.quick_pid.is_empty();
+    if quick_mode {
+        pids.extend(cli.quick_pid.clone());
     }
 
-    config.ppids = cli.ppid.clone();
-    config.effective_users = cli.effective_user.clone();
-    config.effective_users.extend(cli.bsd_user.clone());
-    config.real_users = cli.real_user.clone();
-    config.effective_groups = cli.effective_group.clone();
-    config.real_groups = cli.real_group.clone();
-    config.ttys = cli.tty.clone();
-    config.ttys.extend(cli.bsd_tty.clone());
-    config.commands = cli.command.clone();
-    config.sids = cli.sid.clone();
+    // 合并有效用户列表
+    let mut effective_users = cli.effective_user.clone();
+    effective_users.extend(cli.bsd_user.clone());
 
-    Ok(config)
+    // 合并终端列表
+    let mut ttys = cli.tty.clone();
+    ttys.extend(cli.bsd_tty.clone());
+
+    Ok(SelectionConfig {
+        all: cli.all_a || cli.all_e,
+        all_with_tty: cli.all_with_tty || cli.bsd_all_with_tty,
+        all_no_leaders: cli.all_no_leaders,
+        deselect: cli.deselect,
+        running_only: cli.bsd_running_only,
+        no_tty: cli.bsd_no_tty,
+        current_terminal: cli.current_terminal,
+        pids,
+        ppids: cli.ppid.clone(),
+        effective_users,
+        real_users: cli.real_user.clone(),
+        effective_groups: cli.effective_group.clone(),
+        real_groups: cli.real_group.clone(),
+        ttys,
+        commands: cli.command.clone(),
+        sids: cli.sid.clone(),
+        quick_mode,
+    })
 }
 
 fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
