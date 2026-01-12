@@ -20,8 +20,8 @@
 //! use ps::{cli, Config, Runner};
 //!
 //! let cli_args = cli::parse();
-//! if cli_args.help {
-//!     cli::print_help(None);
+//! if cli_args.help.is_some() {
+//!     cli::print_help(cli_args.help.as_deref());
 //!     return;
 //! }
 //! if cli_args.version {
