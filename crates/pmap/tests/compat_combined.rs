@@ -9,49 +9,49 @@ use std::process;
 fn test_extended_quiet() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_extended_quiet", &["-x", "-q", &pid]);
+    comparator.compare_stderr("test_extended_quiet", &["-x", "-q", &pid]);
 }
 
 #[test]
 fn test_extended_show_path() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_extended_show_path", &["-x", "-p", &pid]);
+    comparator.compare_stderr("test_extended_show_path", &["-x", "-p", &pid]);
 }
 
 #[test]
 fn test_device_quiet() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_device_quiet", &["-d", "-q", &pid]);
+    comparator.compare_stderr("test_device_quiet", &["-d", "-q", &pid]);
 }
 
 #[test]
 fn test_device_show_path() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_device_show_path", &["-d", "-p", &pid]);
+    comparator.compare_stderr("test_device_show_path", &["-d", "-p", &pid]);
 }
 
 #[test]
 fn test_extended_quiet_show_path() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_extended_quiet_show_path", &["-x", "-q", "-p", &pid]);
+    comparator.compare_stderr("test_extended_quiet_show_path", &["-x", "-q", "-p", &pid]);
 }
 
 #[test]
 fn test_device_quiet_show_path() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_device_quiet_show_path", &["-d", "-q", "-p", &pid]);
+    comparator.compare_stderr("test_device_quiet_show_path", &["-d", "-q", "-p", &pid]);
 }
 
 #[test]
 fn test_extended_with_range() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout(
+    comparator.compare_stderr(
         "test_extended_with_range",
         &["-x", "-A", "0x400000,0x7fffffffffff", &pid],
     );
@@ -61,7 +61,7 @@ fn test_extended_with_range() {
 fn test_device_with_range() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout(
+    comparator.compare_stderr(
         "test_device_with_range",
         &["-d", "-A", "0x400000,0x7fffffffffff", &pid],
     );
@@ -71,35 +71,35 @@ fn test_device_with_range() {
 fn test_detailed_quiet() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_detailed_quiet", &["-X", "-q", &pid]);
+    comparator.compare_stderr("test_detailed_quiet", &["-X", "-q", &pid]);
 }
 
 #[test]
 fn test_everything_quiet() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_everything_quiet", &["-XX", "-q", &pid]);
+    comparator.compare_stderr("test_everything_quiet", &["-XX", "-q", &pid]);
 }
 
 #[test]
 fn test_read_rc_extended() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_read_rc_extended", &["-c", "-x", &pid]);
+    comparator.compare_stderr("test_read_rc_extended", &["-c", "-x", &pid]);
 }
 
 #[test]
 fn test_all_display_options() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout("test_all_display_options", &["-x", "-q", "-p", &pid]);
+    comparator.compare_stderr("test_all_display_options", &["-x", "-q", "-p", &pid]);
 }
 
 #[test]
 fn test_long_options_combined() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout(
+    comparator.compare_stderr(
         "test_long_options_combined",
         &["--extended", "--quiet", "--show-path", &pid],
     );
@@ -109,7 +109,7 @@ fn test_long_options_combined() {
 fn test_mixed_short_long_options() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_stdout(
+    comparator.compare_stderr(
         "test_mixed_short_long_options",
         &["-x", "--quiet", "-p", &pid],
     );
