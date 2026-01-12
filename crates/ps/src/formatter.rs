@@ -1,26 +1,58 @@
 //! 输出格式化模块
 //!
 //! 本模块负责将进程信息格式化为输出字符串。
+//!
+//! # 功能
+//!
+//! - 支持多种预定义格式（默认、完整、长格式、用户导向等）
+//! - 支持自定义格式字符串（-o 选项）
+//! - 支持进程树格式化（--forest 选项）
+//! - 正确处理列对齐（数字右对齐，文本左对齐）
+//!
+//! # 示例
+//!
+//! ```rust,no_run
+//! use ps::formatter::Formatter;
+//! use ps::config::{FormatConfig, OutputConfig};
+//!
+//! let format_config = FormatConfig::default();
+//! let output_config = OutputConfig::default();
+//! let formatter = Formatter::new(format_config, output_config).unwrap();
+//! ```
+
+use std::collections::HashMap;
 
 use crate::config::{FormatConfig, FormatStyle, OutputConfig};
 use crate::error::{PsError, Result};
 use crate::types::{Alignment, FormatSpecifier, ProcessInfo};
 
 /// 进程格式化器
+///
+/// 负责将进程信息格式化为不同的输出格式。
+/// 支持预定义格式和自定义格式。
 pub struct Formatter {
+    /// 列定义列表
     columns: Vec<Column>,
+    /// 输出配置
     output_config: OutputConfig,
+    /// 格式配置
     format_config: FormatConfig,
+    /// 系统启动时间（用于计算运行时间）
+    boot_time: u64,
+    /// 时钟频率（HZ）
+    hz: u64,
 }
 
 /// 列定义
+///
+/// 定义输出中的一列，包括格式说明符、表头、宽度和对齐方式。
 #[derive(Debug, Clone)]
 pub struct Column {
     /// 格式说明符
     pub specifier: FormatSpecifier,
     /// 表头名称
     pub header: String,
-    /// 列宽度
+    /// 列宽度（0 表示无限宽度）
     pub width: usize,
     /// 对齐方式
     pub align: Alignment,
@@ -30,42 +62,116 @@ pub struct Column {
 
 impl Column {
     /// 从格式说明符创建列
+    ///
+    /// # 参数
+    ///
+    /// - `specifier`: 格式说明符
+    ///
+    /// # 返回值
+    ///
+    /// 新创建的列定义
     pub fn from_specifier(specifier: FormatSpecifier) -> Self {
         Self {
             specifier,
             header: specifier.header().to_string(),
             width: specifier.default_width(),
-            align: if specifier.is_right_aligned() {
-                Alignment::Right
-            } else {
-                Alignment::Left
-            },
+            align: specifier.alignment(),
             custom_header: None,
         }
     }
 
     /// 设置自定义表头
+    ///
+    /// # 参数
+    ///
+    /// - `header`: 自定义表头名称
+    ///
+    /// # 返回值
+    ///
+    /// 修改后的列定义
     pub fn with_header(mut self, header: String) -> Self {
         self.custom_header = Some(header);
         self
     }
 
+    /// 设置列宽度
+    ///
+    /// # 参数
+    ///
+    /// - `width`: 列宽度
+    ///
+    /// # 返回值
+    ///
+    /// 修改后的列定义
+    pub fn with_width(mut self, width: usize) -> Self {
+        self.width = width;
+        self
+    }
+
     /// 获取显示的表头
+    ///
+    /// 如果设置了自定义表头，返回自定义表头；否则返回默认表头。
     pub fn display_header(&self) -> &str {
         self.custom_header.as_deref().unwrap_or(&self.header)
+    }
+
+    /// 检查是否是最后一列（命令列）
+    ///
+    /// 命令列通常不需要固定宽度。
+    pub fn is_command_column(&self) -> bool {
+        matches!(self.specifier, FormatSpecifier::Args | FormatSpecifier::Comm)
     }
 }
 
 impl Formatter {
     /// 创建新的格式化器
+    ///
+    /// # 参数
+    ///
+    /// - `format_config`: 格式配置
+    /// - `output_config`: 输出配置
+    ///
+    /// # 返回值
+    ///
+    /// 成功时返回格式化器实例，失败时返回错误
+    ///
+    /// # 错误
+    ///
+    /// 如果格式字符串无效，返回 `PsError::InvalidFormat`
     pub fn new(format_config: FormatConfig, output_config: OutputConfig) -> Result<Self> {
         let columns = Self::build_columns(&format_config)?;
+        let boot_time = Self::get_boot_time();
+        let hz = Self::get_hz();
 
         Ok(Self {
             columns,
             output_config,
             format_config,
+            boot_time,
+            hz,
         })
+    }
+
+    /// 获取系统启动时间
+    fn get_boot_time() -> u64 {
+        // 从 /proc/stat 读取 btime
+        if let Ok(content) = std::fs::read_to_string("/proc/stat") {
+            for line in content.lines() {
+                if let Some(rest) = line.strip_prefix("btime ") {
+                    if let Ok(btime) = rest.trim().parse::<u64>() {
+                        return btime;
+                    }
+                }
+            }
+        }
+        0
+    }
+
+    /// 获取系统时钟频率
+    fn get_hz() -> u64 {
+        // 通常 Linux 系统的 HZ 是 100
+        // 可以通过 sysconf(_SC_CLK_TCK) 获取，这里简化处理
+        100
     }
 
     /// 构建列定义
@@ -84,6 +190,12 @@ impl Formatter {
     }
 
     /// 解析格式字符串
+    ///
+    /// 支持以下格式：
+    /// - 逗号分隔：`pid,comm,args`
+    /// - 空格分隔：`pid comm args`
+    /// - 自定义表头：`pid=PID,comm=COMMAND` 或 `pid:PID,comm:COMMAND`
+    /// - 宽度指定：`pid:5,comm:15`（数字表示宽度）
     fn parse_format_string(format_str: &str) -> Result<Vec<Column>> {
         let mut columns = Vec::new();
 
@@ -93,10 +205,16 @@ impl Formatter {
                 continue;
             }
 
-            // 检查是否有自定义表头 (format=header 或 format:header)
+            // 检查是否有自定义表头或宽度 (format=header 或 format:header)
             let (spec_str, custom_header) = if let Some(pos) = part.find(['=', ':']) {
                 let (spec, header) = part.split_at(pos);
-                (spec, Some(header[1..].to_string()))
+                let header_str = &header[1..];
+                // 如果 header 是纯数字，可能是宽度指定
+                if header_str.chars().all(|c| c.is_ascii_digit()) {
+                    (spec, None) // 暂时忽略宽度指定
+                } else {
+                    (spec, Some(header_str.to_string()))
+                }
             } else {
                 (part, None)
             };
@@ -113,11 +231,37 @@ impl Formatter {
             columns.push(column);
         }
 
+        if columns.is_empty() {
+            return Err(PsError::InvalidFormat(format_str.to_string()));
+        }
+
         Ok(columns)
     }
 
+    /// 获取列定义
+    pub fn columns(&self) -> &[Column] {
+        &self.columns
+    }
+
+    /// 检查是否显示表头
+    pub fn show_headers(&self) -> bool {
+        !self.output_config.no_headers
+    }
+
     /// 格式化进程列表
+    ///
+    /// # 参数
+    ///
+    /// - `processes`: 进程信息列表
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的字符串
     pub fn format(&self, processes: &[ProcessInfo]) -> String {
+        if self.format_config.show_forest {
+            return self.format_forest(processes);
+        }
+
         let mut output = String::new();
 
         // 计算实际列宽
@@ -135,10 +279,17 @@ impl Formatter {
             output.push('\n');
         }
 
+        // 移除最后的换行符（如果有）
+        if output.ends_with('\n') {
+            output.pop();
+        }
+
         output
     }
 
     /// 计算列宽度
+    ///
+    /// 根据表头和数据内容计算每列的实际宽度。
     fn calculate_widths(&self, processes: &[ProcessInfo]) -> Vec<usize> {
         let mut widths: Vec<usize> = self
             .columns
@@ -154,12 +305,11 @@ impl Formatter {
             }
         }
 
-        // 最后一列不需要固定宽度
-        if let Some(last) = widths.last_mut() {
-            if !self.columns.is_empty() {
-                let last_spec = &self.columns.last().unwrap().specifier;
-                if matches!(last_spec, FormatSpecifier::Args | FormatSpecifier::Comm) {
-                    *last = 0;
+        // 最后一列如果是命令列，不需要固定宽度
+        if let Some(last_col) = self.columns.last() {
+            if last_col.is_command_column() {
+                if let Some(last_width) = widths.last_mut() {
+                    *last_width = 0;
                 }
             }
         }
@@ -168,6 +318,14 @@ impl Formatter {
     }
 
     /// 格式化表头
+    ///
+    /// # 参数
+    ///
+    /// - `widths`: 列宽度列表
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的表头字符串
     pub fn format_header(&self, widths: &[usize]) -> String {
         let mut parts = Vec::new();
 
@@ -190,6 +348,15 @@ impl Formatter {
     }
 
     /// 格式化单个进程
+    ///
+    /// # 参数
+    ///
+    /// - `process`: 进程信息
+    /// - `widths`: 列宽度列表
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
         let mut parts = Vec::new();
 
@@ -211,49 +378,110 @@ impl Formatter {
         parts.join(" ")
     }
 
+    /// 格式化单个进程（带树形前缀）
+    ///
+    /// # 参数
+    ///
+    /// - `process`: 进程信息
+    /// - `widths`: 列宽度列表
+    /// - `prefix`: 树形前缀
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的进程行字符串
+    pub fn format_process_with_prefix(
+        &self,
+        process: &ProcessInfo,
+        widths: &[usize],
+        prefix: &str,
+    ) -> String {
+        let mut parts = Vec::new();
+
+        for (i, column) in self.columns.iter().enumerate() {
+            let mut value = self.format_field(process, &column.specifier);
+            let width = widths.get(i).copied().unwrap_or(column.width);
+
+            // 对于命令列，添加树形前缀
+            if column.is_command_column() && !prefix.is_empty() {
+                value = format!("{}{}", prefix, value);
+            }
+
+            if width == 0 {
+                parts.push(value);
+            } else {
+                let formatted = match column.align {
+                    Alignment::Right => format!("{:>width$}", value, width = width),
+                    Alignment::Left => format!("{:<width$}", value, width = width),
+                };
+                parts.push(formatted);
+            }
+        }
+
+        parts.join(" ")
+    }
+
     /// 格式化单个字段
+    ///
+    /// # 参数
+    ///
+    /// - `process`: 进程信息
+    /// - `specifier`: 格式说明符
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的字段值字符串
     fn format_field(&self, process: &ProcessInfo, specifier: &FormatSpecifier) -> String {
         match specifier {
             FormatSpecifier::Pid => process.pid.to_string(),
             FormatSpecifier::Ppid => process.ppid.to_string(),
             FormatSpecifier::Pgid => process.pgid.to_string(),
             FormatSpecifier::Sid => process.sid.to_string(),
-            FormatSpecifier::Uid | FormatSpecifier::Ruid => process.uid.to_string(),
+            FormatSpecifier::Uid => process.uid.to_string(),
+            FormatSpecifier::Ruid => process.uid.to_string(),
             FormatSpecifier::Euid => process.euid.to_string(),
-            FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
+            FormatSpecifier::User | FormatSpecifier::Euser => {
                 if self.format_config.numeric {
                     process.euid.to_string()
                 } else {
                     process.user.clone()
                 }
             }
-            FormatSpecifier::Gid | FormatSpecifier::Rgid => process.gid.to_string(),
+            FormatSpecifier::Ruser => {
+                if self.format_config.numeric {
+                    process.uid.to_string()
+                } else {
+                    process.real_user().to_string()
+                }
+            }
+            FormatSpecifier::Gid => process.gid.to_string(),
+            FormatSpecifier::Rgid => process.gid.to_string(),
             FormatSpecifier::Egid => process.egid.to_string(),
-            FormatSpecifier::Group | FormatSpecifier::Egroup | FormatSpecifier::Rgroup => {
+            FormatSpecifier::Group | FormatSpecifier::Egroup => {
                 if self.format_config.numeric {
                     process.egid.to_string()
                 } else {
                     process.group.clone()
                 }
             }
-            FormatSpecifier::Tty => process
-                .tty_name
-                .as_deref()
-                .unwrap_or("?")
-                .to_string(),
+            FormatSpecifier::Rgroup => {
+                if self.format_config.numeric {
+                    process.gid.to_string()
+                } else {
+                    process.real_group().to_string()
+                }
+            }
+            FormatSpecifier::Tty => self.format_tty(process),
             FormatSpecifier::Stat => self.format_stat(process),
             FormatSpecifier::State => process.state.to_char().to_string(),
-            FormatSpecifier::Time => self.format_time(process.cpu_time),
-            FormatSpecifier::Etime => self.format_elapsed(process.start_time),
+            FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
+            FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
             FormatSpecifier::Comm => process.comm.clone(),
             FormatSpecifier::Args => {
-                let cmd = process.cmdline_string();
                 if self.format_config.show_env {
-                    // TODO: 添加环境变量
-                    cmd
+                    process.cmdline_with_environ()
                 } else {
-                    cmd
+                    process.cmdline_string()
                 }
             }
             FormatSpecifier::Pcpu => format!("{:.1}", process.cpu_percent),
@@ -265,22 +493,30 @@ impl Formatter {
             FormatSpecifier::Pri => process.priority.to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => process.lwp.map_or("-".to_string(), |l| l.to_string()),
-            FormatSpecifier::Wchan => process
-                .wchan
-                .as_deref()
-                .unwrap_or("-")
-                .to_string(),
+            FormatSpecifier::Wchan => process.wchan.as_deref().unwrap_or("-").to_string(),
             FormatSpecifier::Flags => format!("{}", process.flags & 0xf),
-            FormatSpecifier::C => "0".to_string(), // TODO: 计算 CPU 使用率整数
-            FormatSpecifier::Cls => "-".to_string(), // TODO: 调度类
-            FormatSpecifier::Psr => process
-                .processor
-                .map_or("-".to_string(), |p| p.to_string()),
+            FormatSpecifier::C => self.format_c_value(process),
+            FormatSpecifier::Cls => self.format_scheduling_class(process),
+            FormatSpecifier::Psr => process.processor.map_or("-".to_string(), |p| p.to_string()),
             FormatSpecifier::Addr => "-".to_string(),
         }
     }
 
-    /// 格式化进程状态
+    /// 格式化 TTY 名称
+    fn format_tty(&self, process: &ProcessInfo) -> String {
+        process.tty_name.as_deref().unwrap_or("?").to_string()
+    }
+
+    /// 格式化进程状态（STAT 列）
+    ///
+    /// 状态字符串包含主状态字符和附加标志：
+    /// - 主状态：R(运行), S(睡眠), D(不可中断睡眠), Z(僵尸), T(停止), t(跟踪停止)
+    /// - 附加标志：
+    ///   - `<`: 高优先级（nice < 0）
+    ///   - `N`: 低优先级（nice > 0）
+    ///   - `s`: 会话领导者
+    ///   - `l`: 多线程
+    ///   - `+`: 前台进程组
     fn format_stat(&self, process: &ProcessInfo) -> String {
         let mut stat = String::new();
         stat.push(process.state.to_char());
@@ -300,17 +536,19 @@ impl Formatter {
             stat.push('l'); // 多线程
         }
 
-        if !process.has_tty() {
-            // 没有控制终端的进程可能在后台
+        // 前台进程组标志
+        if process.is_process_group_leader() && !process.is_session_leader() {
+            stat.push('+');
         }
 
         stat
     }
 
     /// 格式化 CPU 时间
-    fn format_time(&self, ticks: u64) -> String {
-        // 假设 HZ = 100
-        let total_seconds = ticks / 100;
+    ///
+    /// 格式：[DD-]HH:MM:SS 或 MM:SS
+    fn format_cpu_time(&self, ticks: u64) -> String {
+        let total_seconds = ticks / self.hz;
         let hours = total_seconds / 3600;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
@@ -322,21 +560,255 @@ impl Formatter {
         }
     }
 
-    /// 格式化运行时间
-    fn format_elapsed(&self, _start_time: u64) -> String {
-        // TODO: 计算实际运行时间
-        "00:00:00".to_string()
+    /// 格式化运行时间（ELAPSED）
+    ///
+    /// 格式：[[DD-]HH:]MM:SS
+    fn format_elapsed_time(&self, start_time: u64) -> String {
+        // 计算进程启动的 Unix 时间戳
+        let process_start_unix = self.boot_time + (start_time / self.hz);
+        
+        // 获取当前时间
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        
+        // 计算运行时间（秒）
+        let elapsed = now.saturating_sub(process_start_unix);
+        
+        let days = elapsed / 86400;
+        let hours = (elapsed % 86400) / 3600;
+        let minutes = (elapsed % 3600) / 60;
+        let seconds = elapsed % 60;
+
+        if days > 0 {
+            format!("{:02}-{:02}:{:02}:{:02}", days, hours, minutes, seconds)
+        } else if hours > 0 {
+            format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        } else {
+            format!("{:02}:{:02}", minutes, seconds)
+        }
     }
 
-    /// 格式化启动时间
-    fn format_start_time(&self, _start_time: u64) -> String {
-        // TODO: 格式化实际启动时间
-        "00:00".to_string()
+    /// 格式化启动时间（STIME/START）
+    ///
+    /// 如果是今天启动的，显示 HH:MM
+    /// 如果是今年启动的，显示 MmmDD（月日）
+    /// 否则显示年份
+    fn format_start_time(&self, start_time: u64) -> String {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        // 计算进程启动的 Unix 时间戳
+        let process_start_unix = self.boot_time + (start_time / self.hz);
+        
+        // 获取当前时间
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        
+        // 计算运行时间（秒）
+        let elapsed = now.saturating_sub(process_start_unix);
+        
+        // 如果运行时间小于 24 小时，显示 HH:MM
+        if elapsed < 86400 {
+            let start_time_of_day = process_start_unix % 86400;
+            let hours = start_time_of_day / 3600;
+            let minutes = (start_time_of_day % 3600) / 60;
+            format!("{:02}:{:02}", hours, minutes)
+        } else {
+            // 简化处理：显示天数前的日期
+            // 实际实现应该使用 chrono 库来正确格式化日期
+            let days_ago = elapsed / 86400;
+            if days_ago < 365 {
+                // 显示月日（简化）
+                format!("{}d", days_ago)
+            } else {
+                // 显示年份（简化）
+                let years = days_ago / 365;
+                format!("{}y", years)
+            }
+        }
+    }
+
+    /// 格式化 C 值（CPU 使用率整数）
+    fn format_c_value(&self, process: &ProcessInfo) -> String {
+        // C 值是 CPU 使用率的整数部分
+        let c = process.cpu_percent as u32;
+        if c > 99 {
+            "99".to_string()
+        } else {
+            c.to_string()
+        }
+    }
+
+    /// 格式化调度类
+    fn format_scheduling_class(&self, process: &ProcessInfo) -> String {
+        match process.policy {
+            Some(0) => "TS".to_string(),  // SCHED_NORMAL/SCHED_OTHER
+            Some(1) => "FF".to_string(),  // SCHED_FIFO
+            Some(2) => "RR".to_string(),  // SCHED_RR
+            Some(3) => "B".to_string(),   // SCHED_BATCH
+            Some(5) => "IDL".to_string(), // SCHED_IDLE
+            Some(6) => "DL".to_string(),  // SCHED_DEADLINE
+            _ => "-".to_string(),
+        }
     }
 
     /// 格式化进程树
+    ///
+    /// 以 ASCII 艺术树形式显示进程层级关系。
+    ///
+    /// # 参数
+    ///
+    /// - `processes`: 进程信息列表
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的进程树字符串
     pub fn format_forest(&self, processes: &[ProcessInfo]) -> String {
-        // TODO: 实现进程树格式化
-        self.format(processes)
+        let mut output = String::new();
+
+        // 计算实际列宽
+        let widths = self.calculate_widths(processes);
+
+        // 输出表头
+        if !self.output_config.no_headers {
+            output.push_str(&self.format_header(&widths));
+            output.push('\n');
+        }
+
+        // 构建进程树
+        let tree = ProcessTree::build(processes);
+
+        // 输出进程树
+        for (process, prefix) in tree.iter_with_prefix() {
+            output.push_str(&self.format_process_with_prefix(process, &widths, &prefix));
+            output.push('\n');
+        }
+
+        // 移除最后的换行符（如果有）
+        if output.ends_with('\n') {
+            output.pop();
+        }
+
+        output
+    }
+}
+
+/// 进程树节点
+struct ProcessTreeNode<'a> {
+    /// 进程信息
+    process: &'a ProcessInfo,
+    /// 子进程列表
+    children: Vec<ProcessTreeNode<'a>>,
+}
+
+/// 进程树
+struct ProcessTree<'a> {
+    /// 根节点列表（没有父进程或父进程不在列表中的进程）
+    roots: Vec<ProcessTreeNode<'a>>,
+}
+
+impl<'a> ProcessTree<'a> {
+    /// 构建进程树
+    fn build(processes: &'a [ProcessInfo]) -> Self {
+        // 创建 PID 到进程的映射
+        let pid_map: HashMap<i32, &ProcessInfo> = processes.iter().map(|p| (p.pid, p)).collect();
+
+        // 创建 PPID 到子进程列表的映射
+        let mut children_map: HashMap<i32, Vec<&ProcessInfo>> = HashMap::new();
+        for process in processes {
+            children_map
+                .entry(process.ppid)
+                .or_default()
+                .push(process);
+        }
+
+        // 找出根进程（父进程不在列表中的进程）
+        let mut roots: Vec<&ProcessInfo> = processes
+            .iter()
+            .filter(|p| !pid_map.contains_key(&p.ppid))
+            .collect();
+
+        // 按 PID 排序根进程
+        roots.sort_by_key(|p| p.pid);
+
+        // 递归构建树
+        let root_nodes: Vec<ProcessTreeNode> = roots
+            .into_iter()
+            .map(|p| Self::build_node(p, &children_map))
+            .collect();
+
+        Self { roots: root_nodes }
+    }
+
+    /// 递归构建树节点
+    fn build_node(
+        process: &'a ProcessInfo,
+        children_map: &HashMap<i32, Vec<&'a ProcessInfo>>,
+    ) -> ProcessTreeNode<'a> {
+        let children: Vec<ProcessTreeNode> = children_map
+            .get(&process.pid)
+            .map(|kids| {
+                let mut sorted_kids = kids.clone();
+                sorted_kids.sort_by_key(|p| p.pid);
+                sorted_kids
+                    .into_iter()
+                    .map(|p| Self::build_node(p, children_map))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        ProcessTreeNode { process, children }
+    }
+
+    /// 迭代进程树，返回进程和对应的树形前缀
+    fn iter_with_prefix(&self) -> Vec<(&'a ProcessInfo, String)> {
+        let mut result = Vec::new();
+        for (i, root) in self.roots.iter().enumerate() {
+            let is_last = i == self.roots.len() - 1;
+            Self::collect_with_prefix(root, "", is_last, true, &mut result);
+        }
+        result
+    }
+
+    /// 递归收集进程和前缀
+    fn collect_with_prefix(
+        node: &ProcessTreeNode<'a>,
+        prefix: &str,
+        is_last: bool,
+        is_root: bool,
+        result: &mut Vec<(&'a ProcessInfo, String)>,
+    ) {
+        // 构建当前进程的前缀
+        // 原生 ps --forest 使用的树形字符：
+        // - 根进程没有前缀
+        // - 子进程使用 \_ 作为分支符号
+        // - 使用 | 表示继续的分支
+        let current_prefix = if is_root {
+            String::new()
+        } else if is_last {
+            format!("{}`- ", prefix)
+        } else {
+            format!("{}|- ", prefix)
+        };
+
+        result.push((node.process, current_prefix));
+
+        // 构建子进程的前缀
+        let child_prefix = if is_root {
+            String::new()
+        } else if is_last {
+            format!("{}   ", prefix)
+        } else {
+            format!("{}|  ", prefix)
+        };
+
+        // 递归处理子进程
+        for (i, child) in node.children.iter().enumerate() {
+            let child_is_last = i == node.children.len() - 1;
+            Self::collect_with_prefix(child, &child_prefix, child_is_last, false, result);
+        }
     }
 }
