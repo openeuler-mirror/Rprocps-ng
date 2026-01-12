@@ -1,0 +1,445 @@
+//! ps 核心类型定义
+//!
+//! 本模块定义了 ps 命令使用的所有核心数据类型，包括：
+//! - `ProcessInfo` - 进程信息结构体
+//! - `ProcessState` - 进程状态枚举
+//! - `FormatSpecifier` - 格式说明符枚举
+//! - `SortKey` - 排序键结构体
+
+use std::str::FromStr;
+
+use crate::error::{PsError, Result};
+
+/// 进程信息
+#[derive(Debug, Clone, Default)]
+pub struct ProcessInfo {
+    // 基本信息
+    /// 进程 ID
+    pub pid: i32,
+    /// 父进程 ID
+    pub ppid: i32,
+    /// 进程组 ID
+    pub pgid: i32,
+    /// 会话 ID
+    pub sid: i32,
+
+    // 用户和组
+    /// 真实用户 ID
+    pub uid: u32,
+    /// 有效用户 ID
+    pub euid: u32,
+    /// 真实组 ID
+    pub gid: u32,
+    /// 有效组 ID
+    pub egid: u32,
+    /// 用户名
+    pub user: String,
+    /// 组名
+    pub group: String,
+
+    // 状态
+    /// 进程状态
+    pub state: ProcessState,
+    /// nice 值
+    pub nice: i32,
+    /// 优先级
+    pub priority: i32,
+
+    // 时间
+    /// 启动时间（自系统启动以来的时钟滴答数）
+    pub start_time: u64,
+    /// CPU 时间（用户时间 + 系统时间，单位：时钟滴答）
+    pub cpu_time: u64,
+    /// CPU 使用率百分比
+    pub cpu_percent: f64,
+
+    // 内存
+    /// 虚拟内存大小（字节）
+    pub vsize: u64,
+    /// 常驻内存大小（字节）
+    pub rss: u64,
+    /// 内存使用率百分比
+    pub mem_percent: f64,
+
+    // TTY
+    /// TTY 设备号
+    pub tty_nr: i32,
+    /// TTY 名称
+    pub tty_name: Option<String>,
+
+    // 命令
+    /// 命令名（不含路径）
+    pub comm: String,
+    /// 完整命令行
+    pub cmdline: Vec<String>,
+
+    // 线程
+    /// 线程数
+    pub num_threads: i32,
+    /// 轻量级进程 ID（线程 ID）
+    pub lwp: Option<i32>,
+
+    // 其他
+    /// 等待通道
+    pub wchan: Option<String>,
+    /// 进程标志
+    pub flags: u32,
+    /// 处理器编号
+    pub processor: Option<i32>,
+}
+
+impl ProcessInfo {
+    /// 检查进程是否有控制终端
+    pub fn has_tty(&self) -> bool {
+        self.tty_nr != 0
+    }
+
+    /// 检查进程是否是会话领导者
+    pub fn is_session_leader(&self) -> bool {
+        self.pid == self.sid
+    }
+
+    /// 检查进程是否正在运行
+    pub fn is_running(&self) -> bool {
+        self.state == ProcessState::Running
+    }
+
+    /// 获取格式化的命令行字符串
+    pub fn cmdline_string(&self) -> String {
+        if self.cmdline.is_empty() {
+            format!("[{}]", self.comm)
+        } else {
+            self.cmdline.join(" ")
+        }
+    }
+}
+
+/// 进程状态
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ProcessState {
+    /// 运行中 (R)
+    Running,
+    /// 可中断睡眠 (S)
+    Sleeping,
+    /// 不可中断睡眠 (D)
+    DiskSleep,
+    /// 僵尸进程 (Z)
+    Zombie,
+    /// 已停止 (T)
+    Stopped,
+    /// 跟踪停止 (t)
+    TracingStop,
+    /// 死亡 (X)
+    Dead,
+    /// 空闲 (I)
+    Idle,
+    /// 未知状态
+    #[default]
+    Unknown,
+}
+
+impl ProcessState {
+    /// 从状态字符解析
+    pub fn from_char(c: char) -> Self {
+        match c {
+            'R' => Self::Running,
+            'S' => Self::Sleeping,
+            'D' => Self::DiskSleep,
+            'Z' => Self::Zombie,
+            'T' => Self::Stopped,
+            't' => Self::TracingStop,
+            'X' | 'x' => Self::Dead,
+            'I' => Self::Idle,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// 转换为状态字符
+    pub fn to_char(self) -> char {
+        match self {
+            Self::Running => 'R',
+            Self::Sleeping => 'S',
+            Self::DiskSleep => 'D',
+            Self::Zombie => 'Z',
+            Self::Stopped => 'T',
+            Self::TracingStop => 't',
+            Self::Dead => 'X',
+            Self::Idle => 'I',
+            Self::Unknown => '?',
+        }
+    }
+}
+
+/// 格式说明符
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FormatSpecifier {
+    /// 进程 ID
+    Pid,
+    /// 父进程 ID
+    Ppid,
+    /// 进程组 ID
+    Pgid,
+    /// 会话 ID
+    Sid,
+    /// 用户 ID
+    Uid,
+    /// 有效用户 ID
+    Euid,
+    /// 真实用户 ID
+    Ruid,
+    /// 用户名
+    User,
+    /// 有效用户名
+    Euser,
+    /// 真实用户名
+    Ruser,
+    /// 组 ID
+    Gid,
+    /// 有效组 ID
+    Egid,
+    /// 真实组 ID
+    Rgid,
+    /// 组名
+    Group,
+    /// 有效组名
+    Egroup,
+    /// 真实组名
+    Rgroup,
+    /// 终端
+    Tty,
+    /// 进程状态
+    Stat,
+    /// 进程状态（单字符）
+    State,
+    /// CPU 时间
+    Time,
+    /// 运行时间
+    Etime,
+    /// 启动时间
+    Stime,
+    /// 命令名
+    Comm,
+    /// 完整命令行
+    Args,
+    /// CPU 使用率
+    Pcpu,
+    /// 内存使用率
+    Pmem,
+    /// 虚拟内存大小
+    Vsz,
+    /// 常驻内存大小
+    Rss,
+    /// 内存大小（页）
+    Sz,
+    /// nice 值
+    Nice,
+    /// 优先级
+    Pri,
+    /// 线程数
+    Nlwp,
+    /// 线程 ID
+    Lwp,
+    /// 等待通道
+    Wchan,
+    /// 进程标志
+    Flags,
+    /// 调度类
+    Cls,
+    /// 处理器编号
+    Psr,
+    /// C 值（CPU 使用率整数）
+    C,
+    /// 地址
+    Addr,
+}
+
+impl FormatSpecifier {
+    /// 获取表头名称
+    pub fn header(&self) -> &'static str {
+        match self {
+            Self::Pid => "PID",
+            Self::Ppid => "PPID",
+            Self::Pgid => "PGID",
+            Self::Sid => "SID",
+            Self::Uid | Self::Euid | Self::Ruid => "UID",
+            Self::User | Self::Euser | Self::Ruser => "USER",
+            Self::Gid | Self::Egid | Self::Rgid => "GID",
+            Self::Group | Self::Egroup | Self::Rgroup => "GROUP",
+            Self::Tty => "TT",
+            Self::Stat | Self::State => "STAT",
+            Self::Time => "TIME",
+            Self::Etime => "ELAPSED",
+            Self::Stime => "STIME",
+            Self::Comm => "COMMAND",
+            Self::Args => "COMMAND",
+            Self::Pcpu => "%CPU",
+            Self::Pmem => "%MEM",
+            Self::Vsz => "VSZ",
+            Self::Rss => "RSS",
+            Self::Sz => "SZ",
+            Self::Nice => "NI",
+            Self::Pri => "PRI",
+            Self::Nlwp => "NLWP",
+            Self::Lwp => "LWP",
+            Self::Wchan => "WCHAN",
+            Self::Flags => "F",
+            Self::Cls => "CLS",
+            Self::Psr => "PSR",
+            Self::C => "C",
+            Self::Addr => "ADDR",
+        }
+    }
+
+    /// 获取默认宽度
+    pub fn default_width(&self) -> usize {
+        match self {
+            Self::Pid | Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
+            Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
+            Self::User | Self::Euser | Self::Ruser => 8,
+            Self::Group | Self::Egroup | Self::Rgroup => 8,
+            Self::Tty => 8,
+            Self::Stat | Self::State => 4,
+            Self::Time => 8,
+            Self::Etime => 11,
+            Self::Stime => 8,
+            Self::Comm => 15,
+            Self::Args => 0, // 无限宽度
+            Self::Pcpu | Self::Pmem => 4,
+            Self::Vsz => 6,
+            Self::Rss | Self::Sz => 5,
+            Self::Nice => 3,
+            Self::Pri => 3,
+            Self::Nlwp => 4,
+            Self::Wchan => 10,
+            Self::Flags | Self::C => 1,
+            Self::Cls => 3,
+            Self::Psr => 3,
+            Self::Addr => 8,
+        }
+    }
+
+    /// 获取对齐方式（true 为右对齐，false 为左对齐）
+    pub fn is_right_aligned(&self) -> bool {
+        match self {
+            Self::Pid
+            | Self::Ppid
+            | Self::Pgid
+            | Self::Sid
+            | Self::Uid
+            | Self::Euid
+            | Self::Ruid
+            | Self::Gid
+            | Self::Egid
+            | Self::Rgid
+            | Self::Time
+            | Self::Etime
+            | Self::Pcpu
+            | Self::Pmem
+            | Self::Vsz
+            | Self::Rss
+            | Self::Sz
+            | Self::Nice
+            | Self::Pri
+            | Self::Nlwp
+            | Self::Lwp
+            | Self::Flags
+            | Self::C
+            | Self::Psr => true,
+            _ => false,
+        }
+    }
+}
+
+impl FromStr for FormatSpecifier {
+    type Err = PsError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        let s_lower = s.to_lowercase();
+        match s_lower.as_str() {
+            "pid" => Ok(Self::Pid),
+            "ppid" => Ok(Self::Ppid),
+            "pgid" | "pgrp" => Ok(Self::Pgid),
+            "sid" | "sess" | "session" => Ok(Self::Sid),
+            "uid" => Ok(Self::Uid),
+            "euid" => Ok(Self::Euid),
+            "ruid" => Ok(Self::Ruid),
+            "user" | "uname" => Ok(Self::User),
+            "euser" => Ok(Self::Euser),
+            "ruser" => Ok(Self::Ruser),
+            "gid" => Ok(Self::Gid),
+            "egid" => Ok(Self::Egid),
+            "rgid" => Ok(Self::Rgid),
+            "group" => Ok(Self::Group),
+            "egroup" => Ok(Self::Egroup),
+            "rgroup" => Ok(Self::Rgroup),
+            "tty" | "tt" | "tname" => Ok(Self::Tty),
+            "stat" | "state" | "s" => Ok(Self::Stat),
+            "time" | "cputime" => Ok(Self::Time),
+            "etime" | "etimes" => Ok(Self::Etime),
+            "stime" | "start_time" | "start" | "lstart" => Ok(Self::Stime),
+            "comm" | "ucmd" | "ucomm" => Ok(Self::Comm),
+            "args" | "cmd" | "command" => Ok(Self::Args),
+            "%cpu" | "pcpu" | "cpu" => Ok(Self::Pcpu),
+            "%mem" | "pmem" => Ok(Self::Pmem),
+            "vsz" | "vsize" => Ok(Self::Vsz),
+            "rss" | "rssize" | "rsz" => Ok(Self::Rss),
+            "sz" | "size" => Ok(Self::Sz),
+            "nice" | "ni" => Ok(Self::Nice),
+            "pri" | "priority" => Ok(Self::Pri),
+            "nlwp" | "thcount" => Ok(Self::Nlwp),
+            "lwp" | "spid" | "tid" => Ok(Self::Lwp),
+            "wchan" => Ok(Self::Wchan),
+            "f" | "flag" | "flags" => Ok(Self::Flags),
+            "cls" | "class" | "policy" => Ok(Self::Cls),
+            "psr" => Ok(Self::Psr),
+            "c" => Ok(Self::C),
+            "addr" => Ok(Self::Addr),
+            _ => Err(PsError::InvalidFormat(s.to_string())),
+        }
+    }
+}
+
+/// 排序键
+#[derive(Debug, Clone)]
+pub struct SortKey {
+    /// 排序字段
+    pub field: FormatSpecifier,
+    /// 是否降序
+    pub descending: bool,
+}
+
+impl SortKey {
+    /// 创建新的排序键
+    pub fn new(field: FormatSpecifier, descending: bool) -> Self {
+        Self { field, descending }
+    }
+}
+
+impl FromStr for SortKey {
+    type Err = PsError;
+
+    fn from_str(s: &str) -> Result<Self> {
+        let (descending, field_str) = if let Some(rest) = s.strip_prefix('-') {
+            (true, rest)
+        } else if let Some(rest) = s.strip_prefix('+') {
+            (false, rest)
+        } else {
+            (false, s)
+        };
+
+        let field = FormatSpecifier::from_str(field_str)
+            .map_err(|_| PsError::InvalidSortKey(s.to_string()))?;
+
+        Ok(Self { field, descending })
+    }
+}
+
+/// 对齐方式
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Alignment {
+    /// 左对齐
+    #[default]
+    Left,
+    /// 右对齐
+    Right,
+}

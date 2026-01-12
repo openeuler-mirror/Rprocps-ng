@@ -608,8 +608,10 @@ name = "ps"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "libc",
  "libproc",
  "terminal_size",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
