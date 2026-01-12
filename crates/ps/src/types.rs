@@ -311,6 +311,8 @@ pub enum FormatSpecifier {
     Euser,
     /// 真实用户名
     Ruser,
+    /// 用户名（表头为 UID，用于 -f/-F/-l 格式）
+    Fuser,
     /// 组 ID
     Gid,
     /// 有效组 ID
@@ -337,8 +339,12 @@ pub enum FormatSpecifier {
     Stime,
     /// 命令名
     Comm,
-    /// 完整命令行
+    /// 完整命令行（表头 COMMAND）
     Args,
+    /// 短命令名（表头 CMD，用于默认格式）
+    Cmd,
+    /// 完整命令行（表头 CMD，用于 -f/-F 等格式）
+    CmdFull,
     /// CPU 使用率
     Pcpu,
     /// 内存使用率
@@ -381,15 +387,19 @@ impl FormatSpecifier {
             Self::Sid => "SID",
             Self::Uid | Self::Euid | Self::Ruid => "UID",
             Self::User | Self::Euser | Self::Ruser => "USER",
+            Self::Fuser => "UID",
             Self::Gid | Self::Egid | Self::Rgid => "GID",
             Self::Group | Self::Egroup | Self::Rgroup => "GROUP",
             Self::Tty => "TTY",
-            Self::Stat | Self::State => "STAT",
+            Self::Stat => "STAT",
+            Self::State => "S",
             Self::Time => "TIME",
             Self::Etime => "ELAPSED",
             Self::Stime => "STIME",
-            Self::Comm => "CMD",
+            Self::Comm => "COMMAND",
             Self::Args => "COMMAND",
+            Self::Cmd => "CMD",
+            Self::CmdFull => "CMD",
             Self::Pcpu => "%CPU",
             Self::Pmem => "%MEM",
             Self::Vsz => "VSZ",
@@ -412,28 +422,35 @@ impl FormatSpecifier {
     pub fn default_width(&self) -> usize {
         match self {
             Self::Pid => 7,
-            Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
+            Self::Ppid => 7,
+            Self::Pgid => 7,
+            Self::Sid => 7,
+            Self::Lwp => 5,
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
             Self::User | Self::Euser | Self::Ruser => 8,
+            Self::Fuser => 8,
             Self::Group | Self::Egroup | Self::Rgroup => 8,
             Self::Tty => 8,
-            Self::Stat | Self::State => 4,
+            Self::Stat => 4,
+            Self::State => 1,
             Self::Time => 8,
             Self::Etime => 11,
-            Self::Stime => 8,
+            Self::Stime => 5,
             Self::Comm => 15,
-            Self::Args => 0, // 无限宽度
+            Self::Args | Self::Cmd | Self::CmdFull => 0, // 无限宽度
             Self::Pcpu | Self::Pmem => 4,
             Self::Vsz => 6,
-            Self::Rss | Self::Sz => 5,
+            Self::Rss => 5,
+            Self::Sz => 2,     // 原生 ps -l 格式中 SZ 列宽度是 2
             Self::Nice => 3,
             Self::Pri => 3,
             Self::Nlwp => 4,
-            Self::Wchan => 10,
-            Self::Flags | Self::C => 1,
+            Self::Wchan => 6,  // 原生 ps -l 格式中 WCHAN 列宽度是 6
+            Self::Flags => 1,
+            Self::C => 2,
             Self::Cls => 3,
             Self::Psr => 3,
-            Self::Addr => 8,
+            Self::Addr => 4,
         }
     }
 
@@ -477,6 +494,25 @@ impl FormatSpecifier {
         }
     }
 
+    /// 检查是否使用固定宽度（不根据数据自动扩展）
+    ///
+    /// 某些列在原生 ps 中使用固定宽度。对于右对齐的列（如 SZ），
+    /// 数据会向左扩展而不是扩展列宽；对于左对齐的列，数据可能被截断。
+    pub fn is_fixed_width(&self) -> bool {
+        matches!(
+            self,
+            Self::Wchan | Self::Addr | Self::Flags | Self::State | Self::C | Self::Sz
+        )
+    }
+
+    /// 检查是否允许数据向左扩展（不填充空格）
+    ///
+    /// 某些列（如 ADDR）在原生 ps 中不会填充空格到固定宽度，
+    /// 而是让后续列的数据向左扩展。
+    pub fn allows_left_expansion(&self) -> bool {
+        matches!(self, Self::Addr)
+    }
+
     /// 获取所有格式说明符
     pub fn all() -> &'static [FormatSpecifier] {
         &[
@@ -490,6 +526,7 @@ impl FormatSpecifier {
             Self::User,
             Self::Euser,
             Self::Ruser,
+            Self::Fuser,
             Self::Gid,
             Self::Egid,
             Self::Rgid,
@@ -504,6 +541,8 @@ impl FormatSpecifier {
             Self::Stime,
             Self::Comm,
             Self::Args,
+            Self::Cmd,
+            Self::CmdFull,
             Self::Pcpu,
             Self::Pmem,
             Self::Vsz,
@@ -535,6 +574,7 @@ impl FormatSpecifier {
             Self::User => "user",
             Self::Euser => "euser",
             Self::Ruser => "ruser",
+            Self::Fuser => "fuser",
             Self::Gid => "gid",
             Self::Egid => "egid",
             Self::Rgid => "rgid",
@@ -549,6 +589,8 @@ impl FormatSpecifier {
             Self::Stime => "stime",
             Self::Comm => "comm",
             Self::Args => "args",
+            Self::Cmd => "cmd",
+            Self::CmdFull => "cmdfull",
             Self::Pcpu => "%cpu",
             Self::Pmem => "%mem",
             Self::Vsz => "vsz",
@@ -596,7 +638,8 @@ impl FromStr for FormatSpecifier {
             "etime" | "etimes" => Ok(Self::Etime),
             "stime" | "start_time" | "start" | "lstart" => Ok(Self::Stime),
             "comm" | "ucmd" | "ucomm" => Ok(Self::Comm),
-            "args" | "cmd" | "command" => Ok(Self::Args),
+            "args" | "command" => Ok(Self::Args),
+            "cmd" => Ok(Self::Cmd),
             "%cpu" | "pcpu" | "cpu" => Ok(Self::Pcpu),
             "%mem" | "pmem" => Ok(Self::Pmem),
             "vsz" | "vsize" => Ok(Self::Vsz),

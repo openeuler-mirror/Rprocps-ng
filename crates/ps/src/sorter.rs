@@ -149,7 +149,7 @@ impl Sorter {
             FormatSpecifier::Ruid => a.uid.cmp(&b.uid), // ruid 使用 uid 字段
 
             // 用户名字段
-            FormatSpecifier::User | FormatSpecifier::Euser => a.user.cmp(&b.user),
+            FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Fuser => a.user.cmp(&b.user),
             FormatSpecifier::Ruser => a.ruser.cmp(&b.ruser),
 
             // 组 ID 字段
@@ -177,8 +177,8 @@ impl Sorter {
             }
 
             // 命令字段
-            FormatSpecifier::Comm => a.comm.cmp(&b.comm),
-            FormatSpecifier::Args => {
+            FormatSpecifier::Comm | FormatSpecifier::Cmd => a.comm.cmp(&b.comm),
+            FormatSpecifier::Args | FormatSpecifier::CmdFull => {
                 let a_cmd = a.cmdline_string();
                 let b_cmd = b.cmdline_string();
                 a_cmd.cmp(&b_cmd)

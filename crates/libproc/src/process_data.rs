@@ -130,6 +130,8 @@ pub struct StatData {
     pub starttime: u64,
     pub vsize: u64,
     pub rss: i64,
+    pub processor: i32,
+    pub policy: u32,
 }
 
 impl StatData {
@@ -202,6 +204,8 @@ impl StatData {
             starttime: fields[19].parse().ok()?,
             vsize: fields[20].parse().ok()?,
             rss: fields[21].parse().ok()?,
+            processor: fields[36].parse().unwrap_or(0),
+            policy: fields[38].parse().unwrap_or(0),
         })
     }
 }

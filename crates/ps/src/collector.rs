@@ -101,7 +101,7 @@ impl Collector {
         // 基本信息
         info.pid = process.pid();
         info.ppid = process.get::<Ppid>().unwrap_or(0);
-        info.pgid = process.get::<Tpgid>().unwrap_or(0);
+        info.pgid = process.get::<Pgrp>().unwrap_or(0);
         info.sid = process.get::<Session>().unwrap_or(0);
 
         // 用户和组 ID
@@ -152,6 +152,8 @@ impl Collector {
             .get::<Wchan>()
             .ok()
             .filter(|s| !s.is_empty() && s != "0");
+        info.processor = Some(process.get::<Processor>().unwrap_or(0));
+        info.policy = Some(process.get::<Policy>().unwrap_or(0) as i32);
 
         Ok(info)
     }
