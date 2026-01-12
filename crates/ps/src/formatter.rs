@@ -217,6 +217,15 @@ impl Formatter {
             }
         }
 
+        // 如果启用了 show_class (-c 选项)，在 PID 后添加 CLS 和 PRI 列
+        if config.show_class {
+            if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
+                // 在 PID 后插入 CLS 和 PRI
+                specifiers.insert(pid_pos + 1, FormatSpecifier::Cls);
+                specifiers.insert(pid_pos + 2, FormatSpecifier::Pri);
+            }
+        }
+
         // 如果启用了 show_spid (-T 选项)，在 PID 后添加 SPID 列
         if config.show_spid {
             if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
@@ -655,8 +664,9 @@ impl Formatter {
             FormatSpecifier::Rss => (process.rss / 1024).to_string(),
             FormatSpecifier::Sz => (process.vsize / 4096).to_string(),
             FormatSpecifier::Nice => process.nice.to_string(),
-            // PRI 列：原生 ps 显示 priority + 60
-            FormatSpecifier::Pri => (process.priority + 60).to_string(),
+            // PRI 列：原生 ps 显示 39 - priority
+            // 对于 SCHED_NORMAL (TS) 进程，priority 通常是 20，所以 PRI = 39 - 20 = 19
+            FormatSpecifier::Pri => (39 - process.priority).to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
