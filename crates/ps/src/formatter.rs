@@ -225,6 +225,32 @@ impl Formatter {
             }
         }
 
+        // 如果启用了 -L（显示 LWP/NLWP 列）
+        // 默认格式：在 PID 后插入 LWP
+        // 完整格式：插入 LWP 与 NLWP，位置参考原生 ps
+        if config.show_lwp {
+            match config.style {
+                FormatStyle::Default => {
+                    if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid)
+                    {
+                        specifiers.insert(pid_pos + 1, FormatSpecifier::Lwp);
+                    }
+                }
+                FormatStyle::Full => {
+                    // 在 PPID 后插入 LWP
+                    if let Some(ppid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Ppid)
+                    {
+                        specifiers.insert(ppid_pos + 1, FormatSpecifier::Lwp);
+                    }
+                    // 在 C 后插入 NLWP
+                    if let Some(c_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::C) {
+                        specifiers.insert(c_pos + 1, FormatSpecifier::Nlwp);
+                    }
+                }
+                _ => {}
+            }
+        }
+
         let mut columns: Vec<Column> = specifiers.into_iter().map(Column::from_specifier).collect();
 
         // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 7

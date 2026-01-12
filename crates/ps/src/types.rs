@@ -425,7 +425,7 @@ impl FormatSpecifier {
             Self::Ppid => 7,
             Self::Pgid => 7,
             Self::Sid => 7,
-            Self::Lwp => 5,
+            Self::Lwp => 7,
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
             Self::User | Self::Euser | Self::Ruser => 8,
             Self::Fuser => 8,
