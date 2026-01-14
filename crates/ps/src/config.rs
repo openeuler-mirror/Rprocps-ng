@@ -110,6 +110,8 @@ pub struct FormatConfig {
     pub show_class: bool,
     /// 显示 SPID 列 (-T 选项)
     pub show_spid: bool,
+    /// 显示 LWP/NLWP 列 (-L 选项)
+    pub show_lwp: bool,
 }
 
 /// 格式风格
@@ -389,6 +391,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     config.numeric = cli.bsd_numeric;
     config.show_class = cli.show_class;
     config.show_spid = cli.current_terminal;
+    config.show_lwp = cli.show_lwp;
 
     Ok(config)
 }
@@ -422,7 +425,7 @@ fn build_output_config(cli: &Cli) -> OutputConfig {
 fn build_threads_config(cli: &Cli) -> ThreadsConfig {
     ThreadsConfig {
         show_lwp: cli.show_lwp,
-        show_threads: cli.show_threads || cli.bsd_show_threads,
+        show_threads: cli.show_threads || cli.bsd_show_threads || cli.show_lwp,
         threads_as_processes: cli.bsd_threads_as_processes,
         show_spid: cli.current_terminal,
     }
