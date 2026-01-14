@@ -553,7 +553,16 @@ impl Formatter {
     /// 格式化后的字段值字符串
     fn format_field(&self, process: &ProcessInfo, specifier: &FormatSpecifier) -> String {
         match specifier {
-            FormatSpecifier::Pid => process.pid.to_string(),
+            FormatSpecifier::Pid => {
+                if process.is_thread
+                    && !self.format_config.show_lwp
+                    && self.format_config.style == FormatStyle::Default
+                {
+                    "-".to_string()
+                } else {
+                    process.pid.to_string()
+                }
+            }
             FormatSpecifier::Ppid => process.ppid.to_string(),
             FormatSpecifier::Pgid => process.pgid.to_string(),
             FormatSpecifier::Sid => process.sid.to_string(),
@@ -591,21 +600,55 @@ impl Formatter {
                     process.real_group().to_string()
                 }
             }
-            FormatSpecifier::Tty => self.format_tty(process),
+            FormatSpecifier::Tty => {
+                if process.is_thread
+                    && !self.format_config.show_lwp
+                    && self.format_config.style == FormatStyle::Default
+                {
+                    "-".to_string()
+                } else {
+                    self.format_tty(process)
+                }
+            }
             FormatSpecifier::Stat => self.format_stat(process),
             FormatSpecifier::State => process.state.to_char().to_string(),
             FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
-            FormatSpecifier::Comm => process.comm.clone(),
-            FormatSpecifier::Args | FormatSpecifier::CmdFull => {
-                if self.format_config.show_env {
-                    process.cmdline_with_environ()
+            FormatSpecifier::Comm => {
+                if process.is_thread
+                    && !self.format_config.show_lwp
+                    && self.format_config.style == FormatStyle::Default
+                {
+                    "-".to_string()
                 } else {
-                    process.cmdline_string()
+                    process.comm.clone()
                 }
             }
-            FormatSpecifier::Cmd => process.comm.clone(),
+            FormatSpecifier::Args | FormatSpecifier::CmdFull => {
+                if process.is_thread
+                    && !self.format_config.show_lwp
+                    && self.format_config.style == FormatStyle::Default
+                {
+                    "-".to_string()
+                } else {
+                    if self.format_config.show_env {
+                        process.cmdline_with_environ()
+                    } else {
+                        process.cmdline_string()
+                    }
+                }
+            }
+            FormatSpecifier::Cmd => {
+                if process.is_thread
+                    && !self.format_config.show_lwp
+                    && self.format_config.style == FormatStyle::Default
+                {
+                    "-".to_string()
+                } else {
+                    process.comm.clone()
+                }
+            }
             FormatSpecifier::Pcpu => format!("{:.1}", process.cpu_percent),
             FormatSpecifier::Pmem => format!("{:.1}", process.mem_percent),
             FormatSpecifier::Vsz => (process.vsize / 1024).to_string(),
@@ -1090,6 +1133,26 @@ mod tests {
         assert!(output.contains("vim"));
     }
 
+    #[test]
+    fn test_format_thread_placeholder_default() {
+        let format_config = FormatConfig::default();
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let mut thread = create_test_process(1234, "bash", "testuser");
+        thread.is_thread = true;
+        thread.lwp = Some(1235);
+        thread.cpu_time = 0;
+
+        let widths = vec![7, 8, 8, 15];
+        let line = formatter.format_process(&thread, &widths);
+
+        assert!(line.contains("00:00:00"));
+        assert!(line.contains("-"));
+        assert!(!line.contains("1234"));
+        assert!(!line.contains("pts/0"));
+        assert!(!line.contains("bash"));
+    }
     #[test]
     fn test_column_from_specifier() {
         let column = Column::from_specifier(FormatSpecifier::Pid);

@@ -30,6 +30,7 @@ use crate::formatter::Formatter;
 use crate::selector::Selector;
 use crate::sorter::Sorter;
 use crate::types::ProcessInfo;
+use std::env;
 
 /// ps 运行器
 ///
@@ -83,8 +84,12 @@ impl Runner {
         let collector = Collector::new();
         let processes = self.collect_processes(&collector)?;
 
-        // 2. 处理线程显示
-        let processes = self.process_threads(&collector, processes)?;
+        // 2. 处理线程显示（H 模式：线程作为进程，需参与筛选）
+        let processes = if self.config.threads.threads_as_processes {
+            self.process_threads(&collector, processes)?
+        } else {
+            processes
+        };
 
         // 3. 筛选进程
         let selector = Selector::new(self.config.selection.clone());
@@ -94,6 +99,11 @@ impl Runner {
         // 与上游 procps-ng ps 保持一致：当使用列表选择条件但没有匹配时返回退出码 1
         let has_list_selection = self.has_list_selection();
         let no_matches = processes.is_empty();
+
+        // 3.5 在选择之后追加线程（-m：在进程后显示线程，不参与选择过滤）
+        if self.config.threads.show_threads && !self.config.threads.threads_as_processes {
+            processes = self.process_threads(&collector, processes)?;
+        }
 
         // 4. 排序进程
         let sorter = Sorter::new(self.config.sort.keys.clone());
@@ -175,6 +185,11 @@ impl Runner {
             } else if self.config.threads.show_threads {
                 // -m 选项：在进程后显示其线程
                 result.push(process.clone());
+                let mut placeholder = process.clone();
+                placeholder.is_thread = true;
+                placeholder.lwp = Some(process.pid);
+                placeholder.cpu_time = 0;
+                result.push(placeholder);
                 if let Ok(threads) = collector.collect_threads(process.pid) {
                     // 只添加非主线程
                     for thread in threads {
@@ -189,6 +204,22 @@ impl Runner {
         }
 
         Ok(result)
+    }
+
+    fn get_screen_size() -> (u32, u32) {
+        let cols_env = env::var("COLUMNS").ok().and_then(|v| v.parse::<u32>().ok());
+        let rows_env = env::var("LINES").ok().and_then(|v| v.parse::<u32>().ok());
+        if let (Some(c), Some(r)) = (cols_env, rows_env) {
+            return (c, r);
+        }
+        unsafe {
+            let mut ws: libc::winsize = std::mem::zeroed();
+            let res = libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut ws);
+            if res == 0 {
+                return (ws.ws_col as u32, ws.ws_row as u32);
+            }
+        }
+        (0, 0)
     }
 }
 
