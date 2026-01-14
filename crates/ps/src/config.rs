@@ -94,6 +94,8 @@ pub struct FormatConfig {
     pub style: FormatStyle,
     /// 自定义格式字符串
     pub custom_format: Option<String>,
+    /// 预加载格式字符串 (-O 选项)
+    pub preload_format: Option<String>,
     /// 显示进程树
     pub show_forest: bool,
     /// 显示进程层级
@@ -146,17 +148,17 @@ impl FormatStyle {
                 FormatSpecifier::Pid,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Comm,
+                FormatSpecifier::Cmd,
             ],
             Self::Full => vec![
-                FormatSpecifier::User,
+                FormatSpecifier::Fuser,
                 FormatSpecifier::Pid,
                 FormatSpecifier::Ppid,
                 FormatSpecifier::C,
                 FormatSpecifier::Stime,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Args,
+                FormatSpecifier::CmdFull,
             ],
             Self::Long => vec![
                 FormatSpecifier::Flags,
@@ -172,10 +174,10 @@ impl FormatStyle {
                 FormatSpecifier::Wchan,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Comm,
+                FormatSpecifier::Cmd,
             ],
             Self::ExtraFull => vec![
-                FormatSpecifier::User,
+                FormatSpecifier::Fuser,
                 FormatSpecifier::Pid,
                 FormatSpecifier::Ppid,
                 FormatSpecifier::C,
@@ -185,7 +187,7 @@ impl FormatStyle {
                 FormatSpecifier::Stime,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Args,
+                FormatSpecifier::CmdFull,
             ],
             Self::UserOriented => vec![
                 FormatSpecifier::User,
@@ -206,7 +208,7 @@ impl FormatStyle {
                 FormatSpecifier::Sid,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Comm,
+                FormatSpecifier::Cmd,
             ],
             Self::BsdJobs => vec![
                 FormatSpecifier::Pid,
@@ -347,6 +349,11 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
 
 fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     let mut config = FormatConfig::default();
+
+    // 处理 -O 选项（预加载格式）
+    if let Some(ref preload) = cli.format_preload {
+        config.preload_format = Some(preload.clone());
+    }
 
     // 确定格式风格
     config.style = if cli.format.is_some() || cli.bsd_format.is_some() {

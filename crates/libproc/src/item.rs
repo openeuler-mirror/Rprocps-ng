@@ -34,11 +34,14 @@ pub enum ItemId {
     Session,
     TtyNr,
     Tpgid,
+    Pgrp,
 
     // 优先级和调度
     Priority,
     Nice,
     NumThreads,
+    Processor,
+    Policy,
 
     // 内存
     VsizeBytes,

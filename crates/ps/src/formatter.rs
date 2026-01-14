@@ -121,7 +121,7 @@ impl Column {
     pub fn is_command_column(&self) -> bool {
         matches!(
             self.specifier,
-            FormatSpecifier::Args | FormatSpecifier::Comm
+            FormatSpecifier::Args | FormatSpecifier::Comm | FormatSpecifier::Cmd | FormatSpecifier::CmdFull
         )
     }
 }
@@ -186,6 +186,36 @@ impl Formatter {
         }
 
         let mut specifiers = config.style.columns();
+
+        // 处理 -O 选项（预加载格式）
+        // -O 选项在默认格式的 PID 后插入指定的列，并将最后一列改为 COMMAND
+        if let Some(ref preload_str) = config.preload_format {
+            // 解析预加载的列
+            let preload_columns = Self::parse_format_string(preload_str)?;
+            let preload_specifiers: Vec<FormatSpecifier> =
+                preload_columns.iter().map(|c| c.specifier).collect();
+
+            // 找到 PID 的位置
+            if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
+                // 在 PID 后插入预加载的列
+                for (i, spec) in preload_specifiers.iter().enumerate() {
+                    specifiers.insert(pid_pos + 1 + i, *spec);
+                }
+            }
+
+            // 添加 State 列（在预加载列后）
+            if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
+                let insert_pos = pid_pos + 1 + preload_specifiers.len();
+                specifiers.insert(insert_pos, FormatSpecifier::State);
+            }
+
+            // 将最后一列改为 Args（COMMAND，完整命令行）
+            if let Some(last) = specifiers.last_mut() {
+                if *last == FormatSpecifier::Cmd {
+                    *last = FormatSpecifier::Args;
+                }
+            }
+        }
 
         // 如果启用了 show_spid (-T 选项)，在 PID 后添加 SPID 列
         if config.show_spid {
@@ -279,7 +309,7 @@ impl Formatter {
     ///
     /// 格式化后的字符串
     pub fn format(&self, processes: &[ProcessInfo]) -> String {
-        if self.format_config.show_forest {
+        if self.format_config.show_forest || self.format_config.show_hierarchy {
             return self.format_forest(processes);
         }
 
@@ -306,6 +336,7 @@ impl Formatter {
     /// 计算列宽度
     ///
     /// 根据表头和数据内容计算每列的实际宽度。
+    /// 某些列（如 SZ、WCHAN）使用固定宽度，不会根据数据自动扩展。
     fn calculate_widths(&self, processes: &[ProcessInfo]) -> Vec<usize> {
         let mut widths: Vec<usize> = self
             .columns
@@ -313,9 +344,13 @@ impl Formatter {
             .map(|c| c.display_header().len().max(c.width))
             .collect();
 
-        // 根据数据调整宽度
+        // 根据数据调整宽度（某些列使用固定宽度）
         for process in processes {
             for (i, column) in self.columns.iter().enumerate() {
+                // 这些列使用固定宽度，不根据数据扩展
+                if column.specifier.is_fixed_width() {
+                    continue;
+                }
                 let value = self.format_field(process, &column.specifier);
                 widths[i] = widths[i].max(value.len());
             }
@@ -375,13 +410,45 @@ impl Formatter {
     /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
         let mut parts = Vec::new();
+        let mut skip_next_space = false;
 
         for (i, column) in self.columns.iter().enumerate() {
             let value = self.format_field(process, &column.specifier);
             let width = widths.get(i).copied().unwrap_or(column.width);
 
+            // 检查下一列是否是固定宽度且右对齐的列（如 SZ）
+            // 如果是，当前列（如 ADDR）需要特殊处理
+            let next_is_fixed_right = self.columns.get(i + 1).map_or(false, |next_col| {
+                next_col.specifier.is_fixed_width() && next_col.align == Alignment::Right
+            });
+
             if width == 0 {
                 parts.push(value);
+            } else if column.specifier.allows_left_expansion() && next_is_fixed_right {
+                // 对于允许左扩展的列（如 ADDR），且下一列是固定宽度右对齐的列（如 SZ）
+                // 计算下一列数据的长度，然后调整当前列的填充
+                let next_col = &self.columns[i + 1];
+                let next_value = self.format_field(process, &next_col.specifier);
+                let next_width = widths.get(i + 1).copied().unwrap_or(next_col.width);
+                
+                // 计算下一列数据向左扩展的字符数
+                let expansion = if next_value.len() > next_width {
+                    next_value.len() - next_width
+                } else {
+                    0
+                };
+                
+                // 当前列的实际宽度 = 原宽度 - 扩展字符数
+                let actual_width = width.saturating_sub(expansion);
+                
+                if actual_width > value.len() {
+                    // 填充空格
+                    let formatted = format!("{:<width$}", value, width = actual_width);
+                    parts.push(formatted);
+                } else {
+                    // 不填充空格
+                    parts.push(value);
+                }
             } else {
                 let formatted = match column.align {
                     Alignment::Right => format!("{:>width$}", value, width = width),
@@ -455,7 +522,7 @@ impl Formatter {
             FormatSpecifier::Uid => process.uid.to_string(),
             FormatSpecifier::Ruid => process.uid.to_string(),
             FormatSpecifier::Euid => process.euid.to_string(),
-            FormatSpecifier::User | FormatSpecifier::Euser => {
+            FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Fuser => {
                 if self.format_config.numeric {
                     process.euid.to_string()
                 } else {
@@ -493,20 +560,22 @@ impl Formatter {
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
             FormatSpecifier::Comm => process.comm.clone(),
-            FormatSpecifier::Args => {
+            FormatSpecifier::Args | FormatSpecifier::CmdFull => {
                 if self.format_config.show_env {
                     process.cmdline_with_environ()
                 } else {
                     process.cmdline_string()
                 }
             }
+            FormatSpecifier::Cmd => process.comm.clone(),
             FormatSpecifier::Pcpu => format!("{:.1}", process.cpu_percent),
             FormatSpecifier::Pmem => format!("{:.1}", process.mem_percent),
             FormatSpecifier::Vsz => (process.vsize / 1024).to_string(),
             FormatSpecifier::Rss => (process.rss / 1024).to_string(),
             FormatSpecifier::Sz => (process.vsize / 4096).to_string(),
             FormatSpecifier::Nice => process.nice.to_string(),
-            FormatSpecifier::Pri => process.priority.to_string(),
+            // PRI 列：原生 ps 显示 priority + 60
+            FormatSpecifier::Pri => (process.priority + 60).to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
@@ -514,7 +583,15 @@ impl Formatter {
                     .lwp
                     .map_or_else(|| process.pid.to_string(), |l| l.to_string())
             }
-            FormatSpecifier::Wchan => process.wchan.as_deref().unwrap_or("-").to_string(),
+            // WCHAN 列：原生 ps -l 格式截断为 6 字符
+            FormatSpecifier::Wchan => {
+                let wchan = process.wchan.as_deref().unwrap_or("-");
+                if wchan.len() > 6 {
+                    wchan[..6].to_string()
+                } else {
+                    wchan.to_string()
+                }
+            }
             FormatSpecifier::Flags => format!("{}", process.flags & 0xf),
             FormatSpecifier::C => self.format_c_value(process),
             FormatSpecifier::Cls => self.format_scheduling_class(process),
@@ -627,12 +704,15 @@ impl Formatter {
         // 计算运行时间（秒）
         let elapsed = now.saturating_sub(process_start_unix);
 
-        // 如果运行时间小于 24 小时，显示 HH:MM
+        // 如果运行时间小于 24 小时，显示 HH:MM（本地时间）
         if elapsed < 86400 {
-            let start_time_of_day = process_start_unix % 86400;
-            let hours = start_time_of_day / 3600;
-            let minutes = (start_time_of_day % 3600) / 60;
-            format!("{:02}:{:02}", hours, minutes)
+            // 使用 libc 获取本地时间
+            let timestamp = process_start_unix as libc::time_t;
+            let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+            unsafe {
+                libc::localtime_r(&timestamp, &mut tm);
+            }
+            format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
         } else {
             // 简化处理：显示天数前的日期
             // 实际实现应该使用 chrono 库来正确格式化日期
@@ -698,8 +778,12 @@ impl Formatter {
         // 构建进程树
         let tree = ProcessTree::build(processes);
 
+        // 根据模式选择前缀样式
+        // -H 选项使用空格缩进，--forest 使用 ASCII 艺术
+        let use_spaces = self.format_config.show_hierarchy && !self.format_config.show_forest;
+
         // 输出进程树
-        for (process, prefix) in tree.iter_with_prefix() {
+        for (process, prefix) in tree.iter_with_prefix(use_spaces) {
             output.push_str(&self.format_process_with_prefix(process, &widths, &prefix));
             output.push('\n');
         }
@@ -773,11 +857,11 @@ impl<'a> ProcessTree<'a> {
     }
 
     /// 迭代进程树，返回进程和对应的树形前缀
-    fn iter_with_prefix(&self) -> Vec<(&'a ProcessInfo, String)> {
+    fn iter_with_prefix(&self, use_spaces: bool) -> Vec<(&'a ProcessInfo, String)> {
         let mut result = Vec::new();
         for (i, root) in self.roots.iter().enumerate() {
             let is_last = i == self.roots.len() - 1;
-            Self::collect_with_prefix(root, "", is_last, true, &mut result);
+            Self::collect_with_prefix(root, "", is_last, true, use_spaces, &mut result);
         }
         result
     }
@@ -788,15 +872,17 @@ impl<'a> ProcessTree<'a> {
         prefix: &str,
         is_last: bool,
         is_root: bool,
+        use_spaces: bool,
         result: &mut Vec<(&'a ProcessInfo, String)>,
     ) {
         // 构建当前进程的前缀
-        // 原生 ps --forest 使用的树形字符：
-        // - 根进程没有前缀
-        // - 子进程使用 \_ 作为分支符号
-        // - 使用 | 表示继续的分支
+        // -H 选项使用空格缩进（每级 2 个空格）
+        // --forest 使用 ASCII 艺术树形字符
         let current_prefix = if is_root {
             String::new()
+        } else if use_spaces {
+            // -H 模式：使用空格缩进
+            format!("{}", prefix)
         } else if is_last {
             format!("{}`- ", prefix)
         } else {
@@ -807,7 +893,14 @@ impl<'a> ProcessTree<'a> {
 
         // 构建子进程的前缀
         let child_prefix = if is_root {
-            String::new()
+            if use_spaces {
+                "  ".to_string() // -H 模式：根进程的子进程缩进 2 个空格
+            } else {
+                String::new()
+            }
+        } else if use_spaces {
+            // -H 模式：每级增加 2 个空格
+            format!("{}  ", prefix)
         } else if is_last {
             format!("{}   ", prefix)
         } else {
@@ -817,7 +910,7 @@ impl<'a> ProcessTree<'a> {
         // 递归处理子进程
         for (i, child) in node.children.iter().enumerate() {
             let child_is_last = i == node.children.len() - 1;
-            Self::collect_with_prefix(child, &child_prefix, child_is_last, false, result);
+            Self::collect_with_prefix(child, &child_prefix, child_is_last, false, use_spaces, result);
         }
     }
 }

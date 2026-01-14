@@ -81,6 +81,19 @@ impl Item for Session {
     }
 }
 
+/// 进程组 ID
+pub struct Pgrp;
+
+impl Item for Pgrp {
+    const ID: ItemId = ItemId::Pgrp;
+    type Value = i32;
+
+    fn extract(data: &ProcessData) -> Result<i32> {
+        let stat = data.stat()?;
+        Ok(stat.pgrp)
+    }
+}
+
 /// 终端号
 pub struct TtyNr;
 
@@ -156,6 +169,32 @@ impl Item for NumThreads {
     fn extract(data: &ProcessData) -> Result<i64> {
         let stat = data.stat()?;
         Ok(stat.num_threads)
+    }
+}
+
+/// 处理器编号
+pub struct Processor;
+
+impl Item for Processor {
+    const ID: ItemId = ItemId::Processor;
+    type Value = i32;
+
+    fn extract(data: &ProcessData) -> Result<i32> {
+        let stat = data.stat()?;
+        Ok(stat.processor)
+    }
+}
+
+/// 调度策略
+pub struct Policy;
+
+impl Item for Policy {
+    const ID: ItemId = ItemId::Policy;
+    type Value = u32;
+
+    fn extract(data: &ProcessData) -> Result<u32> {
+        let stat = data.stat()?;
+        Ok(stat.policy)
     }
 }
 
