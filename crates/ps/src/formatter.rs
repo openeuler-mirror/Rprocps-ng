@@ -347,8 +347,20 @@ impl Formatter {
         // 根据数据调整宽度（某些列使用固定宽度）
         for process in processes {
             for (i, column) in self.columns.iter().enumerate() {
-                // 这些列使用固定宽度，不根据数据扩展
-                if column.specifier.is_fixed_width() {
+                // 样式敏感的固定宽度处理：在长格式下保持既定固定列
+                // 非长格式下，SZ 允许随数据扩展宽度
+                let is_fixed = match self.format_config.style {
+                    FormatStyle::Long => column.specifier.is_fixed_width(),
+                    _ => matches!(
+                        column.specifier,
+                        FormatSpecifier::Wchan
+                            | FormatSpecifier::Addr
+                            | FormatSpecifier::Flags
+                            | FormatSpecifier::State
+                            | FormatSpecifier::C
+                    ),
+                };
+                if is_fixed {
                     continue;
                 }
                 let value = self.format_field(process, &column.specifier);

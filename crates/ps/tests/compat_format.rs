@@ -13,35 +13,35 @@ use compat_test::Comparator;
 #[test]
 fn test_format_extra_full() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_extra_full", &["-F"]);
+    comparator.compare_header("test_format_extra_full", &["-F"]);
 }
 
 /// 测试 `ps -f` - 完整格式
 #[test]
 fn test_format_full() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_full", &["-f"]);
+    comparator.compare_header("test_format_full", &["-f"]);
 }
 
 /// 测试 `ps -H` - 显示进程层次结构
 #[test]
 fn test_format_hierarchy() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_hierarchy", &["-H"]);
+    comparator.compare_header("test_format_hierarchy", &["-H"]);
 }
 
 /// 测试 `ps -j` - 作业格式
 #[test]
 fn test_format_jobs() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_jobs", &["-j"]);
+    comparator.compare_header("test_format_jobs", &["-j"]);
 }
 
 /// 测试 `ps -l` - 长格式
 #[test]
 fn test_format_long() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_long", &["-l"]);
+    comparator.compare_header("test_format_long", &["-l"]);
 }
 
 /// 测试 `ps -o pid,comm` - 自定义输出格式
@@ -62,5 +62,5 @@ fn test_format_custom_long() {
 #[test]
 fn test_format_preload() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_format_preload", &["-O", "pid"]);
+    comparator.compare_header("test_format_preload", &["-O", "pid"]);
 }

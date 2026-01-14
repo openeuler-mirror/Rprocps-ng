@@ -155,6 +155,19 @@ impl Collector {
         info.processor = Some(process.get::<Processor>().unwrap_or(0));
         info.policy = Some(process.get::<Policy>().unwrap_or(0) as i32);
 
+        let hz = get_hz();
+        let uptime = get_uptime_seconds();
+        if hz > 0.0 {
+            let start_secs = info.start_time as f64 / hz;
+            let cpu_secs = info.cpu_time as f64 / hz;
+            let elapsed = uptime - start_secs;
+            info.cpu_percent = if elapsed > 0.0 {
+                100.0 * cpu_secs / elapsed
+            } else {
+                0.0
+            };
+        }
+
         Ok(info)
     }
 
@@ -196,6 +209,24 @@ impl Collector {
         }
 
         Ok(info)
+    }
+}
+
+fn get_uptime_seconds() -> f64 {
+    if let Ok(content) = std::fs::read_to_string("/proc/uptime") {
+        if let Some(first) = content.split_whitespace().next() {
+            return first.parse::<f64>().unwrap_or(0.0);
+        }
+    }
+    0.0
+}
+
+fn get_hz() -> f64 {
+    let ticks = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    if ticks > 0 {
+        ticks as f64
+    } else {
+        100.0
     }
 }
 
