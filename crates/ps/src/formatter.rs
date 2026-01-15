@@ -673,6 +673,17 @@ impl Formatter {
             }
         }
 
+        // 自定义格式 (-o) 特殊处理：使用与原生 ps -o 一致的列宽
+        // 原生 ps -o pid,comm 输出: `    PID COMMAND`（PID 列宽 7）
+        if self.format_config.style == FormatStyle::Custom {
+            for (i, column) in self.columns.iter().enumerate() {
+                // PID 列在自定义格式下使用 7 字符宽度
+                if column.specifier == FormatSpecifier::Pid {
+                    widths[i] = 7;
+                }
+            }
+        }
+
         // 根据数据调整宽度
         for process in processes {
             for (i, column) in self.columns.iter().enumerate() {
