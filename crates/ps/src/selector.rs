@@ -238,21 +238,15 @@ impl Selector {
 
     /// 检查是否匹配默认选择条件
     ///
-    /// 默认情况下，只显示当前用户、当前终端的进程
+    /// 默认情况下，显示当前用户且“有控制终端”的进程（不限定为当前终端）
     fn matches_default_criteria(&self, process: &ProcessInfo) -> bool {
         // 必须是当前用户的进程
         if process.euid != self.current_uid {
             return false;
         }
 
-        // 必须有控制终端且是当前终端
-        match (&self.current_tty, &process.tty_name) {
-            (Some(current), Some(proc_tty)) => self.matches_tty(current, proc_tty),
-            // 如果当前没有终端，显示当前用户的所有进程
-            (None, _) => true,
-            // 进程没有终端，不显示
-            (Some(_), None) => false,
-        }
+        // 必须有控制终端；不要求与当前终端一致
+        process.has_tty()
     }
 
     /// 检查是否匹配任一用户

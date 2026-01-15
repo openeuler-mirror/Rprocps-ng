@@ -171,7 +171,7 @@ impl Sorter {
 
             // 时间字段
             FormatSpecifier::Time => a.cpu_time.cmp(&b.cpu_time),
-            FormatSpecifier::Stime => a.start_time.cmp(&b.start_time),
+            FormatSpecifier::Stime | FormatSpecifier::Start => a.start_time.cmp(&b.start_time),
             FormatSpecifier::Etime => {
                 // etime 是运行时间，启动时间越早，运行时间越长
                 // 所以按 start_time 升序排序等于按 etime 降序排序

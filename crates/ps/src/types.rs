@@ -342,8 +342,10 @@ pub enum FormatSpecifier {
     Time,
     /// 运行时间
     Etime,
-    /// 启动时间
+    /// 启动时间（表头 STIME）
     Stime,
+    /// 启动时间（表头 START，用于 BSD u 格式）
+    Start,
     /// 命令名
     Comm,
     /// 完整命令行（表头 COMMAND）
@@ -403,6 +405,7 @@ impl FormatSpecifier {
             Self::Time => "TIME",
             Self::Etime => "ELAPSED",
             Self::Stime => "STIME",
+            Self::Start => "START",
             Self::Comm => "COMMAND",
             Self::Args => "COMMAND",
             Self::Cmd => "CMD",
@@ -426,37 +429,67 @@ impl FormatSpecifier {
     }
 
     /// 获取默认宽度
+    ///
+    /// 列宽与原生 procps-ng ps 保持一致
     pub fn default_width(&self) -> usize {
         match self {
-            Self::Pid => 7,
-            Self::Ppid => 7,
-            Self::Pgid => 7,
-            Self::Sid => 7,
-            Self::Lwp => 7,
+            // PID 相关列：原生 ps 默认宽度为 5
+            Self::Pid => 5,
+            Self::Ppid => 5,
+            Self::Pgid => 5,
+            Self::Sid => 5,
+            Self::Lwp => 5,
+            // UID/GID 列：原生 ps 默认宽度为 5
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
+            // USER 列：原生 ps 默认宽度为 8（超过时截断加+）
             Self::User | Self::Euser | Self::Ruser => 8,
+            // FUSER 列（-f 格式的 UID 列）：原生 ps 默认宽度为 8
             Self::Fuser => 8,
+            // GROUP 列：原生 ps 默认宽度为 8
             Self::Group | Self::Egroup | Self::Rgroup => 8,
+            // TTY 列：原生 ps 默认宽度为 8
             Self::Tty => 8,
-            Self::Stat => 6, // 原生 ps 的 STAT 列宽度是 6
+            // STAT 列：原生 ps 默认宽度为 4
+            Self::Stat => 4,
+            // S 列（单字符状态）：原生 ps 默认宽度为 1
             Self::State => 1,
-            Self::Time => 4, // 原生 ps 的 TIME 列宽度是 4
+            // TIME 列：原生 ps 默认宽度为 8（HH:MM:SS 格式）
+            Self::Time => 8,
+            // ELAPSED 列：原生 ps 默认宽度为 11
             Self::Etime => 11,
+            // STIME 列：原生 ps 默认宽度为 5
             Self::Stime => 5,
+            // START 列：原生 ps 默认宽度为 5
+            Self::Start => 5,
+            // COMM 列：原生 ps 默认宽度为 15
             Self::Comm => 15,
-            Self::Args | Self::Cmd | Self::CmdFull => 0, // 无限宽度
+            // 命令列：无限宽度（最后一列）
+            Self::Args | Self::Cmd | Self::CmdFull => 0,
+            // %CPU/%MEM 列：原生 ps 默认宽度为 4
             Self::Pcpu | Self::Pmem => 4,
+            // VSZ 列：原生 ps 默认宽度为 6
             Self::Vsz => 6,
+            // RSS 列：原生 ps 默认宽度为 5
             Self::Rss => 5,
-            Self::Sz => 2, // 原生 ps -l 格式中 SZ 列宽度是 2
+            // SZ 列：原生 ps 默认宽度为 5（固定宽度，可向左扩展）
+            Self::Sz => 5,
+            // NI 列：原生 ps 默认宽度为 3
             Self::Nice => 3,
+            // PRI 列：原生 ps 默认宽度为 3
             Self::Pri => 3,
+            // NLWP 列：原生 ps 默认宽度为 4
             Self::Nlwp => 4,
-            Self::Wchan => 6, // 原生 ps -l 格式中 WCHAN 列宽度是 6
+            // WCHAN 列：原生 ps 默认宽度为 6（固定宽度，超过截断）
+            Self::Wchan => 6,
+            // F 列：原生 ps 默认宽度为 1
             Self::Flags => 1,
+            // C 列：原生 ps 默认宽度为 2
             Self::C => 2,
+            // CLS 列：原生 ps 默认宽度为 3
             Self::Cls => 3,
+            // PSR 列：原生 ps 默认宽度为 3
             Self::Psr => 3,
+            // ADDR 列：原生 ps 默认宽度为 4（固定宽度，显示 -）
             Self::Addr => 4,
         }
     }
@@ -508,7 +541,14 @@ impl FormatSpecifier {
     pub fn is_fixed_width(&self) -> bool {
         matches!(
             self,
-            Self::Wchan | Self::Addr | Self::Flags | Self::State | Self::C | Self::Sz
+            Self::Wchan
+                | Self::Addr
+                | Self::Flags
+                | Self::State
+                | Self::C
+                | Self::Sz
+                | Self::Time
+                | Self::Stat
         )
     }
 
@@ -518,6 +558,55 @@ impl FormatSpecifier {
     /// 而是让后续列的数据向左扩展。
     pub fn allows_left_expansion(&self) -> bool {
         matches!(self, Self::Addr)
+    }
+
+    /// 获取最小宽度
+    ///
+    /// 某些列有最小宽度要求，即使数据较短也不会缩小到最小宽度以下。
+    /// 这确保了输出格式的一致性。
+    pub fn min_width(&self) -> usize {
+        match self {
+            // PID 相关列最小宽度为 5
+            Self::Pid | Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
+            // UID/GID 列最小宽度为 5
+            Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
+            // USER 列最小宽度为 8
+            Self::User | Self::Euser | Self::Ruser | Self::Fuser => 8,
+            // GROUP 列最小宽度为 8
+            Self::Group | Self::Egroup | Self::Rgroup => 8,
+            // TTY 列最小宽度为 8
+            Self::Tty => 8,
+            // STAT 列最小宽度为 4
+            Self::Stat => 4,
+            // S 列最小宽度为 1
+            Self::State => 1,
+            // TIME 列最小宽度为 8
+            Self::Time => 8,
+            // STIME/START 列最小宽度为 5
+            Self::Stime | Self::Start => 5,
+            // %CPU/%MEM 列最小宽度为 4
+            Self::Pcpu | Self::Pmem => 4,
+            // VSZ 列最小宽度为 6
+            Self::Vsz => 6,
+            // RSS 列最小宽度为 5
+            Self::Rss => 5,
+            // SZ 列最小宽度为 5
+            Self::Sz => 5,
+            // NI/PRI 列最小宽度为 3
+            Self::Nice | Self::Pri => 3,
+            // WCHAN 列最小宽度为 6
+            Self::Wchan => 6,
+            // F 列最小宽度为 1
+            Self::Flags => 1,
+            // C 列最小宽度为 2
+            Self::C => 2,
+            // CLS/PSR 列最小宽度为 3
+            Self::Cls | Self::Psr => 3,
+            // ADDR 列最小宽度为 4
+            Self::Addr => 4,
+            // 其他列使用表头长度作为最小宽度
+            _ => self.header().len(),
+        }
     }
 
     /// 获取所有格式说明符
@@ -546,6 +635,7 @@ impl FormatSpecifier {
             Self::Time,
             Self::Etime,
             Self::Stime,
+            Self::Start,
             Self::Comm,
             Self::Args,
             Self::Cmd,
@@ -594,6 +684,7 @@ impl FormatSpecifier {
             Self::Time => "time",
             Self::Etime => "etime",
             Self::Stime => "stime",
+            Self::Start => "start",
             Self::Comm => "comm",
             Self::Args => "args",
             Self::Cmd => "cmd",
@@ -742,4 +833,130 @@ pub enum Alignment {
     Left,
     /// 右对齐
     Right,
+}
+
+/// 格式 Personality
+///
+/// 区分 BSD 和 UNIX 风格的格式行为。
+/// 不同的 personality 会影响默认列配置、表头格式等。
+///
+/// # 示例
+///
+/// ```rust
+/// use ps::types::FormatPersonality;
+///
+/// // 默认为 UNIX personality
+/// let personality = FormatPersonality::default();
+/// assert_eq!(personality, FormatPersonality::Unix);
+///
+/// // BSD personality 会在默认格式中添加 STAT 列
+/// let bsd = FormatPersonality::Bsd;
+/// let columns = bsd.default_columns();
+/// assert!(columns.iter().any(|c| *c == FormatSpecifier::Stat));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FormatPersonality {
+    /// UNIX/POSIX 风格
+    ///
+    /// 使用带连字符的参数（如 `-e`、`-f`、`-l`）时启用。
+    /// 默认格式：PID TTY TIME CMD
+    #[default]
+    Unix,
+    /// BSD 风格
+    ///
+    /// 使用不带连字符的参数（如 `a`、`x`、`r`）时启用。
+    /// 默认格式：PID TTY STAT TIME COMMAND
+    Bsd,
+}
+
+impl FormatPersonality {
+    /// 从 CLI 参数推断 personality
+    ///
+    /// 当使用 BSD 风格参数（不带连字符的参数，如 `a`、`x`、`r`）时，
+    /// 返回 BSD personality；否则返回 UNIX personality。
+    ///
+    /// # 参数
+    ///
+    /// - `cli`: 命令行参数
+    ///
+    /// # 返回值
+    ///
+    /// 推断出的 personality
+    pub fn from_cli(cli: &crate::cli::Cli) -> Self {
+        // 检查是否使用了 BSD 风格的选择选项
+        let has_bsd_selection = cli.bsd_all_with_tty || cli.bsd_no_tty || cli.bsd_running_only;
+
+        // 检查是否使用了 BSD 风格的格式选项
+        let has_bsd_format = cli.bsd_user_format
+            || cli.bsd_jobs
+            || cli.bsd_long
+            || cli.bsd_signal
+            || cli.bsd_vm
+            || cli.bsd_forest;
+
+        // 检查是否使用了其他 BSD 风格选项
+        let has_bsd_other = cli.bsd_threads_as_processes
+            || cli.bsd_true_command
+            || cli.bsd_show_env
+            || cli.bsd_numeric
+            || cli.bsd_show_threads
+            || cli.bsd_sort.is_some()
+            || !cli.bsd_pid.is_empty()
+            || !cli.bsd_tty.is_empty()
+            || !cli.bsd_user.is_empty()
+            || cli.bsd_format.is_some();
+
+        if has_bsd_selection || has_bsd_format || has_bsd_other {
+            Self::Bsd
+        } else {
+            Self::Unix
+        }
+    }
+
+    /// 获取默认格式的列
+    ///
+    /// BSD personality 的默认格式包含 STAT 列，并使用 COMMAND（完整命令行）。
+    /// UNIX personality 的默认格式使用 CMD（命令名）。
+    ///
+    /// # 返回值
+    ///
+    /// 默认格式的列列表
+    pub fn default_columns(&self) -> Vec<FormatSpecifier> {
+        match self {
+            Self::Unix => vec![
+                FormatSpecifier::Pid,
+                FormatSpecifier::Tty,
+                FormatSpecifier::Time,
+                FormatSpecifier::Cmd,
+            ],
+            Self::Bsd => vec![
+                FormatSpecifier::Pid,
+                FormatSpecifier::Tty,
+                FormatSpecifier::Stat,
+                FormatSpecifier::Time,
+                FormatSpecifier::Args,
+            ],
+        }
+    }
+
+    /// 获取 TTY 列的默认宽度
+    ///
+    /// BSD 和 UNIX personality 使用相同的 TTY 列宽度（8 字符）。
+    ///
+    /// # 返回值
+    ///
+    /// TTY 列的默认宽度
+    pub fn tty_width(&self) -> usize {
+        8
+    }
+
+    /// 检查是否是 BSD personality
+    pub fn is_bsd(&self) -> bool {
+        matches!(self, Self::Bsd)
+    }
+
+    /// 检查是否是 UNIX personality
+    pub fn is_unix(&self) -> bool {
+        matches!(self, Self::Unix)
+    }
 }
