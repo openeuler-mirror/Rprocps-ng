@@ -1267,45 +1267,49 @@ impl Formatter {
 
     /// 格式化启动时间（STIME/START）
     ///
-    /// 如果是今天启动的，显示 HH:MM
-    /// 如果是今年启动的，显示 MmmDD（月日）
-    /// 否则显示年份
+    /// 格式化进程启动时间
+    ///
+    /// 根据 procps-ng 的规则：
+    /// - 如果是今天启动的，显示 HH:MM 格式
+    /// - 如果不是今天但是今年启动的，显示 MmmDD 格式（如 Jan15）
+    /// - 如果不是今年启动的，显示年份
     fn format_start_time(&self, start_time: u64) -> String {
-        use std::time::{SystemTime, UNIX_EPOCH};
-
         // 计算进程启动的 Unix 时间戳
         let process_start_unix = self.boot_time + (start_time / self.hz);
 
-        // 获取当前时间
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        // 使用 libc 获取进程启动的本地时间
+        let start_timestamp = process_start_unix as libc::time_t;
+        let mut start_tm: libc::tm = unsafe { std::mem::zeroed() };
+        unsafe {
+            libc::localtime_r(&start_timestamp, &mut start_tm);
+        }
 
-        // 计算运行时间（秒）
-        let elapsed = now.saturating_sub(process_start_unix);
+        // 获取当前本地时间
+        let now_timestamp = unsafe { libc::time(std::ptr::null_mut()) };
+        let mut now_tm: libc::tm = unsafe { std::mem::zeroed() };
+        unsafe {
+            libc::localtime_r(&now_timestamp, &mut now_tm);
+        }
 
-        // 如果运行时间小于 24 小时，显示 HH:MM（本地时间）
-        if elapsed < 86400 {
-            // 使用 libc 获取本地时间
-            let timestamp = process_start_unix as libc::time_t;
-            let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-            unsafe {
-                libc::localtime_r(&timestamp, &mut tm);
-            }
-            format!("{:02}:{:02}", tm.tm_hour, tm.tm_min)
+        // 判断是否是今天启动
+        let is_today = start_tm.tm_year == now_tm.tm_year && start_tm.tm_yday == now_tm.tm_yday;
+
+        // 判断是否是今年启动
+        let is_this_year = start_tm.tm_year == now_tm.tm_year;
+
+        if is_today {
+            // 今天启动：显示 HH:MM
+            format!("{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min)
+        } else if is_this_year {
+            // 今年启动但不是今天：显示 MmmDD（如 Jan15）
+            let month_names = [
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ];
+            let month = month_names[start_tm.tm_mon as usize];
+            format!("{}{:02}", month, start_tm.tm_mday)
         } else {
-            // 简化处理：显示天数前的日期
-            // 实际实现应该使用 chrono 库来正确格式化日期
-            let days_ago = elapsed / 86400;
-            if days_ago < 365 {
-                // 显示月日（简化）
-                format!("{}d", days_ago)
-            } else {
-                // 显示年份（简化）
-                let years = days_ago / 365;
-                format!("{}y", years)
-            }
+            // 不是今年启动：显示年份
+            format!("{}", 1900 + start_tm.tm_year)
         }
     }
 
