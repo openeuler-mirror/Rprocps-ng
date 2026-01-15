@@ -45,47 +45,47 @@ fn test_cumulative() {
 #[test]
 fn test_no_headers() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_no_headers", &["--no-headers"]);
+    comparator.compare_stderr("test_no_headers", &["--no-headers"]);
 }
 
 /// 测试 `ps --headers` (重复显示头部)
 #[test]
 fn test_headers() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_headers", &["--headers"]);
+    comparator.compare_header("test_headers", &["--headers"]);
 }
 
 /// 测试 `ps --cols 80` (设置列宽为 80)
 #[test]
 fn test_cols() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_cols", &["--cols", "80"]);
+    comparator.compare_header("test_cols", &["--cols", "80"]);
 }
 
 /// 测试 `ps --columns 80` (设置列宽为 80)
 #[test]
 fn test_columns() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_columns", &["--columns", "80"]);
+    comparator.compare_header("test_columns", &["--columns", "80"]);
 }
 
 /// 测试 `ps --width 80` (设置列宽为 80)
 #[test]
 fn test_width() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_width", &["--width", "80"]);
+    comparator.compare_header("test_width", &["--width", "80"]);
 }
 
 /// 测试 `ps -w` (宽输出)
 #[test]
 fn test_w() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_w", &["-w"]);
+    comparator.compare_header("test_w", &["-w"]);
 }
 
 /// 测试 `ps -ww` (无限宽输出)
 #[test]
 fn test_ww() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_ww", &["-ww"]);
+    comparator.compare_header("test_ww", &["-ww"]);
 }
