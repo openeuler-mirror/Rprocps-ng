@@ -641,6 +641,31 @@ impl Formatter {
             }
         }
 
+        // 信号格式 (s) 特殊处理：使用与原生 ps s 一致的列宽
+        // 表头:   UID     PID          PENDING          BLOCKED          IGNORED           CAUGHT STAT TTY        TIME COMMAND
+        if self.format_config.style == FormatStyle::Signal {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // UID 列使用 5 字符宽度
+                    FormatSpecifier::Uid => widths[i] = 5,
+                    // PID 列使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // 信号掩码列使用 16 字符宽度
+                    FormatSpecifier::Pending
+                    | FormatSpecifier::Blocked
+                    | FormatSpecifier::Ignored
+                    | FormatSpecifier::Caught => widths[i] = 16,
+                    // STAT 列使用 4 字符宽度
+                    FormatSpecifier::Stat => widths[i] = 4,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
+                    // TIME 列使用 6 字符宽度
+                    FormatSpecifier::Time => widths[i] = 6,
+                    _ => {}
+                }
+            }
+        }
+
         // 用户导向格式特殊处理：使用与原生 ps u 一致的列宽
         // 表头: USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
         // 原生 ps u 的列宽分析：
@@ -841,6 +866,20 @@ impl Formatter {
                     | FormatSpecifier::Tty
             ),
 
+            // 信号格式 (s)：特定列使用固定宽度
+            FormatStyle::Signal => matches!(
+                column.specifier,
+                FormatSpecifier::Uid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Pending
+                    | FormatSpecifier::Blocked
+                    | FormatSpecifier::Ignored
+                    | FormatSpecifier::Caught
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Time
+            ),
+
             // 其他格式：使用通用固定宽度列
             _ => matches!(
                 column.specifier,
@@ -913,6 +952,9 @@ impl Formatter {
             }
             FormatStyle::BsdJobs => {
                 return "   PPID     PID    PGID     SID TTY        TPGID STAT   UID   TIME COMMAND".to_string();
+            }
+            FormatStyle::Signal => {
+                return "  UID     PID          PENDING          BLOCKED          IGNORED           CAUGHT STAT TTY        TIME COMMAND".to_string();
             }
             FormatStyle::Default => {
                 // BSD 默认格式（带 STAT 列）使用硬编码表头
@@ -1192,6 +1234,11 @@ impl Formatter {
             FormatSpecifier::Cls => self.format_scheduling_class(process),
             FormatSpecifier::Psr => process.processor.map_or("-".to_string(), |p| p.to_string()),
             FormatSpecifier::Addr => "-".to_string(),
+            // 信号掩码：16 位十六进制格式
+            FormatSpecifier::Pending => format!("{:016x}", process.sig_pending),
+            FormatSpecifier::Blocked => format!("{:016x}", process.sig_blocked),
+            FormatSpecifier::Ignored => format!("{:016x}", process.sig_ignored),
+            FormatSpecifier::Caught => format!("{:016x}", process.sig_caught),
         }
     }
 

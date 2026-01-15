@@ -177,6 +177,12 @@ impl Collector {
             info.mem_percent = 100.0 * (info.rss as f64) / (total_mem as f64);
         }
 
+        // 读取信号掩码
+        info.sig_pending = process.get::<SigPending>().unwrap_or(0);
+        info.sig_blocked = process.get::<SigBlocked>().unwrap_or(0);
+        info.sig_ignored = process.get::<SigIgnored>().unwrap_or(0);
+        info.sig_caught = process.get::<SigCaught>().unwrap_or(0);
+
         Ok(info)
     }
 

@@ -248,6 +248,10 @@ impl FormatStyle {
             Self::Signal => vec![
                 FormatSpecifier::Uid,
                 FormatSpecifier::Pid,
+                FormatSpecifier::Pending,
+                FormatSpecifier::Blocked,
+                FormatSpecifier::Ignored,
+                FormatSpecifier::Caught,
                 FormatSpecifier::Stat,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,

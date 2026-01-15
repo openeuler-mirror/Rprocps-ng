@@ -108,6 +108,16 @@ pub struct ProcessInfo {
     pub policy: Option<i32>,
     /// 环境变量
     pub environ: Option<Vec<String>>,
+
+    // 信号掩码
+    /// 待处理信号掩码
+    pub sig_pending: u64,
+    /// 阻塞信号掩码
+    pub sig_blocked: u64,
+    /// 忽略信号掩码
+    pub sig_ignored: u64,
+    /// 捕获信号掩码
+    pub sig_caught: u64,
 }
 
 impl ProcessInfo {
@@ -386,6 +396,14 @@ pub enum FormatSpecifier {
     C,
     /// 地址
     Addr,
+    /// 待处理信号掩码 (PENDING)
+    Pending,
+    /// 阻塞信号掩码 (BLOCKED)
+    Blocked,
+    /// 忽略信号掩码 (IGNORED)
+    Ignored,
+    /// 捕获信号掩码 (CAUGHT)
+    Caught,
 }
 
 impl FormatSpecifier {
@@ -428,6 +446,10 @@ impl FormatSpecifier {
             Self::Psr => "PSR",
             Self::C => "C",
             Self::Addr => "ADDR",
+            Self::Pending => "PENDING",
+            Self::Blocked => "BLOCKED",
+            Self::Ignored => "IGNORED",
+            Self::Caught => "CAUGHT",
         }
     }
 
@@ -495,6 +517,8 @@ impl FormatSpecifier {
             Self::Psr => 3,
             // ADDR 列：原生 ps 默认宽度为 4（固定宽度，显示 -）
             Self::Addr => 4,
+            // 信号掩码列：原生 ps 默认宽度为 16（十六进制格式）
+            Self::Pending | Self::Blocked | Self::Ignored | Self::Caught => 16,
         }
     }
 
@@ -531,6 +555,10 @@ impl FormatSpecifier {
                 | Self::Flags
                 | Self::C
                 | Self::Psr
+                | Self::Pending
+                | Self::Blocked
+                | Self::Ignored
+                | Self::Caught
         )
     }
 
@@ -613,6 +641,8 @@ impl FormatSpecifier {
             Self::Cls | Self::Psr => 3,
             // ADDR 列最小宽度为 4
             Self::Addr => 4,
+            // 信号掩码列最小宽度为 16
+            Self::Pending | Self::Blocked | Self::Ignored | Self::Caught => 16,
             // 其他列使用表头长度作为最小宽度
             _ => self.header().len(),
         }
@@ -665,6 +695,10 @@ impl FormatSpecifier {
             Self::Psr,
             Self::C,
             Self::Addr,
+            Self::Pending,
+            Self::Blocked,
+            Self::Ignored,
+            Self::Caught,
         ]
     }
 
@@ -715,6 +749,10 @@ impl FormatSpecifier {
             Self::Psr => "psr",
             Self::C => "c",
             Self::Addr => "addr",
+            Self::Pending => "pending",
+            Self::Blocked => "blocked",
+            Self::Ignored => "ignored",
+            Self::Caught => "caught",
         }
     }
 }
@@ -765,6 +803,10 @@ impl FromStr for FormatSpecifier {
             "psr" => Ok(Self::Psr),
             "c" => Ok(Self::C),
             "addr" => Ok(Self::Addr),
+            "pending" | "sig" => Ok(Self::Pending),
+            "blocked" | "sigmask" => Ok(Self::Blocked),
+            "ignored" | "sigignore" => Ok(Self::Ignored),
+            "caught" | "sigcatch" => Ok(Self::Caught),
             _ => Err(PsError::InvalidFormat(s.to_string())),
         }
     }
