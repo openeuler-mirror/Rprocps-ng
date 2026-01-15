@@ -431,12 +431,73 @@ impl Formatter {
 
         // 默认格式特殊处理：使用与原生 ps 一致的列宽
         if self.format_config.style == FormatStyle::Default {
+            // 检查是否是 BSD 默认格式（带 STAT 列）
+            let is_bsd_default = self.format_config.show_all_tty_format;
+
             for (i, column) in self.columns.iter().enumerate() {
                 match column.specifier {
                     // PID 列在默认格式下使用 7 字符宽度
                     FormatSpecifier::Pid => widths[i] = 7,
-                    // TTY 列在默认格式下使用 9 字符宽度
+                    // TTY 列在默认格式下使用 9 字符宽度（UNIX）或 8 字符宽度（BSD）
+                    FormatSpecifier::Tty => {
+                        widths[i] = if is_bsd_default { 8 } else { 9 };
+                    }
+                    // TIME 列在 BSD 默认格式下使用 6 字符宽度
+                    FormatSpecifier::Time => {
+                        if is_bsd_default {
+                            widths[i] = 6;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        // BSD 作业格式特殊处理：使用与原生 ps j 一致的列宽
+        if self.format_config.style == FormatStyle::BsdJobs {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // PPID/PID/PGID/SID 列使用 7 字符宽度
+                    FormatSpecifier::Ppid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Pgid
+                    | FormatSpecifier::Sid => widths[i] = 7,
+                    // TTY 列使用 10 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 10,
+                    // TIME 列使用 6 字符宽度
+                    FormatSpecifier::Time => widths[i] = 6,
+                    _ => {}
+                }
+            }
+        }
+
+        // 用户导向格式特殊处理：使用与原生 ps u 一致的列宽
+        // 表头: USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+        if self.format_config.style == FormatStyle::UserOriented {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // USER 列使用 12 字符宽度（超过时截断加+）
+                    FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
+                        widths[i] = 12
+                    }
+                    // PID 列使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // %CPU 列使用 5 字符宽度
+                    FormatSpecifier::Pcpu => widths[i] = 5,
+                    // %MEM 列使用 5 字符宽度
+                    FormatSpecifier::Pmem => widths[i] = 5,
+                    // VSZ 列使用 7 字符宽度
+                    FormatSpecifier::Vsz => widths[i] = 7,
+                    // RSS 列使用 6 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 6,
+                    // TTY 列使用 9 字符宽度
                     FormatSpecifier::Tty => widths[i] = 9,
+                    // STAT 列使用 5 字符宽度
+                    FormatSpecifier::Stat => widths[i] = 5,
+                    // START 列使用 8 字符宽度
+                    FormatSpecifier::Start => widths[i] = 8,
+                    // TIME 列使用 6 字符宽度
+                    FormatSpecifier::Time => widths[i] = 6,
                     _ => {}
                 }
             }
@@ -718,6 +779,7 @@ impl Formatter {
             FormatSpecifier::Ppid => process.ppid.to_string(),
             FormatSpecifier::Pgid => process.pgid.to_string(),
             FormatSpecifier::Sid => process.sid.to_string(),
+            FormatSpecifier::Tpgid => process.tpgid.to_string(),
             FormatSpecifier::Uid => process.uid.to_string(),
             FormatSpecifier::Ruid => process.uid.to_string(),
             FormatSpecifier::Euid => process.euid.to_string(),
@@ -885,15 +947,24 @@ impl Formatter {
     /// 格式化 CPU 时间
     ///
     /// 格式：与原生 ps 一致
-    /// - 小于 1 小时：M:SS（如 0:00, 59:59）
-    /// - 1 小时及以上：H:MM:SS（如 1:00:00）
-    /// - 100 小时及以上：HHH:MM:SS
+    /// - 用户导向格式（u）：M:SS（如 0:00, 59:59）
+    /// - 其他格式：HH:MM:SS（如 00:00:00, 01:00:00）
     fn format_cpu_time(&self, ticks: u64) -> String {
         let total_seconds = ticks / self.hz;
         let hours = total_seconds / 3600;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
-        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+
+        // 用户导向格式使用 M:SS 格式
+        if self.format_config.style == FormatStyle::UserOriented {
+            if hours > 0 {
+                format!("{}:{:02}:{:02}", hours, minutes, seconds)
+            } else {
+                format!("{}:{:02}", minutes, seconds)
+            }
+        } else {
+            format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        }
     }
 
     /// 格式化运行时间（ELAPSED）

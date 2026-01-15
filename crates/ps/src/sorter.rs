@@ -142,6 +142,7 @@ impl Sorter {
             FormatSpecifier::Ppid => a.ppid.cmp(&b.ppid),
             FormatSpecifier::Pgid => a.pgid.cmp(&b.pgid),
             FormatSpecifier::Sid => a.sid.cmp(&b.sid),
+            FormatSpecifier::Tpgid => a.tpgid.cmp(&b.tpgid),
 
             // 用户 ID 字段
             FormatSpecifier::Uid => a.uid.cmp(&b.uid),

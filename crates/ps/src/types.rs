@@ -306,6 +306,8 @@ pub enum FormatSpecifier {
     Pgid,
     /// 会话 ID
     Sid,
+    /// 终端前台进程组 ID
+    Tpgid,
     /// 用户 ID
     Uid,
     /// 有效用户 ID
@@ -394,6 +396,7 @@ impl FormatSpecifier {
             Self::Ppid => "PPID",
             Self::Pgid => "PGID",
             Self::Sid => "SID",
+            Self::Tpgid => "TPGID",
             Self::Uid | Self::Euid | Self::Ruid => "UID",
             Self::User | Self::Euser | Self::Ruser => "USER",
             Self::Fuser => "UID",
@@ -438,6 +441,7 @@ impl FormatSpecifier {
             Self::Ppid => 5,
             Self::Pgid => 5,
             Self::Sid => 5,
+            Self::Tpgid => 5,
             Self::Lwp => 5,
             // UID/GID 列：原生 ps 默认宽度为 5
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
@@ -502,6 +506,7 @@ impl FormatSpecifier {
                 | Self::Ppid
                 | Self::Pgid
                 | Self::Sid
+                | Self::Tpgid
                 | Self::Uid
                 | Self::Euid
                 | Self::Ruid
@@ -567,7 +572,7 @@ impl FormatSpecifier {
     pub fn min_width(&self) -> usize {
         match self {
             // PID 相关列最小宽度为 5
-            Self::Pid | Self::Ppid | Self::Pgid | Self::Sid | Self::Lwp => 5,
+            Self::Pid | Self::Ppid | Self::Pgid | Self::Sid | Self::Tpgid | Self::Lwp => 5,
             // UID/GID 列最小宽度为 5
             Self::Uid | Self::Euid | Self::Ruid | Self::Gid | Self::Egid | Self::Rgid => 5,
             // USER 列最小宽度为 8
@@ -616,6 +621,7 @@ impl FormatSpecifier {
             Self::Ppid,
             Self::Pgid,
             Self::Sid,
+            Self::Tpgid,
             Self::Uid,
             Self::Euid,
             Self::Ruid,
@@ -665,6 +671,7 @@ impl FormatSpecifier {
             Self::Ppid => "ppid",
             Self::Pgid => "pgid",
             Self::Sid => "sid",
+            Self::Tpgid => "tpgid",
             Self::Uid => "uid",
             Self::Euid => "euid",
             Self::Ruid => "ruid",
@@ -718,6 +725,7 @@ impl FromStr for FormatSpecifier {
             "ppid" => Ok(Self::Ppid),
             "pgid" | "pgrp" => Ok(Self::Pgid),
             "sid" | "sess" | "session" => Ok(Self::Sid),
+            "tpgid" => Ok(Self::Tpgid),
             "uid" => Ok(Self::Uid),
             "euid" => Ok(Self::Euid),
             "ruid" => Ok(Self::Ruid),
