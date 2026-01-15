@@ -292,6 +292,10 @@ pub struct Cli {
     /// BSD 风格 m: 显示线程
     #[arg(skip)]
     pub bsd_show_threads: bool,
+
+    /// BSD 风格 w: 宽输出（用于 personality 检测）
+    #[arg(skip)]
+    pub bsd_wide: bool,
 }
 
 /// 解析命令行参数
@@ -340,7 +344,11 @@ fn parse_bsd_args(cli: &mut Cli) {
                 'L' => cli.show_format_specifiers = true,
                 'V' => cli.version = true,
                 'T' => cli.current_terminal = true,
-                'w' => cli.wide = cli.wide.saturating_add(1),
+                'w' => {
+                    cli.wide = cli.wide.saturating_add(1);
+                    // 标记使用了 BSD 风格的 w 选项，用于 personality 检测
+                    cli.bsd_wide = true;
+                }
                 'k' => {
                     // 收集排序键
                     let rest: String = chars.collect();
