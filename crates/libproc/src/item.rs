@@ -47,6 +47,12 @@ pub enum ItemId {
     VsizeBytes,
     RssBytes,
     VmLck,
+    /// 文本驻留集大小（页）
+    Trs,
+    /// 数据驻留集大小（页）
+    Drs,
+    /// 主要页面错误数
+    Majflt,
 
     // I/O 统计
     ReadBytes,

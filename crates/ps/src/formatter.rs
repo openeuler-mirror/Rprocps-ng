@@ -666,6 +666,34 @@ impl Formatter {
             }
         }
 
+        // 虚拟内存格式 (v) 特殊处理：使用与原生 ps v 一致的列宽
+        // 表头:     PID TTY      STAT   TIME  MAJFL   TRS   DRS   RSS %MEM COMMAND
+        if self.format_config.style == FormatStyle::VirtualMemory {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // PID 列使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // STAT 列使用 5 字符宽度
+                    FormatSpecifier::Stat => widths[i] = 5,
+                    // TIME 列使用 6 字符宽度
+                    FormatSpecifier::Time => widths[i] = 6,
+                    // MAJFL 列使用 6 字符宽度
+                    FormatSpecifier::Majflt => widths[i] = 6,
+                    // TRS 列使用 5 字符宽度
+                    FormatSpecifier::Trs => widths[i] = 5,
+                    // DRS 列使用 5 字符宽度
+                    FormatSpecifier::Drs => widths[i] = 5,
+                    // RSS 列使用 5 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 5,
+                    // %MEM 列使用 4 字符宽度
+                    FormatSpecifier::Pmem => widths[i] = 4,
+                    _ => {}
+                }
+            }
+        }
+
         // 用户导向格式特殊处理：使用与原生 ps u 一致的列宽
         // 表头: USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
         // 原生 ps u 的列宽分析：
@@ -880,6 +908,20 @@ impl Formatter {
                     | FormatSpecifier::Time
             ),
 
+            // 虚拟内存格式 (v)：特定列使用固定宽度
+            FormatStyle::VirtualMemory => matches!(
+                column.specifier,
+                FormatSpecifier::Pid
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::Majflt
+                    | FormatSpecifier::Trs
+                    | FormatSpecifier::Drs
+                    | FormatSpecifier::Rss
+                    | FormatSpecifier::Pmem
+            ),
+
             // 其他格式：使用通用固定宽度列
             _ => matches!(
                 column.specifier,
@@ -955,6 +997,10 @@ impl Formatter {
             }
             FormatStyle::Signal => {
                 return "  UID     PID          PENDING          BLOCKED          IGNORED           CAUGHT STAT TTY        TIME COMMAND".to_string();
+            }
+            FormatStyle::VirtualMemory => {
+                return "    PID TTY      STAT   TIME  MAJFL   TRS   DRS   RSS %MEM COMMAND"
+                    .to_string();
             }
             FormatStyle::Default => {
                 // BSD 默认格式（带 STAT 列）使用硬编码表头
@@ -1239,6 +1285,16 @@ impl Formatter {
             FormatSpecifier::Blocked => format!("{:016x}", process.sig_blocked),
             FormatSpecifier::Ignored => format!("{:016x}", process.sig_ignored),
             FormatSpecifier::Caught => format!("{:016x}", process.sig_caught),
+            // 虚拟内存格式字段
+            // TRS 以页为单位存储，需要转换为 KB（页大小 4096 字节）
+            // DRS = VSZ - TRS（虚拟内存大小减去文本段大小）
+            FormatSpecifier::Majflt => process.majflt.to_string(),
+            FormatSpecifier::Trs => (process.trs * 4).to_string(),
+            FormatSpecifier::Drs => {
+                let vsz_kb = process.vsize / 1024;
+                let trs_kb = process.trs * 4;
+                vsz_kb.saturating_sub(trs_kb).to_string()
+            }
         }
     }
 

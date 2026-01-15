@@ -74,6 +74,10 @@ pub struct ProcessInfo {
     pub mem_percent: f64,
     /// 主要页面错误数
     pub majflt: u64,
+    /// 文本驻留集大小（页）
+    pub trs: u64,
+    /// 数据驻留集大小（页）
+    pub drs: u64,
 
     // TTY
     /// TTY 设备号
@@ -404,6 +408,12 @@ pub enum FormatSpecifier {
     Ignored,
     /// 捕获信号掩码 (CAUGHT)
     Caught,
+    /// 主要页面错误数 (MAJFL)
+    Majflt,
+    /// 文本驻留集大小 (TRS)
+    Trs,
+    /// 数据驻留集大小 (DRS)
+    Drs,
 }
 
 impl FormatSpecifier {
@@ -450,6 +460,9 @@ impl FormatSpecifier {
             Self::Blocked => "BLOCKED",
             Self::Ignored => "IGNORED",
             Self::Caught => "CAUGHT",
+            Self::Majflt => "MAJFL",
+            Self::Trs => "TRS",
+            Self::Drs => "DRS",
         }
     }
 
@@ -519,6 +532,12 @@ impl FormatSpecifier {
             Self::Addr => 4,
             // 信号掩码列：原生 ps 默认宽度为 16（十六进制格式）
             Self::Pending | Self::Blocked | Self::Ignored | Self::Caught => 16,
+            // MAJFL 列：原生 ps 默认宽度为 6
+            Self::Majflt => 6,
+            // TRS 列：原生 ps 默认宽度为 5
+            Self::Trs => 5,
+            // DRS 列：原生 ps 默认宽度为 5
+            Self::Drs => 5,
         }
     }
 
@@ -559,6 +578,9 @@ impl FormatSpecifier {
                 | Self::Blocked
                 | Self::Ignored
                 | Self::Caught
+                | Self::Majflt
+                | Self::Trs
+                | Self::Drs
         )
     }
 
@@ -643,6 +665,10 @@ impl FormatSpecifier {
             Self::Addr => 4,
             // 信号掩码列最小宽度为 16
             Self::Pending | Self::Blocked | Self::Ignored | Self::Caught => 16,
+            // MAJFL 列最小宽度为 6
+            Self::Majflt => 6,
+            // TRS/DRS 列最小宽度为 5
+            Self::Trs | Self::Drs => 5,
             // 其他列使用表头长度作为最小宽度
             _ => self.header().len(),
         }
@@ -699,6 +725,9 @@ impl FormatSpecifier {
             Self::Blocked,
             Self::Ignored,
             Self::Caught,
+            Self::Majflt,
+            Self::Trs,
+            Self::Drs,
         ]
     }
 
@@ -753,6 +782,9 @@ impl FormatSpecifier {
             Self::Blocked => "blocked",
             Self::Ignored => "ignored",
             Self::Caught => "caught",
+            Self::Majflt => "maj_flt",
+            Self::Trs => "trs",
+            Self::Drs => "drs",
         }
     }
 }
@@ -807,6 +839,9 @@ impl FromStr for FormatSpecifier {
             "blocked" | "sigmask" => Ok(Self::Blocked),
             "ignored" | "sigignore" => Ok(Self::Ignored),
             "caught" | "sigcatch" => Ok(Self::Caught),
+            "maj_flt" | "majflt" => Ok(Self::Majflt),
+            "trs" => Ok(Self::Trs),
+            "drs" => Ok(Self::Drs),
             _ => Err(PsError::InvalidFormat(s.to_string())),
         }
     }
