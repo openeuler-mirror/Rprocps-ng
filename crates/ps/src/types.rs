@@ -432,9 +432,9 @@ impl FormatSpecifier {
             Self::Fuser => 8,
             Self::Group | Self::Egroup | Self::Rgroup => 8,
             Self::Tty => 8,
-            Self::Stat => 6, // 修改为 6，以匹配原生 ps 的默认宽度
+            Self::Stat => 6, // 原生 ps 的 STAT 列宽度是 6
             Self::State => 1,
-            Self::Time => 8, // HH:MM:SS 格式
+            Self::Time => 4, // 原生 ps 的 TIME 列宽度是 4
             Self::Etime => 11,
             Self::Stime => 5,
             Self::Comm => 15,

@@ -756,14 +756,23 @@ impl Formatter {
 
     /// 格式化 CPU 时间
     ///
-    /// 格式：HH:MM:SS（与原生 ps 一致）
+    /// 格式：与原生 ps 一致
+    /// - 小于 1 小时：M:SS（如 0:00, 59:59）
+    /// - 1 小时及以上：H:MM:SS（如 1:00:00）
+    /// - 100 小时及以上：HHH:MM:SS
     fn format_cpu_time(&self, ticks: u64) -> String {
         let total_seconds = ticks / self.hz;
         let hours = total_seconds / 3600;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
 
-        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        if hours == 0 {
+            // 小于 1 小时：M:SS 格式（分钟不带前导零）
+            format!("{}:{:02}", minutes, seconds)
+        } else {
+            // 1 小时及以上：H:MM:SS 格式（小时不带前导零）
+            format!("{}:{:02}:{:02}", hours, minutes, seconds)
+        }
     }
 
     /// 格式化运行时间（ELAPSED）

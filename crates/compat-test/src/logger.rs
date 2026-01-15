@@ -186,12 +186,10 @@ impl TestLogger {
         if !our_result.stdout.ends_with('\n') {
             content.push('\n');
         }
-        if !our_result.stderr.is_empty() {
-            content.push_str("标准错误:\n");
-            content.push_str(&our_result.stderr);
-            if !our_result.stderr.ends_with('\n') {
-                content.push('\n');
-            }
+        content.push_str("标准错误:\n");
+        content.push_str(&our_result.stderr);
+        if !our_result.stderr.ends_with('\n') {
+            content.push('\n');
         }
         content.push('\n');
 
@@ -203,12 +201,10 @@ impl TestLogger {
         if !system_result.stdout.ends_with('\n') {
             content.push('\n');
         }
-        if !system_result.stderr.is_empty() {
-            content.push_str("标准错误:\n");
-            content.push_str(&system_result.stderr);
-            if !system_result.stderr.ends_with('\n') {
-                content.push('\n');
-            }
+        content.push_str("标准错误:\n");
+        content.push_str(&system_result.stderr);
+        if !system_result.stderr.ends_with('\n') {
+            content.push('\n');
         }
         content.push('\n');
 

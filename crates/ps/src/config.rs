@@ -397,7 +397,10 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     config.show_class = cli.show_class;
     config.show_spid = cli.current_terminal;
     config.show_lwp = cli.show_lwp;
-    config.show_all_tty_format = cli.show_all_tty;
+    // 当使用 BSD 风格参数（不带连字符）时，默认格式应采用 BSD personality：
+    // 在默认格式中加入 STAT 列，并将最后一列改为 COMMAND（Args）
+    // 这样与原生 ps 在使用 'a', 'x', 'r' 等 BSD 选项时的表头一致
+    config.show_all_tty_format = cli.show_all_tty || !cli.bsd_args.is_empty();
 
     Ok(config)
 }
