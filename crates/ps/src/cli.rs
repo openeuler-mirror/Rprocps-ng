@@ -296,6 +296,10 @@ pub struct Cli {
     /// BSD 风格 w: 宽输出（用于 personality 检测）
     #[arg(skip)]
     pub bsd_wide: bool,
+
+    /// BSD 风格 T: 当前终端（用于区分 -T 和 T）
+    #[arg(skip)]
+    pub bsd_current_terminal: bool,
 }
 
 /// 解析命令行参数
@@ -343,7 +347,11 @@ fn parse_bsd_args(cli: &mut Cli) {
                 'm' => cli.bsd_show_threads = true,
                 'L' => cli.show_format_specifiers = true,
                 'V' => cli.version = true,
-                'T' => cli.current_terminal = true,
+                'T' => {
+                    cli.current_terminal = true;
+                    // 标记使用了 BSD 风格的 T 选项，用于区分 -T 和 T
+                    cli.bsd_current_terminal = true;
+                }
                 'w' => {
                     cli.wide = cli.wide.saturating_add(1);
                     // 标记使用了 BSD 风格的 w 选项，用于 personality 检测

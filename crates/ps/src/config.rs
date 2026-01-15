@@ -403,6 +403,12 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     // 同时也支持 -S 选项的行为
     let show_all_tty_format = cli.show_all_tty || personality == FormatPersonality::Bsd;
 
+    // -T 选项（UNIX 风格）应显示 SPID 列
+    // T 选项（BSD 风格）不显示 SPID 列，使用 BSD 默认格式
+    // 检测方式：如果 current_terminal 为 true 且 personality 为 Unix，则是 -T 选项
+    let show_spid =
+        cli.current_terminal && personality == FormatPersonality::Unix && !cli.bsd_current_terminal;
+
     Ok(FormatConfig {
         style,
         personality,
@@ -414,9 +420,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
         show_env: cli.bsd_show_env,
         numeric: cli.bsd_numeric,
         show_class: cli.show_class,
-        // T 选项应启用 BSD personality 但不显示 SPID 列
-        // SPID 列仅在 -T 选项（UNIX 风格）与其他格式选项组合时显示
-        show_spid: false,
+        show_spid,
         show_lwp: cli.show_lwp,
         show_all_tty_format,
     })

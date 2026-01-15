@@ -932,7 +932,7 @@ pub enum Alignment {
 /// # 示例
 ///
 /// ```rust
-/// use ps::types::FormatPersonality;
+/// use ps::types::{FormatPersonality, FormatSpecifier};
 ///
 /// // 默认为 UNIX personality
 /// let personality = FormatPersonality::default();
@@ -973,9 +973,12 @@ impl FormatPersonality {
     /// 推断出的 personality
     pub fn from_cli(cli: &crate::cli::Cli) -> Self {
         // 检查是否使用了 BSD 风格的选择选项
-        // T 选项（current_terminal）也是 BSD 风格选项
-        let has_bsd_selection =
-            cli.bsd_all_with_tty || cli.bsd_no_tty || cli.bsd_running_only || cli.current_terminal;
+        // T 选项（bsd_current_terminal）是 BSD 风格选项
+        // -T 选项（current_terminal 但不是 bsd_current_terminal）是 UNIX 风格选项
+        let has_bsd_selection = cli.bsd_all_with_tty
+            || cli.bsd_no_tty
+            || cli.bsd_running_only
+            || cli.bsd_current_terminal;
 
         // 检查是否使用了 BSD 风格的格式选项
         let has_bsd_format = cli.bsd_user_format
