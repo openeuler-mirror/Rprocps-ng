@@ -217,6 +217,7 @@ pub struct StatusData {
     pub gid: Option<[u32; 4]>, // Real, Effective, Saved, Filesystem
     pub vm_peak: Option<u64>,
     pub vm_size: Option<u64>,
+    pub vm_lck: Option<u64>,
     pub vm_rss: Option<u64>,
 }
 
@@ -269,6 +270,9 @@ impl StatusData {
                 }
                 "VmSize" => {
                     data.vm_size = parse_kb_value(value);
+                }
+                "VmLck" => {
+                    data.vm_lck = parse_kb_value(value);
                 }
                 "VmRSS" => {
                     data.vm_rss = parse_kb_value(value);

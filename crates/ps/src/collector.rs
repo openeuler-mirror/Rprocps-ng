@@ -134,6 +134,7 @@ impl Collector {
         // 内存
         info.vsize = process.get::<VsizeBytes>().unwrap_or(0);
         info.rss = process.get::<RssBytes>().unwrap_or(0);
+        info.vm_lck = process.get::<VmLck>().unwrap_or(0);
 
         // TTY
         info.tty_nr = process.get::<TtyNr>().unwrap_or(0);

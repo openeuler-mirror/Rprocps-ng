@@ -33,6 +33,21 @@ impl Item for RssBytes {
     }
 }
 
+/// 锁定内存大小（KB）
+///
+/// 从 /proc/[pid]/status 的 VmLck 字段读取
+pub struct VmLck;
+
+impl Item for VmLck {
+    const ID: ItemId = ItemId::VmLck;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let status = data.status()?;
+        Ok(status.vm_lck.unwrap_or(0))
+    }
+}
+
 /// 获取系统页大小
 fn page_size() -> u64 {
     // 在 Linux 上，页大小通常是 4096 字节

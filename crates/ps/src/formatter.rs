@@ -720,32 +720,38 @@ impl Formatter {
     ///
     /// 状态字符串包含主状态字符和附加标志：
     /// - 主状态：R(运行), S(睡眠), D(不可中断睡眠), Z(僵尸), T(停止), t(跟踪停止)
-    /// - 附加标志：
+    /// - 附加标志（按原生 ps 顺序）：
+    ///   - `s`: 会话领导者
+    ///   - `L`: 有页面被锁定在内存中
     ///   - `<`: 高优先级（nice < 0）
     ///   - `N`: 低优先级（nice > 0）
-    ///   - `s`: 会话领导者
     ///   - `l`: 多线程
     ///   - `+`: 前台进程组
     fn format_stat(&self, process: &ProcessInfo) -> String {
         let mut stat = String::new();
         stat.push(process.state.to_char());
 
-        // 添加额外的状态标志
+        // 添加额外的状态标志（顺序与原生 ps 一致）
+        if process.is_session_leader() {
+            stat.push('s'); // 会话领导者
+        }
+
+        // 'L' 表示进程有页面被锁定在内存中
+        if process.vm_lck > 0 {
+            stat.push('L');
+        }
+
         if process.nice < 0 {
             stat.push('<'); // 高优先级
         } else if process.nice > 0 {
             stat.push('N'); // 低优先级
         }
 
-        if process.is_session_leader() {
-            stat.push('s'); // 会话领导者
-        }
-
         if process.num_threads > 1 {
             stat.push('l'); // 多线程
         }
 
-        // '+' 表示进程在前台进程组中
+        // '+' 表示进程在前台进程组中（放在最后）
         // 当进程的进程组 ID 等于终端的前台进程组 ID 时
         if process.has_tty() && process.tpgid > 0 && process.pgid == process.tpgid {
             stat.push('+');
