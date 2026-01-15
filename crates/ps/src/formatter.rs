@@ -438,9 +438,9 @@ impl Formatter {
                 match column.specifier {
                     // PID 列在默认格式下使用 7 字符宽度
                     FormatSpecifier::Pid => widths[i] = 7,
-                    // TTY 列在默认格式下使用 9 字符宽度（UNIX）或 8 字符宽度（BSD）
+                    // TTY 列在默认格式下使用 9 字符宽度（UNIX 和 BSD 都是 9）
                     FormatSpecifier::Tty => {
-                        widths[i] = if is_bsd_default { 8 } else { 9 };
+                        widths[i] = 9;
                     }
                     // TIME 列在 BSD 默认格式下使用 6 字符宽度
                     FormatSpecifier::Time => {
