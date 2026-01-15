@@ -85,6 +85,8 @@ pub struct SelectionConfig {
     pub current_terminal: bool,
     /// 快速模式 (-q, --quick-pid)
     pub quick_mode: bool,
+    /// 累积模式 (-S, --cumulative) - 显示当前用户所有有 TTY 的进程
+    pub cumulative: bool,
 }
 
 /// 格式配置
@@ -112,6 +114,8 @@ pub struct FormatConfig {
     pub show_spid: bool,
     /// 显示 LWP/NLWP 列 (-L 选项)
     pub show_lwp: bool,
+    /// -S 选项：改变默认格式（添加 STAT 列，显示完整命令）
+    pub show_all_tty_format: bool,
 }
 
 /// 格式风格
@@ -346,6 +350,7 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         commands: cli.command.clone(),
         sids: cli.sid.clone(),
         quick_mode,
+        cumulative: cli.show_all_tty,
     })
 }
 
@@ -392,6 +397,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     config.show_class = cli.show_class;
     config.show_spid = cli.current_terminal;
     config.show_lwp = cli.show_lwp;
+    config.show_all_tty_format = cli.show_all_tty;
 
     Ok(config)
 }
@@ -418,7 +424,7 @@ fn build_output_config(cli: &Cli) -> OutputConfig {
         repeat_headers: cli.repeat_headers,
         width: cli.width,
         unlimited_width: cli.wide > 0,
-        cumulative: cli.cumulative,
+        cumulative: cli.cumulative || cli.show_all_tty,
     }
 }
 
