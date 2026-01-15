@@ -105,6 +105,8 @@ impl Comparator {
 
         let mut result = self.do_compare_stdout(&our, &system);
         result.stdout_match = Some(our_header == system_header);
+        result.stderr_match = Some(our.stderr == system.stderr);
+        result.stdout_label = Some("输出表头".to_string());
 
         self.log_result(test_name, args, &our, &system, &result);
 
@@ -139,6 +141,7 @@ impl Comparator {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
             stderr_match: Some(our.stderr == system.stderr),
+            stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
@@ -154,6 +157,7 @@ impl Comparator {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
             stderr_match: None,
+            stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
@@ -169,6 +173,7 @@ impl Comparator {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: None,
             stderr_match: Some(our.stderr == system.stderr),
+            stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
