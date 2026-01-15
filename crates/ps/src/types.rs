@@ -68,6 +68,8 @@ pub struct ProcessInfo {
     pub vsize: u64,
     /// 常驻内存大小（字节）
     pub rss: u64,
+    /// 锁定内存大小（KB）
+    pub vm_lck: u64,
     /// 内存使用率百分比
     pub mem_percent: f64,
     /// 主要页面错误数
@@ -172,14 +174,13 @@ impl ProcessInfo {
         let mut stat = String::new();
         stat.push(self.state.to_char());
 
-        // 添加附加状态标志
+        // 添加附加状态标志（顺序与原生 ps 一致）
         if self.is_session_leader() {
             stat.push('s');
         }
-        // '+' 表示进程在前台进程组中
-        // 当进程的进程组 ID 等于终端的前台进程组 ID 时
-        if self.has_tty() && self.tpgid > 0 && self.pgid == self.tpgid {
-            stat.push('+');
+        // 'L' 表示进程有页面被锁定在内存中
+        if self.vm_lck > 0 {
+            stat.push('L');
         }
         if self.nice < 0 {
             stat.push('<');
@@ -188,6 +189,11 @@ impl ProcessInfo {
         }
         if self.num_threads > 1 {
             stat.push('l');
+        }
+        // '+' 表示进程在前台进程组中（放在最后）
+        // 当进程的进程组 ID 等于终端的前台进程组 ID 时
+        if self.has_tty() && self.tpgid > 0 && self.pgid == self.tpgid {
+            stat.push('+');
         }
 
         stat

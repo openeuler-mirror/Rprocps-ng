@@ -46,6 +46,7 @@ pub enum ItemId {
     // 内存
     VsizeBytes,
     RssBytes,
+    VmLck,
 
     // I/O 统计
     ReadBytes,
