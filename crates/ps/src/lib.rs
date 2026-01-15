@@ -125,4 +125,6 @@ pub use config::{
 };
 pub use error::{PsError, Result};
 pub use runner::Runner;
-pub use types::{Alignment, FormatSpecifier, ProcessInfo, ProcessState, SortKey};
+pub use types::{
+    Alignment, FormatPersonality, FormatSpecifier, ProcessInfo, ProcessState, SortKey,
+};

@@ -29,7 +29,7 @@
 
 use crate::cli::Cli;
 use crate::error::{PsError, Result};
-use crate::types::{FormatSpecifier, SortKey};
+use crate::types::{FormatPersonality, FormatSpecifier, SortKey};
 
 /// 运行时配置
 #[derive(Debug, Clone, Default)]
@@ -94,6 +94,8 @@ pub struct SelectionConfig {
 pub struct FormatConfig {
     /// 格式风格
     pub style: FormatStyle,
+    /// 格式 Personality（BSD 或 UNIX）
+    pub personality: FormatPersonality,
     /// 自定义格式字符串
     pub custom_format: Option<String>,
     /// 预加载格式字符串 (-O 选项)
@@ -204,7 +206,7 @@ impl FormatStyle {
                 FormatSpecifier::Rss,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Stat,
-                FormatSpecifier::Stime,
+                FormatSpecifier::Start,
                 FormatSpecifier::Time,
                 FormatSpecifier::Args,
             ],
@@ -218,27 +220,25 @@ impl FormatStyle {
             ],
             Self::BsdJobs => vec![
                 FormatSpecifier::Pid,
-                FormatSpecifier::Ppid,
                 FormatSpecifier::Pgid,
                 FormatSpecifier::Sid,
                 FormatSpecifier::Tty,
-                FormatSpecifier::State,
-                FormatSpecifier::User,
+                FormatSpecifier::Stat,
                 FormatSpecifier::Time,
                 FormatSpecifier::Args,
             ],
             Self::BsdLong => vec![
                 FormatSpecifier::Flags,
+                FormatSpecifier::Stat,
                 FormatSpecifier::Uid,
                 FormatSpecifier::Pid,
                 FormatSpecifier::Ppid,
                 FormatSpecifier::C,
                 FormatSpecifier::Pri,
                 FormatSpecifier::Nice,
-                FormatSpecifier::Vsz,
-                FormatSpecifier::Rss,
+                FormatSpecifier::Addr,
+                FormatSpecifier::Sz,
                 FormatSpecifier::Wchan,
-                FormatSpecifier::Stat,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
                 FormatSpecifier::Args,
@@ -355,54 +355,61 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
 }
 
 fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
-    let mut config = FormatConfig::default();
+    // 推断 personality
+    let personality = FormatPersonality::from_cli(cli);
 
     // 处理 -O 选项（预加载格式）
-    if let Some(ref preload) = cli.format_preload {
-        config.preload_format = Some(preload.clone());
-    }
+    let preload_format = cli.format_preload.clone();
 
-    // 确定格式风格
-    config.style = if cli.format.is_some() || cli.bsd_format.is_some() {
-        config.custom_format = cli.format.clone().or_else(|| cli.bsd_format.clone());
-        FormatStyle::Custom
+    // 确定格式风格和自定义格式
+    let (style, custom_format) = if cli.format.is_some() || cli.bsd_format.is_some() {
+        (
+            FormatStyle::Custom,
+            cli.format.clone().or_else(|| cli.bsd_format.clone()),
+        )
     } else if cli.extra_full {
-        FormatStyle::ExtraFull
+        (FormatStyle::ExtraFull, None)
     } else if cli.full {
-        FormatStyle::Full
+        (FormatStyle::Full, None)
     } else if cli.long {
-        FormatStyle::Long
+        (FormatStyle::Long, None)
     } else if cli.bsd_long {
-        FormatStyle::BsdLong
+        (FormatStyle::BsdLong, None)
     } else if cli.bsd_user_format {
-        FormatStyle::UserOriented
+        (FormatStyle::UserOriented, None)
     } else if cli.jobs {
-        FormatStyle::Jobs
+        (FormatStyle::Jobs, None)
     } else if cli.bsd_jobs {
-        FormatStyle::BsdJobs
+        (FormatStyle::BsdJobs, None)
     } else if cli.bsd_signal {
-        FormatStyle::Signal
+        (FormatStyle::Signal, None)
     } else if cli.bsd_vm {
-        FormatStyle::VirtualMemory
+        (FormatStyle::VirtualMemory, None)
     } else {
-        FormatStyle::Default
+        (FormatStyle::Default, None)
     };
 
-    // 其他格式选项
-    config.show_forest = cli.bsd_forest;
-    config.show_hierarchy = cli.hierarchy;
-    config.true_command = cli.bsd_true_command;
-    config.show_env = cli.bsd_show_env;
-    config.numeric = cli.bsd_numeric;
-    config.show_class = cli.show_class;
-    config.show_spid = cli.current_terminal;
-    config.show_lwp = cli.show_lwp;
-    // 当使用 BSD 风格参数（不带连字符）时，默认格式应采用 BSD personality：
+    // 当使用 BSD personality 时，默认格式应采用 BSD 风格：
     // 在默认格式中加入 STAT 列，并将最后一列改为 COMMAND（Args）
     // 这样与原生 ps 在使用 'a', 'x', 'r' 等 BSD 选项时的表头一致
-    config.show_all_tty_format = cli.show_all_tty || !cli.bsd_args.is_empty();
+    // 同时也支持 -S 选项的行为
+    let show_all_tty_format = cli.show_all_tty || personality == FormatPersonality::Bsd;
 
-    Ok(config)
+    Ok(FormatConfig {
+        style,
+        personality,
+        custom_format,
+        preload_format,
+        show_forest: cli.bsd_forest,
+        show_hierarchy: cli.hierarchy,
+        true_command: cli.bsd_true_command,
+        show_env: cli.bsd_show_env,
+        numeric: cli.bsd_numeric,
+        show_class: cli.show_class,
+        show_spid: cli.current_terminal,
+        show_lwp: cli.show_lwp,
+        show_all_tty_format,
+    })
 }
 
 fn build_sort_config(cli: &Cli) -> Result<SortConfig> {

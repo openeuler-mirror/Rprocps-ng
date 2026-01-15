@@ -157,6 +157,7 @@ impl Collector {
         info.processor = Some(process.get::<Processor>().unwrap_or(0));
         info.policy = Some(process.get::<Policy>().unwrap_or(0) as i32);
 
+        // 计算 CPU 使用率
         let hz = get_hz();
         let uptime = get_uptime_seconds();
         if hz > 0.0 {
@@ -168,6 +169,12 @@ impl Collector {
             } else {
                 0.0
             };
+        }
+
+        // 计算内存使用率
+        let total_mem = get_total_memory();
+        if total_mem > 0 {
+            info.mem_percent = 100.0 * (info.rss as f64) / (total_mem as f64);
         }
 
         Ok(info)
@@ -230,6 +237,28 @@ fn get_hz() -> f64 {
     } else {
         100.0
     }
+}
+
+/// 获取系统总内存（字节）
+fn get_total_memory() -> u64 {
+    static TOTAL_MEM: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+
+    *TOTAL_MEM.get_or_init(|| {
+        if let Ok(content) = std::fs::read_to_string("/proc/meminfo") {
+            for line in content.lines() {
+                if let Some(rest) = line.strip_prefix("MemTotal:") {
+                    // 格式: "MemTotal:       16384000 kB"
+                    let parts: Vec<&str> = rest.split_whitespace().collect();
+                    if let Some(kb_str) = parts.first() {
+                        if let Ok(kb) = kb_str.parse::<u64>() {
+                            return kb * 1024; // 转换为字节
+                        }
+                    }
+                }
+            }
+        }
+        0
+    })
 }
 
 /// 将 UID 转换为用户名

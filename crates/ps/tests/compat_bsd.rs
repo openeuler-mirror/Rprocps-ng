@@ -39,7 +39,7 @@ fn test_bsd_r() {
 fn test_bsd_u() {
     let mut comparator = Comparator::new("ps");
     // ps u 的输出包含动态进程列表，只比较表头格式
-    comparator.compare_header("test_bsd_u", &["u"]);
+    comparator.compare_all("test_bsd_u", &["u"]);
 }
 
 /// 测试 `ps f` - 显示进程树（森林格式）

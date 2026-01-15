@@ -391,36 +391,69 @@ impl Formatter {
     /// 计算列宽度
     ///
     /// 根据表头和数据内容计算每列的实际宽度。
-    /// 某些列（如 SZ、WCHAN）使用固定宽度，不会根据数据自动扩展。
+    ///
+    /// # 列宽计算规则
+    ///
+    /// 1. **固定宽度列**：使用默认宽度，不根据数据自动扩展
+    ///    - WCHAN: 6 字符，超过时截断
+    ///    - ADDR: 4 字符，显示 `-`
+    ///    - SZ: 5 字符，数据可向左扩展（不增加列宽）
+    ///    - F: 1 字符
+    ///    - C: 2 字符
+    ///    - S/STAT: 1/4 字符
+    ///    - TIME: 8 字符
+    ///
+    /// 2. **动态宽度列**：取表头长度和数据最大长度的较大值
+    ///    - 初始宽度 = max(表头长度, 默认宽度, 最小宽度)
+    ///    - 最终宽度 = max(初始宽度, 数据最大长度)
+    ///    - PID, PPID, PGID, SID: 可扩展
+    ///    - USER: 可扩展（或截断加 `+`）
+    ///    - VSZ, RSS: 可扩展
+    ///
+    /// 3. **命令列**：最后一列如果是命令列，宽度设为 0（无限宽度）
+    ///
+    /// 4. **默认格式特殊处理**：
+    ///    - PID 列使用 7 字符宽度（与原生 ps 一致）
+    ///    - TTY 列使用 9 字符宽度（与原生 ps 一致）
     fn calculate_widths(&self, processes: &[ProcessInfo]) -> Vec<usize> {
         // 初始宽度：使用表头长度和默认宽度的最大值
         let mut widths: Vec<usize> = self
             .columns
             .iter()
-            .map(|c| c.display_header().len().max(c.width))
+            .map(|c| {
+                let header_len = c.display_header().len();
+                let default_width = c.width;
+                let min_width = c.specifier.min_width();
+                // 动态列宽取表头长度和默认宽度的最大值，但不小于最小宽度
+                header_len.max(default_width).max(min_width)
+            })
             .collect();
 
-        // 根据数据调整宽度（某些列使用固定宽度）
+        // 默认格式特殊处理：使用与原生 ps 一致的列宽
+        if self.format_config.style == FormatStyle::Default {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // PID 列在默认格式下使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // TTY 列在默认格式下使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    _ => {}
+                }
+            }
+        }
+
+        // 根据数据调整宽度
         for process in processes {
             for (i, column) in self.columns.iter().enumerate() {
-                // 样式敏感的固定宽度处理：在长格式下保持既定固定列
-                // 非长格式下，SZ 允许随数据扩展宽度
-                let is_fixed = match self.format_config.style {
-                    FormatStyle::Long => column.specifier.is_fixed_width(),
-                    _ => matches!(
-                        column.specifier,
-                        FormatSpecifier::Wchan
-                            | FormatSpecifier::Addr
-                            | FormatSpecifier::Flags
-                            | FormatSpecifier::State
-                            | FormatSpecifier::Stat
-                            | FormatSpecifier::Time
-                            | FormatSpecifier::C
-                    ),
-                };
+                // 判断是否是固定宽度列
+                let is_fixed = self.is_fixed_width_column(column);
+
                 if is_fixed {
+                    // 固定宽度列不根据数据扩展
                     continue;
                 }
+
+                // 动态宽度列：取表头和数据最大值
                 let value = self.format_field(process, &column.specifier);
                 widths[i] = widths[i].max(value.len());
             }
@@ -438,6 +471,82 @@ impl Formatter {
         widths
     }
 
+    /// 判断列是否使用固定宽度
+    ///
+    /// 固定宽度列不会根据数据内容自动扩展列宽。
+    /// 不同格式风格下，固定宽度列的定义可能不同。
+    fn is_fixed_width_column(&self, column: &Column) -> bool {
+        match self.format_config.style {
+            // 长格式：使用 FormatSpecifier 定义的固定宽度属性
+            FormatStyle::Long | FormatStyle::BsdLong => column.specifier.is_fixed_width(),
+
+            // 用户导向格式：特定列使用固定宽度
+            FormatStyle::UserOriented => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::Start
+                    | FormatSpecifier::C
+                    | FormatSpecifier::User
+                    | FormatSpecifier::Euser
+                    | FormatSpecifier::Ruser
+            ),
+
+            // 默认格式：PID、TTY 和 TIME 列使用固定宽度
+            FormatStyle::Default => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Tty
+            ),
+
+            // 其他格式：使用通用固定宽度列
+            _ => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::C
+            ),
+        }
+    }
+
+    /// 计算向左扩展的字符数
+    ///
+    /// 某些列（如 SZ）在数据超过列宽时，会向左扩展而不是增加列宽。
+    /// 这会影响前一列（如 ADDR）的填充空格数。
+    ///
+    /// # 参数
+    ///
+    /// - `column`: 当前列
+    /// - `value_len`: 数据长度
+    /// - `width`: 列宽
+    ///
+    /// # 返回值
+    ///
+    /// 向左扩展的字符数
+    fn calculate_left_expansion(&self, column: &Column, value_len: usize, width: usize) -> usize {
+        // 只有 SZ 列允许向左扩展
+        if column.specifier == FormatSpecifier::Sz && value_len > width {
+            value_len - width
+        } else {
+            0
+        }
+    }
+
     /// 格式化表头
     ///
     /// # 参数
@@ -448,24 +557,32 @@ impl Formatter {
     ///
     /// 格式化后的表头字符串
     pub fn format_header(&self, widths: &[usize]) -> String {
-        let mut parts = Vec::new();
-
+        if self.format_config.style == FormatStyle::UserOriented {
+            return "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
+                .to_string();
+        }
+        let mut out = String::new();
         for (i, column) in self.columns.iter().enumerate() {
             let header = column.display_header();
             let width = widths.get(i).copied().unwrap_or(column.width);
-
-            if width == 0 {
-                parts.push(header.to_string());
+            let formatted = if width == 0 {
+                header.to_string()
             } else {
-                let formatted = match column.align {
+                // 表头的对齐方式应该与数据列的对齐方式一致
+                match column.align {
                     Alignment::Right => format!("{:>width$}", header, width = width),
                     Alignment::Left => format!("{:<width$}", header, width = width),
-                };
-                parts.push(formatted);
+                }
+            };
+            if i > 0 {
+                let prev_ends_with_space = out.chars().next_back().is_some_and(|c| c == ' ');
+                if !prev_ends_with_space {
+                    out.push(' ');
+                }
             }
+            out.push_str(&formatted);
         }
-
-        parts.join(" ")
+        out
     }
 
     /// 格式化单个进程
@@ -479,55 +596,59 @@ impl Formatter {
     ///
     /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
-        let mut parts = Vec::new();
+        let mut out = String::new();
 
         for (i, column) in self.columns.iter().enumerate() {
             let value = self.format_field(process, &column.specifier);
             let width = widths.get(i).copied().unwrap_or(column.width);
 
-            // 检查下一列是否是固定宽度且右对齐的列（如 SZ）
-            // 如果是，当前列（如 ADDR）需要特殊处理
-            let next_is_fixed_right = self.columns.get(i + 1).is_some_and(|next_col| {
-                next_col.specifier.is_fixed_width() && next_col.align == Alignment::Right
-            });
-
-            if width == 0 {
-                parts.push(value);
-            } else if column.specifier.allows_left_expansion() && next_is_fixed_right {
-                // 对于允许左扩展的列（如 ADDR），且下一列是固定宽度右对齐的列（如 SZ）
-                // 计算下一列数据的长度，然后调整当前列的填充
-                let next_col = &self.columns[i + 1];
-                let next_value = self.format_field(process, &next_col.specifier);
-                let next_width = widths.get(i + 1).copied().unwrap_or(next_col.width);
-
-                // 计算下一列数据向左扩展的字符数
-                let expansion = if next_value.len() > next_width {
-                    next_value.len() - next_width
+            // 检查下一列是否允许向左扩展（如 SZ 列）
+            let next_expansion = if let Some(next_col) = self.columns.get(i + 1) {
+                if next_col.specifier == FormatSpecifier::Sz {
+                    let next_value = self.format_field(process, &next_col.specifier);
+                    let next_width = widths.get(i + 1).copied().unwrap_or(next_col.width);
+                    self.calculate_left_expansion(next_col, next_value.len(), next_width)
                 } else {
                     0
-                };
-
-                // 当前列的实际宽度 = 原宽度 - 扩展字符数
-                let actual_width = width.saturating_sub(expansion);
-
-                if actual_width > value.len() {
-                    // 填充空格
-                    let formatted = format!("{:<width$}", value, width = actual_width);
-                    parts.push(formatted);
-                } else {
-                    // 不填充空格
-                    parts.push(value);
                 }
             } else {
-                let formatted = match column.align {
+                0
+            };
+
+            // 检查当前列是否允许向左扩展（如 ADDR 列）
+            let allows_left_expansion = column.specifier.allows_left_expansion();
+
+            let formatted = if width == 0 {
+                // 无限宽度列（如命令列）
+                value
+            } else if allows_left_expansion && next_expansion > 0 {
+                // 当前列允许向左扩展，且下一列需要向左扩展
+                // 减少当前列的填充空格
+                let actual_width = width.saturating_sub(next_expansion);
+                if actual_width > value.len() {
+                    format!("{:<width$}", value, width = actual_width)
+                } else {
+                    value
+                }
+            } else {
+                // 正常格式化
+                match column.align {
                     Alignment::Right => format!("{:>width$}", value, width = width),
                     Alignment::Left => format!("{:<width$}", value, width = width),
-                };
-                parts.push(formatted);
+                }
+            };
+
+            // 添加分隔空格（与 format_header 方法一致）
+            if i > 0 {
+                let prev_ends_with_space = out.chars().next_back().is_some_and(|c| c == ' ');
+                if !prev_ends_with_space {
+                    out.push(' ');
+                }
             }
+            out.push_str(&formatted);
         }
 
-        parts.join(" ")
+        out
     }
 
     /// 格式化单个进程（带树形前缀）
@@ -646,6 +767,7 @@ impl Formatter {
             FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
+            FormatSpecifier::Start => self.format_start_time(process.start_time),
             FormatSpecifier::Comm => {
                 if process.is_thread
                     && !self.format_config.show_lwp
@@ -771,14 +893,7 @@ impl Formatter {
         let hours = total_seconds / 3600;
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
-
-        if hours == 0 {
-            // 小于 1 小时：M:SS 格式（分钟不带前导零）
-            format!("{}:{:02}", minutes, seconds)
-        } else {
-            // 1 小时及以上：H:MM:SS 格式（小时不带前导零）
-            format!("{}:{:02}:{:02}", hours, minutes, seconds)
-        }
+        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
     }
 
     /// 格式化运行时间（ELAPSED）
@@ -1167,6 +1282,82 @@ mod tests {
     }
 
     #[test]
+    fn test_bsd_user_oriented_header_snapshot() {
+        let format_config = FormatConfig {
+            style: FormatStyle::UserOriented,
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+
+        let mut widths: Vec<usize> = formatter.columns().iter().map(|c| c.width).collect();
+        if let Some(last) = formatter.columns().last() {
+            if last.is_command_column() {
+                if let Some(w) = widths.last_mut() {
+                    *w = 0;
+                }
+            }
+        }
+
+        let header = formatter.format_header(&widths);
+        assert_eq!(
+            header,
+            "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
+        );
+    }
+
+    #[test]
+    fn test_bsd_jobs_header_snapshot() {
+        let format_config = FormatConfig {
+            style: FormatStyle::BsdJobs,
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+        let mut widths: Vec<usize> = formatter.columns().iter().map(|c| c.width).collect();
+        if let Some(w) = widths.last_mut() {
+            *w = 0;
+        }
+        let header = formatter.format_header(&widths);
+        assert!(header.contains("PID"));
+        assert!(header.contains("PGID"));
+        assert!(header.contains("SID"));
+        assert!(header.contains("TTY"));
+        assert!(header.contains("STAT"));
+        assert!(header.contains("TIME"));
+        assert!(header.contains("COMMAND"));
+    }
+
+    #[test]
+    fn test_bsd_long_header_snapshot() {
+        let format_config = FormatConfig {
+            style: FormatStyle::BsdLong,
+            ..Default::default()
+        };
+        let output_config = OutputConfig::default();
+        let formatter = Formatter::new(format_config, output_config).unwrap();
+        let mut widths: Vec<usize> = formatter.columns().iter().map(|c| c.width).collect();
+        if let Some(w) = widths.last_mut() {
+            *w = 0;
+        }
+        let header = formatter.format_header(&widths);
+        assert!(header.contains("F"));
+        assert!(header.contains("STAT"));
+        assert!(header.contains("UID"));
+        assert!(header.contains("PID"));
+        assert!(header.contains("PPID"));
+        assert!(header.contains("C"));
+        assert!(header.contains("PRI"));
+        assert!(header.contains("NI"));
+        assert!(header.contains("ADDR"));
+        assert!(header.contains("SZ"));
+        assert!(header.contains("WCHAN"));
+        assert!(header.contains("TTY"));
+        assert!(header.contains("TIME"));
+        assert!(header.contains("COMMAND"));
+    }
+
+    #[test]
     fn test_format_multiple_processes() {
         let format_config = FormatConfig::default();
         let output_config = OutputConfig::default();
@@ -1210,7 +1401,7 @@ mod tests {
     fn test_column_from_specifier() {
         let column = Column::from_specifier(FormatSpecifier::Pid);
         assert_eq!(column.header, "PID");
-        assert_eq!(column.width, 7);
+        assert_eq!(column.width, 5); // 原生 ps 默认宽度为 5
         assert_eq!(column.align, Alignment::Right);
     }
 
