@@ -229,7 +229,11 @@ impl TestLogger {
             } else {
                 "✗ 不匹配"
             };
-            content.push_str(&format!("标准输出: {}\n", status));
+            let label = compare_result
+                .stdout_label
+                .as_deref()
+                .unwrap_or("标准输出");
+            content.push_str(&format!("{}: {}\n", label, status));
         }
 
         // 标准错误
@@ -386,6 +390,7 @@ mod tests {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
             stderr_match: Some(our.stderr == system.stderr),
+            stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),

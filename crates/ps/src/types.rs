@@ -434,7 +434,7 @@ impl FormatSpecifier {
             Self::Tty => 8,
             Self::Stat => 6, // 修改为 6，以匹配原生 ps 的默认宽度
             Self::State => 1,
-            Self::Time => 4, // 修改为 4，以匹配 M:SS 格式
+            Self::Time => 8, // HH:MM:SS 格式
             Self::Etime => 11,
             Self::Stime => 5,
             Self::Comm => 15,

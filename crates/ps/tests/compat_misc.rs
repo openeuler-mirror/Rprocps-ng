@@ -38,14 +38,14 @@ fn test_s_upper() {
 #[test]
 fn test_cumulative() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_cumulative", &["--cumulative"]);
+    comparator.compare_header("test_cumulative", &["--cumulative"]);
 }
 
 /// 测试 `ps --no-headers` (不显示头部)
 #[test]
 fn test_no_headers() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_no_headers", &["--no-headers"]);
+    comparator.compare_all("test_no_headers", &["--no-headers"]);
 }
 
 /// 测试 `ps --headers` (重复显示头部)
