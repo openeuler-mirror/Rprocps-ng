@@ -438,6 +438,12 @@ impl Formatter {
                 match column.specifier {
                     // PID 列在默认格式下使用 7 字符宽度
                     FormatSpecifier::Pid => widths[i] = 7,
+                    // LWP 列在 -L 选项下使用 7 字符宽度（与原生 ps 一致）
+                    FormatSpecifier::Lwp => {
+                        if self.format_config.show_lwp {
+                            widths[i] = 7;
+                        }
+                    }
                     // TTY 列在默认格式下使用 9 字符宽度（UNIX 和 BSD 都是 9）
                     FormatSpecifier::Tty => {
                         widths[i] = 9;
