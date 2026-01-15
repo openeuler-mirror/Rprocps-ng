@@ -453,7 +453,147 @@ impl Formatter {
             }
         }
 
-        // BSD 作业格式特殊处理：使用与原生 ps j 一致的列宽
+        // UNIX 完整格式 (-f) 特殊处理：使用与原生 ps -f 一致的列宽
+        // 表头: UID          PID    PPID  C STIME TTY          TIME CMD
+        // 数据行的列宽与表头不同，需要特殊处理
+        // 原生 ps -f 数据行列宽分析：
+        // UID: 宽度 10（包含分隔空格），左对齐
+        // PID: 宽度 6，右对齐
+        // PPID: 宽度 7，右对齐
+        // C: 宽度 2，右对齐
+        // STIME: 宽度 5，左对齐
+        // TTY: 宽度 9，左对齐
+        // TIME: 宽度 8，右对齐
+        if self.format_config.style == FormatStyle::Full {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // UID 列（Fuser）使用 10 字符宽度（包含分隔空格）
+                    FormatSpecifier::Fuser => widths[i] = 10,
+                    // PID 列使用 6 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 6,
+                    // PPID 列使用 7 字符宽度
+                    FormatSpecifier::Ppid => widths[i] = 7,
+                    // C 列使用 2 字符宽度
+                    FormatSpecifier::C => widths[i] = 2,
+                    // STIME 列使用 5 字符宽度
+                    FormatSpecifier::Stime => widths[i] = 5,
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TIME 列使用 8 字符宽度
+                    FormatSpecifier::Time => widths[i] = 8,
+                    _ => {}
+                }
+            }
+        }
+
+        // UNIX 额外完整格式 (-F) 特殊处理：使用与原生 ps -F 一致的列宽
+        // 表头: UID          PID    PPID  C    SZ   RSS PSR STIME TTY          TIME CMD
+        // 原生 ps -F 数据行列宽分析（与 -f 格式相同的基础列宽）：
+        // UID: 宽度 10，左对齐
+        // PID: 宽度 6，右对齐
+        // PPID: 宽度 7，右对齐
+        // C: 宽度 2，右对齐
+        // SZ: 宽度 5，右对齐
+        // RSS: 宽度 5，右对齐
+        // PSR: 宽度 3，右对齐
+        // STIME: 宽度 5，左对齐
+        // TTY: 宽度 9，左对齐
+        // TIME: 宽度 8，右对齐
+        if self.format_config.style == FormatStyle::ExtraFull {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // UID 列（Fuser）使用 10 字符宽度
+                    FormatSpecifier::Fuser => widths[i] = 10,
+                    // PID 列使用 6 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 6,
+                    // PPID 列使用 7 字符宽度
+                    FormatSpecifier::Ppid => widths[i] = 7,
+                    // C 列使用 2 字符宽度
+                    FormatSpecifier::C => widths[i] = 2,
+                    // SZ 列使用 5 字符宽度
+                    FormatSpecifier::Sz => widths[i] = 5,
+                    // RSS 列使用 5 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 5,
+                    // PSR 列使用 3 字符宽度
+                    FormatSpecifier::Psr => widths[i] = 3,
+                    // STIME 列使用 5 字符宽度
+                    FormatSpecifier::Stime => widths[i] = 5,
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TIME 列使用 8 字符宽度
+                    FormatSpecifier::Time => widths[i] = 8,
+                    _ => {}
+                }
+            }
+        }
+
+        // UNIX 长格式 (-l) 特殊处理：使用与原生 ps -l 一致的列宽
+        // 表头: F S   UID     PID    PPID  C PRI  NI ADDR SZ WCHAN  TTY          TIME CMD
+        // 原生 ps -l 数据行列宽分析：
+        // F: 宽度 1，右对齐
+        // S: 宽度 6，左对齐（以空格结尾，不会添加额外分隔空格）
+        // UID: 宽度 8，右对齐（以空格结尾，不会添加额外分隔空格）
+        // PID: 宽度 8，右对齐（以空格结尾，不会添加额外分隔空格）
+        // PPID: 宽度 3，右对齐（以空格结尾，不会添加额外分隔空格）
+        // C: 宽度 3，右对齐（以空格结尾，不会添加额外分隔空格）
+        // PRI: 宽度 5，右对齐（以空格结尾，不会添加额外分隔空格）
+        // NI: 宽度 2，右对齐（以空格结尾，不会添加额外分隔空格）
+        // ADDR: 宽度 3，右对齐（以空格结尾，不会添加额外分隔空格）
+        // SZ: 宽度 5，右对齐（以空格结尾，不会添加额外分隔空格）
+        // WCHAN: 宽度 7，左对齐（以空格结尾，不会添加额外分隔空格）
+        // TTY: 宽度 9，左对齐（以空格结尾，不会添加额外分隔空格）
+        // TIME: 宽度 9，右对齐（以空格结尾，不会添加额外分隔空格）
+        if self.format_config.style == FormatStyle::Long {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // F 列使用 1 字符宽度
+                    FormatSpecifier::Flags => widths[i] = 1,
+                    // S 列使用 6 字符宽度
+                    FormatSpecifier::State => widths[i] = 6,
+                    // UID 列使用 8 字符宽度
+                    FormatSpecifier::Uid => widths[i] = 8,
+                    // PID 列使用 8 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 8,
+                    // PPID 列使用 3 字符宽度
+                    FormatSpecifier::Ppid => widths[i] = 3,
+                    // C 列使用 3 字符宽度
+                    FormatSpecifier::C => widths[i] = 3,
+                    // PRI 列使用 5 字符宽度
+                    FormatSpecifier::Pri => widths[i] = 5,
+                    // NI 列使用 2 字符宽度
+                    FormatSpecifier::Nice => widths[i] = 2,
+                    // ADDR 列使用 3 字符宽度
+                    FormatSpecifier::Addr => widths[i] = 3,
+                    // SZ 列使用 5 字符宽度
+                    FormatSpecifier::Sz => widths[i] = 5,
+                    // WCHAN 列使用 7 字符宽度
+                    FormatSpecifier::Wchan => widths[i] = 7,
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TIME 列使用 9 字符宽度
+                    FormatSpecifier::Time => widths[i] = 9,
+                    _ => {}
+                }
+            }
+        }
+
+        // UNIX 作业格式 (-j) 特殊处理：使用与原生 ps -j 一致的列宽
+        // 表头:     PID    PGID     SID TTY          TIME CMD
+        if self.format_config.style == FormatStyle::Jobs {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // PID/PGID/SID 列使用 7 字符宽度
+                    FormatSpecifier::Pid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
+                        widths[i] = 7
+                    }
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    _ => {}
+                }
+            }
+        }
+
+        // BSD 作业格式 (j) 特殊处理：使用与原生 ps j 一致的列宽
         if self.format_config.style == FormatStyle::BsdJobs {
             for (i, column) in self.columns.iter().enumerate() {
                 match column.specifier {
@@ -464,6 +604,36 @@ impl Formatter {
                     | FormatSpecifier::Sid => widths[i] = 7,
                     // TTY 列使用 10 字符宽度
                     FormatSpecifier::Tty => widths[i] = 10,
+                    // TIME 列使用 6 字符宽度
+                    FormatSpecifier::Time => widths[i] = 6,
+                    _ => {}
+                }
+            }
+        }
+
+        // BSD 长格式 (l) 特殊处理：使用与原生 ps l 一致的列宽
+        // 表头: F   UID     PID    PPID PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND
+        if self.format_config.style == FormatStyle::BsdLong {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // F 列使用 1 字符宽度
+                    FormatSpecifier::Flags => widths[i] = 1,
+                    // UID 列使用 5 字符宽度
+                    FormatSpecifier::Uid => widths[i] = 5,
+                    // PID/PPID 列使用 7 字符宽度
+                    FormatSpecifier::Pid | FormatSpecifier::Ppid => widths[i] = 7,
+                    // PRI/NI 列使用 3 字符宽度
+                    FormatSpecifier::Pri | FormatSpecifier::Nice => widths[i] = 3,
+                    // VSZ 列使用 7 字符宽度
+                    FormatSpecifier::Vsz => widths[i] = 7,
+                    // RSS 列使用 6 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 6,
+                    // WCHAN 列使用 6 字符宽度
+                    FormatSpecifier::Wchan => widths[i] = 6,
+                    // STAT 列使用 4 字符宽度
+                    FormatSpecifier::Stat => widths[i] = 4,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
                     // TIME 列使用 6 字符宽度
                     FormatSpecifier::Time => widths[i] = 6,
                     _ => {}
@@ -539,7 +709,84 @@ impl Formatter {
     fn is_fixed_width_column(&self, column: &Column) -> bool {
         match self.format_config.style {
             // 长格式：使用 FormatSpecifier 定义的固定宽度属性
-            FormatStyle::Long | FormatStyle::BsdLong => column.specifier.is_fixed_width(),
+            FormatStyle::Long => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Sz
+                    | FormatSpecifier::Uid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Ppid
+                    | FormatSpecifier::Tty
+            ),
+
+            // BSD 长格式：特定列使用固定宽度
+            FormatStyle::BsdLong => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Uid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Ppid
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Vsz
+                    | FormatSpecifier::Rss
+            ),
+
+            // 完整格式 (-f)：特定列使用固定宽度
+            FormatStyle::Full => matches!(
+                column.specifier,
+                FormatSpecifier::Fuser
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Ppid
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Stime
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Time
+            ),
+
+            // 额外完整格式 (-F)：特定列使用固定宽度
+            FormatStyle::ExtraFull => matches!(
+                column.specifier,
+                FormatSpecifier::Fuser
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Ppid
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Stime
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Time
+            ),
+
+            // 作业格式 (-j)：特定列使用固定宽度
+            FormatStyle::Jobs => matches!(
+                column.specifier,
+                FormatSpecifier::Pid
+                    | FormatSpecifier::Pgid
+                    | FormatSpecifier::Sid
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Time
+            ),
+
+            // BSD 作业格式 (j)：特定列使用固定宽度
+            FormatStyle::BsdJobs => matches!(
+                column.specifier,
+                FormatSpecifier::Ppid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Pgid
+                    | FormatSpecifier::Sid
+                    | FormatSpecifier::Tty
+                    | FormatSpecifier::Time
+            ),
 
             // 用户导向格式：特定列使用固定宽度
             FormatStyle::UserOriented => matches!(
@@ -618,9 +865,30 @@ impl Formatter {
     ///
     /// 格式化后的表头字符串
     pub fn format_header(&self, widths: &[usize]) -> String {
-        if self.format_config.style == FormatStyle::UserOriented {
-            return "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
-                .to_string();
+        // 对于特定格式，使用硬编码的表头字符串以确保与原生 ps 完全一致
+        match self.format_config.style {
+            FormatStyle::UserOriented => {
+                return "USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND"
+                    .to_string();
+            }
+            FormatStyle::Full => {
+                return "UID          PID    PPID  C STIME TTY          TIME CMD".to_string();
+            }
+            FormatStyle::ExtraFull => {
+                return "UID          PID    PPID  C    SZ   RSS PSR STIME TTY          TIME CMD"
+                    .to_string();
+            }
+            FormatStyle::Long => {
+                return "F S   UID     PID    PPID  C PRI  NI ADDR SZ WCHAN  TTY          TIME CMD"
+                    .to_string();
+            }
+            FormatStyle::Jobs => {
+                return "    PID    PGID     SID TTY          TIME CMD".to_string();
+            }
+            FormatStyle::BsdLong => {
+                return "F   UID     PID    PPID PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND".to_string();
+            }
+            _ => {}
         }
         let mut out = String::new();
         for (i, column) in self.columns.iter().enumerate() {
@@ -1412,16 +1680,16 @@ mod tests {
             *w = 0;
         }
         let header = formatter.format_header(&widths);
+        // BSD 长格式表头：F   UID     PID    PPID PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND
         assert!(header.contains("F"));
         assert!(header.contains("STAT"));
         assert!(header.contains("UID"));
         assert!(header.contains("PID"));
         assert!(header.contains("PPID"));
-        assert!(header.contains("C"));
         assert!(header.contains("PRI"));
         assert!(header.contains("NI"));
-        assert!(header.contains("ADDR"));
-        assert!(header.contains("SZ"));
+        assert!(header.contains("VSZ"));
+        assert!(header.contains("RSS"));
         assert!(header.contains("WCHAN"));
         assert!(header.contains("TTY"));
         assert!(header.contains("TIME"));

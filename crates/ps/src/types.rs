@@ -527,6 +527,8 @@ impl FormatSpecifier {
                 | Self::Flags
                 | Self::C
                 | Self::Psr
+                | Self::Stime
+                | Self::Start
         )
     }
 

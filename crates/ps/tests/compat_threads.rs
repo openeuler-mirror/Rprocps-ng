@@ -13,12 +13,12 @@ use compat_test::Comparator;
 #[test]
 fn test_show_threads_l() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_show_threads_l", &["-L"]);
+    comparator.compare_header("test_show_threads_l", &["-L"]);
 }
 
 /// 测试 `ps -m` - 在进程后显示线程
 #[test]
 fn test_show_threads_m() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_show_threads_m", &["-m"]);
+    comparator.compare_header("test_show_threads_m", &["-m"]);
 }

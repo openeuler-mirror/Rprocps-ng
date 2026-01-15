@@ -48,14 +48,14 @@ fn test_format_long() {
 #[test]
 fn test_format_custom() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_format_custom", &["-o", "pid,comm"]);
+    comparator.compare_header("test_format_custom", &["-o", "pid,comm"]);
 }
 
 /// 测试 `ps --format pid,comm` - 自定义输出格式（长选项）
 #[test]
 fn test_format_custom_long() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_format_custom_long", &["--format", "pid,comm"]);
+    comparator.compare_header("test_format_custom_long", &["--format", "pid,comm"]);
 }
 
 /// 测试 `ps -O pid` - 预加载输出格式
