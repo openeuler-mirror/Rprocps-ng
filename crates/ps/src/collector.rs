@@ -103,6 +103,7 @@ impl Collector {
         info.ppid = process.get::<Ppid>().unwrap_or(0);
         info.pgid = process.get::<Pgrp>().unwrap_or(0);
         info.sid = process.get::<Session>().unwrap_or(0);
+        info.tpgid = process.get::<Tpgid>().unwrap_or(0);
 
         // 用户和组 ID
         info.uid = process.get::<Ruid>().unwrap_or(0);

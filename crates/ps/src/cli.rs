@@ -169,8 +169,12 @@ pub struct Cli {
     #[arg(long = "sort", value_name = "spec")]
     pub sort: Option<String>,
 
-    /// 包含已终止子进程数据 (-S, --cumulative)
-    #[arg(short = 'S', long = "cumulative")]
+    /// 显示当前用户所有有 TTY 的进程，并改变输出格式 (-S)
+    #[arg(short = 'S')]
+    pub show_all_tty: bool,
+
+    /// 包含已终止子进程数据 (--cumulative)
+    #[arg(long = "cumulative")]
     pub cumulative: bool,
 
     /// 不打印表头 (--no-headers)

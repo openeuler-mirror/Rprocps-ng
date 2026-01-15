@@ -22,6 +22,8 @@ pub struct ProcessInfo {
     pub pgid: i32,
     /// 会话 ID
     pub sid: i32,
+    /// 终端前台进程组 ID
+    pub tpgid: i32,
 
     // 用户和组
     /// 真实用户 ID
@@ -174,7 +176,9 @@ impl ProcessInfo {
         if self.is_session_leader() {
             stat.push('s');
         }
-        if self.is_process_group_leader() && !self.is_session_leader() {
+        // '+' 表示进程在前台进程组中
+        // 当进程的进程组 ID 等于终端的前台进程组 ID 时
+        if self.has_tty() && self.tpgid > 0 && self.pgid == self.tpgid {
             stat.push('+');
         }
         if self.nice < 0 {
@@ -184,9 +188,6 @@ impl ProcessInfo {
         }
         if self.num_threads > 1 {
             stat.push('l');
-        }
-        if !self.has_tty() {
-            // 无控制终端的进程不添加特殊标志
         }
 
         stat
@@ -431,9 +432,9 @@ impl FormatSpecifier {
             Self::Fuser => 8,
             Self::Group | Self::Egroup | Self::Rgroup => 8,
             Self::Tty => 8,
-            Self::Stat => 4,
+            Self::Stat => 6, // 修改为 6，以匹配原生 ps 的默认宽度
             Self::State => 1,
-            Self::Time => 8,
+            Self::Time => 4, // 修改为 4，以匹配 M:SS 格式
             Self::Etime => 11,
             Self::Stime => 5,
             Self::Comm => 15,
@@ -441,11 +442,11 @@ impl FormatSpecifier {
             Self::Pcpu | Self::Pmem => 4,
             Self::Vsz => 6,
             Self::Rss => 5,
-            Self::Sz => 2,     // 原生 ps -l 格式中 SZ 列宽度是 2
+            Self::Sz => 2, // 原生 ps -l 格式中 SZ 列宽度是 2
             Self::Nice => 3,
             Self::Pri => 3,
             Self::Nlwp => 4,
-            Self::Wchan => 6,  // 原生 ps -l 格式中 WCHAN 列宽度是 6
+            Self::Wchan => 6, // 原生 ps -l 格式中 WCHAN 列宽度是 6
             Self::Flags => 1,
             Self::C => 2,
             Self::Cls => 3,

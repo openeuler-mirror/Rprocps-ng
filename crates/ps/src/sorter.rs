@@ -149,7 +149,9 @@ impl Sorter {
             FormatSpecifier::Ruid => a.uid.cmp(&b.uid), // ruid 使用 uid 字段
 
             // 用户名字段
-            FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Fuser => a.user.cmp(&b.user),
+            FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Fuser => {
+                a.user.cmp(&b.user)
+            }
             FormatSpecifier::Ruser => a.ruser.cmp(&b.ruser),
 
             // 组 ID 字段

@@ -30,7 +30,6 @@ use crate::formatter::Formatter;
 use crate::selector::Selector;
 use crate::sorter::Sorter;
 use crate::types::ProcessInfo;
-use std::env;
 
 /// ps 运行器
 ///
@@ -204,22 +203,6 @@ impl Runner {
         }
 
         Ok(result)
-    }
-
-    fn get_screen_size() -> (u32, u32) {
-        let cols_env = env::var("COLUMNS").ok().and_then(|v| v.parse::<u32>().ok());
-        let rows_env = env::var("LINES").ok().and_then(|v| v.parse::<u32>().ok());
-        if let (Some(c), Some(r)) = (cols_env, rows_env) {
-            return (c, r);
-        }
-        unsafe {
-            let mut ws: libc::winsize = std::mem::zeroed();
-            let res = libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut ws);
-            if res == 0 {
-                return (ws.ws_col as u32, ws.ws_row as u32);
-            }
-        }
-        (0, 0)
     }
 }
 

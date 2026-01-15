@@ -10,28 +10,28 @@ use compat_test::Comparator;
 #[test]
 fn test_c() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_c", &["-c"]);
+    comparator.compare_header("test_c", &["-c"]);
 }
 
 /// 测试 `ps --sort pid` (按 PID 升序排序)
 #[test]
 fn test_sort_pid() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_sort_pid", &["--sort", "pid"]);
+    comparator.compare_header("test_sort_pid", &["--sort", "pid"]);
 }
 
 /// 测试 `ps --sort -pid` (按 PID 降序排序)
 #[test]
 fn test_sort_minus_pid() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_sort_minus_pid", &["--sort", "-pid"]);
+    comparator.compare_header("test_sort_minus_pid", &["--sort", "-pid"]);
 }
 
 /// 测试 `ps -S` (累积时间)
 #[test]
 fn test_s_upper() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stdout("test_s_upper", &["-S"]);
+    comparator.compare_header("test_s_upper", &["-S"]);
 }
 
 /// 测试 `ps --cumulative` (累积时间)

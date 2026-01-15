@@ -94,6 +94,11 @@ impl Selector {
             return !process.is_session_leader();
         }
 
+        // -S/--cumulative: 显示当前用户所有有 TTY 的进程
+        if self.config.cumulative {
+            return process.has_tty() && process.euid == self.current_uid;
+        }
+
         // 检查是否有具体的列表选择条件
         let has_list_selection = self.has_list_selection();
 
