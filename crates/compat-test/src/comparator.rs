@@ -129,7 +129,12 @@ impl Comparator {
         if let Some(ref mut logger) = self.logger {
             let _ = logger.log_comparison(test_name, args, our, system, result);
             if !result.is_success() {
-                let _ = logger.log_diff(&our.stdout, &system.stdout);
+                if let Some(false) = result.stdout_match {
+                    let _ = logger.log_diff(&our.stdout, &system.stdout);
+                }
+                if let Some(false) = result.stderr_match {
+                    let _ = logger.log_diff(&our.stderr, &system.stderr);
+                }
             }
             let _ = logger.finish();
         }
