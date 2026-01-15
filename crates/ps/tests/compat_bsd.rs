@@ -38,8 +38,8 @@ fn test_bsd_r() {
 #[test]
 fn test_bsd_u() {
     let mut comparator = Comparator::new("ps");
-    // ps u 的输出包含动态进程列表，只比较表头格式
-    comparator.compare_all("test_bsd_u", &["u"]);
+    // ps u 的输出包含动态进程列表和内存使用率，只比较表头格式
+    comparator.compare_header("test_bsd_u", &["u"]);
 }
 
 /// 测试 `ps f` - 显示进程树（森林格式）

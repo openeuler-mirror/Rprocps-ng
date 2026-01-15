@@ -499,6 +499,10 @@ impl FormatSpecifier {
     }
 
     /// 获取对齐方式（true 为右对齐，false 为左对齐）
+    ///
+    /// 注意：这是默认对齐方式。某些格式（如 UserOriented）可能会覆盖此设置。
+    /// Stime、Start 列在 ps 格式中是左对齐的，不在此列表中。
+    /// Time 列默认右对齐，但在 UserOriented 格式中通过硬编码表头处理。
     pub fn is_right_aligned(&self) -> bool {
         matches!(
             self,
@@ -527,8 +531,6 @@ impl FormatSpecifier {
                 | Self::Flags
                 | Self::C
                 | Self::Psr
-                | Self::Stime
-                | Self::Start
         )
     }
 

@@ -643,31 +643,43 @@ impl Formatter {
 
         // 用户导向格式特殊处理：使用与原生 ps u 一致的列宽
         // 表头: USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+        // 原生 ps u 的列宽分析：
+        // USER: 10 字符，左对齐（8 字符 + 2 分隔空格）
+        // PID: 6 字符，右对齐
+        // %CPU: 4 字符，右对齐
+        // %MEM: 4 字符，右对齐
+        // VSZ: 6 字符，右对齐
+        // RSS: 5 字符，右对齐
+        // TTY: 9 字符，左对齐（8 字符 + 1 分隔空格）
+        // STAT: 5 字符，左对齐（4 字符 + 1 分隔空格）
+        // START: 8 字符，左对齐（5 字符 + 3 分隔空格）
+        // TIME: 5 字符，右对齐（4 字符 + 1 分隔空格）
+        // COMMAND: 无限宽度，左对齐
         if self.format_config.style == FormatStyle::UserOriented {
             for (i, column) in self.columns.iter().enumerate() {
                 match column.specifier {
-                    // USER 列使用 12 字符宽度（超过时截断加+）
+                    // USER 列使用 10 字符宽度（8 字符 + 2 分隔空格）
                     FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                        widths[i] = 12
+                        widths[i] = 10
                     }
-                    // PID 列使用 7 字符宽度
-                    FormatSpecifier::Pid => widths[i] = 7,
-                    // %CPU 列使用 5 字符宽度
-                    FormatSpecifier::Pcpu => widths[i] = 5,
-                    // %MEM 列使用 5 字符宽度
-                    FormatSpecifier::Pmem => widths[i] = 5,
-                    // VSZ 列使用 7 字符宽度
-                    FormatSpecifier::Vsz => widths[i] = 7,
-                    // RSS 列使用 6 字符宽度
-                    FormatSpecifier::Rss => widths[i] = 6,
-                    // TTY 列使用 9 字符宽度
+                    // PID 列使用 6 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 6,
+                    // %CPU 列使用 4 字符宽度
+                    FormatSpecifier::Pcpu => widths[i] = 4,
+                    // %MEM 列使用 4 字符宽度
+                    FormatSpecifier::Pmem => widths[i] = 4,
+                    // VSZ 列使用 6 字符宽度
+                    FormatSpecifier::Vsz => widths[i] = 6,
+                    // RSS 列使用 5 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 5,
+                    // TTY 列使用 9 字符宽度（8 字符 + 1 分隔空格）
                     FormatSpecifier::Tty => widths[i] = 9,
-                    // STAT 列使用 5 字符宽度
+                    // STAT 列使用 5 字符宽度（4 字符 + 1 分隔空格）
                     FormatSpecifier::Stat => widths[i] = 5,
-                    // START 列使用 8 字符宽度
+                    // START 列使用 8 字符宽度（5 字符 + 3 分隔空格）
                     FormatSpecifier::Start => widths[i] = 8,
-                    // TIME 列使用 6 字符宽度
-                    FormatSpecifier::Time => widths[i] = 6,
+                    // TIME 列使用 5 字符宽度（4 字符 + 1 分隔空格）
+                    FormatSpecifier::Time => widths[i] = 5,
                     _ => {}
                 }
             }
@@ -898,6 +910,15 @@ impl Formatter {
             }
             FormatStyle::BsdLong => {
                 return "F   UID     PID    PPID PRI  NI    VSZ   RSS WCHAN  STAT TTY        TIME COMMAND".to_string();
+            }
+            FormatStyle::BsdJobs => {
+                return "   PPID     PID    PGID     SID TTY        TPGID STAT   UID   TIME COMMAND".to_string();
+            }
+            FormatStyle::Default => {
+                // BSD 默认格式（带 STAT 列）使用硬编码表头
+                if self.format_config.show_all_tty_format {
+                    return "    PID TTY      STAT   TIME COMMAND".to_string();
+                }
             }
             _ => {}
         }
