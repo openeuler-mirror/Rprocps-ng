@@ -408,7 +408,9 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
         show_env: cli.bsd_show_env,
         numeric: cli.bsd_numeric,
         show_class: cli.show_class,
-        show_spid: cli.current_terminal,
+        // T 选项应启用 BSD personality 但不显示 SPID 列
+        // SPID 列仅在 -T 选项（UNIX 风格）与其他格式选项组合时显示
+        show_spid: false,
         show_lwp: cli.show_lwp,
         show_all_tty_format,
     })
@@ -445,6 +447,7 @@ fn build_threads_config(cli: &Cli) -> ThreadsConfig {
         show_lwp: cli.show_lwp,
         show_threads: cli.show_threads || cli.bsd_show_threads,
         threads_as_processes: cli.bsd_threads_as_processes || cli.show_lwp,
-        show_spid: cli.current_terminal,
+        // T 选项应启用 BSD personality 但不显示 SPID 列
+        show_spid: false,
     }
 }

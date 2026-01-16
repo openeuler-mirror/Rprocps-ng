@@ -882,7 +882,7 @@ pub enum FormatPersonality {
 impl FormatPersonality {
     /// 从 CLI 参数推断 personality
     ///
-    /// 当使用 BSD 风格参数（不带连字符的参数，如 `a`、`x`、`r`、`w`）时，
+    /// 当使用 BSD 风格参数（不带连字符的参数，如 `a`、`x`、`r`、`w`、`T`）时，
     /// 返回 BSD personality；否则返回 UNIX personality。
     ///
     /// # 参数
@@ -894,7 +894,9 @@ impl FormatPersonality {
     /// 推断出的 personality
     pub fn from_cli(cli: &crate::cli::Cli) -> Self {
         // 检查是否使用了 BSD 风格的选择选项
-        let has_bsd_selection = cli.bsd_all_with_tty || cli.bsd_no_tty || cli.bsd_running_only;
+        // T 选项（current_terminal）也是 BSD 风格选项
+        let has_bsd_selection =
+            cli.bsd_all_with_tty || cli.bsd_no_tty || cli.bsd_running_only || cli.current_terminal;
 
         // 检查是否使用了 BSD 风格的格式选项
         let has_bsd_format = cli.bsd_user_format
