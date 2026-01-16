@@ -233,6 +233,10 @@ impl Sorter {
             FormatSpecifier::Blocked => a.sig_blocked.cmp(&b.sig_blocked),
             FormatSpecifier::Ignored => a.sig_ignored.cmp(&b.sig_ignored),
             FormatSpecifier::Caught => a.sig_caught.cmp(&b.sig_caught),
+            // 虚拟内存字段
+            FormatSpecifier::Majflt => a.majflt.cmp(&b.majflt),
+            FormatSpecifier::Trs => a.trs.cmp(&b.trs),
+            FormatSpecifier::Drs => a.drs.cmp(&b.drs),
         }
     }
 }

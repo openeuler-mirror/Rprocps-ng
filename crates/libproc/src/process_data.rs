@@ -33,6 +33,9 @@ pub struct ProcessData {
     /// /proc/[pid]/io 的数据
     io: OnceCell<IoData>,
 
+    /// /proc/[pid]/statm 的数据
+    statm: OnceCell<StatmData>,
+
     /// 网络连接统计数据
     net: OnceCell<NetData>,
 
@@ -52,6 +55,7 @@ impl ProcessData {
             cwd: OnceCell::new(),
             exe: OnceCell::new(),
             io: OnceCell::new(),
+            statm: OnceCell::new(),
             net: OnceCell::new(),
             threads: OnceCell::new(),
         }
@@ -90,6 +94,11 @@ impl ProcessData {
     /// 获取或加载 io 数据
     pub fn io(&self) -> super::Result<&IoData> {
         self.io.get_or_try_init(|| IoData::load(self.pid))
+    }
+
+    /// 获取或加载 statm 数据
+    pub fn statm(&self) -> super::Result<&StatmData> {
+        self.statm.get_or_try_init(|| StatmData::load(self.pid))
     }
 
     /// 获取或加载网络数据
@@ -351,6 +360,61 @@ impl IoData {
                     _ => {}
                 }
             }
+        }
+
+        data
+    }
+}
+
+/// /proc/[pid]/statm 文件的解析数据
+///
+/// statm 文件包含进程内存使用的统计信息（以页为单位）
+#[derive(Debug, Clone, Default)]
+pub struct StatmData {
+    /// 总程序大小（页）
+    pub size: u64,
+    /// 常驻内存大小（页）
+    pub resident: u64,
+    /// 共享页数
+    pub shared: u64,
+    /// 文本（代码）段大小（页）
+    pub text: u64,
+    /// 库大小（未使用，总是 0）
+    pub lib: u64,
+    /// 数据 + 栈大小（页）
+    pub data: u64,
+    /// 脏页数（未使用，总是 0）
+    pub dt: u64,
+}
+
+impl StatmData {
+    /// 从 /proc/[pid]/statm 加载数据
+    fn load(pid: i32) -> super::Result<Self> {
+        use super::Error;
+        use std::fs;
+
+        let path = format!("/proc/{pid}/statm");
+        let content = fs::read_to_string(&path).map_err(Error::Io)?;
+
+        Ok(Self::parse(&content))
+    }
+
+    /// 解析 statm 文件内容
+    ///
+    /// statm 格式：size resident shared text lib data dt
+    /// 所有值都以页为单位
+    fn parse(content: &str) -> Self {
+        let parts: Vec<&str> = content.split_whitespace().collect();
+        let mut data = Self::default();
+
+        if parts.len() >= 7 {
+            data.size = parts[0].parse().unwrap_or(0);
+            data.resident = parts[1].parse().unwrap_or(0);
+            data.shared = parts[2].parse().unwrap_or(0);
+            data.text = parts[3].parse().unwrap_or(0);
+            data.lib = parts[4].parse().unwrap_or(0);
+            data.data = parts[5].parse().unwrap_or(0);
+            data.dt = parts[6].parse().unwrap_or(0);
         }
 
         data

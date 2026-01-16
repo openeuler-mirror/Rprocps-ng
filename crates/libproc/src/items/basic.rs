@@ -372,7 +372,6 @@ mod tests {
     }
 }
 
-
 /// 待处理信号掩码 (SigPnd)
 pub struct SigPending;
 

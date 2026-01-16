@@ -183,6 +183,11 @@ impl Collector {
         info.sig_ignored = process.get::<SigIgnored>().unwrap_or(0);
         info.sig_caught = process.get::<SigCaught>().unwrap_or(0);
 
+        // 读取虚拟内存数据（从 /proc/[pid]/statm）
+        info.trs = process.get::<Trs>().unwrap_or(0);
+        info.drs = process.get::<Drs>().unwrap_or(0);
+        info.majflt = process.get::<Majflt>().unwrap_or(0);
+
         Ok(info)
     }
 

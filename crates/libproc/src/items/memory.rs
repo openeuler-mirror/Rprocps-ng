@@ -48,6 +48,51 @@ impl Item for VmLck {
     }
 }
 
+/// 文本驻留集大小（页）
+///
+/// 从 /proc/[pid]/statm 的 text 字段读取
+pub struct Trs;
+
+impl Item for Trs {
+    const ID: ItemId = ItemId::Trs;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let statm = data.statm()?;
+        Ok(statm.text)
+    }
+}
+
+/// 数据驻留集大小（页）
+///
+/// 从 /proc/[pid]/statm 的 data 字段读取
+pub struct Drs;
+
+impl Item for Drs {
+    const ID: ItemId = ItemId::Drs;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let statm = data.statm()?;
+        Ok(statm.data)
+    }
+}
+
+/// 主要页面错误数
+///
+/// 从 /proc/[pid]/stat 的 majflt 字段读取
+pub struct Majflt;
+
+impl Item for Majflt {
+    const ID: ItemId = ItemId::Majflt;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let stat = data.stat()?;
+        Ok(stat.majflt)
+    }
+}
+
 /// 获取系统页大小
 fn page_size() -> u64 {
     // 在 Linux 上，页大小通常是 4096 字节
