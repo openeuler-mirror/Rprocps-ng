@@ -182,7 +182,7 @@ impl Collector {
 
     /// 采集进程的线程
     ///
-    /// 读取 /proc/[pid]/task 目录，获取进程的所有线程信息。
+    /// 读取 `/proc/[pid]/task` 目录，获取进程的所有线程信息。
     pub fn collect_threads(&self, pid: i32) -> Result<Vec<ProcessInfo>> {
         use libproc::items::ThreadIds;
 

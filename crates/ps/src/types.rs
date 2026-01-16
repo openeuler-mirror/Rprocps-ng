@@ -882,7 +882,7 @@ pub enum FormatPersonality {
 impl FormatPersonality {
     /// 从 CLI 参数推断 personality
     ///
-    /// 当使用 BSD 风格参数（不带连字符的参数，如 `a`、`x`、`r`）时，
+    /// 当使用 BSD 风格参数（不带连字符的参数，如 `a`、`x`、`r`、`w`）时，
     /// 返回 BSD personality；否则返回 UNIX personality。
     ///
     /// # 参数
@@ -904,7 +904,7 @@ impl FormatPersonality {
             || cli.bsd_vm
             || cli.bsd_forest;
 
-        // 检查是否使用了其他 BSD 风格选项
+        // 检查是否使用了其他 BSD 风格选项（包括 w/ww 宽输出选项）
         let has_bsd_other = cli.bsd_threads_as_processes
             || cli.bsd_true_command
             || cli.bsd_show_env
@@ -914,7 +914,8 @@ impl FormatPersonality {
             || !cli.bsd_pid.is_empty()
             || !cli.bsd_tty.is_empty()
             || !cli.bsd_user.is_empty()
-            || cli.bsd_format.is_some();
+            || cli.bsd_format.is_some()
+            || cli.bsd_wide;
 
         if has_bsd_selection || has_bsd_format || has_bsd_other {
             Self::Bsd
