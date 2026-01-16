@@ -667,50 +667,198 @@ pub fn print_version() {
 
 /// 打印格式说明符列表
 pub fn print_format_specifiers() {
-    println!(
-        r#"
-Format specifiers:
- %cpu       %CPU    cpu utilization of the process
- %mem       %MEM    ratio of the process's resident set size
- args       COMMAND command with all its arguments
- c          C       processor utilization
- class      CLS     scheduling class of the process
- comm       COMMAND command name (only the executable name)
- etime      ELAPSED elapsed time since the process was started
- f          F       flags associated with the process
- gid        GID     group ID number
- group      GROUP   group name
- lwp        LWP     lwp (light weight process, or thread) ID
- ni         NI      nice value
- nlwp       NLWP    number of lwps (threads) in the process
- pgid       PGID    process group ID
- pid        PID     process ID number
- ppid       PPID    parent process ID
- pri        PRI     priority of the process
- psr        PSR     processor that process is currently assigned to
- rgid       RGID    real group ID
- rgroup     RGROUP  real group name
- rss        RSS     resident set size
- ruid       RUID    real user ID
- ruser      RUSER   real user name
- s          S       minimal state display
- sess       SESS    session ID
- sgi_p      P       processor that the process is currently executing on
- sid        SID     session ID
- size       SIZE    approximate amount of swap space
- start      STARTED time the command started
- stat       STAT    multi-character process state
- state      S       single-character process state
- stime      STIME   starting time or date of the process
- sz         SZ      size in physical pages of the core image
- time       TIME    cumulative CPU time
- tname      TTY     controlling tty (terminal)
- tty        TT      controlling tty (terminal)
- uid        UID     effective user ID
- uname      USER    effective user name
- user       USER    effective user name
- vsz        VSZ     virtual memory size of the process in KiB
- wchan      WCHAN   name of the kernel function in which the process is sleeping
+    // 输出与原生 ps L 完全一致的格式说明符列表
+    print!(
+        r#"%cpu         %CPU    
+%mem         %MEM    
+_left        LLLLLLLL
+_left2       L2L2L2L2
+_right       RRRRRRRR
+_right2      R2R2R2R2
+_unlimited   U       
+_unlimited2  U2      
+ag_id        AGID    
+ag_nice      AGNI    
+args         COMMAND 
+atime        TIME    
+blocked      BLOCKED 
+bsdstart     START   
+bsdtime      TIME    
+c            C       
+caught       CAUGHT  
+cgname       CGNAME  
+cgroup       CGROUP  
+cgroupns     CGROUPNS
+class        CLS     
+cls          CLS     
+cmd          CMD     
+comm         COMMAND 
+command      COMMAND 
+context      CONTEXT 
+cp           CP      
+cpuid        CPUID   
+cputime      TIME    
+cputimes     TIME    
+cuc          %CUC    
+cuu          %CUU    
+drs          DRS     
+dsiz         DSIZ    
+egid         EGID    
+egroup       EGROUP  
+eip          EIP     
+esp          ESP     
+etime        ELAPSED 
+etimes       ELAPSED 
+euid         EUID    
+euser        EUSER   
+exe          EXE     
+f            F       
+fgid         FGID    
+fgroup       FGROUP  
+flag         F       
+flags        F       
+fname        COMMAND 
+fsgid        FSGID   
+fsgroup      FSGROUP 
+fsuid        FSUID   
+fsuser       FSUSER  
+fuid         FUID    
+fuser        FUSER   
+gid          GID     
+group        GROUP   
+ignored      IGNORED 
+intpri       PRI     
+ipcns        IPCNS   
+label        LABEL   
+lastcpu      C       
+lim          LIM     
+longtname    TTY     
+lsession     SESSION 
+lstart       STARTED 
+luid         LUID    
+lwp          LWP     
+lxc          LXC     
+m_drs        DRS     
+m_size       SIZE    
+m_trs        TRS     
+machine      MACHINE 
+maj_flt      MAJFL   
+majflt       MAJFLT  
+min_flt      MINFL   
+minflt       MINFLT  
+mntns        MNTNS   
+netns        NETNS   
+ni           NI      
+nice         NI      
+nlwp         NLWP    
+numa         NUMA    
+oom          OOM     
+oomadj       OOMADJ  
+opri         PRI     
+ouid         OWNER   
+pagein       PAGEIN  
+pcpu         %CPU    
+pending      PENDING 
+pgid         PGID    
+pgrp         PGRP    
+pid          PID     
+pidns        PIDNS   
+pmem         %MEM    
+policy       POL     
+ppid         PPID    
+pri          PRI     
+pri_api      API     
+pri_bar      BAR     
+pri_baz      BAZ     
+pri_foo      FOO     
+priority     PRI     
+psr          PSR     
+pss          PSS     
+rbytes       RBYTES  
+rchars       RCHARS  
+rgid         RGID    
+rgroup       RGROUP  
+rops         ROPS    
+rss          RSS     
+rssize       RSS     
+rsz          RSZ     
+rtprio       RTPRIO  
+ruid         RUID    
+ruser        RUSER   
+s            S       
+sched        SCH     
+seat         SEAT    
+sess         SESS    
+session      SESS    
+sgi_p        P       
+sgi_rss      RSS     
+sgid         SGID    
+sgroup       SGROUP  
+sid          SID     
+sig          PENDING 
+sig_block    BLOCKED 
+sig_catch    CATCHED 
+sig_ignore   IGNORED 
+sig_pend     SIGNAL  
+sigcatch     CAUGHT  
+sigignore    IGNORED 
+sigmask      BLOCKED 
+size         SIZE    
+slice        SLICE   
+spid         SPID    
+stackp       STACKP  
+start        STARTED 
+start_stack  STACKP  
+start_time   START   
+stat         STAT    
+state        S       
+stime        STIME   
+suid         SUID    
+supgid       SUPGID  
+supgrp       SUPGRP  
+suser        SUSER   
+svgid        SVGID   
+svgroup      SVGROUP 
+svuid        SVUID   
+svuser       SVUSER  
+sz           SZ      
+tgid         TGID    
+thcount      THCNT   
+tid          TID     
+time         TIME    
+timens       TIMENS  
+times        TIME    
+tname        TTY     
+tpgid        TPGID   
+trs          TRS     
+trss         TRSS    
+tsig         PENDING 
+tsiz         TSIZ    
+tt           TT      
+tty          TT      
+tty4         TTY     
+tty8         TTY     
+ucmd         CMD     
+ucomm        COMMAND 
+uid          UID     
+uid_hack     UID     
+uname        USER    
+unit         UNIT    
+user         USER    
+userns       USERNS  
+uss          USS     
+util         C       
+utsns        UTSNS   
+uunit        UUNIT   
+vsize        VSZ     
+vsz          VSZ     
+wbytes       WBYTES  
+wcbytes      WCBYTES 
+wchan        WCHAN   
+wchars       WCHARS  
+wname        WCHAN   
+wops         WOPS    
+zone         ZONE    
 "#
     );
 }
