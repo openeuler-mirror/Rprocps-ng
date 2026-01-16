@@ -371,3 +371,56 @@ mod tests {
         }
     }
 }
+
+
+/// 待处理信号掩码 (SigPnd)
+pub struct SigPending;
+
+impl Item for SigPending {
+    const ID: ItemId = ItemId::SigPending;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let status = data.status()?;
+        Ok(status.sig_pnd.unwrap_or(0))
+    }
+}
+
+/// 阻塞信号掩码 (SigBlk)
+pub struct SigBlocked;
+
+impl Item for SigBlocked {
+    const ID: ItemId = ItemId::SigBlocked;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let status = data.status()?;
+        Ok(status.sig_blk.unwrap_or(0))
+    }
+}
+
+/// 忽略信号掩码 (SigIgn)
+pub struct SigIgnored;
+
+impl Item for SigIgnored {
+    const ID: ItemId = ItemId::SigIgnored;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let status = data.status()?;
+        Ok(status.sig_ign.unwrap_or(0))
+    }
+}
+
+/// 捕获信号掩码 (SigCgt)
+pub struct SigCaught;
+
+impl Item for SigCaught {
+    const ID: ItemId = ItemId::SigCaught;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let status = data.status()?;
+        Ok(status.sig_cgt.unwrap_or(0))
+    }
+}

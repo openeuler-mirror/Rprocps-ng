@@ -219,6 +219,11 @@ pub struct StatusData {
     pub vm_size: Option<u64>,
     pub vm_lck: Option<u64>,
     pub vm_rss: Option<u64>,
+    // 信号掩码
+    pub sig_pnd: Option<u64>,
+    pub sig_blk: Option<u64>,
+    pub sig_ign: Option<u64>,
+    pub sig_cgt: Option<u64>,
 }
 
 impl StatusData {
@@ -276,6 +281,18 @@ impl StatusData {
                 }
                 "VmRSS" => {
                     data.vm_rss = parse_kb_value(value);
+                }
+                "SigPnd" => {
+                    data.sig_pnd = u64::from_str_radix(value, 16).ok();
+                }
+                "SigBlk" => {
+                    data.sig_blk = u64::from_str_radix(value, 16).ok();
+                }
+                "SigIgn" => {
+                    data.sig_ign = u64::from_str_radix(value, 16).ok();
+                }
+                "SigCgt" => {
+                    data.sig_cgt = u64::from_str_radix(value, 16).ok();
                 }
                 _ => {}
             }

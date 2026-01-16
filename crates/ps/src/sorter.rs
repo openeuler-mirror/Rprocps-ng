@@ -228,6 +228,11 @@ impl Sorter {
                 // addr 字段通常不用于排序，返回相等
                 Ordering::Equal
             }
+            // 信号掩码字段
+            FormatSpecifier::Pending => a.sig_pending.cmp(&b.sig_pending),
+            FormatSpecifier::Blocked => a.sig_blocked.cmp(&b.sig_blocked),
+            FormatSpecifier::Ignored => a.sig_ignored.cmp(&b.sig_ignored),
+            FormatSpecifier::Caught => a.sig_caught.cmp(&b.sig_caught),
         }
     }
 }

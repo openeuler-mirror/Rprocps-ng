@@ -77,6 +77,12 @@ pub enum ItemId {
     Exe,
     Root,
     Cwd,
+
+    // 信号掩码
+    SigPending,
+    SigBlocked,
+    SigIgnored,
+    SigCaught,
 }
 
 /// Item trait - 定义如何从 ProcessData 中提取特定字段
