@@ -322,9 +322,15 @@ where
 
 /// 解析 BSD 风格参数
 fn parse_bsd_args(cli: &mut Cli) {
-    for arg in cli.bsd_args.clone() {
+    let args = cli.bsd_args.clone();
+    let mut i = 0;
+
+    while i < args.len() {
+        let arg = &args[i];
+
         // 跳过以 - 开头的参数（已由 clap 处理）
         if arg.starts_with('-') {
+            i += 1;
             continue;
         }
 
@@ -362,14 +368,26 @@ fn parse_bsd_args(cli: &mut Cli) {
                     let rest: String = chars.collect();
                     if !rest.is_empty() {
                         cli.bsd_sort = Some(rest);
+                    } else if i + 1 < args.len() {
+                        // 如果当前参数后面没有内容，尝试从下一个参数读取
+                        cli.bsd_sort = Some(args[i + 1].clone());
+                        i += 1; // 跳过下一个参数
                     }
                     break;
                 }
                 'p' => {
                     // 收集 PID
                     let rest: String = chars.collect();
-                    if let Ok(pid) = rest.parse::<i32>() {
-                        cli.bsd_pid.push(pid);
+                    if !rest.is_empty() {
+                        if let Ok(pid) = rest.parse::<i32>() {
+                            cli.bsd_pid.push(pid);
+                        }
+                    } else if i + 1 < args.len() {
+                        // 如果当前参数后面没有内容，尝试从下一个参数读取
+                        if let Ok(pid) = args[i + 1].parse::<i32>() {
+                            cli.bsd_pid.push(pid);
+                            i += 1; // 跳过下一个参数
+                        }
                     }
                     break;
                 }
@@ -378,6 +396,10 @@ fn parse_bsd_args(cli: &mut Cli) {
                     let rest: String = chars.collect();
                     if !rest.is_empty() {
                         cli.bsd_tty.push(rest);
+                    } else if i + 1 < args.len() {
+                        // 如果当前参数后面没有内容，尝试从下一个参数读取
+                        cli.bsd_tty.push(args[i + 1].clone());
+                        i += 1; // 跳过下一个参数
                     }
                     break;
                 }
@@ -386,6 +408,10 @@ fn parse_bsd_args(cli: &mut Cli) {
                     let rest: String = chars.collect();
                     if !rest.is_empty() {
                         cli.bsd_user.push(rest);
+                    } else if i + 1 < args.len() {
+                        // 如果当前参数后面没有内容，尝试从下一个参数读取
+                        cli.bsd_user.push(args[i + 1].clone());
+                        i += 1; // 跳过下一个参数
                     }
                     break;
                 }
@@ -394,6 +420,10 @@ fn parse_bsd_args(cli: &mut Cli) {
                     let rest: String = chars.collect();
                     if !rest.is_empty() {
                         cli.bsd_format = Some(rest);
+                    } else if i + 1 < args.len() {
+                        // 如果当前参数后面没有内容，尝试从下一个参数读取
+                        cli.bsd_format = Some(args[i + 1].clone());
+                        i += 1; // 跳过下一个参数
                     }
                     break;
                 }
@@ -415,6 +445,8 @@ fn parse_bsd_args(cli: &mut Cli) {
                 }
             }
         }
+
+        i += 1;
     }
 }
 
