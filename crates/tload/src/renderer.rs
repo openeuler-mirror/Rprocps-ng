@@ -958,10 +958,7 @@ mod tests {
         let lines: Vec<&str> = output.lines().collect();
 
         // 第一列应该填满整个高度（但不超过 height - 1 = 4）
-        let first_col_stars = lines
-            .iter()
-            .filter(|line| line.starts_with('*'))
-            .count();
+        let first_col_stars = lines.iter().filter(|line| line.starts_with('*')).count();
 
         assert_eq!(first_col_stars, 4); // 最大高度是 5 - 1 = 4
     }

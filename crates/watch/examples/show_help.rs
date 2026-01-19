@@ -3,7 +3,7 @@
 fn main() {
     println!("=== HELP OUTPUT ===\n");
     watch::cli::print_help();
-    
+
     println!("\n\n=== VERSION OUTPUT ===\n");
     watch::cli::print_version();
 }

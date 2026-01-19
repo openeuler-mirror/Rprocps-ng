@@ -5,7 +5,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, run_compat_test};
+use common::{run_compat_test, CompareMode};
 
 /// 测试默认输出与系统命令一致
 ///

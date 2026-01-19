@@ -31,7 +31,7 @@ impl Runner {
             config.active,
             config.unit,
         );
-        
+
         Self {
             config,
             collector: VmStatCollector::new(),
@@ -124,7 +124,7 @@ impl Runner {
         for i in 0..count {
             // 默认只在第一次显示标题，除非设置了 one_header 为 false
             let show_header = i == 0;
-            
+
             self.run_once(writer, show_header)?;
 
             // 如果不是最后一次，等待间隔
@@ -209,7 +209,7 @@ impl Runner {
         // 分离主设备和分区
         let mut disks = 0;
         let mut partitions = 0;
-        
+
         for stat in &all_stats {
             // 判断是否为分区
             let device = &stat.device;
@@ -262,7 +262,11 @@ impl Runner {
         writeln!(writer, "{:>13} milli writing", total_write_time)?;
         writeln!(writer, "{:>13} inprogress IO", total_io_in_progress)?;
         writeln!(writer, "{:>13} milli spent IO", total_io_time / 1000)?;
-        writeln!(writer, "{:>13} milli weighted IO", total_io_time_weighted / 1000)?;
+        writeln!(
+            writer,
+            "{:>13} milli weighted IO",
+            total_io_time_weighted / 1000
+        )?;
 
         writer.flush()?;
         Ok(())
@@ -297,11 +301,7 @@ impl Runner {
             writeln!(
                 writer,
                 "{:<15} {:>10} {:>13} {:>10} {:>18}",
-                disk.device,
-                disk.reads,
-                disk.sectors_read,
-                disk.writes,
-                disk.sectors_written,
+                disk.device, disk.reads, disk.sectors_read, disk.writes, disk.sectors_written,
             )?;
         }
 

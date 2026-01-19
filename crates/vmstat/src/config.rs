@@ -109,18 +109,14 @@ impl Config {
         // 验证延迟值
         if let Some(delay) = cli.delay {
             if delay <= 0.0 {
-                return Err(VmstatError::InvalidArgument(
-                    "延迟值必须大于 0".to_string(),
-                ));
+                return Err(VmstatError::InvalidArgument("延迟值必须大于 0".to_string()));
             }
         }
 
         // 验证计数值
         if let Some(count) = cli.count {
             if count == 0 {
-                return Err(VmstatError::InvalidArgument(
-                    "计数值必须大于 0".to_string(),
-                ));
+                return Err(VmstatError::InvalidArgument("计数值必须大于 0".to_string()));
             }
         }
 
@@ -243,7 +239,10 @@ mod tests {
         let cli = Cli::parse_from(&["vmstat", "-s", "-d"]);
         let result = Config::from_cli(&cli);
         assert!(result.is_err());
-        assert!(matches!(result.unwrap_err(), VmstatError::InvalidArgument(_)));
+        assert!(matches!(
+            result.unwrap_err(),
+            VmstatError::InvalidArgument(_)
+        ));
     }
 
     #[test]

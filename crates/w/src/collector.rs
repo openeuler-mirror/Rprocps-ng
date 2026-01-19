@@ -692,11 +692,7 @@ mod tests {
             if entry.host.is_empty() {
                 assert!(session.from.is_none(), "空主机应该转换为 None");
             } else {
-                assert_eq!(
-                    session.from.as_ref(),
-                    Some(&entry.host),
-                    "非空主机应该保留"
-                );
+                assert_eq!(session.from.as_ref(), Some(&entry.host), "非空主机应该保留");
             }
         }
     }
@@ -869,10 +865,7 @@ mod tests {
         // 验证每个会话的 idle 字段
         for session in &sessions {
             // 空闲时间应该是有限的（不是无穷大）
-            assert!(
-                session.idle.as_secs() < u64::MAX,
-                "空闲时间应该是有限的"
-            );
+            assert!(session.idle.as_secs() < u64::MAX, "空闲时间应该是有限的");
         }
     }
 
@@ -920,10 +913,7 @@ mod tests {
             // JCPU 应该是非负的（Duration 本身就是非负的）
             // 对于活跃的终端，JCPU 通常大于零
             // 但我们不能保证，因为可能是刚登录的会话
-            assert!(
-                jcpu.as_secs() < u64::MAX,
-                "JCPU 应该是有限的"
-            );
+            assert!(jcpu.as_secs() < u64::MAX, "JCPU 应该是有限的");
         }
     }
 
@@ -935,10 +925,7 @@ mod tests {
         // 验证每个会话的 jcpu 字段
         for session in &sessions {
             // JCPU 应该是有限的
-            assert!(
-                session.jcpu.as_secs() < u64::MAX,
-                "JCPU 应该是有限的"
-            );
+            assert!(session.jcpu.as_secs() < u64::MAX, "JCPU 应该是有限的");
         }
     }
 
@@ -971,10 +958,7 @@ mod tests {
             assert!(result.is_ok(), "calculate_pcpu 应该成功");
             let pcpu = result.unwrap();
             // PCPU 应该是有限的
-            assert!(
-                pcpu.as_secs() < u64::MAX,
-                "PCPU 应该是有限的"
-            );
+            assert!(pcpu.as_secs() < u64::MAX, "PCPU 应该是有限的");
         }
     }
 
@@ -1005,10 +989,7 @@ mod tests {
         // 验证每个会话的 pcpu 字段
         for session in &sessions {
             // PCPU 应该是有限的
-            assert!(
-                session.pcpu.as_secs() < u64::MAX,
-                "PCPU 应该是有限的"
-            );
+            assert!(session.pcpu.as_secs() < u64::MAX, "PCPU 应该是有限的");
             // PCPU 应该小于或等于 JCPU
             assert!(
                 session.pcpu <= session.jcpu,

@@ -5,19 +5,11 @@ mod common;
 use common::*;
 
 compat_test!(test_invalid_unit, || {
-    run_compat_test(
-        "test_invalid_unit",
-        &["-S", "x"],
-        &[CompareMode::ExitCode],
-    );
+    run_compat_test("test_invalid_unit", &["-S", "x"], &[CompareMode::ExitCode]);
 });
 
 compat_test!(test_invalid_delay, || {
-    run_compat_test(
-        "test_invalid_delay",
-        &["abc"],
-        &[CompareMode::ExitCode],
-    );
+    run_compat_test("test_invalid_delay", &["abc"], &[CompareMode::ExitCode]);
 });
 
 compat_test!(test_invalid_count, || {
@@ -29,19 +21,11 @@ compat_test!(test_invalid_count, || {
 });
 
 compat_test!(test_negative_delay, || {
-    run_compat_test(
-        "test_negative_delay",
-        &["-1"],
-        &[CompareMode::ExitCode],
-    );
+    run_compat_test("test_negative_delay", &["-1"], &[CompareMode::ExitCode]);
 });
 
 compat_test!(test_zero_delay, || {
-    run_compat_test(
-        "test_zero_delay",
-        &["0"],
-        &[CompareMode::ExitCode],
-    );
+    run_compat_test("test_zero_delay", &["0"], &[CompareMode::ExitCode]);
 });
 
 compat_test!(test_invalid_partition, || {
@@ -69,11 +53,7 @@ compat_test!(test_partition_without_name, || {
 });
 
 compat_test!(test_unit_without_value, || {
-    run_compat_test(
-        "test_unit_without_value",
-        &["-S"],
-        &[CompareMode::ExitCode],
-    );
+    run_compat_test("test_unit_without_value", &["-S"], &[CompareMode::ExitCode]);
 });
 
 compat_test!(test_too_many_arguments, || {

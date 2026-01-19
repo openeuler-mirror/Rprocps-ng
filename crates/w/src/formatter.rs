@@ -108,10 +108,7 @@ impl WFormatter {
 
     /// 格式化负载平均值
     fn format_load_avg(load: (f64, f64, f64)) -> String {
-        format!(
-            "load average: {:.2}, {:.2}, {:.2}",
-            load.0, load.1, load.2
-        )
+        format!("load average: {:.2}, {:.2}, {:.2}", load.0, load.1, load.2)
     }
 
     /// 格式化列标题
@@ -241,12 +238,7 @@ impl WFormatter {
                 12 => "Dec",
                 _ => "???",
             };
-            format!(
-                "{:02}{}{}",
-                login_dt.day(),
-                month,
-                login_dt.year() % 100
-            )
+            format!("{:02}{}{}", login_dt.day(), month, login_dt.year() % 100)
         }
     }
 

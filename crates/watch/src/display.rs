@@ -174,10 +174,10 @@ impl DisplayManager {
     /// 生成标题栏文本，包含命令名称、间隔和当前时间。
     pub fn render_title(&self, command: &str, interval: f64) -> String {
         use chrono::Local;
-        
+
         let (width, _) = self.state.terminal_size;
         let timestamp = Local::now().format("%a %b %e %H:%M:%S %Y").to_string();
-        
+
         // 截断过长的命令名
         let max_cmd_len = width.saturating_sub(40).max(20) as usize;
         let cmd_display = if command.len() > max_cmd_len {
@@ -185,7 +185,7 @@ impl DisplayManager {
         } else {
             command.to_string()
         };
-        
+
         format!("Every {:.1}s: {}    {}", interval, cmd_display, timestamp)
     }
 
@@ -194,7 +194,7 @@ impl DisplayManager {
     /// 处理输出内容，应用换行和截断规则。
     pub fn render_content(&self, content: &str) -> String {
         let (width, _) = self.state.terminal_size;
-        
+
         if self.config.wrap {
             content.to_string()
         } else {
@@ -249,27 +249,27 @@ impl DisplayManager {
     pub fn render(&mut self, command: &str, interval: f64, output: &str) -> Result<(), WatchError> {
         self.terminal.clear()?;
         self.terminal.move_cursor(0, 0)?;
-        
+
         if self.config.show_title {
             let title = self.render_title(command, interval);
             self.terminal.write_line(&title)?;
             self.terminal.write_line("")?;
         }
-        
+
         let content = self.render_content(output);
         let content = self.apply_diff_highlight(&content);
         let content = self.process_colors(&content);
-        
+
         self.terminal.write(&content)?;
         self.terminal.flush()?;
-        
+
         // 更新状态：只有在不是第一次运行时才设置 previous_output
         if self.state.run_count > 0 {
             self.state.previous_output = Some(self.state.current_output.clone());
         }
         self.state.current_output = output.to_string();
         self.state.run_count += 1;
-        
+
         Ok(())
     }
 }
@@ -303,7 +303,7 @@ mod tests {
         let config = DisplayConfig::default();
         let result = DisplayManager::new(config);
         assert!(result.is_ok());
-        
+
         let manager = result.unwrap();
         assert_eq!(manager.state.run_count, 0);
         assert!(manager.state.current_output.is_empty());
@@ -315,15 +315,15 @@ mod tests {
     fn test_display_manager_accessors() {
         let config = DisplayConfig::new(false, true, ColorMode::Never, None);
         let mut manager = DisplayManager::new(config).unwrap();
-        
+
         assert!(!manager.config().show_title);
         assert!(manager.config().wrap);
         assert_eq!(manager.config().color_mode, ColorMode::Never);
         assert_eq!(manager.state().run_count, 0);
-        
+
         manager.state_mut().run_count = 5;
         assert_eq!(manager.state().run_count, 5);
-        
+
         let _terminal = manager.terminal();
         let _terminal_mut = manager.terminal_mut();
     }
@@ -333,7 +333,7 @@ mod tests {
     fn test_render_title_format() {
         let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
         let title = manager.render_title("date", 2.0);
-        
+
         assert!(title.contains("Every 2.0s"));
         assert!(title.contains("date"));
         assert!(title.len() > 20);
@@ -344,7 +344,7 @@ mod tests {
         let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
         let long_cmd = "a".repeat(200);
         let title = manager.render_title(&long_cmd, 1.5);
-        
+
         assert!(title.contains("Every 1.5s"));
         assert!(title.contains("..."));
         assert!(title.len() < 300);
@@ -353,10 +353,10 @@ mod tests {
     #[test]
     fn test_render_title_different_intervals() {
         let manager = DisplayManager::new(DisplayConfig::default()).unwrap();
-        
+
         let title1 = manager.render_title("cmd", 0.5);
         assert!(title1.contains("0.5s"));
-        
+
         let title2 = manager.render_title("cmd", 10.0);
         assert!(title2.contains("10.0s"));
     }
@@ -366,10 +366,10 @@ mod tests {
     fn test_render_content_with_wrap() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "Line 1\nLine 2\nLine 3";
         let rendered = manager.render_content(content);
-        
+
         assert_eq!(rendered, content);
     }
 
@@ -378,10 +378,10 @@ mod tests {
         let config = DisplayConfig::new(true, false, ColorMode::Auto, None);
         let mut manager = DisplayManager::new(config).unwrap();
         manager.state_mut().terminal_size = (10, 24);
-        
+
         let content = "This is a very long line that should be truncated";
         let rendered = manager.render_content(content);
-        
+
         assert!(rendered.len() <= 10);
     }
 
@@ -390,10 +390,10 @@ mod tests {
         let config = DisplayConfig::new(true, false, ColorMode::Auto, None);
         let mut manager = DisplayManager::new(config).unwrap();
         manager.state_mut().terminal_size = (15, 24);
-        
+
         let content = "Short\nThis is a very long line\nAnother short";
         let rendered = manager.render_content(content);
-        
+
         let lines: Vec<&str> = rendered.lines().collect();
         assert_eq!(lines.len(), 3);
         assert_eq!(lines[0], "Short");
@@ -406,10 +406,10 @@ mod tests {
     fn test_apply_diff_highlight_disabled() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
-        
+
         // 未启用差异高亮时，内容应该保持不变
         assert_eq!(highlighted, content);
     }
@@ -418,10 +418,10 @@ mod tests {
     fn test_apply_diff_highlight_temporary_no_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
-        
+
         // 没有变化时，不应该应用高亮
         assert_eq!(highlighted, content);
     }
@@ -430,17 +430,17 @@ mod tests {
     fn test_apply_diff_highlight_temporary_with_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
         let mut manager = DisplayManager::new(config).unwrap();
-        
+
         // 添加一些变化
         manager.state_mut().changes = vec![Change {
             line: 0,
             columns: (0, 5),
             change_type: crate::types::ChangeType::Modified,
         }];
-        
+
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
-        
+
         // 有变化时，应该应用反色高亮
         assert_eq!(highlighted, "\x1b[7mtest content\x1b[0m");
     }
@@ -449,10 +449,10 @@ mod tests {
     fn test_apply_diff_highlight_permanent_no_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
-        
+
         // 没有变化时，不应该应用高亮
         assert_eq!(highlighted, content);
     }
@@ -461,17 +461,17 @@ mod tests {
     fn test_apply_diff_highlight_permanent_with_changes() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
         let mut manager = DisplayManager::new(config).unwrap();
-        
+
         // 添加一些变化
         manager.state_mut().changes = vec![Change {
             line: 0,
             columns: (0, 5),
             change_type: crate::types::ChangeType::Modified,
         }];
-        
+
         let content = "test content";
         let highlighted = manager.apply_diff_highlight(content);
-        
+
         // 有变化时，应该应用反色高亮
         assert_eq!(highlighted, "\x1b[7mtest content\x1b[0m");
     }
@@ -481,16 +481,18 @@ mod tests {
         // 测试两种模式的行为差异
         // Temporary 模式：在 runner 中渲染后会清除 changes
         // Permanent 模式：在 runner 中渲染后不会清除 changes
-        
+
         // 这个测试验证 apply_diff_highlight 本身的逻辑
         // 实际的清除逻辑在 runner.rs 中实现
-        
-        let temp_config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
-        let perm_config = DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
-        
+
+        let temp_config =
+            DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Temporary));
+        let perm_config =
+            DisplayConfig::new(true, true, ColorMode::Auto, Some(DiffMode::Permanent));
+
         let mut temp_manager = DisplayManager::new(temp_config).unwrap();
         let mut perm_manager = DisplayManager::new(perm_config).unwrap();
-        
+
         // 两个管理器都添加变化
         let change = Change {
             line: 0,
@@ -499,13 +501,13 @@ mod tests {
         };
         temp_manager.state_mut().changes = vec![change.clone()];
         perm_manager.state_mut().changes = vec![change];
-        
+
         let content = "test";
-        
+
         // 两种模式在有变化时的高亮行为应该相同
         let temp_highlighted = temp_manager.apply_diff_highlight(content);
         let perm_highlighted = perm_manager.apply_diff_highlight(content);
-        
+
         assert_eq!(temp_highlighted, perm_highlighted);
         assert_eq!(temp_highlighted, "\x1b[7mtest\x1b[0m");
     }
@@ -515,10 +517,10 @@ mod tests {
     fn test_process_colors_always() {
         let config = DisplayConfig::new(true, true, ColorMode::Always, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // Always 模式应该保留所有 ANSI 转义序列
         assert_eq!(processed, content);
         assert!(processed.contains("\x1b[31m"));
@@ -529,10 +531,10 @@ mod tests {
     fn test_process_colors_always_multiple_colors() {
         let config = DisplayConfig::new(true, true, ColorMode::Always, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[31mRed\x1b[0m \x1b[32mGreen\x1b[0m \x1b[34mBlue\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // 应该保留所有颜色代码
         assert_eq!(processed, content);
         assert!(processed.contains("\x1b[31m"));
@@ -544,10 +546,10 @@ mod tests {
     fn test_process_colors_never() {
         let config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // Never 模式应该移除所有 ANSI 转义序列
         assert!(!processed.contains("\x1b["));
         assert!(processed.contains("Red text"));
@@ -558,10 +560,10 @@ mod tests {
     fn test_process_colors_never_complex() {
         let config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[1;31mBold Red\x1b[0m \x1b[4;32mUnderline Green\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // 应该移除所有转义序列，只保留文本
         assert!(!processed.contains("\x1b["));
         assert!(processed.contains("Bold Red"));
@@ -572,10 +574,10 @@ mod tests {
     fn test_process_colors_never_plain_text() {
         let config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "Plain text without colors";
         let processed = manager.process_colors(content);
-        
+
         // 纯文本应该保持不变
         assert_eq!(processed, content);
     }
@@ -584,10 +586,10 @@ mod tests {
     fn test_process_colors_auto() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[31mRed text\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // Auto 模式的行为取决于是否是 TTY
         // 在测试环境中，通常不是 TTY，所以应该移除颜色
         assert!(processed.contains("Red text"));
@@ -598,10 +600,10 @@ mod tests {
     fn test_process_colors_auto_with_tty_detection() {
         let config = DisplayConfig::new(true, true, ColorMode::Auto, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "\x1b[31mRed\x1b[0m text";
         let processed = manager.process_colors(content);
-        
+
         // Auto 模式应该检测 TTY 并相应处理
         // 在非 TTY 环境（如测试）中，应该移除颜色
         assert!(processed.contains("Red"));
@@ -612,10 +614,10 @@ mod tests {
     fn test_process_colors_empty_string() {
         let config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         let content = "";
         let processed = manager.process_colors(content);
-        
+
         assert_eq!(processed, "");
     }
 
@@ -623,11 +625,11 @@ mod tests {
     fn test_process_colors_invalid_utf8_handling() {
         let config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let manager = DisplayManager::new(config).unwrap();
-        
+
         // 测试包含有效 ANSI 序列的正常文本
         let content = "\x1b[31mValid text\x1b[0m";
         let processed = manager.process_colors(content);
-        
+
         // 应该成功处理并返回纯文本
         assert_eq!(processed, "Valid text");
     }
@@ -635,17 +637,17 @@ mod tests {
     #[test]
     fn test_process_colors_modes_comparison() {
         let content = "\x1b[31mColored\x1b[0m text";
-        
+
         // Always 模式
         let always_config = DisplayConfig::new(true, true, ColorMode::Always, None);
         let always_manager = DisplayManager::new(always_config).unwrap();
         let always_result = always_manager.process_colors(content);
-        
+
         // Never 模式
         let never_config = DisplayConfig::new(true, true, ColorMode::Never, None);
         let never_manager = DisplayManager::new(never_config).unwrap();
         let never_result = never_manager.process_colors(content);
-        
+
         // Always 应该保留颜色，Never 应该移除
         assert!(always_result.contains("\x1b["));
         assert!(!never_result.contains("\x1b["));
@@ -657,10 +659,10 @@ mod tests {
     fn test_render_complete_flow() {
         let config = DisplayConfig::default();
         let mut manager = DisplayManager::new(config).unwrap();
-        
+
         let result = manager.render("date", 2.0, "Mon Dec  3 15:30:00 2024");
         assert!(result.is_ok());
-        
+
         assert_eq!(manager.state().run_count, 1);
         assert_eq!(manager.state().current_output, "Mon Dec  3 15:30:00 2024");
         assert!(manager.state().previous_output.is_none());
@@ -670,10 +672,10 @@ mod tests {
     fn test_render_multiple_times() {
         let config = DisplayConfig::default();
         let mut manager = DisplayManager::new(config).unwrap();
-        
+
         manager.render("echo", 1.0, "output 1").unwrap();
         assert_eq!(manager.state().run_count, 1);
-        
+
         manager.render("echo", 1.0, "output 2").unwrap();
         assert_eq!(manager.state().run_count, 2);
         assert_eq!(manager.state().current_output, "output 2");

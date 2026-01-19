@@ -303,7 +303,9 @@ impl Config {
             ));
         }
         if interval.is_nan() {
-            return Err("Interval cannot be NaN (Not a Number). Please provide a valid number.".to_string());
+            return Err(
+                "Interval cannot be NaN (Not a Number). Please provide a valid number.".to_string(),
+            );
         }
         if interval.is_infinite() {
             return Err("Interval cannot be infinite. Please provide a finite number.".to_string());
@@ -323,10 +325,15 @@ impl Config {
     /// - `Err(String)`: 命令无效
     pub fn validate_command(command: &[String]) -> Result<(), String> {
         if command.is_empty() {
-            return Err("Command cannot be empty. Please specify a command to execute.".to_string());
+            return Err(
+                "Command cannot be empty. Please specify a command to execute.".to_string(),
+            );
         }
         if command[0].is_empty() {
-            return Err("Command name cannot be empty. The first argument must be a valid command.".to_string());
+            return Err(
+                "Command name cannot be empty. The first argument must be a valid command."
+                    .to_string(),
+            );
         }
         Ok(())
     }
@@ -468,7 +475,10 @@ mod tests {
             .command(vec!["echo".to_string(), "hello".to_string()])
             .build()
             .unwrap();
-        assert_eq!(config.command, vec!["echo".to_string(), "hello".to_string()]);
+        assert_eq!(
+            config.command,
+            vec!["echo".to_string(), "hello".to_string()]
+        );
     }
 
     #[test]
@@ -481,7 +491,7 @@ mod tests {
             .command(vec!["date".to_string()])
             .build()
             .unwrap();
-        
+
         assert_eq!(config.interval, 1.0);
         assert!(config.precise);
         assert!(!config.show_title);

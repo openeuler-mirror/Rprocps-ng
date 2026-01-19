@@ -8,8 +8,7 @@
 
 use crate::types::WatchError;
 use crossterm::{
-    cursor,
-    execute,
+    cursor, execute,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::io::{self, Write};
@@ -32,10 +31,10 @@ use std::io::{self, Write};
 pub struct Terminal {
     /// 标准输出句柄
     stdout: io::Stdout,
-    
+
     /// 是否处于备用屏幕模式
     in_alternate_screen: bool,
-    
+
     /// 是否处于原始模式
     in_raw_mode: bool,
 }
@@ -83,8 +82,9 @@ impl Terminal {
     /// ```
     pub fn enter_alternate_screen(&mut self) -> Result<(), WatchError> {
         if !self.in_alternate_screen {
-            execute!(self.stdout, EnterAlternateScreen)
-                .map_err(|e| WatchError::TerminalError(format!("Failed to enter alternate screen: {}", e)))?;
+            execute!(self.stdout, EnterAlternateScreen).map_err(|e| {
+                WatchError::TerminalError(format!("Failed to enter alternate screen: {}", e))
+            })?;
             self.in_alternate_screen = true;
         }
         Ok(())
@@ -110,8 +110,9 @@ impl Terminal {
     /// ```
     pub fn leave_alternate_screen(&mut self) -> Result<(), WatchError> {
         if self.in_alternate_screen {
-            execute!(self.stdout, LeaveAlternateScreen)
-                .map_err(|e| WatchError::TerminalError(format!("Failed to leave alternate screen: {}", e)))?;
+            execute!(self.stdout, LeaveAlternateScreen).map_err(|e| {
+                WatchError::TerminalError(format!("Failed to leave alternate screen: {}", e))
+            })?;
             self.in_alternate_screen = false;
         }
         Ok(())
@@ -136,8 +137,9 @@ impl Terminal {
     /// ```
     pub fn enable_raw_mode(&mut self) -> Result<(), WatchError> {
         if !self.in_raw_mode {
-            terminal::enable_raw_mode()
-                .map_err(|e| WatchError::TerminalError(format!("Failed to enable raw mode: {}", e)))?;
+            terminal::enable_raw_mode().map_err(|e| {
+                WatchError::TerminalError(format!("Failed to enable raw mode: {}", e))
+            })?;
             self.in_raw_mode = true;
         }
         Ok(())
@@ -163,8 +165,9 @@ impl Terminal {
     /// ```
     pub fn disable_raw_mode(&mut self) -> Result<(), WatchError> {
         if self.in_raw_mode {
-            terminal::disable_raw_mode()
-                .map_err(|e| WatchError::TerminalError(format!("Failed to disable raw mode: {}", e)))?;
+            terminal::disable_raw_mode().map_err(|e| {
+                WatchError::TerminalError(format!("Failed to disable raw mode: {}", e))
+            })?;
             self.in_raw_mode = false;
         }
         Ok(())
@@ -234,8 +237,9 @@ impl Terminal {
     /// term.move_cursor(0, 0).unwrap(); // 移动到左上角
     /// ```
     pub fn move_cursor(&mut self, x: u16, y: u16) -> Result<(), WatchError> {
-        execute!(self.stdout, cursor::MoveTo(x, y))
-            .map_err(|e| WatchError::TerminalError(format!("Failed to move cursor to ({}, {}): {}", x, y, e)))?;
+        execute!(self.stdout, cursor::MoveTo(x, y)).map_err(|e| {
+            WatchError::TerminalError(format!("Failed to move cursor to ({}, {}): {}", x, y, e))
+        })?;
         Ok(())
     }
 
@@ -299,7 +303,8 @@ impl Terminal {
     /// term.flush().unwrap();
     /// ```
     pub fn flush(&mut self) -> Result<(), WatchError> {
-        self.stdout.flush()
+        self.stdout
+            .flush()
             .map_err(|e| WatchError::TerminalError(format!("Failed to flush output: {}", e)))?;
         Ok(())
     }
@@ -395,8 +400,9 @@ impl Terminal {
     /// term.flush().unwrap();
     /// ```
     pub fn write(&mut self, content: &str) -> Result<(), WatchError> {
-        write!(self.stdout, "{}", content)
-            .map_err(|e| WatchError::TerminalError(format!("Failed to write to terminal: {}", e)))?;
+        write!(self.stdout, "{}", content).map_err(|e| {
+            WatchError::TerminalError(format!("Failed to write to terminal: {}", e))
+        })?;
         Ok(())
     }
 
@@ -423,8 +429,9 @@ impl Terminal {
     /// term.flush().unwrap();
     /// ```
     pub fn write_line(&mut self, content: &str) -> Result<(), WatchError> {
-        writeln!(self.stdout, "{}", content)
-            .map_err(|e| WatchError::TerminalError(format!("Failed to write line to terminal: {}", e)))?;
+        writeln!(self.stdout, "{}", content).map_err(|e| {
+            WatchError::TerminalError(format!("Failed to write line to terminal: {}", e))
+        })?;
         Ok(())
     }
 
@@ -474,13 +481,13 @@ impl Drop for Terminal {
     fn drop(&mut self) {
         // 尽力恢复终端状态，忽略所有错误
         // 按照相反的顺序清理，确保终端状态正确恢复
-        
+
         // 1. 显示光标（防止光标被隐藏）
         let _ = self.show_cursor();
-        
+
         // 2. 离开备用屏幕
         let _ = self.leave_alternate_screen();
-        
+
         // 3. 禁用原始模式
         let _ = self.disable_raw_mode();
     }
@@ -494,7 +501,7 @@ mod tests {
     fn test_terminal_new() {
         let term = Terminal::new();
         assert!(term.is_ok());
-        
+
         let term = term.unwrap();
         assert!(!term.is_in_alternate_screen());
         assert!(!term.is_in_raw_mode());
@@ -503,25 +510,25 @@ mod tests {
     #[test]
     fn test_terminal_alternate_screen_state() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 初始状态
         assert!(!term.is_in_alternate_screen());
-        
+
         // 进入备用屏幕
         let result = term.enter_alternate_screen();
         assert!(result.is_ok());
         assert!(term.is_in_alternate_screen());
-        
+
         // 重复进入应该是幂等的
         let result = term.enter_alternate_screen();
         assert!(result.is_ok());
         assert!(term.is_in_alternate_screen());
-        
+
         // 离开备用屏幕
         let result = term.leave_alternate_screen();
         assert!(result.is_ok());
         assert!(!term.is_in_alternate_screen());
-        
+
         // 重复离开应该是幂等的
         let result = term.leave_alternate_screen();
         assert!(result.is_ok());
@@ -531,25 +538,25 @@ mod tests {
     #[test]
     fn test_terminal_raw_mode_state() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 初始状态
         assert!(!term.is_in_raw_mode());
-        
+
         // 启用原始模式（在非 TTY 环境中可能失败）
         let result = term.enable_raw_mode();
         if result.is_ok() {
             assert!(term.is_in_raw_mode());
-            
+
             // 重复启用应该是幂等的
             let result = term.enable_raw_mode();
             assert!(result.is_ok());
             assert!(term.is_in_raw_mode());
-            
+
             // 禁用原始模式
             let result = term.disable_raw_mode();
             assert!(result.is_ok());
             assert!(!term.is_in_raw_mode());
-            
+
             // 重复禁用应该是幂等的
             let result = term.disable_raw_mode();
             assert!(result.is_ok());
@@ -567,14 +574,14 @@ mod tests {
         {
             let mut term = Terminal::new().unwrap();
             term.enter_alternate_screen().unwrap();
-            
+
             // 只在 TTY 环境中测试原始模式
             let _ = term.enable_raw_mode();
-            
+
             assert!(term.is_in_alternate_screen());
             // term 在这里被 drop，应该自动清理
         }
-        
+
         // 如果清理正确，终端应该恢复正常状态
         // 这个测试主要确保 drop 不会 panic
     }
@@ -599,7 +606,7 @@ mod tests {
             term.enter_alternate_screen().unwrap();
             // Drop 应该正确清理
         }
-        
+
         {
             let mut term = Terminal::new().unwrap();
             // 只尝试启用原始模式（可能失败）
@@ -621,20 +628,20 @@ mod tests {
     #[test]
     fn test_terminal_multiple_operations() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 测试备用屏幕操作
         assert!(term.enter_alternate_screen().is_ok());
         assert!(term.is_in_alternate_screen());
-        
+
         // 尝试启用原始模式（在非 TTY 环境中可能失败）
         let raw_mode_result = term.enable_raw_mode();
-        
+
         if raw_mode_result.is_ok() {
             assert!(term.is_in_raw_mode());
             assert!(term.disable_raw_mode().is_ok());
             assert!(!term.is_in_raw_mode());
         }
-        
+
         assert!(term.leave_alternate_screen().is_ok());
         assert!(!term.is_in_alternate_screen());
     }
@@ -643,7 +650,7 @@ mod tests {
     #[test]
     fn test_terminal_clear() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 清屏操作应该成功
         let result = term.clear();
         assert!(result.is_ok());
@@ -652,7 +659,7 @@ mod tests {
     #[test]
     fn test_terminal_move_cursor() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 移动光标到不同位置
         assert!(term.move_cursor(0, 0).is_ok());
         assert!(term.move_cursor(10, 5).is_ok());
@@ -662,15 +669,15 @@ mod tests {
     #[test]
     fn test_terminal_cursor_visibility() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 隐藏光标
         let result = term.hide_cursor();
         assert!(result.is_ok());
-        
+
         // 显示光标
         let result = term.show_cursor();
         assert!(result.is_ok());
-        
+
         // 重复操作应该也能成功
         assert!(term.hide_cursor().is_ok());
         assert!(term.hide_cursor().is_ok());
@@ -681,11 +688,11 @@ mod tests {
     #[test]
     fn test_terminal_flush() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 刷新操作应该成功
         let result = term.flush();
         assert!(result.is_ok());
-        
+
         // 多次刷新也应该成功
         assert!(term.flush().is_ok());
         assert!(term.flush().is_ok());
@@ -694,7 +701,7 @@ mod tests {
     #[test]
     fn test_terminal_screen_operations_combined() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 测试组合操作
         assert!(term.enter_alternate_screen().is_ok());
         assert!(term.clear().is_ok());
@@ -709,10 +716,10 @@ mod tests {
     #[test]
     fn test_terminal_size() {
         let term = Terminal::new().unwrap();
-        
+
         // 获取终端尺寸（在某些环境中可能失败）
         let result = term.size();
-        
+
         if result.is_ok() {
             let (width, height) = result.unwrap();
             // 终端尺寸应该是合理的值
@@ -729,9 +736,9 @@ mod tests {
     #[test]
     fn test_terminal_width() {
         let term = Terminal::new().unwrap();
-        
+
         let result = term.width();
-        
+
         if result.is_ok() {
             let width = result.unwrap();
             assert!(width > 0, "Width should be greater than 0");
@@ -742,9 +749,9 @@ mod tests {
     #[test]
     fn test_terminal_height() {
         let term = Terminal::new().unwrap();
-        
+
         let result = term.height();
-        
+
         if result.is_ok() {
             let height = result.unwrap();
             assert!(height > 0, "Height should be greater than 0");
@@ -755,19 +762,19 @@ mod tests {
     #[test]
     fn test_terminal_size_consistency() {
         let term = Terminal::new().unwrap();
-        
+
         // 测试 size()、width() 和 height() 的一致性
         let size_result = term.size();
         let width_result = term.width();
         let height_result = term.height();
-        
+
         // 如果 size() 成功，width() 和 height() 也应该成功
         if size_result.is_ok() {
             let (w, h) = size_result.unwrap();
-            
+
             assert!(width_result.is_ok());
             assert!(height_result.is_ok());
-            
+
             assert_eq!(w, width_result.unwrap());
             assert_eq!(h, height_result.unwrap());
         }
@@ -777,15 +784,15 @@ mod tests {
     #[test]
     fn test_terminal_write() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 写入操作应该成功
         let result = term.write("Hello");
         assert!(result.is_ok());
-        
+
         // 多次写入
         assert!(term.write(" ").is_ok());
         assert!(term.write("World").is_ok());
-        
+
         // 刷新输出
         assert!(term.flush().is_ok());
     }
@@ -793,16 +800,16 @@ mod tests {
     #[test]
     fn test_terminal_write_line() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 写入行操作应该成功
         let result = term.write_line("Hello, World!");
         assert!(result.is_ok());
-        
+
         // 多行写入
         assert!(term.write_line("Line 1").is_ok());
         assert!(term.write_line("Line 2").is_ok());
         assert!(term.write_line("Line 3").is_ok());
-        
+
         // 刷新输出
         assert!(term.flush().is_ok());
     }
@@ -810,15 +817,15 @@ mod tests {
     #[test]
     fn test_terminal_write_at() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 在指定位置写入
         let result = term.write_at(5, 5, "At (5,5)");
         assert!(result.is_ok());
-        
+
         // 在不同位置写入
         assert!(term.write_at(10, 10, "At (10,10)").is_ok());
         assert!(term.write_at(0, 0, "At (0,0)").is_ok());
-        
+
         // 刷新输出
         assert!(term.flush().is_ok());
     }
@@ -826,7 +833,7 @@ mod tests {
     #[test]
     fn test_terminal_write_empty() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 写入空字符串应该成功
         assert!(term.write("").is_ok());
         assert!(term.write_line("").is_ok());
@@ -836,12 +843,12 @@ mod tests {
     #[test]
     fn test_terminal_write_special_chars() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 写入特殊字符
         assert!(term.write("Tab:\t").is_ok());
         assert!(term.write_line("Newline in content\n").is_ok());
         assert!(term.write("Unicode: 你好世界 🚀").is_ok());
-        
+
         // 刷新输出
         assert!(term.flush().is_ok());
     }
@@ -849,7 +856,7 @@ mod tests {
     #[test]
     fn test_terminal_write_operations_combined() {
         let mut term = Terminal::new().unwrap();
-        
+
         // 测试组合写入操作
         assert!(term.enter_alternate_screen().is_ok());
         assert!(term.clear().is_ok());

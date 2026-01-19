@@ -38,7 +38,7 @@ use watch::types::WatchError;
 fn handle_error(error: WatchError) -> i32 {
     // 打印错误消息到 stderr
     eprintln!("watch: {}", error);
-    
+
     // 根据错误类型返回适当的退出码
     match error {
         WatchError::ConfigError(_) => {

@@ -222,7 +222,11 @@ impl PmapRunner {
                 OutputFormatter::new_custom(rc_config, self.config.quiet)
             } else {
                 // 没有 RcConfig，回退到默认格式
-                OutputFormatter::new(DisplayFormat::Default, self.config.show_path, self.config.quiet)
+                OutputFormatter::new(
+                    DisplayFormat::Default,
+                    self.config.show_path,
+                    self.config.quiet,
+                )
             }
         } else {
             OutputFormatter::new(self.config.format, self.config.show_path, self.config.quiet)

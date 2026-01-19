@@ -5,7 +5,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, run_compat_test};
+use common::{run_compat_test, CompareMode};
 
 /// 测试 -s 选项短格式输出
 ///
