@@ -90,7 +90,7 @@ impl Comparator {
         );
     }
 
-    /// 仅对比表头（stdout 第一行）与退出码（带日志记录）
+    /// 仅对比表头（stdout 第一行）、标准错误与退出码（带日志记录）
     pub fn compare_header(&mut self, test_name: &str, args: &[&str]) {
         if !self.runner.has_system_command() {
             println!("跳过测试: 系统没有 {} 命令", self.tool_name);
@@ -100,14 +100,7 @@ impl Comparator {
         let our = self.runner.run_our(args);
         let system = self.runner.run_system(args).expect("系统命令执行失败");
 
-        let our_header = our.stdout.lines().next().unwrap_or("");
-        let system_header = system.stdout.lines().next().unwrap_or("");
-
-        let mut result = self.do_compare_stdout(&our, &system);
-        result.stdout_match = Some(our_header == system_header);
-        result.stderr_match = Some(our.stderr == system.stderr);
-        result.stdout_label = Some("输出表头".to_string());
-
+        let result = self.do_compare_header(&our, &system);
         self.log_result(test_name, args, &our, &system, &result);
 
         assert!(
@@ -179,6 +172,25 @@ impl Comparator {
             stdout_match: None,
             stderr_match: Some(our.stderr == system.stderr),
             stdout_label: None,
+            our_exit_code: our.exit_code,
+            system_exit_code: system.exit_code,
+            our_stdout: our.stdout.clone(),
+            system_stdout: system.stdout.clone(),
+            our_stderr: our.stderr.clone(),
+            system_stderr: system.stderr.clone(),
+        }
+    }
+
+    /// 内部方法：对比退出码、标准输出第一行（表头）和标准错误
+    fn do_compare_header(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+        let our_header = our.stdout.lines().next().unwrap_or("");
+        let system_header = system.stdout.lines().next().unwrap_or("");
+
+        CompareResult {
+            exit_code_match: our.exit_code == system.exit_code,
+            stdout_match: Some(our_header == system_header),
+            stderr_match: Some(our.stderr == system.stderr),
+            stdout_label: Some("输出表头".to_string()),
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
@@ -305,5 +317,64 @@ mod tests {
         let result = comparator.do_compare_stderr(&our, &system);
         assert!(!result.is_success());
         assert!(!result.exit_code_match);
+    }
+
+    #[test]
+    fn test_do_compare_header_success() {
+        let comparator = Comparator::new("test");
+        let our = make_result("header\ndata1\ndata2", "", 0);
+        let system = make_result("header\ndata3\ndata4", "", 0);
+        let result = comparator.do_compare_header(&our, &system);
+        assert!(result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(true));
+        assert_eq!(result.stderr_match, Some(true));
+        assert_eq!(result.stdout_label, Some("输出表头".to_string()));
+    }
+
+    #[test]
+    fn test_do_compare_header_header_mismatch() {
+        let comparator = Comparator::new("test");
+        let our = make_result("header1\ndata", "", 0);
+        let system = make_result("header2\ndata", "", 0);
+        let result = comparator.do_compare_header(&our, &system);
+        assert!(!result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(false));
+        assert_eq!(result.stderr_match, Some(true));
+    }
+
+    #[test]
+    fn test_do_compare_header_stderr_mismatch() {
+        let comparator = Comparator::new("test");
+        let our = make_result("header\ndata", "err1", 0);
+        let system = make_result("header\ndata", "err2", 0);
+        let result = comparator.do_compare_header(&our, &system);
+        assert!(!result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(true));
+        assert_eq!(result.stderr_match, Some(false));
+    }
+
+    #[test]
+    fn test_do_compare_header_exit_code_mismatch() {
+        let comparator = Comparator::new("test");
+        let our = make_result("header\ndata", "", 0);
+        let system = make_result("header\ndata", "", 1);
+        let result = comparator.do_compare_header(&our, &system);
+        assert!(!result.is_success());
+        assert!(!result.exit_code_match);
+    }
+
+    #[test]
+    fn test_do_compare_header_empty_output() {
+        let comparator = Comparator::new("test");
+        let our = make_result("", "", 0);
+        let system = make_result("", "", 0);
+        let result = comparator.do_compare_header(&our, &system);
+        assert!(result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(true));
+        assert_eq!(result.stderr_match, Some(true));
     }
 }

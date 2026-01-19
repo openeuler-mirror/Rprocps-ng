@@ -225,10 +225,7 @@ impl TestLogger {
             } else {
                 "✗ 不匹配"
             };
-            let label = compare_result
-                .stdout_label
-                .as_deref()
-                .unwrap_or("标准输出");
+            let label = compare_result.stdout_label.as_deref().unwrap_or("标准输出");
             content.push_str(&format!("{}: {}\n", label, status));
         }
 
