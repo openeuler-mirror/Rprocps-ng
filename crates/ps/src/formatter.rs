@@ -755,12 +755,88 @@ impl Formatter {
         }
 
         // 自定义格式 (-o) 特殊处理：使用与原生 ps -o 一致的列宽
-        // 原生 ps -o pid,comm 输出: `    PID COMMAND`（PID 列宽 7）
+        // 原生 ps 在自定义格式中使用特定的列宽，这些宽度包含了右侧填充空格
+        // 列与列之间没有额外的分隔空格
         if self.format_config.style == FormatStyle::Custom {
             for (i, column) in self.columns.iter().enumerate() {
-                // PID 列在自定义格式下使用 7 字符宽度
-                if column.specifier == FormatSpecifier::Pid {
-                    widths[i] = 7;
+                let is_last = i == self.columns.len() - 1;
+                let is_command = column.is_command_column();
+
+                // 最后一列如果是命令列，宽度 = 表头长度 + 1（前导空格作为分隔符）
+                // 其他列（包括最后一列）都需要填充
+                if is_last && is_command {
+                    widths[i] = column.display_header().len() + 1;
+                } else {
+                    // 非最后列：使用固定宽度（包含右侧填充）
+                    // 宽度计算规则：根据原生 ps 的实际输出测量
+                    match column.specifier {
+                        // PID 相关列：宽度 = 表头长度 + 4 个填充空格
+                        // 例如：PID (3) + 4 = 7, PPID (4) + 4 = 8
+                        FormatSpecifier::Pid => {
+                            widths[i] = column.display_header().len() + 4;
+                        }
+                        FormatSpecifier::Ppid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
+                            widths[i] = column.display_header().len() + 4;
+                        }
+                        // USER 列：宽度 = 表头长度 + 9 个填充空格
+                        // USER (4) + 9 = 13
+                        FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
+                            widths[i] = column.display_header().len() + 9;
+                        }
+                        // TT 列：宽度 = 表头长度 + 7 个填充空格
+                        // TT (2) + 7 = 9
+                        FormatSpecifier::Tty => {
+                            widths[i] = column.display_header().len() + 7;
+                        }
+                        // STAT 列：宽度 = 表头长度 + 2 个填充空格
+                        // STAT (4) + 2 = 6
+                        FormatSpecifier::Stat => {
+                            widths[i] = column.display_header().len() + 2;
+                        }
+                        // STARTED 列：宽度 = 表头长度 + 5 个填充空格
+                        // STARTED (7) + 5 = 12
+                        FormatSpecifier::Start => {
+                            widths[i] = column.display_header().len() + 5;
+                        }
+                        // COMMAND 列（非最后）：宽度 = 表头长度 + 9 个填充空格
+                        // COMMAND (7) + 9 = 16
+                        FormatSpecifier::Comm => {
+                            widths[i] = column.display_header().len() + 9;
+                        }
+                        // %CPU 列：宽度 = 表头长度 + 1 个填充空格
+                        // %CPU (4) + 1 = 5
+                        FormatSpecifier::Pcpu => {
+                            widths[i] = column.display_header().len() + 1;
+                        }
+                        // %MEM 列：宽度 = 表头长度 + 4 个填充空格
+                        // %MEM (4) + 4 = 8
+                        FormatSpecifier::Pmem => {
+                            widths[i] = column.display_header().len() + 4;
+                        }
+                        // VSZ 列：宽度 = 表头长度 + 3 个填充空格
+                        // VSZ (3) + 3 = 6
+                        FormatSpecifier::Vsz => {
+                            widths[i] = column.display_header().len() + 3;
+                        }
+                        // RSS 列：宽度 = 表头长度 + 1 个填充空格
+                        // RSS (3) + 1 = 4
+                        FormatSpecifier::Rss => {
+                            widths[i] = column.display_header().len() + 1;
+                        }
+                        // TIME 列：宽度 = 表头长度 + 1 个填充空格
+                        // TIME (4) + 1 = 5
+                        FormatSpecifier::Time => {
+                            widths[i] = column.display_header().len() + 1;
+                        }
+                        // 其他数字列（右对齐）：宽度 = 表头长度 + 1
+                        _ if column.align == Alignment::Right => {
+                            widths[i] = column.display_header().len() + 1;
+                        }
+                        // 其他文本列（左对齐）：宽度 = 表头长度 + 1
+                        _ => {
+                            widths[i] = column.display_header().len() + 1;
+                        }
+                    }
                 }
             }
         }
@@ -800,6 +876,9 @@ impl Formatter {
     /// 不同格式风格下，固定宽度列的定义可能不同。
     fn is_fixed_width_column(&self, column: &Column) -> bool {
         match self.format_config.style {
+            // 自定义格式：所有列都使用固定宽度（不根据数据扩展）
+            FormatStyle::Custom => true,
+
             // 长格式：使用 FormatSpecifier 定义的固定宽度属性
             FormatStyle::Long => matches!(
                 column.specifier,
@@ -937,18 +1016,6 @@ impl Formatter {
                     | FormatSpecifier::Rss
                     | FormatSpecifier::Pmem
             ),
-
-            // 其他格式：使用通用固定宽度列
-            _ => matches!(
-                column.specifier,
-                FormatSpecifier::Wchan
-                    | FormatSpecifier::Addr
-                    | FormatSpecifier::Flags
-                    | FormatSpecifier::State
-                    | FormatSpecifier::Stat
-                    | FormatSpecifier::Time
-                    | FormatSpecifier::C
-            ),
         }
     }
 
@@ -1026,7 +1093,10 @@ impl Formatter {
             }
             _ => {}
         }
+
         let mut out = String::new();
+        let is_custom_format = self.format_config.style == FormatStyle::Custom;
+
         for (i, column) in self.columns.iter().enumerate() {
             let header = column.display_header();
             let width = widths.get(i).copied().unwrap_or(column.width);
@@ -1039,7 +1109,10 @@ impl Formatter {
                     Alignment::Left => format!("{:<width$}", header, width = width),
                 }
             };
-            if i > 0 {
+
+            // 在自定义格式中，列宽已经包含了右侧填充，不需要额外的分隔空格
+            // 在其他格式中，需要在列之间添加分隔空格
+            if i > 0 && !is_custom_format {
                 let prev_ends_with_space = out.chars().next_back().is_some_and(|c| c == ' ');
                 if !prev_ends_with_space {
                     out.push(' ');
@@ -1062,6 +1135,7 @@ impl Formatter {
     /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
         let mut out = String::new();
+        let is_custom_format = self.format_config.style == FormatStyle::Custom;
 
         for (i, column) in self.columns.iter().enumerate() {
             let value = self.format_field(process, &column.specifier);
@@ -1103,8 +1177,9 @@ impl Formatter {
                 }
             };
 
-            // 添加分隔空格（与 format_header 方法一致）
-            if i > 0 {
+            // 在自定义格式中，列宽已经包含了右侧填充，不需要额外的分隔空格
+            // 在其他格式中，需要在列之间添加分隔空格
+            if i > 0 && !is_custom_format {
                 let prev_ends_with_space = out.chars().next_back().is_some_and(|c| c == ' ');
                 if !prev_ends_with_space {
                     out.push(' ');
