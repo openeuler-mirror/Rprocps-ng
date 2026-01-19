@@ -1,12 +1,13 @@
 //! ps BSD 风格选项兼容性测试
 //!
-//! 测试 BSD 风格选项的兼容性：`a`, `x`, `r`, `u`, `f`, `j`, `l`, `s`, `v`, `H`, `c`, `e`, `n`, `m`, `L`, `T`, `w`, `ww`
+//! 测试 BSD 风格选项：`a`, `x`, `r`, `u`, `f`, `j`, `l`, `s`, `v`, `H`, `c`, `e`, `n`, `m`, `L`, `T`, `w`, `ww`
+//!
+//! ## API 选择说明
+//!
+//! - 大部分测试使用 `compare_header`，因为输出包含动态数据（PID、进程状态、进程列表）
+//! - `L` 选项测试使用 `compare_all`，因为它输出静态的格式说明符列表
 //!
 //! 注意：BSD 风格选项不带连字符前缀。
-//! 由于输出包含动态数据（PID、进程状态、进程列表），大部分测试使用 compare_header
-//! 来验证退出码和表头格式的兼容性。
-//!
-//! _Requirements: 7.1-7.18_
 
 use compat_test::Comparator;
 
@@ -14,7 +15,6 @@ use compat_test::Comparator;
 #[test]
 fn test_bsd_a() {
     let mut comparator = Comparator::new("ps");
-    // ps a 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_a", &["a"]);
 }
 
@@ -22,7 +22,6 @@ fn test_bsd_a() {
 #[test]
 fn test_bsd_x() {
     let mut comparator = Comparator::new("ps");
-    // ps x 的输出包含动态进程列表和状态，只比较表头格式
     comparator.compare_header("test_bsd_x", &["x"]);
 }
 
@@ -30,7 +29,6 @@ fn test_bsd_x() {
 #[test]
 fn test_bsd_r() {
     let mut comparator = Comparator::new("ps");
-    // ps r 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_r", &["r"]);
 }
 
@@ -38,7 +36,6 @@ fn test_bsd_r() {
 #[test]
 fn test_bsd_u() {
     let mut comparator = Comparator::new("ps");
-    // ps u 的输出包含动态进程列表和内存使用率，只比较表头格式
     comparator.compare_header("test_bsd_u", &["u"]);
 }
 
@@ -46,7 +43,6 @@ fn test_bsd_u() {
 #[test]
 fn test_bsd_f() {
     let mut comparator = Comparator::new("ps");
-    // ps f 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_f", &["f"]);
 }
 
@@ -54,7 +50,6 @@ fn test_bsd_f() {
 #[test]
 fn test_bsd_j() {
     let mut comparator = Comparator::new("ps");
-    // ps j 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_j", &["j"]);
 }
 
@@ -62,7 +57,6 @@ fn test_bsd_j() {
 #[test]
 fn test_bsd_l() {
     let mut comparator = Comparator::new("ps");
-    // ps l 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_l", &["l"]);
 }
 
@@ -70,7 +64,6 @@ fn test_bsd_l() {
 #[test]
 fn test_bsd_s() {
     let mut comparator = Comparator::new("ps");
-    // ps s 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_s", &["s"]);
 }
 
@@ -78,7 +71,6 @@ fn test_bsd_s() {
 #[test]
 fn test_bsd_v() {
     let mut comparator = Comparator::new("ps");
-    // ps v 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_v", &["v"]);
 }
 
@@ -86,7 +78,6 @@ fn test_bsd_v() {
 #[test]
 fn test_bsd_h_upper() {
     let mut comparator = Comparator::new("ps");
-    // ps H 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_h_upper", &["H"]);
 }
 
@@ -94,7 +85,6 @@ fn test_bsd_h_upper() {
 #[test]
 fn test_bsd_c() {
     let mut comparator = Comparator::new("ps");
-    // ps c 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_c", &["c"]);
 }
 
@@ -102,7 +92,6 @@ fn test_bsd_c() {
 #[test]
 fn test_bsd_e() {
     let mut comparator = Comparator::new("ps");
-    // ps e 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_e", &["e"]);
 }
 
@@ -110,7 +99,6 @@ fn test_bsd_e() {
 #[test]
 fn test_bsd_n() {
     let mut comparator = Comparator::new("ps");
-    // ps n 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_n", &["n"]);
 }
 
@@ -118,24 +106,22 @@ fn test_bsd_n() {
 #[test]
 fn test_bsd_m() {
     let mut comparator = Comparator::new("ps");
-    // ps m 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_m", &["m"]);
 }
 
 /// 测试 `ps L` - 列出所有格式说明符
 ///
-/// 注意：L 选项输出格式说明符列表，是静态内容，使用 compare_all 进行完全匹配
+/// 使用 `compare_all` 因为输出是静态内容（格式说明符列表）
 #[test]
 fn test_bsd_l_upper() {
     let mut comparator = Comparator::new("ps");
     comparator.compare_all("test_bsd_l_upper", &["L"]);
 }
 
-/// 测试 `ps T` - ��示与当前终端关联的所有进程
+/// 测试 `ps T` - 显示与当前终端关联的所有进程
 #[test]
 fn test_bsd_t_upper() {
     let mut comparator = Comparator::new("ps");
-    // ps T 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_t_upper", &["T"]);
 }
 
@@ -143,7 +129,6 @@ fn test_bsd_t_upper() {
 #[test]
 fn test_bsd_w() {
     let mut comparator = Comparator::new("ps");
-    // ps w 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_w", &["w"]);
 }
 
@@ -151,6 +136,5 @@ fn test_bsd_w() {
 #[test]
 fn test_bsd_ww() {
     let mut comparator = Comparator::new("ps");
-    // ps ww 的输出包含动态进程列表，只比较表头格式
     comparator.compare_header("test_bsd_ww", &["ww"]);
 }

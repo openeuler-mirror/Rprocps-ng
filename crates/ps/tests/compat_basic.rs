@@ -1,11 +1,11 @@
 //! ps 基本选择选项兼容性测试
 //!
-//! 测试基本进程选择选项的兼容性：`-A`, `-e`, `-a`, `-d`, `-N`, `--deselect`, `-T`
+//! 测试基本进程选择选项：`-A`, `-e`, `-a`, `-d`, `-N`, `--deselect`, `-T`
 //!
-//! 注意：这些选项的输出包含动态数据（PID、进程列表），因此使用 compare_header
-//! 来验证退出码和错误输出的兼容性，而不是比较动态变化的标准输出。
+//! ## API 选择说明
 //!
-//! _Requirements: 2.1-2.7_
+//! 这些测试使用 `compare_header`，因为输出包含动态数据（PID、进程列表）。
+//! 我们验证退出码和表头格式的兼容性，而不是比较动态变化的标准输出内容。
 
 use compat_test::Comparator;
 
@@ -37,7 +37,7 @@ fn test_select_except_session_leaders_d() {
     comparator.compare_header("test_select_except_session_leaders_d", &["-d"]);
 }
 
-/// 测试 `ps -N` - 反向选择（选择不匹配的进程）
+/// 测试 `ps -N` - 反向选择
 #[test]
 fn test_deselect_n() {
     let mut comparator = Comparator::new("ps");
