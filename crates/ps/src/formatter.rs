@@ -292,6 +292,16 @@ impl Formatter {
             }
         }
 
+        // 在非自定义格式中，TTY 列应该显示为 "TTY" 而不是 "TT"
+        // 只有在自定义格式 (-o tty) 中才显示 "TT"
+        if config.style != FormatStyle::Custom {
+            for column in &mut columns {
+                if column.specifier == FormatSpecifier::Tty {
+                    column.header = "TTY".to_string();
+                }
+            }
+        }
+
         Ok(columns)
     }
 
