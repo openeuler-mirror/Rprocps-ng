@@ -755,10 +755,10 @@ impl Formatter {
         }
 
         // 自定义格式 (-o) 特殊处理：使用与原生 ps -o 一致的列宽
-        // 原生 ps 在自定义格式中使用特定的列宽
-        // 列与列之间有一个空格作为分隔符（由 format_header/format_process 添加）
-        // 所以列宽不包含右侧填充,只包含数据本身的宽度
+        // 原生 ps 在自定义格式中使用特定的列宽规则
         if self.format_config.style == FormatStyle::Custom {
+            let is_single_column = self.columns.len() == 1;
+
             for (i, column) in self.columns.iter().enumerate() {
                 let is_last = i == self.columns.len() - 1;
 
@@ -772,75 +772,98 @@ impl Formatter {
 
                 if is_unlimited {
                     widths[i] = 0;
-                } else {
-                    // 使用固定宽度（不包含右侧填充）
-                    // 宽度计算规则：根据原生 ps 的实际输出测量
+                } else if is_single_column {
+                    // 单列格式：使用特殊的列宽规则
+                    // PID/PPID 等数字列：宽度为 7（右对齐，包含前导空格）
+                    // 其他列：宽度为表头长度（不添加额外空格）
                     match column.specifier {
-                        // PID 相关列：宽度 = 表头长度 + 4 个填充空格
-                        // 例如：PID (3) + 4 = 7, PPID (4) + 4 = 8
-                        FormatSpecifier::Pid => {
-                            widths[i] = column.display_header().len() + 4;
+                        FormatSpecifier::Pid
+                        | FormatSpecifier::Ppid
+                        | FormatSpecifier::Pgid
+                        | FormatSpecifier::Sid => {
+                            widths[i] = 7;
                         }
-                        FormatSpecifier::Ppid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
-                            widths[i] = column.display_header().len() + 4;
-                        }
-                        // USER 列：宽度 = 表头长度 + 9 个填充空格
-                        // USER (4) + 9 = 13
-                        FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                            widths[i] = column.display_header().len() + 9;
-                        }
-                        // TT 列：宽度 = 表头长度 + 7 个填充空格
-                        // TT (2) + 7 = 9
-                        FormatSpecifier::Tty => {
-                            widths[i] = column.display_header().len() + 7;
-                        }
-                        // STAT 列：宽度 = 表头长度 + 2 个填充空格
-                        // STAT (4) + 2 = 6
-                        FormatSpecifier::Stat => {
-                            widths[i] = column.display_header().len() + 2;
-                        }
-                        // STARTED 列：宽度 = 表头长度 + 5 个填充空格
-                        // STARTED (7) + 5 = 12
                         FormatSpecifier::Start => {
-                            widths[i] = column.display_header().len() + 5;
+                            // START 列单列时宽度为 8（包含 1 个前导空格 + 7 字符表头）
+                            widths[i] = 8;
                         }
-                        // COMMAND 列（Comm/Cmd）：宽度 = 表头长度（不添加填充）
-                        // COMMAND (7) = 7
-                        FormatSpecifier::Comm | FormatSpecifier::Cmd => {
+                        _ => {
+                            // 其他列：宽度为表头长度
                             widths[i] = column.display_header().len();
                         }
-                        // %CPU 列：宽度 = 表头长度 + 1 个填充空格
-                        // %CPU (4) + 1 = 5
+                    }
+                } else {
+                    // 多列格式：使用固定的列宽规则
+                    // 列宽包含列内容和右侧的填充空格（不再依赖额外的分隔空格）
+                    // 最后一列不添加尾随空格
+                    match column.specifier {
+                        // PID 相关列：固定宽度
+                        // PID: 如果是第一列，宽度为 11（4 个前导空格 + 3 字符表头 + 4 个尾随空格）
+                        //      如果不是第一列，宽度为 4（3 字符表头 + 1 个尾随空格）
+                        // PPID/PGID/SID: 4 字符（4 字符表头，无额外空格）
+                        FormatSpecifier::Pid => {
+                            widths[i] = if is_last {
+                                3
+                            } else if i == 0 {
+                                11 // 第一列：特殊格式化
+                            } else {
+                                4 // 非第一列：正常宽度
+                            };
+                        }
+                        FormatSpecifier::Ppid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
+                            widths[i] = if is_last { 4 } else { 5 }; // PPID/PGID/SID 列：最后一列时宽度 4，否则宽度 5（包含 1 个尾随空格）
+                        }
+                        // USER 列：宽度 = 13（4 字符表头 + 9 个填充空格）
+                        FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
+                            widths[i] = if is_last { 4 } else { 13 };
+                        }
+                        // TT 列：宽度 = 9（2 字符表头 + 7 个填充空格）
+                        FormatSpecifier::Tty => {
+                            widths[i] = if is_last { 2 } else { 9 };
+                        }
+                        // STAT 列：宽度 = 6（4 字符表头 + 2 个填充空格）
+                        FormatSpecifier::Stat => {
+                            widths[i] = if is_last { 4 } else { 6 };
+                        }
+                        // STARTED 列：宽度 = 12（7 字符表头 + 5 个填充空格）
+                        FormatSpecifier::Start => {
+                            widths[i] = if is_last { 7 } else { 12 };
+                        }
+                        // COMMAND 列（Comm/Cmd）：宽度 = 16（7 字符表头 + 9 个填充空格）
+                        FormatSpecifier::Comm | FormatSpecifier::Cmd => {
+                            widths[i] = if is_last { 7 } else { 16 };
+                        }
+                        // %CPU 列：宽度 = 5（4 字符表头 + 1 个填充空格）
                         FormatSpecifier::Pcpu => {
-                            widths[i] = column.display_header().len() + 1;
+                            widths[i] = if is_last { 4 } else { 5 };
                         }
-                        // %MEM 列：宽度 = 表头长度 + 4 个填充空格
-                        // %MEM (4) + 4 = 8
+                        // %MEM 列：宽度 = 8（4 字符表头 + 4 个填充空格）
                         FormatSpecifier::Pmem => {
-                            widths[i] = column.display_header().len() + 4;
+                            widths[i] = if is_last { 4 } else { 8 };
                         }
-                        // VSZ 列：宽度 = 表头长度 + 3 个填充空格
-                        // VSZ (3) + 3 = 6
+                        // VSZ 列：宽度 = 6（3 字符表头 + 3 个填充空格）
                         FormatSpecifier::Vsz => {
-                            widths[i] = column.display_header().len() + 3;
+                            widths[i] = if is_last { 3 } else { 6 };
                         }
-                        // RSS 列：宽度 = 表头长度 + 1 个填充空格
-                        // RSS (3) + 1 = 4
+                        // RSS 列：宽度 = 4（3 字符表头 + 1 个填充空格）
                         FormatSpecifier::Rss => {
-                            widths[i] = column.display_header().len() + 1;
+                            widths[i] = if is_last { 3 } else { 4 };
                         }
-                        // TIME 列：宽度 = 表头长度 + 1 个填充空格
-                        // TIME (4) + 1 = 5
+                        // TIME 列：宽度 = 5（4 字符表头 + 1 个填充空格）
                         FormatSpecifier::Time => {
-                            widths[i] = column.display_header().len() + 1;
+                            widths[i] = if is_last { 4 } else { 5 };
                         }
-                        // 其他数字列（右对齐）：宽度 = 表头长度 + 1
+                        // STIME 列：宽度 = 表头长度（不添加填充）
+                        FormatSpecifier::Stime => {
+                            widths[i] = column.display_header().len();
+                        }
+                        // 其他数字列（右对齐）：宽度 = 表头长度（最后一列不添加填充）
                         _ if column.align == Alignment::Right => {
-                            widths[i] = column.display_header().len() + 1;
+                            widths[i] = column.display_header().len();
                         }
-                        // 其他文本列（左对齐）：宽度 = 表头长度 + 1
+                        // 其他文本列（左对齐）：宽度 = 表头长度（最后一列不添加填充）
                         _ => {
-                            widths[i] = column.display_header().len() + 1;
+                            widths[i] = column.display_header().len();
                         }
                     }
                 }
@@ -1101,24 +1124,56 @@ impl Formatter {
         }
 
         let mut out = String::new();
+        let is_single_column = self.columns.len() == 1;
 
         for (i, column) in self.columns.iter().enumerate() {
             let header = column.display_header();
             let width = widths.get(i).copied().unwrap_or(column.width);
-            
-            // 添加分隔空格（除了第一列）
-            if i > 0 {
+            let is_last = i == self.columns.len() - 1;
+
+            // 在自定义格式中，列宽已经包含了右侧的空格，不需要额外的分隔空格
+            // 在其他格式中，添加分隔空格（除了第一列）
+            if i > 0 && self.format_config.style != FormatStyle::Custom {
                 out.push(' ');
             }
-            
+
             if width == 0 {
                 // 无限宽度列（最后一列命令列）
                 out.push_str(header);
-            } else {
-                // 表头的对齐方式应该与数据列的对齐方式一致
+            } else if is_single_column {
+                // 单列格式：不添加尾随空格，只根据对齐方式添加前导空格
+                // START 列在单列格式中特殊处理：右对齐
+                if column.specifier == FormatSpecifier::Start {
+                    out.push_str(&format!("{:>width$}", header, width = width));
+                } else {
+                    match column.align {
+                        Alignment::Right => {
+                            out.push_str(&format!("{:>width$}", header, width = width))
+                        }
+                        Alignment::Left => out.push_str(header),
+                    }
+                }
+            } else if is_last {
+                // 最后一列：不添加尾随空格
                 match column.align {
                     Alignment::Right => out.push_str(&format!("{:>width$}", header, width = width)),
-                    Alignment::Left => out.push_str(&format!("{:<width$}", header, width = width)),
+                    Alignment::Left => out.push_str(header),
+                }
+            } else {
+                // 中间列：添加尾随空格以达到指定宽度
+                // 在自定义格式中，第一列如果是数字列，使用特殊格式化：
+                // 先右对齐到数据宽度，然后左对齐到表头宽度
+                if self.format_config.style == FormatStyle::Custom
+                    && i == 0
+                    && column.align == Alignment::Right
+                {
+                    // 第一列数字列表头：先右对齐到数据宽度（7），然后左对齐到表头宽度
+                    let data_width = 7; // PID 等数字列的数据宽度
+                    let right_aligned = format!("{:>width$}", header, width = data_width);
+                    out.push_str(&format!("{:<width$}", right_aligned, width = width));
+                } else {
+                    // 其他列：左对齐到列宽（表头总是左对齐）
+                    out.push_str(&format!("{:<width$}", header, width = width));
                 }
             }
         }
@@ -1137,10 +1192,12 @@ impl Formatter {
     /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
         let mut out = String::new();
+        let is_single_column = self.columns.len() == 1;
 
         for (i, column) in self.columns.iter().enumerate() {
             let value = self.format_field(process, &column.specifier);
             let width = widths.get(i).copied().unwrap_or(column.width);
+            let is_last = i == self.columns.len() - 1;
 
             // 检查下一列是否允许向左扩展（如 SZ 列）
             let next_expansion = if let Some(next_col) = self.columns.get(i + 1) {
@@ -1158,8 +1215,9 @@ impl Formatter {
             // 检查当前列是否允许向左扩展（如 ADDR 列）
             let allows_left_expansion = column.specifier.allows_left_expansion();
 
-            // 添加分隔空格（除了第一列）
-            if i > 0 {
+            // 在自定义格式中，列宽已经包含了右侧的空格，不需要额外的分隔空格
+            // 在其他格式中，添加分隔空格（除了第一列）
+            if i > 0 && self.format_config.style != FormatStyle::Custom {
                 out.push(' ');
             }
 
@@ -1175,11 +1233,46 @@ impl Formatter {
                 } else {
                     out.push_str(&value);
                 }
-            } else {
-                // 正常格式化
+            } else if is_single_column {
+                // 单列格式：不添加尾随空格，只根据对齐方式添加前导空格
+                // START 列在单列格式中特殊处理：右对齐
+                if column.specifier == FormatSpecifier::Start {
+                    out.push_str(&format!("{:>width$}", value, width = width));
+                } else {
+                    match column.align {
+                        Alignment::Right => {
+                            out.push_str(&format!("{:>width$}", value, width = width))
+                        }
+                        Alignment::Left => out.push_str(&value),
+                    }
+                }
+            } else if is_last {
+                // 最后一列：不添加尾随空格
                 match column.align {
                     Alignment::Right => out.push_str(&format!("{:>width$}", value, width = width)),
-                    Alignment::Left => out.push_str(&format!("{:<width$}", value, width = width)),
+                    Alignment::Left => out.push_str(&value),
+                }
+            } else {
+                // 中间列：添加尾随空格以达到指定宽度
+                // 在自定义格式中，第一列如果是数字列，使用特殊格式化：
+                // 先右对齐到数据宽度，然后左对齐到列宽
+                if self.format_config.style == FormatStyle::Custom
+                    && i == 0
+                    && column.align == Alignment::Right
+                {
+                    // 第一列数字列数据：先右对齐到数据宽度（7），然后左对齐到列宽
+                    let data_width = 7; // PID 等数字列的数据宽度
+                    let right_aligned = format!("{:>width$}", value, width = data_width);
+                    out.push_str(&format!("{:<width$}", right_aligned, width = width));
+                } else if self.format_config.style == FormatStyle::Custom
+                    && column.align == Alignment::Right
+                {
+                    // 其他右对齐列：右对齐到（列宽 - 1），然后添加 1 个尾随空格
+                    let data_width = width.saturating_sub(1);
+                    out.push_str(&format!("{:>width$} ", value, width = data_width));
+                } else {
+                    // 左对齐列：左对齐到列宽
+                    out.push_str(&format!("{:<width$}", value, width = width));
                 }
             }
         }
