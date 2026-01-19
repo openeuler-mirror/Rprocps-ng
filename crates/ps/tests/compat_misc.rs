@@ -45,7 +45,7 @@ fn test_cumulative() {
 #[test]
 fn test_no_headers() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_stderr("test_no_headers", &["--no-headers"]);
+    comparator.compare_header("test_no_headers", &["--no-headers"]);
 }
 
 /// 测试 `ps --headers` (重复显示头部)
