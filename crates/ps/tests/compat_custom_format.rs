@@ -1,13 +1,13 @@
 //! ps 自定义格式选项兼容性测试
 //!
-//! 测试自定义格式选项的兼容性：`-o pid`, `-o pid,ppid`, `-o pid,ppid,comm`,
+//! 测试自定义格式选项：`-o pid`, `-o pid,ppid`, `-o pid,ppid,comm`,
 //! `-o pid,ppid,comm,args`, `-o user,pid,%cpu,%mem,vsz,rss,tty,stat,start,time,command`,
 //! `-o pid:10,comm:20`, `-o pid=PID,comm=COMMAND`, `-eo pid,comm`, `-Ao pid,comm`
 //!
-//! 注意：这些选项的输出包含动态数据（PID、进程列表、CPU/内存使用率等），
-//! 因此使用 compare_header 来验证退出码和表头格式的兼容性，而不是比较动态变化的标准输出。
+//! ## API 选择说明
 //!
-//! _Requirements: 11.1-11.9_
+//! 这些测试使用 `compare_header`，因为输出包含动态数据（PID、进程列表、CPU/内存使用率等）。
+//! 我们验证退出码和表头格式的兼容性，而不是比较动态变化的标准输出内容。
 
 use compat_test::Comparator;
 

@@ -1,13 +1,13 @@
 //! ps 格式与选择组合选项兼容性测试
 //!
-//! 测试格式选项与选择选项组合的兼容性：`-u root -f`, `-u root -l`, `-p 1 -o pid,comm,args`,
+//! 测试格式选项与选择选项组合：`-u root -f`, `-u root -l`, `-p 1 -o pid,comm,args`,
 //! `-C init -f`, `-e --sort pid`, `-e --sort -pid`, `-e --no-headers`,
 //! `aux --sort -%mem`, `aux --sort -%cpu`
 //!
-//! 注意：这些组合选项的输出包含动态数据（PID、进程列表、CPU/内存使用率等），
-//! 因此使用 compare_header 来验证退出码和表头格式的兼容性，而不是比较动态变化的标准输出。
+//! ## API 选择说明
 //!
-//! _Requirements: 10.1-10.9_
+//! 这些测试使用 `compare_header`，因为输出包含动态数据（PID、进程列表、CPU/内存使用率等）。
+//! 我们验证退出码和表头格式的兼容性，而不是比较动态变化的标准输出内容。
 
 use compat_test::Comparator;
 
