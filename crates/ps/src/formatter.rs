@@ -1356,7 +1356,7 @@ impl Formatter {
     /// 格式化 CPU 时间
     ///
     /// 格式：与原生 ps 一致
-    /// - 用户导向格式（u）：M:SS（如 0:00, 59:59）
+    /// - 用户导向格式（u）和 BSD 默认格式：M:SS（如 0:00, 59:59）
     /// - 其他格式：HH:MM:SS（如 00:00:00, 01:00:00）
     fn format_cpu_time(&self, ticks: u64) -> String {
         let total_seconds = ticks / self.hz;
@@ -1364,8 +1364,12 @@ impl Formatter {
         let minutes = (total_seconds % 3600) / 60;
         let seconds = total_seconds % 60;
 
-        // 用户导向格式使用 M:SS 格式
-        if self.format_config.style == FormatStyle::UserOriented {
+        // 用户导向格式和 BSD 默认格式使用 M:SS 格式
+        let use_short_format = self.format_config.style == FormatStyle::UserOriented
+            || (self.format_config.style == FormatStyle::Default
+                && self.format_config.show_all_tty_format);
+
+        if use_short_format {
             if hours > 0 {
                 format!("{}:{:02}:{:02}", hours, minutes, seconds)
             } else {
