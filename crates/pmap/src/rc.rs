@@ -400,7 +400,7 @@ ShowPath
         let rc_config = RcManager::parse_rc_content(content).unwrap();
         assert_eq!(rc_config.enabled_fields.len(), 20);
         assert!(rc_config.show_path);
-        
+
         // 验证所有字段都被正确解析
         assert_eq!(rc_config.enabled_fields[0], RcField::Perm);
         assert_eq!(rc_config.enabled_fields[1], RcField::Offset);

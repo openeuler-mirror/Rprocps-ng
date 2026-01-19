@@ -1,7 +1,7 @@
 //! vmstat 兼容性测试的通用辅助函数
 
 // 重新导出 compat-test crate 的核心类型和函数
-pub use compat_test::{CompareMode, Comparator, CommandRunner, FilterRule};
+pub use compat_test::{CommandRunner, Comparator, CompareMode, FilterRule};
 
 /// vmstat 特定的过滤规则
 pub fn vmstat_filter_rules() -> Vec<FilterRule> {
@@ -9,11 +9,19 @@ pub fn vmstat_filter_rules() -> Vec<FilterRule> {
         // 过滤所有数字（统计数据会实时变化）
         FilterRule::new("numbers", r"\b\d+\b", "<NUM>").expect("无效的数字模式"),
         // 过滤时间戳
-        FilterRule::new("timestamp", r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", "<TIMESTAMP>")
-            .expect("无效的时间戳模式"),
+        FilterRule::new(
+            "timestamp",
+            r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
+            "<TIMESTAMP>",
+        )
+        .expect("无效的时间戳模式"),
         // 过滤设备名称（可能因系统而异）
-        FilterRule::new("device", r"\b(sd[a-z]\d*|nvme\d+n\d+p?\d*|vd[a-z]\d*)\b", "<DEVICE>")
-            .expect("无效的设备名模式"),
+        FilterRule::new(
+            "device",
+            r"\b(sd[a-z]\d*|nvme\d+n\d+p?\d*|vd[a-z]\d*)\b",
+            "<DEVICE>",
+        )
+        .expect("无效的设备名模式"),
         // 规范化多个空格为单个空格
         FilterRule::new("spaces", r"\s+", " ").expect("无效的空格模式"),
         // 过滤行首行尾空白
@@ -39,7 +47,7 @@ pub fn has_system_vmstat() -> bool {
 /// 运行 vmstat 兼容性测试
 pub fn run_compat_test(test_name: &str, args: &[&str], modes: &[CompareMode]) {
     let runner = get_runner();
-    
+
     // 检查系统是否有 vmstat 命令
     if !runner.has_system_command() {
         eprintln!("警告: 系统未安装 vmstat，跳过测试 {}", test_name);
@@ -93,7 +101,7 @@ mod tests {
     fn test_vmstat_filter_rules_contains_expected() {
         let rules = vmstat_filter_rules();
         let rule_names: Vec<_> = rules.iter().map(|r| r.name.as_str()).collect();
-        
+
         assert!(rule_names.contains(&"numbers"), "应包含数字过滤规则");
         assert!(rule_names.contains(&"timestamp"), "应包含时间戳过滤规则");
         assert!(rule_names.contains(&"device"), "应包含设备名过滤规则");

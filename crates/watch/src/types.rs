@@ -142,7 +142,9 @@ impl Config {
 
         // 验证 command 不为空
         if self.command.is_empty() {
-            return Err("Command cannot be empty. Please specify a command to execute.".to_string());
+            return Err(
+                "Command cannot be empty. Please specify a command to execute.".to_string(),
+            );
         }
 
         // 验证 OnNoChange 参数 > 0
@@ -508,7 +510,7 @@ mod tests {
         let mut config = Config::new();
         config.command = vec!["echo".to_string(), "hello".to_string()];
         config.interval = 1.5;
-        
+
         let display = format!("{}", config);
         assert!(display.contains("Watch Configuration:"));
         assert!(display.contains("Command: echo hello"));
@@ -526,7 +528,7 @@ mod tests {
         config.color_mode = ColorMode::Always;
         config.diff_mode = Some(DiffMode::Permanent);
         config.exit_condition = ExitCondition::OnError;
-        
+
         let display = format!("{}", config);
         assert!(display.contains("Precise: true"));
         assert!(display.contains("Show Title: false"));
@@ -539,10 +541,10 @@ mod tests {
     fn test_config_display_multiline() {
         let mut config = Config::new();
         config.command = vec!["ls".to_string(), "-la".to_string()];
-        
+
         let display = format!("{}", config);
         let lines: Vec<&str> = display.lines().collect();
-        
+
         // 验证有多行输出
         assert!(lines.len() >= 10);
         // 验证第一行是标题

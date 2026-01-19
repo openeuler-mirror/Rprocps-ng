@@ -21,7 +21,13 @@ pub struct VmstatFormatter {
 
 impl VmstatFormatter {
     /// 创建新的格式化器
-    pub fn new(mode: OutputMode, wide: bool, timestamp: bool, active: bool, unit: DisplayUnit) -> Self {
+    pub fn new(
+        mode: OutputMode,
+        wide: bool,
+        timestamp: bool,
+        active: bool,
+        unit: DisplayUnit,
+    ) -> Self {
         Self {
             mode,
             wide,
@@ -44,7 +50,9 @@ impl VmstatFormatter {
             OutputMode::DiskStats => self.format_disk_header(),
             OutputMode::DiskSummary => self.format_disk_summary_header(),
             OutputMode::PartitionStats => self.format_partition_header(),
-            OutputMode::SlabInfo => String::from("Cache                       Num  Total   Size  Pages"),
+            OutputMode::SlabInfo => {
+                String::from("Cache                       Num  Total   Size  Pages")
+            }
             OutputMode::Forks => String::new(), // forks 模式不需要标题
         }
     }
@@ -171,38 +179,38 @@ impl VmstatFormatter {
     /// 按照原生 vmstat -s 的格式输出 28 行统计信息
     pub fn format_system_stats(&self, stats: &crate::types::SystemStatsInfo) -> String {
         let mut output = String::new();
-        
+
         // 格式：{:>12} {description}
         // 1. 总内存
         output.push_str(&format!("{:>12} K total memory\n", stats.mem_total));
-        
+
         // 2. 已用内存
         output.push_str(&format!("{:>12} K used memory\n", stats.mem_used));
-        
+
         // 3. 活跃内存
         output.push_str(&format!("{:>12} K active memory\n", stats.mem_active));
-        
+
         // 4. 非活跃内存
         output.push_str(&format!("{:>12} K inactive memory\n", stats.mem_inactive));
-        
+
         // 5. 空闲内存
         output.push_str(&format!("{:>12} K free memory\n", stats.mem_free));
-        
+
         // 6. 缓冲区内存
         output.push_str(&format!("{:>12} K buffer memory\n", stats.mem_buffer));
-        
+
         // 7. 交换缓存
         output.push_str(&format!("{:>12} K swap cache\n", stats.swap_cache));
-        
+
         // 8. 总交换空间
         output.push_str(&format!("{:>12} K total swap\n", stats.swap_total));
-        
+
         // 9. 已用交换空间
         output.push_str(&format!("{:>12} K used swap\n", stats.swap_used));
-        
+
         // 10. 空闲交换空间
         output.push_str(&format!("{:>12} K free swap\n", stats.swap_free));
-        
+
         // 11-20. CPU 时间统计（jiffies）
         output.push_str(&format!("{:>12} non-nice user cpu ticks\n", stats.cpu_user));
         output.push_str(&format!("{:>12} nice user cpu ticks\n", stats.cpu_nice));
@@ -212,25 +220,40 @@ impl VmstatFormatter {
         output.push_str(&format!("{:>12} IRQ cpu ticks\n", stats.cpu_irq));
         output.push_str(&format!("{:>12} softirq cpu ticks\n", stats.cpu_softirq));
         output.push_str(&format!("{:>12} stolen cpu ticks\n", stats.cpu_steal));
-        output.push_str(&format!("{:>12} non-nice guest cpu ticks\n", stats.cpu_guest));
-        output.push_str(&format!("{:>12} nice guest cpu ticks\n", stats.cpu_guest_nice));
-        
+        output.push_str(&format!(
+            "{:>12} non-nice guest cpu ticks\n",
+            stats.cpu_guest
+        ));
+        output.push_str(&format!(
+            "{:>12} nice guest cpu ticks\n",
+            stats.cpu_guest_nice
+        ));
+
         // 21-24. IO 统计
         output.push_str(&format!("{:>12} K paged in\n", stats.pages_paged_in));
         output.push_str(&format!("{:>12} K paged out\n", stats.pages_paged_out));
-        output.push_str(&format!("{:>12} pages swapped in\n", stats.pages_swapped_in));
-        output.push_str(&format!("{:>12} pages swapped out\n", stats.pages_swapped_out));
-        
+        output.push_str(&format!(
+            "{:>12} pages swapped in\n",
+            stats.pages_swapped_in
+        ));
+        output.push_str(&format!(
+            "{:>12} pages swapped out\n",
+            stats.pages_swapped_out
+        ));
+
         // 25-26. 系统统计
         output.push_str(&format!("{:>12} interrupts\n", stats.interrupts));
-        output.push_str(&format!("{:>12} CPU context switches\n", stats.context_switches));
-        
+        output.push_str(&format!(
+            "{:>12} CPU context switches\n",
+            stats.context_switches
+        ));
+
         // 27. 启动时间
         output.push_str(&format!("{:>12} boot time\n", stats.boot_time));
-        
+
         // 28. fork 数
         output.push_str(&format!("{:>12} forks\n", stats.forks));
-        
+
         output
     }
 
@@ -262,7 +285,7 @@ impl VmstatFormatter {
                 disk.sectors_written,
                 disk.write_time,
                 disk.io_in_progress,
-                disk.io_time / 1000,  // io_time 转换为秒
+                disk.io_time / 1000, // io_time 转换为秒
             ));
         }
 
@@ -292,11 +315,7 @@ impl VmstatFormatter {
 
             output.push_str(&format!(
                 "{:<27} {:>4} {:>6} {:>6} {:>6}\n",
-                slab.name,
-                slab.num_objs,
-                slab.total_objs,
-                slab.obj_size,
-                slab.objs_per_slab,
+                slab.name, slab.num_objs, slab.total_objs, slab.obj_size, slab.objs_per_slab,
             ));
         }
 
@@ -417,7 +436,13 @@ mod tests {
 
     #[test]
     fn test_formatter_new() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         assert_eq!(formatter.mode, OutputMode::Default);
         assert!(!formatter.wide);
         assert!(!formatter.timestamp);
@@ -425,9 +450,15 @@ mod tests {
 
     #[test]
     fn test_format_default_header() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let header = formatter.format_header();
-        
+
         assert!(header.contains("procs"));
         assert!(header.contains("memory"));
         assert!(header.contains("swap"));
@@ -438,9 +469,15 @@ mod tests {
 
     #[test]
     fn test_format_default_header_wide() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, true, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            true,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let header = formatter.format_header();
-        
+
         assert!(header.contains("procs"));
         assert!(header.contains("memory"));
         assert!(header.contains("buff"));
@@ -449,10 +486,16 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_standard() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
-        
+
         // 检查输出包含关键数值
         assert!(output.contains("2")); // running
         assert!(output.contains("0")); // blocked
@@ -460,30 +503,48 @@ mod tests {
 
     #[test]
     fn test_format_vmstats_wide() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, true, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            true,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
-        
+
         // 宽格式应该有更多空间
         assert!(!output.is_empty());
     }
 
     #[test]
     fn test_format_vmstats_with_active() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, false, true, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            false,
+            true,
+            DisplayUnit::default(),
+        );
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, true);
-        
+
         // 应该包含活跃/非活跃内存
         assert!(!output.is_empty());
     }
 
     #[test]
     fn test_format_vmstats_with_timestamp() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, true, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            true,
+            false,
+            DisplayUnit::default(),
+        );
         let stats = create_test_vmstats();
         let output = formatter.format_vmstats(&stats, false);
-        
+
         // 应该包含时间戳
         assert!(output.contains("-")); // 日期分隔符
         assert!(output.contains(":")); // 时间分隔符
@@ -491,15 +552,21 @@ mod tests {
 
     #[test]
     fn test_format_memory_stats() {
-        let formatter = VmstatFormatter::new(OutputMode::MemoryStats, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::MemoryStats,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let stats = vec![
             ("MemTotal".to_string(), 16000000),
             ("MemFree".to_string(), 4000000),
             ("Buffers".to_string(), 500000),
         ];
-        
+
         let output = formatter.format_memory_stats(&stats);
-        
+
         assert!(output.contains("MemTotal"));
         assert!(output.contains("MemFree"));
         assert!(output.contains("Buffers"));
@@ -508,7 +575,13 @@ mod tests {
 
     #[test]
     fn test_format_disk_stats() {
-        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::DiskStats,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let stats = vec![DiskStats {
             device: "sda".to_string(),
             reads: 1000,
@@ -523,9 +596,9 @@ mod tests {
             io_time: 15000,
             io_time_weighted: 15000,
         }];
-        
+
         let output = formatter.format_disk_stats(&stats);
-        
+
         assert!(output.contains("sda"));
         assert!(output.contains("1000"));
         assert!(output.contains("2000"));
@@ -533,9 +606,15 @@ mod tests {
 
     #[test]
     fn test_format_disk_header() {
-        let formatter = VmstatFormatter::new(OutputMode::DiskStats, false, false, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::DiskStats,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
         let header = formatter.format_header();
-        
+
         assert!(header.contains("disk"));
         assert!(header.contains("reads"));
         assert!(header.contains("writes"));
@@ -543,9 +622,15 @@ mod tests {
 
     #[test]
     fn test_format_timestamp() {
-        let formatter = VmstatFormatter::new(OutputMode::Default, false, true, false, DisplayUnit::default());
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            true,
+            false,
+            DisplayUnit::default(),
+        );
         let timestamp = formatter.format_timestamp();
-        
+
         // 时间戳应该包含日期和时间
         assert!(timestamp.contains("-"));
         assert!(timestamp.contains(":"));
@@ -562,7 +647,7 @@ mod tests {
             OutputMode::PartitionStats,
             OutputMode::SlabInfo,
         ];
-        
+
         for mode in modes {
             let formatter = VmstatFormatter::new(mode, false, false, false, DisplayUnit::default());
             let _header = formatter.format_header();

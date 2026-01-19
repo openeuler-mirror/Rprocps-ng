@@ -877,7 +877,9 @@ impl OutputFormatter {
             RcField::Anonymous => format!("{:>width$}", mapping.anonymous, width = width),
             RcField::AnonHugePages => format!("{:>width$}", 0u64, width = width), // 暂时使用 0
             RcField::Swap => format!("{:>width$}", mapping.swap, width = width),
-            RcField::KernelPageSize => format!("{:>width$}", mapping.kernel_page_size, width = width),
+            RcField::KernelPageSize => {
+                format!("{:>width$}", mapping.kernel_page_size, width = width)
+            }
             RcField::MmuPageSize => format!("{:>width$}", mapping.mmu_page_size, width = width),
             RcField::Locked => format!("{:>width$}", mapping.locked, width = width),
             RcField::VmFlags => format!("{:>width$}", mapping.vm_flags, width = width),
@@ -973,14 +975,22 @@ impl OutputFormatter {
             RcField::Pss => format!("{:>width$}", totals.total_pss, width = width),
             RcField::SharedClean => format!("{:>width$}", totals.total_shared_clean, width = width),
             RcField::SharedDirty => format!("{:>width$}", totals.total_shared_dirty, width = width),
-            RcField::PrivateClean => format!("{:>width$}", totals.total_private_clean, width = width),
-            RcField::PrivateDirty => format!("{:>width$}", totals.total_private_dirty, width = width),
+            RcField::PrivateClean => {
+                format!("{:>width$}", totals.total_private_clean, width = width)
+            }
+            RcField::PrivateDirty => {
+                format!("{:>width$}", totals.total_private_dirty, width = width)
+            }
             RcField::Referenced => format!("{:>width$}", totals.total_referenced, width = width),
             RcField::Anonymous => format!("{:>width$}", totals.total_anonymous, width = width),
             RcField::AnonHugePages => format!("{:>width$}", 0u64, width = width),
             RcField::Swap => format!("{:>width$}", totals.total_swap, width = width),
-            RcField::KernelPageSize => format!("{:>width$}", totals.total_kernel_page_size, width = width),
-            RcField::MmuPageSize => format!("{:>width$}", totals.total_mmu_page_size, width = width),
+            RcField::KernelPageSize => {
+                format!("{:>width$}", totals.total_kernel_page_size, width = width)
+            }
+            RcField::MmuPageSize => {
+                format!("{:>width$}", totals.total_mmu_page_size, width = width)
+            }
             RcField::Locked => format!("{:>width$}", totals.total_locked, width = width),
             RcField::Mapping => String::new(),
         }

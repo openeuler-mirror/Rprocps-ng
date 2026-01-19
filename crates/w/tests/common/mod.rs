@@ -3,7 +3,7 @@
 //! 提供 w 兼容性测试所需的共享工具和辅助函数
 
 // 重新导出 compat-test crate 的核心类型和函数
-pub use compat_test::{CompareMode, Comparator, CommandRunner, FilterRule, FilterRules};
+pub use compat_test::{CommandRunner, Comparator, CompareMode, FilterRule, FilterRules};
 
 // ============================================================================
 // W 命令特定的过滤规则和辅助函数
@@ -54,8 +54,7 @@ impl WFilterRules {
 
     /// CPU 时间规则（w 命令特定）
     pub fn cpu_time_rule() -> FilterRule {
-        FilterRule::new("cpu_time", r"\d+\.\d+s", "<CPU>s")
-            .expect("Invalid cpu_time pattern")
+        FilterRule::new("cpu_time", r"\d+\.\d+s", "<CPU>s").expect("Invalid cpu_time pattern")
     }
 
     /// 空闲时间规则（w 命令特定）

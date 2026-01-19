@@ -28,10 +28,10 @@ impl DisplayUnit {
     /// 获取除数（用于将 KB 转换为目标单位）
     pub fn divisor(&self) -> u64 {
         match self {
-            Self::Kilobyte => 1,      // KB (已经是 KB)
-            Self::Kibibyte => 1,      // KiB (需要特殊处理：KB * 1000 / 1024)
-            Self::Megabyte => 1000,   // MB
-            Self::Mebibyte => 1024,   // MiB
+            Self::Kilobyte => 1,    // KB (已经是 KB)
+            Self::Kibibyte => 1,    // KiB (需要特殊处理：KB * 1000 / 1024)
+            Self::Megabyte => 1000, // MB
+            Self::Mebibyte => 1024, // MiB
         }
     }
 
@@ -192,7 +192,7 @@ pub struct SystemStatsInfo {
     pub swap_used: u64,
     /// 空闲交换空间 (KB)
     pub swap_free: u64,
-    
+
     /// CPU 时间统计（jiffies）
     pub cpu_user: u64,
     pub cpu_nice: u64,
@@ -204,13 +204,13 @@ pub struct SystemStatsInfo {
     pub cpu_steal: u64,
     pub cpu_guest: u64,
     pub cpu_guest_nice: u64,
-    
+
     /// IO 统计
     pub pages_paged_in: u64,
     pub pages_paged_out: u64,
     pub pages_swapped_in: u64,
     pub pages_swapped_out: u64,
-    
+
     /// 系统统计
     pub interrupts: u64,
     pub context_switches: u64,

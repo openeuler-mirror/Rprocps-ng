@@ -691,7 +691,10 @@ impl WatchRunner {
                 eprintln!("I/O 错误: {}", err);
                 // 大多数 IO 错误是可恢复的
                 // 只在关键错误（如管道断开）时退出
-                !matches!(err.kind(), std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::NotFound)
+                !matches!(
+                    err.kind(),
+                    std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::NotFound
+                )
             }
         }
     }
@@ -876,11 +879,14 @@ mod tests {
 
         // UserInterrupt 总是返回 false（由信号处理）
         assert!(!runner.should_exit(&output, &[]));
-        assert!(!runner.should_exit(&output, &[Change {
-            line: 0,
-            columns: (0, 4),
-            change_type: crate::types::ChangeType::Modified,
-        }]));
+        assert!(!runner.should_exit(
+            &output,
+            &[Change {
+                line: 0,
+                columns: (0, 4),
+                change_type: crate::types::ChangeType::Modified,
+            }]
+        ));
     }
 
     #[test]
@@ -1098,7 +1104,7 @@ mod tests {
     // handle_input() 测试
     // 注意：由于 handle_input 依赖于实际的终端输入事件，
     // 这些测试主要验证方法的基本行为和错误处理
-    
+
     #[tokio::test]
     async fn test_handle_input_no_input() {
         let mut config = Config::new();
@@ -1241,7 +1247,7 @@ mod tests {
         // 在测试环境中，如果能获取到终端大小，状态应该被更新
         // 如果不能获取（返回错误），状态应该保持不变
         let current_size = runner.display.state().terminal_size;
-        
+
         // 验证大小是一个合理的值（不是 (0, 0)）
         assert!(current_size.0 > 0 || initial_size.0 > 0);
         assert!(current_size.1 > 0 || initial_size.1 > 0);

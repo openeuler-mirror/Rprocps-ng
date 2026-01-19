@@ -38,11 +38,11 @@ struct RawStats {
     context_switches: u64,
 
     /// IO 统计（从 /proc/vmstat）
-    pgpgin: u64,  // 页面换入
+    pgpgin: u64, // 页面换入
     pgpgout: u64, // 页面换出
 
     /// 交换统计（从 /proc/vmstat）
-    pswpin: u64,  // 交换换入
+    pswpin: u64, // 交换换入
     pswpout: u64, // 交换换出
 
     /// 时间戳（用于计算时间间隔）
@@ -106,23 +106,23 @@ impl VmStatCollector {
         let meminfo = self.read_meminfo()?;
         let stat_data = self.read_stat()?;
         let vmstat_data = self.read_vmstat()?;
-        
+
         // 计算已用内存
         let mem_total = *meminfo.get("MemTotal").unwrap_or(&0);
         let mem_free = *meminfo.get("MemFree").unwrap_or(&0);
         let mem_used = mem_total.saturating_sub(mem_free);
-        
+
         // 计算已用交换空间
         let swap_total = *meminfo.get("SwapTotal").unwrap_or(&0);
         let swap_free = *meminfo.get("SwapFree").unwrap_or(&0);
         let swap_used = swap_total.saturating_sub(swap_free);
-        
+
         // 读取 boot time
         let boot_time = stat_data.get("btime").copied().unwrap_or(0);
-        
+
         // 读取 forks
         let forks = self.read_forks().unwrap_or(0);
-        
+
         Ok(crate::types::SystemStatsInfo {
             mem_total,
             mem_used,
@@ -134,7 +134,7 @@ impl VmStatCollector {
             swap_total,
             swap_used,
             swap_free,
-            
+
             cpu_user: stat_data.get("user").copied().unwrap_or(0),
             cpu_nice: stat_data.get("nice").copied().unwrap_or(0),
             cpu_system: stat_data.get("system").copied().unwrap_or(0),
@@ -145,12 +145,12 @@ impl VmStatCollector {
             cpu_steal: stat_data.get("steal").copied().unwrap_or(0),
             cpu_guest: stat_data.get("guest").copied().unwrap_or(0),
             cpu_guest_nice: stat_data.get("guest_nice").copied().unwrap_or(0),
-            
+
             pages_paged_in: vmstat_data.get("pgpgin").copied().unwrap_or(0),
             pages_paged_out: vmstat_data.get("pgpgout").copied().unwrap_or(0),
             pages_swapped_in: vmstat_data.get("pswpin").copied().unwrap_or(0),
             pages_swapped_out: vmstat_data.get("pswpout").copied().unwrap_or(0),
-            
+
             interrupts: stat_data.get("intr").copied().unwrap_or(0),
             context_switches: stat_data.get("ctxt").copied().unwrap_or(0),
             boot_time,
@@ -215,7 +215,7 @@ impl VmStatCollector {
     /// 从 /proc/diskstats 读取磁盘统计信息（仅主设备）
     pub fn collect_disk_stats(&self) -> Result<Vec<DiskStats>> {
         let all_stats = self.collect_all_disk_stats()?;
-        
+
         // 过滤出主设备
         let stats: Vec<_> = all_stats
             .into_iter()
@@ -230,7 +230,7 @@ impl VmStatCollector {
                 }
             })
             .collect();
-        
+
         Ok(stats)
     }
 
@@ -239,9 +239,8 @@ impl VmStatCollector {
     /// 从 /proc/diskstats 读取所有设备的统计信息
     pub fn collect_all_disk_stats(&self) -> Result<Vec<DiskStats>> {
         let path = self.proc_path.join("diskstats");
-        let content = fs::read_to_string(&path).map_err(|e| {
-            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
-        })?;
+        let content = fs::read_to_string(&path)
+            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
 
         let mut stats = Vec::new();
 
@@ -252,7 +251,7 @@ impl VmStatCollector {
             }
 
             let device = fields[2];
-            
+
             // 解析统计数据
             let reads = fields[3].parse().unwrap_or(0);
             let reads_merged = fields[4].parse().unwrap_or(0);
@@ -290,22 +289,19 @@ impl VmStatCollector {
     /// 从 /proc/stat 读取 processes 行，返回自系统启动以来的 fork 总数
     pub fn read_forks(&self) -> Result<u64> {
         let path = self.proc_path.join("stat");
-        let content = fs::read_to_string(&path).map_err(|e| {
-            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
-        })?;
+        let content = fs::read_to_string(&path)
+            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
 
         for line in content.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 2 && parts[0] == "processes" {
-                return parts[1].parse().map_err(|e| {
-                    VmstatError::Parse(format!("解析 processes 值失败: {}", e))
-                });
+                return parts[1]
+                    .parse()
+                    .map_err(|e| VmstatError::Parse(format!("解析 processes 值失败: {}", e)));
             }
         }
 
-        Err(VmstatError::Parse(
-            "未找到 processes 行".to_string(),
-        ))
+        Err(VmstatError::Parse("未找到 processes 行".to_string()))
     }
 
     /// 读取 slab 信息
@@ -313,9 +309,8 @@ impl VmStatCollector {
     /// 从 /proc/slabinfo 读取 slab 缓存信息
     pub fn collect_slab_info(&self) -> Result<Vec<crate::types::SlabInfo>> {
         let path = self.proc_path.join("slabinfo");
-        let content = fs::read_to_string(&path).map_err(|e| {
-            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
-        })?;
+        let content = fs::read_to_string(&path)
+            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
 
         let mut slabs = Vec::new();
 
@@ -382,9 +377,8 @@ impl VmStatCollector {
     /// 读取 /proc/stat
     fn read_stat(&self) -> Result<HashMap<String, u64>> {
         let path = self.proc_path.join("stat");
-        let content = fs::read_to_string(&path).map_err(|e| {
-            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
-        })?;
+        let content = fs::read_to_string(&path)
+            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
 
         let mut data = HashMap::new();
 
@@ -433,9 +427,8 @@ impl VmStatCollector {
     /// 读取 /proc/vmstat
     fn read_vmstat(&self) -> Result<HashMap<String, u64>> {
         let path = self.proc_path.join("vmstat");
-        let content = fs::read_to_string(&path).map_err(|e| {
-            VmstatError::FileNotFound(format!("{}: {}", path.display(), e))
-        })?;
+        let content = fs::read_to_string(&path)
+            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
 
         let mut data = HashMap::new();
 
@@ -535,7 +528,9 @@ impl VmStatCollector {
             let iowait_delta = current.cpu_iowait.saturating_sub(previous.cpu_iowait);
             let steal_delta = current.cpu_steal.saturating_sub(previous.cpu_steal);
             let guest_delta = current.cpu_guest.saturating_sub(previous.cpu_guest)
-                + current.cpu_guest_nice.saturating_sub(previous.cpu_guest_nice);
+                + current
+                    .cpu_guest_nice
+                    .saturating_sub(previous.cpu_guest_nice);
 
             CpuStats {
                 us: ((user_delta * 100) / cpu_total_delta),
@@ -566,7 +561,9 @@ impl VmStatCollector {
 
         // 计算系统统计增量（转换为每秒）
         let intr_delta = current.interrupts.saturating_sub(previous.interrupts);
-        let ctxt_delta = current.context_switches.saturating_sub(previous.context_switches);
+        let ctxt_delta = current
+            .context_switches
+            .saturating_sub(previous.context_switches);
 
         Ok(VmStats {
             procs: ProcsStats {
@@ -678,7 +675,7 @@ mod tests {
     fn test_read_stat() {
         let collector = VmStatCollector::new();
         let stat = collector.read_stat().unwrap();
-        
+
         // 应该包含基本的 CPU 统计
         assert!(stat.contains_key("user"));
         assert!(stat.contains_key("system"));
@@ -689,7 +686,7 @@ mod tests {
     fn test_read_vmstat() {
         let collector = VmStatCollector::new();
         let vmstat = collector.read_vmstat().unwrap();
-        
+
         // 应该包含页面统计
         assert!(vmstat.contains_key("pgpgin") || vmstat.len() > 0);
     }
@@ -698,7 +695,7 @@ mod tests {
     fn test_read_meminfo() {
         let collector = VmStatCollector::new();
         let meminfo = collector.read_meminfo().unwrap();
-        
+
         // 应该包含基本的内存统计
         assert!(meminfo.contains_key("MemTotal"));
         assert!(meminfo.contains_key("MemFree"));
@@ -708,7 +705,7 @@ mod tests {
     fn test_collect() {
         let mut collector = VmStatCollector::new();
         let stats = collector.collect().unwrap();
-        
+
         // 第一次采集应该返回有效数据
         assert!(stats.memory.free > 0 || stats.memory.free == 0);
     }
@@ -717,10 +714,10 @@ mod tests {
     fn test_collect_memory_stats() {
         let collector = VmStatCollector::new();
         let stats = collector.collect_memory_stats().unwrap();
-        
+
         // 应该包含多个内存统计项
         assert!(!stats.is_empty());
-        
+
         // 检查是否包含关键字段
         let has_mem_total = stats.iter().any(|(k, _)| k == "MemTotal");
         assert!(has_mem_total);
@@ -730,7 +727,7 @@ mod tests {
     fn test_collect_disk_stats() {
         let collector = VmStatCollector::new();
         let stats = collector.collect_disk_stats().unwrap();
-        
+
         // 可能没有磁盘，但不应该出错
         // 如果有磁盘，应该有设备名
         for disk in &stats {
@@ -741,7 +738,7 @@ mod tests {
     #[test]
     fn test_calculate_cpu_total_delta() {
         let collector = VmStatCollector::new();
-        
+
         let prev = RawStats {
             cpu_user: 1000,
             cpu_nice: 100,
@@ -763,7 +760,7 @@ mod tests {
             pswpout: 0,
             timestamp: std::time::Instant::now(),
         };
-        
+
         let curr = RawStats {
             cpu_user: 1100,
             cpu_nice: 110,
@@ -785,7 +782,7 @@ mod tests {
             pswpout: 20,
             timestamp: std::time::Instant::now(),
         };
-        
+
         let delta = collector.calculate_cpu_total_delta(&curr, &prev);
         assert_eq!(delta, 400); // 总增量应该是 400
     }

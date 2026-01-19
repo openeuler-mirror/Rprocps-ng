@@ -5,7 +5,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, run_compat_test};
+use common::{run_compat_test, CompareMode};
 
 /// 测试 -h 选项不显示标题行
 ///

@@ -5,7 +5,7 @@
 #[macro_use]
 mod common;
 
-use common::{CompareMode, run_compat_test};
+use common::{run_compat_test, CompareMode};
 
 /// 测试 --help 选项
 ///
@@ -18,9 +18,6 @@ fn test_help_option() {
     run_compat_test(
         "test_help_option",
         &["--help"],
-        &[
-            CompareMode::ExitCode,
-            CompareMode::StderrExact,
-        ],
+        &[CompareMode::ExitCode, CompareMode::StderrExact],
     );
 }
