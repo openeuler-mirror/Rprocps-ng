@@ -29,7 +29,7 @@
 //! }
 //! ```
 
-use clap::Parser;
+use clap::{Parser, error::ErrorKind};
 
 /// ps 命令行参数
 #[derive(Parser, Debug, Clone, Default)]
@@ -170,7 +170,7 @@ pub struct Cli {
     pub show_class: bool,
 
     /// 指定排序顺序 (--sort)
-    #[arg(long = "sort", value_name = "spec")]
+    #[arg(long = "sort", value_name = "spec", allow_hyphen_values = true)]
     pub sort: Option<String>,
 
     /// 显示当前用户所有有 TTY 的进程，并改变输出格式 (-S)
@@ -217,7 +217,6 @@ pub struct Cli {
 
     // ==================== BSD 风格选项（通过位置参数解析）====================
     /// BSD 风格参数
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub bsd_args: Vec<String>,
 
     // ==================== BSD 风格标志（解析后设置）====================
@@ -308,9 +307,39 @@ pub struct Cli {
 
 /// 解析命令行参数
 pub fn parse() -> Cli {
-    let mut cli = Cli::parse();
-    parse_bsd_args(&mut cli);
-    cli
+    match Cli::try_parse() {
+        Ok(mut cli) => {
+            parse_bsd_args(&mut cli);
+            cli
+        }
+        Err(e) => {
+            // 检查是否是未知参数错误
+            if e.kind() == ErrorKind::UnknownArgument {
+                // 尝试从错误信息中提取参数
+                // Clap 默认错误格式: "error: unexpected argument '<ARG>' found"
+                let msg = e.to_string();
+                // 简单的字符串匹配来提取参数
+                // 注意：这依赖于 clap 的错误消息格式
+                let arg_marker = "argument '";
+                if let Some(start_idx) = msg.find(arg_marker) {
+                    let rest = &msg[start_idx + arg_marker.len()..];
+                    if let Some(end_idx) = rest.find("' found") {
+                        let arg = &rest[..end_idx];
+                        
+                        if arg.starts_with("--") {
+                            eprintln!("error: unknown gnu long option");
+                        } else {
+                            eprintln!("error: unsupported SysV option");
+                        }
+                        print_error_usage();
+                        std::process::exit(1);
+                    }
+                }
+            }
+            // 其他错误使用默认处理
+            e.exit();
+        }
+    }
 }
 
 /// 从参数列表解析（用于测试）
