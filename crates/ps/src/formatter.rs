@@ -937,14 +937,14 @@ impl Formatter {
                                 if next_align == Alignment::Left {
                                     8
                                 } else {
-                                    11
+                                    8
                                 }
                             } else {
                                 7 // 非第一列：正常宽度
                             };
                         }
                         FormatSpecifier::Ppid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
-                            widths[i] = if is_last { 4 } else { 5 }; // PPID/PGID/SID 列：最后一列时宽度 4，否则宽度 5（包含 1 个尾随空格）
+                            widths[i] = if is_last { 7 } else { 8 }; // PPID/PGID/SID 列：最后一列时宽度 7，否则宽度 8（包含 1 个尾随空格）
                         }
                         // USER 列：宽度 = 10（4 字符表头 + 6 个填充空格）
                         FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
