@@ -615,6 +615,45 @@ impl Formatter {
             }
         }
 
+        // UNIX 长完整格式 (-l -f) 特殊处理
+        if self.format_config.style == FormatStyle::LongFull {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // F 列使用 1 字符宽度
+                    FormatSpecifier::Flags => widths[i] = 1,
+                    // S 列使用 1 字符宽度 (不同于 Long 的 6)
+                    FormatSpecifier::State => widths[i] = 1,
+                    // UID 列使用 10 字符宽度 (from Full)
+                    FormatSpecifier::Uid => widths[i] = 10,
+                    // PID 列使用 6 字符宽度 (from Full)
+                    FormatSpecifier::Pid => widths[i] = 6,
+                    // PPID 列使用 7 字符宽度 (from Full)
+                    FormatSpecifier::Ppid => widths[i] = 7,
+                    // C 列使用 2 字符宽度 (from Full)
+                    FormatSpecifier::C => widths[i] = 2,
+                    // PRI 列使用 5 字符宽度
+                    FormatSpecifier::Pri => widths[i] = 5,
+                    // NI 列使用 2 字符宽度
+                    FormatSpecifier::Nice => widths[i] = 2,
+                    // ADDR 列使用 3 字符宽度
+                    FormatSpecifier::Addr => widths[i] = 3,
+                    // SZ 列使用 5 字符宽度
+                    FormatSpecifier::Sz => widths[i] = 5,
+                    // WCHAN 列使用 6 字符宽度 (不同于 Long 的 7，为了匹配紧凑的布局？)
+                    // 暂时设为 6，根据测试调整
+                    FormatSpecifier::Wchan => widths[i] = 6,
+                    // STIME 列使用 5 字符宽度
+                    FormatSpecifier::Stime => widths[i] = 5,
+                    // TTY 列使用 9 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TIME 列使用 8 字符宽度 (from Full)
+                    FormatSpecifier::Time => widths[i] = 8,
+                    _ => {}
+                }
+            }
+        }
+
+
         // UNIX 作业格式 (-j) 特殊处理：使用与原生 ps -j 一致的列宽
         // 表头:     PID    PGID     SID TTY          TIME CMD
         if self.format_config.style == FormatStyle::Jobs {
@@ -973,6 +1012,24 @@ impl Formatter {
                     | FormatSpecifier::Tty
             ),
 
+            // 长完整格式 (-l -f)：特定列使用固定宽度
+            FormatStyle::LongFull => matches!(
+                column.specifier,
+                FormatSpecifier::Wchan
+                    | FormatSpecifier::Addr
+                    | FormatSpecifier::Flags
+                    | FormatSpecifier::State
+                    | FormatSpecifier::Stat
+                    | FormatSpecifier::Time
+                    | FormatSpecifier::C
+                    | FormatSpecifier::Sz
+                    | FormatSpecifier::Uid
+                    | FormatSpecifier::Pid
+                    | FormatSpecifier::Ppid
+                    | FormatSpecifier::Stime
+                    | FormatSpecifier::Tty
+            ),
+
             // BSD 长格式：特定列使用固定宽度
             FormatStyle::BsdLong => matches!(
                 column.specifier,
@@ -1144,6 +1201,10 @@ impl Formatter {
             }
             FormatStyle::Long => {
                 return "F S   UID     PID    PPID  C PRI  NI ADDR SZ WCHAN  TTY          TIME CMD"
+                    .to_string();
+            }
+            FormatStyle::LongFull => {
+                return "F S UID          PID    PPID  C PRI  NI ADDR SZ WCHAN  STIME TTY          TIME CMD"
                     .to_string();
             }
             FormatStyle::Jobs => {
