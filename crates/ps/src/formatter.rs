@@ -1521,7 +1521,13 @@ impl Formatter {
     /// 格式化后的字段值字符串
     fn format_field(&self, process: &ProcessInfo, specifier: &FormatSpecifier) -> String {
         match specifier {
-            FormatSpecifier::Pid => process.pid.to_string(),
+            FormatSpecifier::Pid => {
+                if process.hide_pid {
+                    "-".to_string()
+                } else {
+                    process.pid.to_string()
+                }
+            }
             FormatSpecifier::Ppid => process.ppid.to_string(),
             FormatSpecifier::Pgid => process.pgid.to_string(),
             FormatSpecifier::Sid => process.sid.to_string(),
@@ -1560,22 +1566,48 @@ impl Formatter {
                     process.real_group().to_string()
                 }
             }
-            FormatSpecifier::Tty => self.format_tty(process),
-            FormatSpecifier::Stat => self.format_stat(process),
+            FormatSpecifier::Tty => {
+                if process.hide_tty {
+                    "-".to_string()
+                } else {
+                    self.format_tty(process)
+                }
+            }
+            FormatSpecifier::Stat => {
+                if process.hide_stat {
+                    "-".to_string()
+                } else {
+                    self.format_stat(process)
+                }
+            }
             FormatSpecifier::State => process.state.to_char().to_string(),
             FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time),
             FormatSpecifier::Start => self.format_start_time(process.start_time),
-            FormatSpecifier::Comm => process.comm.clone(),
+            FormatSpecifier::Comm => {
+                if process.hide_command {
+                    "-".to_string()
+                } else {
+                    process.comm.clone()
+                }
+            }
             FormatSpecifier::Args | FormatSpecifier::CmdFull => {
-                if self.format_config.show_env {
+                if process.hide_command {
+                    "-".to_string()
+                } else if self.format_config.show_env {
                     process.cmdline_with_environ()
                 } else {
                     process.cmdline_string()
                 }
             }
-            FormatSpecifier::Cmd => process.comm.clone(),
+            FormatSpecifier::Cmd => {
+                if process.hide_command {
+                    "-".to_string()
+                } else {
+                    process.comm.clone()
+                }
+            }
             FormatSpecifier::Pcpu => format!("{:.1}", process.cpu_percent),
             FormatSpecifier::Pmem => format!("{:.1}", process.mem_percent),
             FormatSpecifier::Vsz => (process.vsize / 1024).to_string(),
