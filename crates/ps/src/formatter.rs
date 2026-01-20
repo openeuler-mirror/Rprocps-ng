@@ -789,10 +789,10 @@ impl Formatter {
                 match column.specifier {
                     // PID 列使用 7 字符宽度
                     FormatSpecifier::Pid => widths[i] = 7,
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
-                    // STAT 列使用 5 字符宽度
-                    FormatSpecifier::Stat => widths[i] = 5,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
+                    // STAT 列使用 4 字符宽度
+                    FormatSpecifier::Stat => widths[i] = 4,
                     // TIME 列使用 6 字符宽度
                     FormatSpecifier::Time => widths[i] = 6,
                     // MAJFL 列使用 6 字符宽度
