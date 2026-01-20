@@ -130,6 +130,8 @@ pub enum FormatStyle {
     Full,
     /// 长格式 (-l): F, S, UID, PID, PPID, C, PRI, NI, ADDR, SZ, WCHAN, TTY, TIME, CMD
     Long,
+    /// 长完整格式 (-l -f): F, S, UID, PID, PPID, C, PRI, NI, ADDR, SZ, WCHAN, STIME, TTY, TIME, CMD
+    LongFull,
     /// 额外完整格式 (-F): UID, PID, PPID, C, SZ, RSS, PSR, STIME, TTY, TIME, CMD
     ExtraFull,
     /// 用户导向格式 (u): USER, PID, %CPU, %MEM, VSZ, RSS, TTY, STAT, START, TIME, COMMAND
@@ -180,6 +182,23 @@ impl FormatStyle {
                 FormatSpecifier::Addr,
                 FormatSpecifier::Sz,
                 FormatSpecifier::Wchan,
+                FormatSpecifier::Tty,
+                FormatSpecifier::Time,
+                FormatSpecifier::Cmd,
+            ],
+            Self::LongFull => vec![
+                FormatSpecifier::Flags,
+                FormatSpecifier::State,
+                FormatSpecifier::Uid,
+                FormatSpecifier::Pid,
+                FormatSpecifier::Ppid,
+                FormatSpecifier::C,
+                FormatSpecifier::Pri,
+                FormatSpecifier::Nice,
+                FormatSpecifier::Addr,
+                FormatSpecifier::Sz,
+                FormatSpecifier::Wchan,
+                FormatSpecifier::Stime,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
                 FormatSpecifier::Cmd,
@@ -377,6 +396,8 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
         )
     } else if cli.extra_full {
         (FormatStyle::ExtraFull, None)
+    } else if cli.full && cli.long {
+        (FormatStyle::LongFull, None)
     } else if cli.full {
         (FormatStyle::Full, None)
     } else if cli.long {
