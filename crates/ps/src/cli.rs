@@ -86,11 +86,11 @@ pub struct Cli {
 
     /// 按进程 ID 选择 (-p, --pid)
     #[arg(short = 'p', long = "pid", value_name = "PID", value_delimiter = ',')]
-    pub pid: Vec<i32>,
+    pub pid: Vec<String>,
 
     /// 按父进程 ID 选择 (--ppid)
     #[arg(long = "ppid", value_name = "PID", value_delimiter = ',')]
-    pub ppid: Vec<i32>,
+    pub ppid: Vec<String>,
 
     /// 快速模式按进程 ID 选择 (-q, --quick-pid)
     #[arg(
@@ -99,7 +99,7 @@ pub struct Cli {
         value_name = "PID",
         value_delimiter = ','
     )]
-    pub quick_pid: Vec<i32>,
+    pub quick_pid: Vec<String>,
 
     /// 按会话 ID 选择 (-s, --sid)
     #[arg(
@@ -108,7 +108,7 @@ pub struct Cli {
         value_name = "session",
         value_delimiter = ','
     )]
-    pub sid: Vec<i32>,
+    pub sid: Vec<String>,
 
     /// 按终端选择 (-t, --tty)
     #[arg(short = 't', long = "tty", value_name = "tty", value_delimiter = ',')]
@@ -328,10 +328,16 @@ fn parse_bsd_args(cli: &mut Cli) {
     while i < args.len() {
         let arg = &args[i];
 
-        // 跳过以 - 开头的参数（已由 clap 处理）
+        // 如果遇到以 - 开头的参数，说明是 clap 未识别的选项
+        // 因为 bsd_args 是通过 trailing_var_arg = true 捕获的
         if arg.starts_with('-') {
-            i += 1;
-            continue;
+            if arg.starts_with("--") {
+                eprintln!("error: unknown gnu long option");
+            } else {
+                eprintln!("error: unsupported SysV option");
+            }
+            crate::cli::print_error_usage();
+            std::process::exit(1);
         }
 
         let mut chars = arg.chars().peekable();
@@ -461,6 +467,22 @@ pub fn print_help(section: Option<&str>) {
         Some("all") | Some("a") => print_all_help(),
         _ => print_default_help(),
     }
+}
+
+/// 打印错误时的用法信息（输出到 stderr）
+pub fn print_error_usage() {
+    eprint!(
+        r#"
+Usage:
+ ps [options]
+
+ Try 'ps --help <simple|list|output|threads|misc|all>'
+  or 'ps --help <s|l|o|t|m|a>'
+ for additional help text.
+
+For more details see ps(1).
+"#
+    );
 }
 
 fn print_default_help() {

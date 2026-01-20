@@ -42,23 +42,23 @@ pub enum PsError {
     InvalidOption(String),
 
     /// 无效的 PID
-    #[error("process ID out of range: {0}")]
+    #[error("error: process ID list syntax error")]
     InvalidPid(String),
 
     /// 无效的用户
-    #[error("invalid user name: {0}")]
+    #[error("error: user name does not exist")]
     InvalidUser(String),
 
     /// 无效的组
-    #[error("invalid group name: {0}")]
+    #[error("error: group name does not exist")]
     InvalidGroup(String),
 
     /// 无效的格式说明符
-    #[error("unknown format specifier: {0}")]
+    #[error("error: unknown user-defined format specifier \"{0}\"")]
     InvalidFormat(String),
 
     /// 无效的排序键
-    #[error("unknown sort key: {0}")]
+    #[error("error: unknown sort specifier")]
     InvalidSortKey(String),
 
     /// 选项冲突

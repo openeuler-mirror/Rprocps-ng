@@ -30,6 +30,8 @@
 use crate::cli::Cli;
 use crate::error::{PsError, Result};
 use crate::types::{FormatPersonality, FormatSpecifier, SortKey};
+use std::ffi::CString;
+use libc;
 
 /// 运行时配置
 #[derive(Debug, Clone, Default)]
@@ -342,17 +344,35 @@ impl Config {
 }
 
 fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
-    // 合并 PID 列表
-    let mut pids = cli.pid.clone();
+    // 解析并合并 PID 列表
+    let mut pids = parse_pids(&cli.pid)?;
     pids.extend(cli.bsd_pid.clone());
-    let quick_mode = !cli.quick_pid.is_empty();
+    
+    // Quick PID
+    let quick_pids = parse_pids(&cli.quick_pid)?;
+    let quick_mode = !quick_pids.is_empty();
     if quick_mode {
-        pids.extend(cli.quick_pid.clone());
+        pids.extend(quick_pids);
     }
+    
+    // PPID
+    let ppids = parse_pids(&cli.ppid)?;
+    
+    // SID
+    let sids = parse_pids(&cli.sid)?;
 
-    // 合并有效用户列表
+    // 合并有效用户列表并验证
     let mut effective_users = cli.effective_user.clone();
     effective_users.extend(cli.bsd_user.clone());
+    validate_users(&effective_users)?;
+
+    // 验证真实用户列表
+    validate_users(&cli.real_user)?;
+    
+    // 验证组列表
+    let effective_groups = cli.effective_group.clone();
+    validate_groups(&effective_groups)?;
+    validate_groups(&cli.real_group)?;
 
     // 合并终端列表
     let mut ttys = cli.tty.clone();
@@ -368,17 +388,53 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         no_tty: cli.bsd_no_tty,
         current_terminal: cli.current_terminal,
         pids,
-        ppids: cli.ppid.clone(),
+        ppids,
         effective_users,
         real_users: cli.real_user.clone(),
         effective_groups: cli.effective_group.clone(),
         real_groups: cli.real_group.clone(),
         ttys,
         commands: cli.command.clone(),
-        sids: cli.sid.clone(),
+        sids,
         quick_mode,
         cumulative: cli.show_all_tty,
     })
+}
+
+fn parse_pids(pids_str: &[String]) -> Result<Vec<i32>> {
+    let mut pids = Vec::new();
+    for pid_str in pids_str {
+        pids.push(pid_str.parse::<i32>().map_err(|_| PsError::InvalidPid(pid_str.clone()))?);
+    }
+    Ok(pids)
+}
+
+fn validate_users(users: &[String]) -> Result<()> {
+    for user in users {
+        if user.parse::<u32>().is_ok() {
+            continue;
+        }
+        let c_user = CString::new(user.as_str()).map_err(|_| PsError::InvalidUser(user.clone()))?;
+        let pwd = unsafe { libc::getpwnam(c_user.as_ptr()) };
+        if pwd.is_null() {
+            return Err(PsError::InvalidUser(user.clone()));
+        }
+    }
+    Ok(())
+}
+
+fn validate_groups(groups: &[String]) -> Result<()> {
+    for group in groups {
+        if group.parse::<u32>().is_ok() {
+            continue;
+        }
+        let c_group = CString::new(group.as_str()).map_err(|_| PsError::InvalidGroup(group.clone()))?;
+        let grp = unsafe { libc::getgrnam(c_group.as_ptr()) };
+        if grp.is_null() {
+            return Err(PsError::InvalidGroup(group.clone()));
+        }
+    }
+    Ok(())
 }
 
 fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
