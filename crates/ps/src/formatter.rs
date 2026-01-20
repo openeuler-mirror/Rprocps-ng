@@ -253,6 +253,19 @@ impl Formatter {
             }
         }
 
+        // 如果启用了 true_command (c 选项)，将显示完整命令行的列改为显示命令名
+        // 这会将 Args (COMMAND) 和 CmdFull (CMD) 改为 Comm (COMMAND)
+        if config.true_command {
+            for spec in specifiers.iter_mut() {
+                match spec {
+                    FormatSpecifier::Args | FormatSpecifier::CmdFull => {
+                        *spec = FormatSpecifier::Comm;
+                    }
+                    _ => {}
+                }
+            }
+        }
+
         // 如果启用了 show_class (-c 选项)，在 PID 后添加 CLS 和 PRI 列
         if config.show_class {
             if let Some(pid_pos) = specifiers.iter().position(|s| *s == FormatSpecifier::Pid) {
