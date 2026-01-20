@@ -530,10 +530,11 @@ fn build_output_config(cli: &Cli) -> OutputConfig {
 }
 
 fn build_threads_config(cli: &Cli) -> ThreadsConfig {
+    let is_unix_t = cli.current_terminal && !cli.bsd_current_terminal;
     ThreadsConfig {
         show_lwp: cli.show_lwp,
         show_threads: cli.show_threads || cli.bsd_show_threads,
-        threads_as_processes: cli.bsd_threads_as_processes || cli.show_lwp,
+        threads_as_processes: cli.bsd_threads_as_processes || cli.show_lwp || is_unix_t,
         // T 选项应启用 BSD personality 但不显示 SPID 列
         show_spid: false,
     }
