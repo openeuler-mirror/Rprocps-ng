@@ -1722,7 +1722,8 @@ impl Formatter {
             || (self.format_config.style == FormatStyle::Default
                 && self.format_config.show_all_tty_format)
             || self.format_config.style == FormatStyle::BsdJobs
-            || self.format_config.style == FormatStyle::BsdLong;
+            || self.format_config.style == FormatStyle::BsdLong
+            || self.format_config.style == FormatStyle::Signal;
 
         if use_short_format {
             if hours > 0 {
