@@ -1874,7 +1874,7 @@ impl Formatter {
         }
 
         // 构建进程树
-        let tree = ProcessTree::build(processes);
+        let tree = ProcessTree::build(processes, self.format_config.sort_roots_descending);
 
         // 根据模式选择前缀样式
         // -H 选项使用空格缩进，--forest 使用 ASCII 艺术
@@ -1906,7 +1906,7 @@ struct ProcessTree<'a> {
 
 impl<'a> ProcessTree<'a> {
     /// 构建进程树
-    fn build(processes: &'a [ProcessInfo]) -> Self {
+    fn build(processes: &'a [ProcessInfo], sort_descending: bool) -> Self {
         // 创建 PID 到进程的映射
         let pid_map: HashMap<i32, &ProcessInfo> = processes.iter().map(|p| (p.pid, p)).collect();
 
@@ -1922,13 +1922,23 @@ impl<'a> ProcessTree<'a> {
             .filter(|p| !pid_map.contains_key(&p.ppid))
             .collect();
 
-        // 按 PID 排序根进程
-        roots.sort_by_key(|p| p.pid);
+        // 恢复排序，因为在没有明确排序要求的情况下，按 PID 排序是合理的默认行为
+        if sort_descending {
+            // BSD 风格排序：先按 PPID 倒序（将同一父进程的子进程分组），再按 PID 倒序
+            roots.sort_by(|a, b| {
+                a.ppid
+                    .cmp(&b.ppid)
+                    .reverse()
+                    .then(a.pid.cmp(&b.pid).reverse())
+            });
+        } else {
+            roots.sort_by_key(|p| p.pid);
+        }
 
         // 递归构建树
         let root_nodes: Vec<ProcessTreeNode> = roots
             .into_iter()
-            .map(|p| Self::build_node(p, &children_map))
+            .map(|p| Self::build_node(p, &children_map, sort_descending))
             .collect();
 
         Self { roots: root_nodes }
@@ -1938,15 +1948,21 @@ impl<'a> ProcessTree<'a> {
     fn build_node(
         process: &'a ProcessInfo,
         children_map: &HashMap<i32, Vec<&'a ProcessInfo>>,
+        sort_descending: bool,
     ) -> ProcessTreeNode<'a> {
         let children: Vec<ProcessTreeNode> = children_map
             .get(&process.pid)
             .map(|kids| {
                 let mut sorted_kids = kids.clone();
-                sorted_kids.sort_by_key(|p| p.pid);
+                // 同级子进程按 PID 排序
+                if sort_descending {
+                    sorted_kids.sort_by_key(|p| std::cmp::Reverse(p.pid));
+                } else {
+                    sorted_kids.sort_by_key(|p| p.pid);
+                }
                 sorted_kids
                     .into_iter()
-                    .map(|p| Self::build_node(p, children_map))
+                    .map(|p| Self::build_node(p, children_map, sort_descending))
                     .collect()
             })
             .unwrap_or_default();
@@ -1982,9 +1998,9 @@ impl<'a> ProcessTree<'a> {
             // -H 模式：使用空格缩进
             prefix.to_string()
         } else if is_last {
-            format!("{}`- ", prefix)
+            format!("{} \\_ ", prefix)
         } else {
-            format!("{}|- ", prefix)
+            format!("{} \\_ ", prefix)
         };
 
         result.push((node.process, current_prefix));
@@ -2000,9 +2016,12 @@ impl<'a> ProcessTree<'a> {
             // -H 模式：每级增加 2 个空格
             format!("{}  ", prefix)
         } else if is_last {
-            format!("{}   ", prefix)
+            // 如果当前节点是最后一个，它的子节点不需要继承竖线
+            format!("{}    ", prefix)
         } else {
-            format!("{}|  ", prefix)
+            // 如果当前节点不是最后一个，它的子节点需要继承竖线
+            // 使用 " |  " (空格+竖线+2空格) 以便竖线与上一级的 ` \_` 中的 `\` 对齐
+            format!("{} |  ", prefix)
         };
 
         // 递归处理子进程

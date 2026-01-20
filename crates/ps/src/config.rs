@@ -122,6 +122,8 @@ pub struct FormatConfig {
     pub show_lwp: bool,
     /// -S 选项：改变默认格式（添加 STAT 列，显示完整命令）
     pub show_all_tty_format: bool,
+    /// 是否在进程树中按 PID 降序排序根进程（用于 BSD 默认模式）
+    pub sort_roots_descending: bool,
 }
 
 /// 格式风格
@@ -513,6 +515,35 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
     let show_spid =
         cli.current_terminal && personality == FormatPersonality::Unix && !cli.bsd_current_terminal;
 
+    // 检查是否有显式的选择条件 (逻辑复制自 build_selection_config)
+    let has_explicit_selection = cli.all_a
+        || cli.all_e
+        || cli.all_with_tty
+        || cli.bsd_all_with_tty
+        || cli.all_no_leaders
+        || cli.deselect
+        || cli.bsd_running_only
+        || cli.bsd_no_tty
+        || cli.current_terminal
+        || !cli.pid.is_empty()
+        || !cli.bsd_pid.is_empty()
+        || !cli.ppid.is_empty()
+        || !cli.effective_user.is_empty()
+        || !cli.bsd_user.is_empty()
+        || !cli.real_user.is_empty()
+        || !cli.effective_group.is_empty()
+        || !cli.real_group.is_empty()
+        || !cli.tty.is_empty()
+        || !cli.bsd_tty.is_empty()
+        || !cli.command.is_empty()
+        || !cli.sid.is_empty()
+        || !cli.quick_pid.is_empty();
+
+    // 如果是 BSD 默认模式（即 ps f），原生 ps 会按 PID 倒序排序根进程
+    // 这可能是为了把最新的进程显示在最上面？
+    // 注意：如果指定了排序选项，此设置可能会被覆盖（但在 formatter 中我们只检查此标志）
+    let sort_roots_descending = personality == FormatPersonality::Bsd && !has_explicit_selection;
+
     Ok(FormatConfig {
         style,
         personality,
@@ -527,6 +558,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
         show_spid,
         show_lwp: cli.show_lwp,
         show_all_tty_format,
+        sort_roots_descending,
     })
 }
 
