@@ -21,6 +21,9 @@ pub struct ProcessData {
     /// /proc/[pid]/cmdline 的数据
     cmdline: OnceCell<Vec<String>>,
 
+    /// /proc/[pid]/environ 的数据
+    environ: OnceCell<Vec<String>>,
+
     /// /proc/[pid]/comm 的数据
     comm: OnceCell<String>,
 
@@ -51,6 +54,7 @@ impl ProcessData {
             stat: OnceCell::new(),
             status: OnceCell::new(),
             cmdline: OnceCell::new(),
+            environ: OnceCell::new(),
             comm: OnceCell::new(),
             cwd: OnceCell::new(),
             exe: OnceCell::new(),
@@ -74,6 +78,11 @@ impl ProcessData {
     /// 获取或加载 cmdline 数据
     pub fn cmdline(&self) -> super::Result<&Vec<String>> {
         self.cmdline.get_or_try_init(|| load_cmdline(self.pid))
+    }
+
+    /// 获取或加载 environ 数据
+    pub fn environ(&self) -> super::Result<&Vec<String>> {
+        self.environ.get_or_try_init(|| load_environ(self.pid))
     }
 
     /// 获取或加载 comm 数据
@@ -600,6 +609,27 @@ fn load_cmdline(pid: i32) -> super::Result<Vec<String>> {
         .collect();
 
     Ok(args)
+}
+
+/// 加载 /proc/[pid]/environ
+fn load_environ(pid: i32) -> super::Result<Vec<String>> {
+    use std::fs;
+
+    let path = format!("/proc/{pid}/environ");
+    // environ 文件可能不可读（权限问题），这种情况下返回空列表而不是错误
+    let content = match fs::read(&path) {
+        Ok(c) => c,
+        Err(_) => return Ok(Vec::new()),
+    };
+
+    // environ 使用 null 字节分隔环境变量
+    let envs: Vec<String> = content
+        .split(|&b| b == 0)
+        .filter(|s| !s.is_empty())
+        .map(|s| String::from_utf8_lossy(s).into_owned())
+        .collect();
+
+    Ok(envs)
 }
 
 /// 加载 /proc/[pid]/comm

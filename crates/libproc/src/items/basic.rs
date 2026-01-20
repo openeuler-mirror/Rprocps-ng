@@ -55,6 +55,19 @@ impl Item for Cmdline {
     }
 }
 
+/// 进程环境变量（来自 /proc/\[pid\]/environ）
+pub struct Environ;
+
+impl Item for Environ {
+    const ID: ItemId = ItemId::Environ;
+    type Value = Vec<String>;
+
+    fn extract(data: &ProcessData) -> Result<Vec<String>> {
+        let environ = data.environ()?;
+        Ok(environ.clone())
+    }
+}
+
 /// 进程状态
 pub struct State;
 

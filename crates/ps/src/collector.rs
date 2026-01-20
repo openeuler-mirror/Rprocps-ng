@@ -143,6 +143,7 @@ impl Collector {
         // 命令
         info.comm = process.get::<Comm>().unwrap_or_default();
         info.cmdline = process.get::<Cmdline>().unwrap_or_default();
+        info.environ = process.get::<Environ>().ok();
         info.exe = process.get::<Exe>().ok();
 
         // 线程
