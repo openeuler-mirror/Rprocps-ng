@@ -1873,7 +1873,8 @@ impl Formatter {
                 {
                     (process.priority + 60).to_string()
                 } else {
-                    process.priority.to_string()
+                    // 对于其他情况（包括 -c 或 -o pri），PRI 显示为 39 - priority
+                    (39 - process.priority).to_string()
                 }
             },
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
