@@ -462,7 +462,7 @@ impl Formatter {
             .collect();
 
         // 默认格式特殊处理：使用与原生 ps 一致的列宽
-        if self.format_config.style == FormatStyle::Default {
+        if self.format_config.style == FormatStyle::Default && self.format_config.preload_format.is_none() {
             // 检查是否是 BSD 默认格式（带 STAT 列）
             let is_bsd_default = self.format_config.show_all_tty_format;
 
@@ -486,6 +486,28 @@ impl Formatter {
                     FormatSpecifier::Time => {
                         widths[i] = if is_bsd_default { 6 } else { 8 };
                     }
+                    _ => {}
+                }
+            }
+        }
+
+        // -O 选项（预加载格式）特殊处理
+        // 使用默认格式的宽度规则，但适用于插入的列
+        if self.format_config.style == FormatStyle::Default && self.format_config.preload_format.is_some() {
+            for (i, column) in self.columns.iter().enumerate() {
+                match column.specifier {
+                    // PID 列使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
+                    // TIME 列使用 8 字符宽度
+                    FormatSpecifier::Time => widths[i] = 8,
+                    // STAT/S 列使用 1 字符宽度 (S)
+                    FormatSpecifier::State => widths[i] = 1,
+                    // Args 列使用 0 字符宽度
+                    FormatSpecifier::Args => widths[i] = 0,
+                    // LWP 列使用 7 字符宽度
+                    FormatSpecifier::Lwp => widths[i] = 7,
                     _ => {}
                 }
             }
@@ -924,17 +946,17 @@ impl Formatter {
                         FormatSpecifier::Pcpu => {
                             widths[i] = if is_last { 4 } else { 5 };
                         }
-                        // %MEM 列：宽度 = 8（4 字符表头 + 4 个填充空格）
+                        // %MEM 列：宽度 = 5（4 字符表头 + 1 个填充空格）
                         FormatSpecifier::Pmem => {
-                            widths[i] = if is_last { 4 } else { 8 };
+                            widths[i] = if is_last { 4 } else { 5 };
                         }
-                        // VSZ 列：宽度 = 6（3 字符表头 + 3 个填充空格）
+                        // VSZ 列：宽度 = 7（3 字符表头 + 4 个填充空格）
                         FormatSpecifier::Vsz => {
-                            widths[i] = if is_last { 3 } else { 6 };
+                            widths[i] = if is_last { 3 } else { 7 };
                         }
-                        // RSS 列：宽度 = 4（3 字符表头 + 1 个填充空格）
+                        // RSS 列：宽度 = 6（3 字符表头 + 3 个填充空格）
                         FormatSpecifier::Rss => {
-                            widths[i] = if is_last { 3 } else { 4 };
+                            widths[i] = if is_last { 3 } else { 6 };
                         }
                         // TIME 列：宽度 = 5（4 字符表头 + 1 个填充空格）
                         FormatSpecifier::Time => {
@@ -1176,6 +1198,11 @@ impl Formatter {
         }
     }
 
+    /// 检查是否应使用自定义格式规则
+    fn use_custom_rules(&self) -> bool {
+        self.format_config.style == FormatStyle::Custom
+    }
+
     /// 格式化表头
     ///
     /// # 参数
@@ -1224,8 +1251,10 @@ impl Formatter {
                     .to_string();
             }
             FormatStyle::Default => {
-                // BSD 默认格式（带 STAT 列）使用硬编码表头
-                if self.format_config.show_all_tty_format {
+                // 如果设置了 preload_format，不使用硬编码表头
+                if self.format_config.preload_format.is_some() {
+                    // Fall through to dynamic header generation
+                } else if self.format_config.show_all_tty_format {
                     return "    PID TTY      STAT   TIME COMMAND".to_string();
                 } else if self.format_config.show_spid {
                     return "    PID    SPID TTY          TIME CMD".to_string();
@@ -1249,7 +1278,7 @@ impl Formatter {
 
             // 在自定义格式中，列宽已经包含了右侧的空格，不需要额外的分隔空格
             // 在其他格式中，添加分隔空格（除了第一列）
-            if i > 0 && self.format_config.style != FormatStyle::Custom {
+            if i > 0 && !self.use_custom_rules() {
                 out.push(' ');
             }
 
@@ -1279,7 +1308,7 @@ impl Formatter {
                 // 中间列：添加尾随空格以达到指定宽度
                 // 在自定义格式中，第一列如果是数字列，使用特殊格式化：
                 // 先右对齐到数据宽度，然后左对齐到表头宽度
-                if self.format_config.style == FormatStyle::Custom
+                if self.use_custom_rules()
                     && i == 0
                     && column.align == Alignment::Right
                     && column.user_width.is_none()
@@ -1288,7 +1317,7 @@ impl Formatter {
                     let data_width = 7; // PID 等数字列的数据宽度
                     let right_aligned = format!("{:>width$}", header, width = data_width);
                     out.push_str(&format!("{:<width$}", right_aligned, width = width));
-                } else if self.format_config.style == FormatStyle::Custom
+                } else if self.use_custom_rules()
                     && column.user_width.is_some()
                 {
                     match column.align {
@@ -1298,9 +1327,17 @@ impl Formatter {
                         }
                         Alignment::Left => out.push_str(&format!("{:<width$}", header, width = width)),
                     }
+                } else if self.use_custom_rules() && column.align == Alignment::Right {
+                    // 自定义格式右对齐列：右对齐到（列宽 - 1），然后添加 1 个尾随空格
+                    // 保持与 format_process 一致
+                    let data_width = width.saturating_sub(1);
+                    out.push_str(&format!("{:>width$} ", header, width = data_width));
                 } else {
-                    // 其他列：左对齐到列宽（表头总是左对齐）
-                    out.push_str(&format!("{:<width$}", header, width = width));
+                    // 其他列：根据对齐方式对齐
+                    match column.align {
+                        Alignment::Right => out.push_str(&format!("{:>width$}", header, width = width)),
+                        Alignment::Left => out.push_str(&format!("{:<width$}", header, width = width)),
+                    }
                 }
             }
         }
@@ -1344,7 +1381,7 @@ impl Formatter {
 
             // 在自定义格式中，列宽已经包含了右侧的空格，不需要额外的分隔空格
             // 在其他格式中，添加分隔空格（除了第一列）
-            if i > 0 && self.format_config.style != FormatStyle::Custom {
+            if i > 0 && !self.use_custom_rules() {
                 out.push(' ');
             }
 
@@ -1383,7 +1420,7 @@ impl Formatter {
                 // 中间列：添加尾随空格以达到指定宽度
                 // 在自定义格式中，第一列如果是数字列，使用特殊格式化：
                 // 先右对齐到数据宽度，然后左对齐到列宽
-                if self.format_config.style == FormatStyle::Custom
+                if self.use_custom_rules()
                     && i == 0
                     && column.align == Alignment::Right
                     && column.user_width.is_none()
@@ -1392,7 +1429,7 @@ impl Formatter {
                     let data_width = 7; // PID 等数字列的数据宽度
                     let right_aligned = format!("{:>width$}", value, width = data_width);
                     out.push_str(&format!("{:<width$}", right_aligned, width = width));
-                } else if self.format_config.style == FormatStyle::Custom
+                } else if self.use_custom_rules()
                     && column.align == Alignment::Right
                 {
                     // 其他右对齐列：右对齐到（列宽 - 1），然后添加 1 个尾随空格
