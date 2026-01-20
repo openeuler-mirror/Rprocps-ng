@@ -491,7 +491,7 @@ fn build_format_config(cli: &Cli) -> Result<FormatConfig> {
         personality,
         custom_format,
         preload_format,
-        show_forest: cli.bsd_forest,
+        show_forest: cli.bsd_forest || cli.forest,
         show_hierarchy: cli.hierarchy,
         true_command: cli.bsd_true_command,
         show_env: cli.bsd_show_env,
