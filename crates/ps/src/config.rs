@@ -195,7 +195,7 @@ impl FormatStyle {
             Self::LongFull => vec![
                 FormatSpecifier::Flags,
                 FormatSpecifier::State,
-                FormatSpecifier::Uid,
+                FormatSpecifier::Fuser,
                 FormatSpecifier::Pid,
                 FormatSpecifier::Ppid,
                 FormatSpecifier::C,
@@ -207,7 +207,7 @@ impl FormatStyle {
                 FormatSpecifier::Stime,
                 FormatSpecifier::Tty,
                 FormatSpecifier::Time,
-                FormatSpecifier::Cmd,
+                FormatSpecifier::CmdFull,
             ],
             Self::ExtraFull => vec![
                 FormatSpecifier::Fuser,

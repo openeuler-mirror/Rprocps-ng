@@ -666,20 +666,20 @@ impl Formatter {
                     FormatSpecifier::Flags => widths[i] = 1,
                     // S 列使用 1 字符宽度 (不同于 Long 的 6)
                     FormatSpecifier::State => widths[i] = 1,
-                    // UID 列使用 10 字符宽度 (from Full)
-                    FormatSpecifier::Uid => widths[i] = 10,
+                    // UID 列（Fuser）使用 9 字符宽度
+                    FormatSpecifier::Fuser => widths[i] = 9,
                     // PID 列使用 6 字符宽度 (from Full)
                     FormatSpecifier::Pid => widths[i] = 6,
                     // PPID 列使用 7 字符宽度 (from Full)
                     FormatSpecifier::Ppid => widths[i] = 7,
                     // C 列使用 2 字符宽度 (from Full)
                     FormatSpecifier::C => widths[i] = 2,
-                    // PRI 列使用 5 字符宽度
-                    FormatSpecifier::Pri => widths[i] = 5,
+                    // PRI 列使用 3 字符宽度
+                    FormatSpecifier::Pri => widths[i] = 3,
                     // NI 列使用 2 字符宽度
                     FormatSpecifier::Nice => widths[i] = 2,
-                    // ADDR 列使用 3 字符宽度
-                    FormatSpecifier::Addr => widths[i] = 3,
+                    // ADDR 列使用 1 字符宽度
+                    FormatSpecifier::Addr => widths[i] = 1,
                     // SZ 列使用 5 字符宽度
                     FormatSpecifier::Sz => widths[i] = 5,
                     // WCHAN 列使用 6 字符宽度 (不同于 Long 的 7，为了匹配紧凑的布局？)
@@ -687,8 +687,8 @@ impl Formatter {
                     FormatSpecifier::Wchan => widths[i] = 6,
                     // STIME 列使用 5 字符宽度
                     FormatSpecifier::Stime => widths[i] = 5,
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
                     // TIME 列使用 8 字符宽度 (from Full)
                     FormatSpecifier::Time => widths[i] = 8,
                     _ => {}
@@ -1082,7 +1082,7 @@ impl Formatter {
                     | FormatSpecifier::Time
                     | FormatSpecifier::C
                     | FormatSpecifier::Sz
-                    | FormatSpecifier::Uid
+                    | FormatSpecifier::Fuser
                     | FormatSpecifier::Pid
                     | FormatSpecifier::Ppid
                     | FormatSpecifier::Stime
@@ -1836,9 +1836,17 @@ impl Formatter {
             FormatSpecifier::Vsz => (process.vsize / 1024).to_string(),
             FormatSpecifier::Rss => (process.rss / 1024).to_string(),
             FormatSpecifier::Sz => (process.vsize / 4096).to_string(),
-            FormatSpecifier::Nice => process.nice.to_string(),
-            // PRI 列：直接显示 priority
-            FormatSpecifier::Pri => process.priority.to_string(),
+            FormatSpecifier::Nice => {
+                // 对于实时进程（策略为 SCHED_FIFO(1) 或 SCHED_RR(2)），NI 显示为 -
+                if let Some(policy) = process.policy {
+                    if policy == 1 || policy == 2 {
+                        return "-".to_string();
+                    }
+                }
+                process.nice.to_string()
+            },
+            // PRI 列：显示 priority + 60
+            FormatSpecifier::Pri => (process.priority + 60).to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
@@ -1855,7 +1863,18 @@ impl Formatter {
                     wchan.to_string()
                 }
             }
-            FormatSpecifier::Flags => format!("{}", process.flags & 0xf),
+            FormatSpecifier::Flags => {
+                let mut flags = 0;
+                // PF_FORKNOEXEC = 0x00000040
+                if process.flags & 0x00000040 != 0 {
+                    flags += 1;
+                }
+                // PF_SUPERPRIV = 0x00000100
+                if process.flags & 0x00000100 != 0 {
+                    flags += 4;
+                }
+                format!("{:x}", flags)
+            }
             FormatSpecifier::C => self.format_c_value(process),
             FormatSpecifier::Cls => self.format_scheduling_class(process),
             FormatSpecifier::Psr => process.processor.map_or("-".to_string(), |p| p.to_string()),
