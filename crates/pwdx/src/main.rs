@@ -11,7 +11,14 @@ mod types;
 
 fn main() {
     // 1. 解析命令行参数
-    let cli_args = cli::parse();
+    let cli_args = match cli::parse() {
+        Ok(args) => args,
+        Err(e) => {
+            // 处理 clap 解析错误，转换为原生 pwdx 格式
+            eprintln!("{}", e);
+            std::process::exit(1);
+        }
+    };
 
     // 2. 处理帮助和版本选项
     if cli_args.help {
@@ -28,7 +35,12 @@ fn main() {
     let config = match config::Config::from_cli(&cli_args) {
         Ok(cfg) => cfg,
         Err(e) => {
-            eprintln!("{}", e);
+            // 无参数时只显示帮助信息到 stderr，不显示错误消息
+            if matches!(e, error::PwdxError::NoPidsProvided) {
+                cli::print_help_to_stderr();
+            } else {
+                eprintln!("{}", e);
+            }
             std::process::exit(e.exit_code());
         }
     };
