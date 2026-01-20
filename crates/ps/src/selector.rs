@@ -187,6 +187,11 @@ impl Selector {
 
     /// 检查是否匹配简单选择条件（无列表选择时使用）
     fn matches_simple_criteria(&self, process: &ProcessInfo) -> bool {
+        // BSD 默认选择：显示当前用户的所有有 TTY 的进程
+        if self.config.bsd_default {
+            return process.euid == self.current_uid && process.has_tty();
+        }
+
         // 显示当前终端的进程 (T 选项)
         if self.config.current_terminal {
             return self.matches_current_terminal(process);

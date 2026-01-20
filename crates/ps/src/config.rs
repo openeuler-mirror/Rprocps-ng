@@ -89,6 +89,8 @@ pub struct SelectionConfig {
     pub quick_mode: bool,
     /// 累积模式 (-S, --cumulative) - 显示当前用户所有有 TTY 的进程
     pub cumulative: bool,
+    /// BSD 默认选择：显示当前用户的所有有 TTY 的进程
+    pub bsd_default: bool,
 }
 
 /// 格式配置
@@ -378,6 +380,30 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
     let mut ttys = cli.tty.clone();
     ttys.extend(cli.bsd_tty.clone());
 
+    // 检查是否有显式的选择条件
+    let has_explicit_selection = cli.all_a
+        || cli.all_e
+        || cli.all_with_tty
+        || cli.bsd_all_with_tty
+        || cli.all_no_leaders
+        || cli.deselect
+        || cli.bsd_running_only
+        || cli.bsd_no_tty
+        || cli.current_terminal
+        || !pids.is_empty()
+        || !ppids.is_empty()
+        || !effective_users.is_empty()
+        || !cli.real_user.is_empty()
+        || !cli.effective_group.is_empty()
+        || !cli.real_group.is_empty()
+        || !ttys.is_empty()
+        || !cli.command.is_empty()
+        || !sids.is_empty()
+        || quick_mode;
+
+    let personality = FormatPersonality::from_cli(cli);
+    let bsd_default = personality == FormatPersonality::Bsd && !has_explicit_selection;
+
     Ok(SelectionConfig {
         all: cli.all_a || cli.all_e,
         unix_all_with_tty: cli.all_with_tty,
@@ -398,6 +424,7 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         sids,
         quick_mode,
         cumulative: cli.show_all_tty,
+        bsd_default,
     })
 }
 

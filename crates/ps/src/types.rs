@@ -188,19 +188,24 @@ impl ProcessInfo {
         let mut stat = String::new();
         stat.push(self.state.to_char());
 
-        // 添加附加状态标志（顺序与原生 ps 一致）
-        if self.is_session_leader() {
-            stat.push('s');
-        }
-        // 'L' 表示进程有页面被锁定在内存中
-        if self.vm_lck > 0 {
-            stat.push('L');
-        }
+        // 添加附加状态标志
+        // 顺序调整为：< N L s l + (与原生 ps S<sl 保持一致)
+        
         if self.nice < 0 {
             stat.push('<');
         } else if self.nice > 0 {
             stat.push('N');
         }
+
+        // 'L' 表示进程有页面被锁定在内存中
+        if self.vm_lck > 0 {
+            stat.push('L');
+        }
+
+        if self.is_session_leader() {
+            stat.push('s');
+        }
+
         if self.num_threads > 1 {
             stat.push('l');
         }
@@ -1054,5 +1059,38 @@ impl FormatPersonality {
     /// 检查是否是 UNIX personality
     pub fn is_unix(&self) -> bool {
         matches!(self, Self::Unix)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_stat_string_order() {
+        let mut info = ProcessInfo::default();
+        info.state = ProcessState::Sleeping;
+        info.nice = -1; // <
+        info.sid = 1;
+        info.pid = 1; // session leader: s
+        info.num_threads = 2; // l
+        
+        // 期望: S<sl (State, Nice, Session, Threads)
+        assert_eq!(info.stat_string(), "S<sl");
+        
+        // 测试更多组合
+        let mut info2 = ProcessInfo::default();
+        info2.state = ProcessState::Running; // R
+        info2.nice = 1; // N
+        info2.vm_lck = 1; // L
+        info2.sid = 1;
+        info2.pid = 1; // s
+        info2.num_threads = 2; // l
+        info2.tty_nr = 1;
+        info2.tpgid = 1;
+        info2.pgid = 1; // +
+        
+        // 期望: RNLsl+ (State, Nice, Lock, Session, Threads, Foreground)
+        assert_eq!(info2.stat_string(), "RNLsl+");
     }
 }
