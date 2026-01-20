@@ -740,10 +740,10 @@ impl Formatter {
                     FormatSpecifier::Pid | FormatSpecifier::Ppid => widths[i] = 7,
                     // PRI/NI 列使用 3 字符宽度
                     FormatSpecifier::Pri | FormatSpecifier::Nice => widths[i] = 3,
-                    // VSZ 列使用 7 字符宽度
-                    FormatSpecifier::Vsz => widths[i] = 7,
-                    // RSS 列使用 6 字符宽度
-                    FormatSpecifier::Rss => widths[i] = 6,
+                    // VSZ 列使用 6 字符宽度
+                    FormatSpecifier::Vsz => widths[i] = 6,
+                    // RSS 列使用 5 字符宽度
+                    FormatSpecifier::Rss => widths[i] = 5,
                     // WCHAN 列使用 6 字符宽度
                     FormatSpecifier::Wchan => widths[i] = 6,
                     // STAT 列使用 4 字符宽度
@@ -1582,9 +1582,8 @@ impl Formatter {
             FormatSpecifier::Rss => (process.rss / 1024).to_string(),
             FormatSpecifier::Sz => (process.vsize / 4096).to_string(),
             FormatSpecifier::Nice => process.nice.to_string(),
-            // PRI 列：原生 ps 显示 39 - priority
-            // 对于 SCHED_NORMAL (TS) 进程，priority 通常是 20，所以 PRI = 39 - 20 = 19
-            FormatSpecifier::Pri => (39 - process.priority).to_string(),
+            // PRI 列：直接显示 priority
+                    FormatSpecifier::Pri => process.priority.to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
@@ -1690,7 +1689,8 @@ impl Formatter {
         let use_short_format = self.format_config.style == FormatStyle::UserOriented
             || (self.format_config.style == FormatStyle::Default
                 && self.format_config.show_all_tty_format)
-            || self.format_config.style == FormatStyle::BsdJobs;
+            || self.format_config.style == FormatStyle::BsdJobs
+            || self.format_config.style == FormatStyle::BsdLong;
 
         if use_short_format {
             if hours > 0 {
