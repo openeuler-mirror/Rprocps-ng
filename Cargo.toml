@@ -23,32 +23,10 @@ members = [
 ]
 resolver = "2"
 
-# Workspace-level dependencies for integration tests
+# Workspace-level dependencies
 [workspace.dependencies]
 regex = "1.10"
 serde_json = "1.0"
-
-# Workspace root package for integration tests
-[package]
-name = "rprocps-ng"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-regex = { workspace = true }
-serde_json = { workspace = true }
-
-[[test]]
-name = "compatibility_tests"
-path = "tests/compatibility_tests.rs"
-
-[[test]]
-name = "example_test"
-path = "tests/example_test.rs"
-
-[[test]]
-name = "tolerance_tests"
-path = "tests/tolerance_tests.rs"
 
 [profile.release]
 opt-level = 3

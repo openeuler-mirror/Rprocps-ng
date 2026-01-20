@@ -454,15 +454,13 @@ impl Formatter {
                             widths[i] = 7;
                         }
                     }
-                    // TTY 列在默认格式下使用 9 字符宽度（UNIX 和 BSD 都是 9）
+                    // TTY 列宽度：UNIX 默认格式 12，BSD 默认格式 9
                     FormatSpecifier::Tty => {
-                        widths[i] = 9;
+                        widths[i] = if is_bsd_default { 9 } else { 12 };
                     }
-                    // TIME 列在 BSD 默认格式下使用 6 字符宽度
+                    // TIME 列宽度：UNIX 默认格式 8，BSD 默认格式 6
                     FormatSpecifier::Time => {
-                        if is_bsd_default {
-                            widths[i] = 6;
-                        }
+                        widths[i] = if is_bsd_default { 6 } else { 8 };
                     }
                     _ => {}
                 }
