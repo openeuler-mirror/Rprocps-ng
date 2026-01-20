@@ -577,6 +577,7 @@ impl FormatSpecifier {
                 | Self::Rgid
                 | Self::Time
                 | Self::Etime
+                | Self::Start
                 | Self::Pcpu
                 | Self::Pmem
                 | Self::Vsz
