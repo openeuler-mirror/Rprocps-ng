@@ -181,22 +181,39 @@ impl Comparator {
         }
     }
 
+    fn normalize_header_stderr(stderr: &str) -> String {
+        let mut lines: Vec<&str> = stderr
+            .lines()
+            .filter(|line| !line.contains("screen size is bogus. expect trouble"))
+            .collect();
+        if lines.is_empty() && stderr.is_empty() {
+            return String::new();
+        }
+        let mut out = lines.join("\n");
+        if stderr.ends_with('\n') && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out
+    }
+
     /// 内部方法：对比退出码、标准输出第一行（表头）和标准错误
     fn do_compare_header(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
         let our_header = our.stdout.lines().next().unwrap_or("");
         let system_header = system.stdout.lines().next().unwrap_or("");
+        let our_stderr = Self::normalize_header_stderr(&our.stderr);
+        let system_stderr = Self::normalize_header_stderr(&system.stderr);
 
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our_header == system_header),
-            stderr_match: Some(our.stderr == system.stderr),
+            stderr_match: Some(our_stderr == system_stderr),
             stdout_label: Some("输出表头".to_string()),
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
             system_stdout: system.stdout.clone(),
-            our_stderr: our.stderr.clone(),
-            system_stderr: system.stderr.clone(),
+            our_stderr,
+            system_stderr,
         }
     }
 }

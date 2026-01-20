@@ -58,6 +58,8 @@ pub struct Column {
     pub align: Alignment,
     /// 自定义表头（如果有）
     pub custom_header: Option<String>,
+    /// 用户指定的宽度（如果有）
+    pub user_width: Option<usize>,
 }
 
 impl Column {
@@ -77,6 +79,7 @@ impl Column {
             width: specifier.default_width(),
             align: specifier.alignment(),
             custom_header: None,
+            user_width: None,
         }
     }
 
@@ -104,6 +107,21 @@ impl Column {
     ///
     /// 修改后的列定义
     pub fn with_width(mut self, width: usize) -> Self {
+        self.width = width;
+        self
+    }
+
+    /// 设置用户指定的列宽度
+    ///
+    /// # 参数
+    ///
+    /// - `width`: 用户指定的列宽度
+    ///
+    /// # 返回值
+    ///
+    /// 修改后的列定义
+    pub fn with_user_width(mut self, width: usize) -> Self {
+        self.user_width = Some(width);
         self.width = width;
         self
     }
@@ -322,17 +340,18 @@ impl Formatter {
             }
 
             // 检查是否有自定义表头或宽度 (format=header 或 format:header)
-            let (spec_str, custom_header) = if let Some(pos) = part.find(['=', ':']) {
+            let (spec_str, custom_header, custom_width) = if let Some(pos) = part.find(['=', ':']) {
                 let (spec, header) = part.split_at(pos);
                 let header_str = &header[1..];
                 // 如果 header 是纯数字，可能是宽度指定
                 if header_str.chars().all(|c| c.is_ascii_digit()) {
-                    (spec, None) // 暂时忽略宽度指定
+                    let width = header_str.parse::<usize>().ok();
+                    (spec, None, width)
                 } else {
-                    (spec, Some(header_str.to_string()))
+                    (spec, Some(header_str.to_string()), None)
                 }
             } else {
-                (part, None)
+                (part, None, None)
             };
 
             let specifier: FormatSpecifier = spec_str
@@ -342,6 +361,9 @@ impl Formatter {
             let mut column = Column::from_specifier(specifier);
             if let Some(header) = custom_header {
                 column = column.with_header(header);
+            }
+            if let Some(width) = custom_width {
+                column = column.with_user_width(width);
             }
 
             columns.push(column);
@@ -454,9 +476,11 @@ impl Formatter {
                             widths[i] = 7;
                         }
                     }
-                    // TTY 列宽度：UNIX 默认格式 12，BSD 默认格式 9
+                    // TTY 列宽度：默认格式 8（加上分隔空格后总共 9）
+                    // 注意：表头使用硬编码字符串，TTY 字段是 13 字符
+                    // 但数据行的 TTY 列宽度是 8，加上分隔空格后总共 9 字符
                     FormatSpecifier::Tty => {
-                        widths[i] = if is_bsd_default { 9 } else { 12 };
+                        widths[i] = 8;
                     }
                     // TIME 列宽度：UNIX 默认格式 8，BSD 默认格式 6
                     FormatSpecifier::Time => {
@@ -760,6 +784,20 @@ impl Formatter {
             for (i, column) in self.columns.iter().enumerate() {
                 let is_last = i == self.columns.len() - 1;
 
+                // 如果用户指定了宽度，直接使用
+                if let Some(user_width) = column.user_width {
+                    // 在自定义格式中，除了最后一列，都需要添加 1 个空格的分隔符
+                    // 无论是通过增加列宽还是其他方式
+                    // 这里我们模仿现有逻辑，对于右对齐列，format_process 会消耗 1 个字符作为空格
+                    // 对于左对齐列，我们需要手动增加 1 个宽度的空间
+                    widths[i] = if is_last {
+                        user_width
+                    } else {
+                        user_width + 1
+                    };
+                    continue;
+                }
+
                 // 最后一列如果是 Args/CmdFull（完整命令行），宽度设为 0（无限宽度）
                 // Comm/Cmd（命令名）即使在最后一列也有固定宽度
                 let is_unlimited = is_last
@@ -796,14 +834,26 @@ impl Formatter {
                     // 最后一列不添加尾随空格
                     match column.specifier {
                         // PID 相关列：固定宽度
-                        // PID: 如果是第一列，宽度为 11（4 个前导空格 + 3 字符表头 + 4 个尾随空格）
-                        //      如果不是第一列，宽度为 4（3 字符表头 + 1 个尾随空格）
+                        // PID: 如果是第一列，宽度根据下一列对齐方式决定
+                        //      如果下一列左对齐，宽度为 8
+                        //      如果下一列右对齐，宽度为 11
+                        //      如果不是第一列，宽度为 4
                         // PPID/PGID/SID: 4 字符（4 字符表头，无额外空格）
                         FormatSpecifier::Pid => {
                             widths[i] = if is_last {
                                 3
                             } else if i == 0 {
-                                11 // 第一列：特殊格式化
+                                // 检查下一列的对齐方式
+                                let next_align = self
+                                    .columns
+                                    .get(i + 1)
+                                    .map(|c| c.align)
+                                    .unwrap_or(Alignment::Left);
+                                if next_align == Alignment::Left {
+                                    8
+                                } else {
+                                    11
+                                }
                             } else {
                                 4 // 非第一列：正常宽度
                             };
@@ -1116,6 +1166,10 @@ impl Formatter {
                 // BSD 默认格式（带 STAT 列）使用硬编码表头
                 if self.format_config.show_all_tty_format {
                     return "    PID TTY      STAT   TIME COMMAND".to_string();
+                } else if self.format_config.show_spid {
+                    return "    PID    SPID TTY          TIME CMD".to_string();
+                } else if self.format_config.show_lwp {
+                    return "    PID    LWP TTY          TIME CMD".to_string();
                 } else {
                     // UNIX 默认格式使用硬编码表头
                     return "    PID TTY          TIME CMD".to_string();
@@ -1167,11 +1221,22 @@ impl Formatter {
                 if self.format_config.style == FormatStyle::Custom
                     && i == 0
                     && column.align == Alignment::Right
+                    && column.user_width.is_none()
                 {
                     // 第一列数字列表头：先右对齐到数据宽度（7），然后左对齐到表头宽度
                     let data_width = 7; // PID 等数字列的数据宽度
                     let right_aligned = format!("{:>width$}", header, width = data_width);
                     out.push_str(&format!("{:<width$}", right_aligned, width = width));
+                } else if self.format_config.style == FormatStyle::Custom
+                    && column.user_width.is_some()
+                {
+                    match column.align {
+                        Alignment::Right => {
+                            let data_width = width.saturating_sub(1);
+                            out.push_str(&format!("{:>width$} ", header, width = data_width));
+                        }
+                        Alignment::Left => out.push_str(&format!("{:<width$}", header, width = width)),
+                    }
                 } else {
                     // 其他列：左对齐到列宽（表头总是左对齐）
                     out.push_str(&format!("{:<width$}", header, width = width));
@@ -1260,6 +1325,7 @@ impl Formatter {
                 if self.format_config.style == FormatStyle::Custom
                     && i == 0
                     && column.align == Alignment::Right
+                    && column.user_width.is_none()
                 {
                     // 第一列数字列数据：先右对齐到数据宽度（7），然后左对齐到列宽
                     let data_width = 7; // PID 等数字列的数据宽度
