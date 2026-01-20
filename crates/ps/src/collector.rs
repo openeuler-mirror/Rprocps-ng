@@ -129,6 +129,8 @@ impl Collector {
         info.start_time = process.get::<Starttime>().unwrap_or(0);
         info.utime = process.get::<Utime>().unwrap_or(0);
         info.stime = process.get::<Stime>().unwrap_or(0);
+        info.cutime = process.get::<Cutime>().unwrap_or(0) as u64;
+        info.cstime = process.get::<Cstime>().unwrap_or(0) as u64;
         info.cpu_time = info.utime + info.stime;
 
         // 内存
