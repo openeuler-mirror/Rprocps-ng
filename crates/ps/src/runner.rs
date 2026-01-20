@@ -183,16 +183,29 @@ impl Runner {
                 }
             } else if self.config.threads.show_threads {
                 // -m 选项：在进程后显示其线程
-                result.push(process.clone());
+                // 主进程行：隐藏 STAT，显示其他信息
+                let mut main_process = process.clone();
+                main_process.hide_stat = true;
+                result.push(main_process);
+
+                // 线程占位行：隐藏 PID、TTY、COMMAND，显示 STAT 和 TIME
                 let mut placeholder = process.clone();
                 placeholder.is_thread = true;
                 placeholder.lwp = Some(process.pid);
                 placeholder.cpu_time = 0;
+                placeholder.hide_pid = true;
+                placeholder.hide_tty = true;
+                placeholder.hide_command = true;
                 result.push(placeholder);
+
                 if let Ok(threads) = collector.collect_threads(process.pid) {
                     // 只添加非主线程
-                    for thread in threads {
+                    for mut thread in threads {
                         if thread.is_thread {
+                            // 线程行：隐藏 PID、TTY、COMMAND
+                            thread.hide_pid = true;
+                            thread.hide_tty = true;
+                            thread.hide_command = true;
                             result.push(thread);
                         }
                     }

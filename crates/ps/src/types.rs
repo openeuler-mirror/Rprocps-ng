@@ -101,6 +101,16 @@ pub struct ProcessInfo {
     /// 是否是线程（而非主进程）
     pub is_thread: bool,
 
+    // 显示控制
+    /// 是否隐藏 PID（显示为 -）
+    pub hide_pid: bool,
+    /// 是否隐藏 TTY（显示为 -）
+    pub hide_tty: bool,
+    /// 是否隐藏 STAT（显示为 -）
+    pub hide_stat: bool,
+    /// 是否隐藏命令（显示为 -）
+    pub hide_command: bool,
+
     // 其他
     /// 等待通道
     pub wchan: Option<String>,
