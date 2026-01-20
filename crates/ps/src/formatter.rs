@@ -1677,9 +1677,13 @@ impl Formatter {
         let mut stat = String::new();
         stat.push(process.state.to_char());
 
-        // 添加额外的状态标志（顺序与原生 ps 一致）
-        if process.is_session_leader() {
-            stat.push('s'); // 会话领导者
+        // 添加额外的状态标志（顺序与原生 ps S<sl 保持一致）
+        // 顺序：< N L s l +
+        
+        if process.nice < 0 {
+            stat.push('<'); // 高优先级
+        } else if process.nice > 0 {
+            stat.push('N'); // 低优先级
         }
 
         // 'L' 表示进程有页面被锁定在内存中
@@ -1687,10 +1691,8 @@ impl Formatter {
             stat.push('L');
         }
 
-        if process.nice < 0 {
-            stat.push('<'); // 高优先级
-        } else if process.nice > 0 {
-            stat.push('N'); // 低优先级
+        if process.is_session_leader() {
+            stat.push('s'); // 会话领导者
         }
 
         if process.num_threads > 1 {
