@@ -1,17 +1,36 @@
-//! pwdx 类型定义（临时占位符）
-//!
-//! 此文件将在后续任务中重写
+//! pwdx 数据类型定义
 
-/// pwdx 配置
-#[derive(Debug, Clone, Default)]
+/// 查询结果
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(dead_code)]
-pub struct Config {
-    /// 要查询的 PID 列表
-    pub pids: Vec<i32>,
+pub enum CwdResult {
+    /// 成功获取工作目录
+    Success { pid: i32, cwd: String },
 
-    /// 显示帮助
-    pub help: bool,
+    /// 进程不存在
+    NotFound { pid: i32 },
 
-    /// 显示版本
-    pub version: bool,
+    /// 权限不足
+    PermissionDenied { pid: i32 },
+
+    /// 其他错误
+    Error { pid: i32, message: String },
+}
+
+#[allow(dead_code)]
+impl CwdResult {
+    /// 获取 PID
+    pub fn pid(&self) -> i32 {
+        match self {
+            Self::Success { pid, .. } => *pid,
+            Self::NotFound { pid } => *pid,
+            Self::PermissionDenied { pid } => *pid,
+            Self::Error { pid, .. } => *pid,
+        }
+    }
+
+    /// 是否成功
+    pub fn is_success(&self) -> bool {
+        matches!(self, Self::Success { .. })
+    }
 }

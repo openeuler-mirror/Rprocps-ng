@@ -2,7 +2,7 @@
 //!
 //! 此文件将在后续任务中重写
 
-use crate::types::Config;
+use crate::config::Config;
 use libproc::ProcInfo;
 
 /// 执行 pwdx 命令
