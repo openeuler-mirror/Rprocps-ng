@@ -76,7 +76,8 @@ fn main() -> ExitCode {
     let config = match Config::from_cli(&cli_args) {
         Ok(config) => config,
         Err(e) => {
-            eprintln!("ps: {}", e);
+            eprintln!("{}", e);
+            cli::print_error_usage();
             return ExitCode::from(e.exit_code() as u8);
         }
     };
@@ -87,7 +88,8 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1), // 没有匹配的进程
         Err(e) => {
-            eprintln!("ps: {}", e);
+            eprintln!("{}", e);
+            cli::print_error_usage();
             ExitCode::from(e.exit_code() as u8)
         }
     }
