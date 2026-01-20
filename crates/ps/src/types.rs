@@ -189,12 +189,10 @@ impl ProcessInfo {
         stat.push(self.state.to_char());
 
         // 添加附加状态标志
-        // 顺序调整为：< N L s l + (与原生 ps S<sl 保持一致)
-        
-        if self.nice < 0 {
-            stat.push('<');
-        } else if self.nice > 0 {
-            stat.push('N');
+        // 顺序调整为：s L < N l + (与原生 ps Ss<l 保持一致)
+
+        if self.is_session_leader() {
+            stat.push('s');
         }
 
         // 'L' 表示进程有页面被锁定在内存中
@@ -202,8 +200,10 @@ impl ProcessInfo {
             stat.push('L');
         }
 
-        if self.is_session_leader() {
-            stat.push('s');
+        if self.nice < 0 {
+            stat.push('<');
+        } else if self.nice > 0 {
+            stat.push('N');
         }
 
         if self.num_threads > 1 {
