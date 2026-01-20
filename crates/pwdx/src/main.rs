@@ -1,11 +1,9 @@
 //! pwdx：重构版 pwdx，显示指定进程的工作目录（CWD）
 //!
 //! 采用模块化架构，充分利用 libproc API 的类型安全、懒加载和缓存特性。
-//! 支持多种输出格式、监控模式、过滤和排序等高级功能。
 
 mod cli;
 mod formatter;
-mod query;
 mod runner;
 mod types;
 
