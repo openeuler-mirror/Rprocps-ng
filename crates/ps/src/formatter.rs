@@ -1271,6 +1271,9 @@ impl Formatter {
                     // 其他右对齐列：右对齐到（列宽 - 1），然后添加 1 个尾随空格
                     let data_width = width.saturating_sub(1);
                     out.push_str(&format!("{:>width$} ", value, width = data_width));
+                } else if column.align == Alignment::Right {
+                    // 非自定义格式的右对齐列：右对齐到列宽
+                    out.push_str(&format!("{:>width$}", value, width = width));
                 } else {
                     // 左对齐列：左对齐到列宽
                     out.push_str(&format!("{:<width$}", value, width = width));
