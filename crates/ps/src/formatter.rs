@@ -718,8 +718,8 @@ impl Formatter {
                     | FormatSpecifier::Pid
                     | FormatSpecifier::Pgid
                     | FormatSpecifier::Sid => widths[i] = 7,
-                    // TTY 列使用 10 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 10,
+                    // TTY 列使用 10 字符宽度（Native 使用 11，但这里设为 9 以配合分隔符达到一致效果）
+                    FormatSpecifier::Tty => widths[i] = 9,
                     // TIME 列使用 6 字符宽度
                     FormatSpecifier::Time => widths[i] = 6,
                     _ => {}
@@ -1689,7 +1689,8 @@ impl Formatter {
         // 用户导向格式和 BSD 默认格式使用 M:SS 格式
         let use_short_format = self.format_config.style == FormatStyle::UserOriented
             || (self.format_config.style == FormatStyle::Default
-                && self.format_config.show_all_tty_format);
+                && self.format_config.show_all_tty_format)
+            || self.format_config.style == FormatStyle::BsdJobs;
 
         if use_short_format {
             if hours > 0 {
