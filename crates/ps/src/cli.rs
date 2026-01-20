@@ -29,7 +29,7 @@
 //! }
 //! ```
 
-use clap::{Parser, error::ErrorKind};
+use clap::{error::ErrorKind, Parser};
 
 /// ps 命令行参数
 #[derive(Parser, Debug, Clone, Default)]
@@ -325,7 +325,7 @@ pub fn parse() -> Cli {
                     let rest = &msg[start_idx + arg_marker.len()..];
                     if let Some(end_idx) = rest.find("' found") {
                         let arg = &rest[..end_idx];
-                        
+
                         if arg.starts_with("--") {
                             eprintln!("error: unknown gnu long option");
                         } else {
