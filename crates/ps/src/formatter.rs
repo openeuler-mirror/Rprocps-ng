@@ -1116,6 +1116,9 @@ impl Formatter {
                 // BSD 默认格式（带 STAT 列）使用硬编码表头
                 if self.format_config.show_all_tty_format {
                     return "    PID TTY      STAT   TIME COMMAND".to_string();
+                } else {
+                    // UNIX 默认格式使用硬编码表头
+                    return "    PID TTY          TIME CMD".to_string();
                 }
             }
             _ => {}
