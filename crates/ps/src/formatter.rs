@@ -300,12 +300,12 @@ impl Formatter {
 
         let mut columns: Vec<Column> = specifiers.into_iter().map(Column::from_specifier).collect();
 
-        // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 6
+        // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 7
         if config.show_spid {
             for column in &mut columns {
                 if column.specifier == FormatSpecifier::Lwp {
                     column.header = "SPID".to_string();
-                    column.width = 6; // SPID 宽度为 6
+                    column.width = 7; // SPID 宽度为 7
                 }
             }
         }
@@ -472,7 +472,7 @@ impl Formatter {
                     FormatSpecifier::Pid => widths[i] = 7,
                     // LWP 列在 -L 选项下使用 7 字符宽度（与原生 ps 一致）
                     FormatSpecifier::Lwp => {
-                        if self.format_config.show_lwp {
+                        if self.format_config.show_lwp || self.format_config.show_spid {
                             widths[i] = 7;
                         }
                     }
@@ -1511,6 +1511,7 @@ impl Formatter {
             FormatSpecifier::Pid => {
                 if process.is_thread
                     && !self.format_config.show_lwp
+                    && !self.format_config.show_spid
                     && self.format_config.style == FormatStyle::Default
                 {
                     "-".to_string()
@@ -1559,6 +1560,7 @@ impl Formatter {
             FormatSpecifier::Tty => {
                 if process.is_thread
                     && !self.format_config.show_lwp
+                    && !self.format_config.show_spid
                     && self.format_config.style == FormatStyle::Default
                 {
                     "-".to_string()
@@ -1575,6 +1577,7 @@ impl Formatter {
             FormatSpecifier::Comm => {
                 if process.is_thread
                     && !self.format_config.show_lwp
+                    && !self.format_config.show_spid
                     && self.format_config.style == FormatStyle::Default
                 {
                     "-".to_string()
@@ -1585,6 +1588,7 @@ impl Formatter {
             FormatSpecifier::Args | FormatSpecifier::CmdFull => {
                 if process.is_thread
                     && !self.format_config.show_lwp
+                    && !self.format_config.show_spid
                     && self.format_config.style == FormatStyle::Default
                 {
                     "-".to_string()
@@ -1597,6 +1601,7 @@ impl Formatter {
             FormatSpecifier::Cmd => {
                 if process.is_thread
                     && !self.format_config.show_lwp
+                    && !self.format_config.show_spid
                     && self.format_config.style == FormatStyle::Default
                 {
                     "-".to_string()
