@@ -848,18 +848,18 @@ impl Formatter {
                     FormatSpecifier::Pcpu => widths[i] = 5,
                     // %MEM 列：总宽度 4
                     FormatSpecifier::Pmem => widths[i] = 4,
-                     // VSZ 列：总宽度 6
-                     FormatSpecifier::Vsz => widths[i] = 6,
-                     // RSS 列：总宽度 7
-                     FormatSpecifier::Rss => widths[i] = 7,
-                     // TTY 列：总宽度 9
-                     FormatSpecifier::Tty => widths[i] = 9,
-                     // STAT 列：总宽度 5
-                     FormatSpecifier::Stat => widths[i] = 5,
-                     // START 列：总宽度 8
-                     FormatSpecifier::Start => widths[i] = 8,
-                     // TIME 列：总宽度 5
-                     FormatSpecifier::Time => widths[i] = 5,
+                    // VSZ 列：总宽度 6
+                    FormatSpecifier::Vsz => widths[i] = 6,
+                    // RSS 列：总宽度 7
+                    FormatSpecifier::Rss => widths[i] = 7,
+                    // TTY 列：总宽度 9
+                    FormatSpecifier::Tty => widths[i] = 9,
+                    // STAT 列：总宽度 5
+                    FormatSpecifier::Stat => widths[i] = 5,
+                    // START 列：总宽度 8
+                    FormatSpecifier::Start => widths[i] = 8,
+                    // TIME 列：总宽度 5
+                    FormatSpecifier::Time => widths[i] = 5,
                     _ => {}
                 }
             }
@@ -1267,7 +1267,8 @@ impl Formatter {
 
     /// 检查是否应使用自定义格式规则
     fn use_custom_rules(&self) -> bool {
-        self.format_config.style == FormatStyle::Custom || self.format_config.style == FormatStyle::UserOriented
+        self.format_config.style == FormatStyle::Custom
+            || self.format_config.style == FormatStyle::UserOriented
     }
 
     /// 格式化表头
@@ -1475,14 +1476,15 @@ impl Formatter {
                 }
             }
             let original_width = widths.get(i).copied().unwrap_or(column.width);
-            
+
             // 计算有效宽度：原始宽度减去之前的溢出
             // 只有在非自定义且非嵌入空格模式下才应用溢出逻辑
-            let effective_width = if !self.use_custom_rules() && !use_embedded_spacing && original_width > 0 {
-                (original_width as isize).saturating_sub(overflow).max(0) as usize
-            } else {
-                original_width
-            };
+            let effective_width =
+                if !self.use_custom_rules() && !use_embedded_spacing && original_width > 0 {
+                    (original_width as isize).saturating_sub(overflow).max(0) as usize
+                } else {
+                    original_width
+                };
 
             let is_last = i == self.columns.len() - 1;
 
@@ -1603,7 +1605,12 @@ impl Formatter {
                         let pcpu_width = pcpu_len.max(3);
                         // 尾随空格数：%MEM >= 4 字符时为 1，否则为 2
                         let pcpu_trailing_spaces: usize = if pmem_len >= 4 { 1 } else { 2 };
-                        let formatted = format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width);
+                        let formatted = format!(
+                            "{:>width$}{}",
+                            value,
+                            " ".repeat(pcpu_trailing_spaces),
+                            width = pcpu_width
+                        );
                         out.push_str(&formatted);
                         printed_len = formatted.len();
                     }
@@ -1670,7 +1677,8 @@ impl Formatter {
                         let time_value = self.format_field(process, &FormatSpecifier::Time);
                         let time_len = time_value.len();
                         let start_trailing_spaces = if time_len >= 5 { 2 } else { 3 };
-                        let formatted = format!("{:<5}{}", value, " ".repeat(start_trailing_spaces));
+                        let formatted =
+                            format!("{:<5}{}", value, " ".repeat(start_trailing_spaces));
                         out.push_str(&formatted);
                         printed_len = formatted.len();
                     }
@@ -1686,12 +1694,14 @@ impl Formatter {
                         // 其他列：根据对齐方式对齐到列宽
                         match column.align {
                             Alignment::Right => {
-                                let formatted = format!("{:>width$}", value, width = original_width);
+                                let formatted =
+                                    format!("{:>width$}", value, width = original_width);
                                 out.push_str(&formatted);
                                 printed_len = formatted.len();
                             }
                             Alignment::Left => {
-                                let formatted = format!("{:<width$}", value, width = original_width);
+                                let formatted =
+                                    format!("{:<width$}", value, width = original_width);
                                 out.push_str(&formatted);
                                 printed_len = formatted.len();
                             }
@@ -1731,7 +1741,7 @@ impl Formatter {
                     printed_len = formatted.len();
                 }
             }
-            
+
             // 更新溢出值
             if !self.use_custom_rules() && !use_embedded_spacing && original_width > 0 {
                 overflow = overflow + printed_len as isize - original_width as isize;
@@ -1740,8 +1750,6 @@ impl Formatter {
 
         out
     }
-
-
 
     /// 格式化单个字段
     ///
@@ -1821,7 +1829,7 @@ impl Formatter {
                     cpu_time += process.cutime + process.cstime;
                 }
                 self.format_cpu_time(cpu_time)
-            },
+            }
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time, false),
             FormatSpecifier::Start => self.format_start_time(process.start_time, false),
@@ -1868,7 +1876,7 @@ impl Formatter {
                     }
                 }
                 process.nice.to_string()
-            },
+            }
             // PRI 列：显示 priority
             FormatSpecifier::Pri => {
                 // UNIX 长格式 (-l) 和相关格式 (-Al, -Fl) 下，PRI 值通常是内核优先级（+60）
@@ -1882,7 +1890,7 @@ impl Formatter {
                     // 对于其他情况（包括 -c 或 -o pri），PRI 显示为 39 - priority
                     (39 - process.priority).to_string()
                 }
-            },
+            }
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
@@ -2081,7 +2089,10 @@ impl Formatter {
             // 今天启动
             if include_seconds {
                 // 显示 HH:MM:SS
-                format!("{:02}:{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min, start_tm.tm_sec)
+                format!(
+                    "{:02}:{:02}:{:02}",
+                    start_tm.tm_hour, start_tm.tm_min, start_tm.tm_sec
+                )
             } else {
                 // 显示 HH:MM
                 format!("{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min)
@@ -2216,7 +2227,7 @@ impl<'a> ProcessTree<'a> {
                 // 判断是否是内核线程（PGID=0 且 SID=0 且 PID > 1）
                 let a_is_kernel = a.pgid == 0 && a.sid == 0 && a.pid > 1;
                 let b_is_kernel = b.pgid == 0 && b.sid == 0 && b.pid > 1;
-                
+
                 // 内核线程优先
                 match (a_is_kernel, b_is_kernel) {
                     (true, false) => std::cmp::Ordering::Less,
@@ -2266,12 +2277,23 @@ impl<'a> ProcessTree<'a> {
                 }
                 sorted_kids
                     .into_iter()
-                    .map(|p| Self::build_node_with_parent(p, children_map, sort_descending, Some(process.pid)))
+                    .map(|p| {
+                        Self::build_node_with_parent(
+                            p,
+                            children_map,
+                            sort_descending,
+                            Some(process.pid),
+                        )
+                    })
                     .collect()
             })
             .unwrap_or_default();
 
-        ProcessTreeNode { process, children, is_pid1_child }
+        ProcessTreeNode {
+            process,
+            children,
+            is_pid1_child,
+        }
     }
 
     /// 迭代进程树，返回进程和对应的树形前缀
