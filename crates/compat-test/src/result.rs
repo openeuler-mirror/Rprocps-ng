@@ -105,11 +105,17 @@ impl CompareResult {
                     "  重构版本有额外的行 (从第 {} 行开始)\n",
                     min_len + 1
                 ));
+                for line in &our_lines[min_len..] {
+                    diff.push_str(&format!("    {:?}\n", line));
+                }
             } else {
                 diff.push_str(&format!(
                     "  原生版本有额外的行 (从第 {} 行开始)\n",
                     min_len + 1
                 ));
+                for line in &system_lines[min_len..] {
+                    diff.push_str(&format!("    {:?}\n", line));
+                }
             }
         }
 

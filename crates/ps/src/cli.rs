@@ -131,6 +131,10 @@ pub struct Cli {
     #[arg(short = 'f')]
     pub full: bool,
 
+    /// 显示进程树 (--forest)
+    #[arg(long = "forest")]
+    pub forest: bool,
+
     /// 显示进程层级 (-H)
     #[arg(short = 'H')]
     pub hierarchy: bool,

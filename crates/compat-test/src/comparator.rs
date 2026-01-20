@@ -135,17 +135,20 @@ impl Comparator {
 
     /// 内部方法：对比退出码、标准输出和标准错误
     fn do_compare_all(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+        let our_stderr = Self::normalize_stderr(&our.stderr);
+        let system_stderr = Self::normalize_stderr(&system.stderr);
+
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: Some(our.stdout == system.stdout),
-            stderr_match: Some(our.stderr == system.stderr),
+            stderr_match: Some(our_stderr == system_stderr),
             stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
             system_stdout: system.stdout.clone(),
-            our_stderr: our.stderr.clone(),
-            system_stderr: system.stderr.clone(),
+            our_stderr,
+            system_stderr,
         }
     }
 
@@ -167,26 +170,29 @@ impl Comparator {
 
     /// 内部方法：对比退出码和标准错误
     fn do_compare_stderr(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+        let our_stderr = Self::normalize_stderr(&our.stderr);
+        let system_stderr = Self::normalize_stderr(&system.stderr);
+
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
             stdout_match: None,
-            stderr_match: Some(our.stderr == system.stderr),
+            stderr_match: Some(our_stderr == system_stderr),
             stdout_label: None,
             our_exit_code: our.exit_code,
             system_exit_code: system.exit_code,
             our_stdout: our.stdout.clone(),
             system_stdout: system.stdout.clone(),
-            our_stderr: our.stderr.clone(),
-            system_stderr: system.stderr.clone(),
+            our_stderr,
+            system_stderr,
         }
     }
 
-    fn normalize_header_stderr(stderr: &str) -> String {
-        let mut lines: Vec<&str> = stderr
+    fn normalize_stderr(stderr: &str) -> String {
+        let lines: Vec<&str> = stderr
             .lines()
             .filter(|line| !line.contains("screen size is bogus. expect trouble"))
             .collect();
-        if lines.is_empty() && stderr.is_empty() {
+        if lines.is_empty() {
             return String::new();
         }
         let mut out = lines.join("\n");
@@ -200,8 +206,8 @@ impl Comparator {
     fn do_compare_header(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
         let our_header = our.stdout.lines().next().unwrap_or("");
         let system_header = system.stdout.lines().next().unwrap_or("");
-        let our_stderr = Self::normalize_header_stderr(&our.stderr);
-        let system_stderr = Self::normalize_header_stderr(&system.stderr);
+        let our_stderr = Self::normalize_stderr(&our.stderr);
+        let system_stderr = Self::normalize_stderr(&system.stderr);
 
         CompareResult {
             exit_code_match: our.exit_code == system.exit_code,
