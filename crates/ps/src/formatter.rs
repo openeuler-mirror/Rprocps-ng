@@ -827,12 +827,12 @@ impl Formatter {
         if self.format_config.style == FormatStyle::UserOriented {
             for (i, column) in self.columns.iter().enumerate() {
                 match column.specifier {
-                    // USER 列使用 10 字符宽度（8 字符 + 2 分隔空格）
+                    // USER 列使用 9 字符宽度以匹配原生行为
                     FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                        widths[i] = 10
+                        widths[i] = 9
                     }
-                    // PID 列使用 6 字符宽度
-                    FormatSpecifier::Pid => widths[i] = 6,
+                    // PID 列使用 5 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 5,
                     // %CPU 列使用 4 字符宽度
                     FormatSpecifier::Pcpu => widths[i] = 4,
                     // %MEM 列使用 4 字符宽度
@@ -841,14 +841,14 @@ impl Formatter {
                     FormatSpecifier::Vsz => widths[i] = 6,
                     // RSS 列使用 5 字符宽度
                     FormatSpecifier::Rss => widths[i] = 5,
-                    // TTY 列使用 9 字符宽度（8 字符 + 1 分隔空格）
-                    FormatSpecifier::Tty => widths[i] = 9,
-                    // STAT 列使用 5 字符宽度（4 字符 + 1 分隔空格）
-                    FormatSpecifier::Stat => widths[i] = 5,
-                    // START 列使用 8 字符宽度（5 字符 + 3 分隔空格）
-                    FormatSpecifier::Start => widths[i] = 8,
-                    // TIME 列使用 5 字符宽度（4 字符 + 1 分隔空格）
-                    FormatSpecifier::Time => widths[i] = 5,
+                    // TTY 列使用 8 字符宽度（8 字符 + 0 分隔空格）
+                    FormatSpecifier::Tty => widths[i] = 8,
+                    // STAT 列使用 4 字符宽度（4 字符 + 0 分隔空格）
+                    FormatSpecifier::Stat => widths[i] = 4,
+                    // START 列使用 7 字符宽度（5 字符 + 2 分隔空格）
+                    FormatSpecifier::Start => widths[i] = 7,
+                    // TIME 列使用 4 字符宽度（4 字符 + 0 分隔空格）
+                    FormatSpecifier::Time => widths[i] = 4,
                     _ => {}
                 }
             }
@@ -1608,8 +1608,15 @@ impl Formatter {
                     process.comm.clone()
                 }
             }
-            FormatSpecifier::Pcpu => format!("{:.1}", process.cpu_percent),
-            FormatSpecifier::Pmem => format!("{:.1}", process.mem_percent),
+            FormatSpecifier::Pcpu => {
+                let pcpu = (process.cpu_percent * 10.0).trunc() / 10.0;
+                format!("{:.1}", pcpu)
+            }
+            // %MEM 列：原生 ps 使用截断而不是四舍五入
+            FormatSpecifier::Pmem => {
+                let pmem = (process.mem_percent * 10.0).trunc() / 10.0;
+                format!("{:.1}", pmem)
+            }
             FormatSpecifier::Vsz => (process.vsize / 1024).to_string(),
             FormatSpecifier::Rss => (process.rss / 1024).to_string(),
             FormatSpecifier::Sz => (process.vsize / 4096).to_string(),
@@ -1723,7 +1730,8 @@ impl Formatter {
                 && self.format_config.show_all_tty_format)
             || self.format_config.style == FormatStyle::BsdJobs
             || self.format_config.style == FormatStyle::BsdLong
-            || self.format_config.style == FormatStyle::Signal;
+            || self.format_config.style == FormatStyle::Signal
+            || self.format_config.style == FormatStyle::VirtualMemory;
 
         if use_short_format {
             if hours > 0 {
