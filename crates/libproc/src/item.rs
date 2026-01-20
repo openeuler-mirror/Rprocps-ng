@@ -11,6 +11,7 @@ pub enum ItemId {
     Ppid,
     Comm,
     Cmdline,
+    Environ,
     State,
 
     // 用户和组
