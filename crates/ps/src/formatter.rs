@@ -300,12 +300,12 @@ impl Formatter {
 
         let mut columns: Vec<Column> = specifiers.into_iter().map(Column::from_specifier).collect();
 
-        // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 7
+        // 如果启用了 show_spid，将 LWP 列的表头改为 SPID，宽度改为 6
         if config.show_spid {
             for column in &mut columns {
                 if column.specifier == FormatSpecifier::Lwp {
                     column.header = "SPID".to_string();
-                    column.width = 7; // SPID 宽度与 PID 相同
+                    column.width = 6; // SPID 宽度为 6
                 }
             }
         }
@@ -486,6 +486,10 @@ impl Formatter {
                     FormatSpecifier::Time => {
                         widths[i] = if is_bsd_default { 6 } else { 8 };
                     }
+                    // CLS 列宽度：3
+                    FormatSpecifier::Cls => widths[i] = 3,
+                    // PRI 列宽度：3
+                    FormatSpecifier::Pri => widths[i] = 3,
                     _ => {}
                 }
             }
@@ -1259,7 +1263,9 @@ impl Formatter {
                 } else if self.format_config.show_spid {
                     return "    PID    SPID TTY          TIME CMD".to_string();
                 } else if self.format_config.show_lwp {
-                    return "    PID    LWP TTY          TIME CMD".to_string();
+                    return "    PID     LWP TTY          TIME CMD".to_string();
+                } else if self.format_config.show_class {
+                    return "    PID CLS PRI TTY          TIME CMD".to_string();
                 } else {
                     // UNIX 默认格式使用硬编码表头
                     return "    PID TTY          TIME CMD".to_string();
