@@ -24,25 +24,21 @@ fn main() {
         std::process::exit(0);
     }
 
-    // 3. 创建配置（临时使用 Config 结构，将在任务 5 中完善）
-    let config = config::Config {
-        pids: cli_args.pids.clone(),
-        help: false,
-        version: false,
+    // 3. 创建配置并验证
+    let config = match config::Config::from_cli(&cli_args) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("{}", e);
+            std::process::exit(e.exit_code());
+        }
     };
 
-    // 4. 验证至少有一个 PID
-    if config.pids.is_empty() {
-        eprintln!("pwdx: no process id specified");
-        std::process::exit(2);
-    }
-
-    // 5. 创建 ProcInfo 实例
+    // 4. 创建 ProcInfo 实例
     let info = libproc::ProcInfo::new();
 
-    // 6. 执行命令
+    // 5. 执行命令
     let exit_code = runner::run(&info, &config);
 
-    // 7. 退出
+    // 6. 退出
     std::process::exit(exit_code);
 }
