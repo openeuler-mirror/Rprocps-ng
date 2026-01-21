@@ -197,9 +197,25 @@ impl Comparator {
     }
 
     fn normalize_stderr(stderr: &str) -> String {
-        let lines: Vec<&str> = stderr
+        let lines: Vec<String> = stderr
             .lines()
             .filter(|line| !line.contains("screen size is bogus. expect trouble"))
+            .map(|line| {
+                // 规范化程序路径：将完整路径替换为程序名
+                // 例如："/home/dev/Rprocps-ng/target/debug/skill:" -> "skill:"
+                //      "/usr/bin/skill:" -> "skill:"
+                if let Some(colon_pos) = line.find(':') {
+                    let before_colon = &line[..colon_pos];
+                    if before_colon.contains('/') {
+                        // 提取程序名（路径的最后一部分）
+                        if let Some(last_slash) = before_colon.rfind('/') {
+                            let prog_name = &before_colon[last_slash + 1..];
+                            return format!("{}{}", prog_name, &line[colon_pos..]);
+                        }
+                    }
+                }
+                line.to_string()
+            })
             .collect();
         if lines.is_empty() {
             return String::new();

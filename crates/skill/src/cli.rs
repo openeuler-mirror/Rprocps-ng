@@ -82,9 +82,8 @@ For more details see skill(1).";
     after_help = ""
 )]
 pub struct Cli {
-    /// Signal to send (name or number)
-    #[arg(short = 's', long = "signal", value_name = "SIGNAL", hide = true)]
-    pub signal: Option<String>,
+    /// Signal to send (name or number) - internal use only, populated by preprocess_args
+    signal: Option<String>,
 
     /// Select processes by user
     #[arg(short = 'u', long = "user", value_name = "USER", hide = true)]
@@ -143,11 +142,12 @@ pub struct Cli {
     pub args: Vec<String>,
 }
 
-/// 预处理命令行参数，将传统信号格式转换为标准格式
+/// 预处理命令行参数，提取传统信号格式并返回处理后的参数和信号
 ///
-/// 例如：`-9` -> `-s 9`，`-TERM` -> `-s TERM`，`-SIGKILL` -> `-s SIGKILL`
-fn preprocess_args(args: Vec<String>) -> Vec<String> {
+/// 例如：`-9` -> 提取信号 "9"，`-TERM` -> 提取信号 "TERM"
+fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>) {
     let mut result = Vec::new();
+    let mut signal = None;
 
     for arg in args {
         if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
@@ -155,16 +155,43 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
 
             // 检查是否是传统信号格式
             if is_signal_format(rest) {
-                // 转换为 -s <signal> 格式
-                result.push("-s".to_string());
-                result.push(rest.to_string());
+                // 提取信号，只保留第一个信号
+                if signal.is_none() {
+                    signal = Some(rest.to_string());
+                }
                 continue;
             }
         }
         result.push(arg);
     }
 
-    result
+    (result, signal)
+}
+
+/// 从 clap 错误信息中提取选项名称和类型
+fn extract_option_from_error(err_msg: &str) -> Option<(String, bool)> {
+    // 尝试匹配 "unexpected argument '...'" 格式
+    if let Some(start) = err_msg.find('\'') {
+        if let Some(end) = err_msg[start + 1..].find('\'') {
+            let opt = &err_msg[start + 1..start + 1 + end];
+            // 处理 "-- -s" 这种格式（clap 的错误信息）
+            if opt.starts_with("-- -") {
+                let actual_opt = &opt[3..]; // 跳过 "-- "
+                if actual_opt.len() == 2 && actual_opt.starts_with('-') && !actual_opt.starts_with("--") {
+                    return Some((actual_opt[1..].to_string(), false));
+                }
+            }
+            // 处理 "--option" 格式
+            if opt.starts_with("--") {
+                return Some((opt.to_string(), true));
+            }
+            // 处理 "-o" 格式
+            if opt.starts_with('-') && opt.len() == 2 {
+                return Some((opt[1..].to_string(), false));
+            }
+        }
+    }
+    None
 }
 
 /// 检查字符串是否是信号格式（数字或信号名称）
@@ -208,11 +235,41 @@ pub fn parse() -> Result<Config, SkillError> {
 
 /// 从给定参数解析配置
 pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
-    // 预处理参数，转换传统信号格式
-    let processed_args = preprocess_args(args);
+    // 获取程序名称（用于错误信息）
+    let program_name = args.first().map(|s| s.clone()).unwrap_or_else(|| "skill".to_string());
+    
+    // 预处理参数，提取传统信号格式
+    let (processed_args, extracted_signal) = preprocess_args(args);
 
-    // 使用 clap 解析
-    let cli = Cli::parse_from(processed_args);
+    // 使用 clap 解析，捕获错误以自定义错误信息
+    let mut cli = match Cli::try_parse_from(processed_args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 检查是否是无法识别的选项错误
+            let err_msg = e.to_string();
+            if err_msg.contains("unexpected argument") || err_msg.contains("unrecognized") {
+                // 提取选项名称和类型
+                if let Some((opt, is_long)) = extract_option_from_error(&err_msg) {
+                    if is_long {
+                        eprintln!("{}: unrecognized option '{}'", program_name, opt);
+                    } else {
+                        eprintln!("{}: invalid option -- '{}'", program_name, opt);
+                    }
+                    eprintln!();
+                    eprint!("{}", HELP_MESSAGE);
+                    eprintln!();
+                    std::process::exit(1);
+                }
+            }
+            // 其他错误，使用默认处理
+            e.exit();
+        }
+    };
+
+    // 设置从传统格式提取的信号
+    if let Some(sig) = extracted_signal {
+        cli.signal = Some(sig);
+    }
 
     // 处理帮助信息
     if cli.help {
@@ -343,31 +400,29 @@ mod tests {
     #[test]
     fn test_preprocess_args_signal_number() {
         let args = vec!["skill".to_string(), "-9".to_string(), "root".to_string()];
-        let result = preprocess_args(args);
+        let (result, signal) = preprocess_args(args);
         assert_eq!(
             result,
             vec![
                 "skill".to_string(),
-                "-s".to_string(),
-                "9".to_string(),
                 "root".to_string()
             ]
         );
+        assert_eq!(signal, Some("9".to_string()));
     }
 
     #[test]
     fn test_preprocess_args_signal_name() {
         let args = vec!["skill".to_string(), "-TERM".to_string(), "root".to_string()];
-        let result = preprocess_args(args);
+        let (result, signal) = preprocess_args(args);
         assert_eq!(
             result,
             vec![
                 "skill".to_string(),
-                "-s".to_string(),
-                "TERM".to_string(),
                 "root".to_string()
             ]
         );
+        assert_eq!(signal, Some("TERM".to_string()));
     }
 
     #[test]
@@ -377,16 +432,15 @@ mod tests {
             "-SIGKILL".to_string(),
             "root".to_string(),
         ];
-        let result = preprocess_args(args);
+        let (result, signal) = preprocess_args(args);
         assert_eq!(
             result,
             vec![
                 "skill".to_string(),
-                "-s".to_string(),
-                "SIGKILL".to_string(),
                 "root".to_string()
             ]
         );
+        assert_eq!(signal, Some("SIGKILL".to_string()));
     }
 
     #[test]
@@ -397,7 +451,7 @@ mod tests {
             "root".to_string(),
             "-v".to_string(),
         ];
-        let result = preprocess_args(args);
+        let (result, signal) = preprocess_args(args);
         assert_eq!(
             result,
             vec![
@@ -407,6 +461,7 @@ mod tests {
                 "-v".to_string()
             ]
         );
+        assert_eq!(signal, None);
     }
 
     #[test]
@@ -416,7 +471,7 @@ mod tests {
             "--signal".to_string(),
             "KILL".to_string(),
         ];
-        let result = preprocess_args(args);
+        let (result, signal) = preprocess_args(args);
         // 长选项不应被修改
         assert_eq!(
             result,
@@ -426,6 +481,7 @@ mod tests {
                 "KILL".to_string()
             ]
         );
+        assert_eq!(signal, None);
     }
 
     #[test]
@@ -513,21 +569,6 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_from_signal_option() {
-        let args = vec![
-            "skill".to_string(),
-            "-s".to_string(),
-            "KILL".to_string(),
-            "-u".to_string(),
-            "root".to_string(),
-        ];
-        let result = parse_from(args);
-        assert!(result.is_ok());
-        let config = result.unwrap();
-        assert_eq!(config.signal.number, 9);
-    }
-
-    #[test]
     fn test_parse_from_user_option() {
         let args = vec!["skill".to_string(), "-u".to_string(), "root".to_string()];
         let result = parse_from(args);
@@ -595,6 +636,9 @@ mod tests {
     fn test_parse_from_positional_user() {
         let args = vec!["skill".to_string(), "root".to_string(), "user1".to_string()];
         let result = parse_from(args);
+        if let Err(e) = &result {
+            eprintln!("Error: {:?}", e);
+        }
         assert!(result.is_ok());
         let config = result.unwrap();
         assert_eq!(
@@ -611,24 +655,6 @@ mod tests {
         let config = result.unwrap();
         assert_eq!(config.signal.number, 9);
         assert_eq!(config.criteria.users, vec!["root".to_string()]);
-    }
-
-    #[test]
-    fn test_parse_from_long_options() {
-        let args = vec![
-            "skill".to_string(),
-            "--signal".to_string(),
-            "KILL".to_string(),
-            "--user".to_string(),
-            "root".to_string(),
-            "--verbose".to_string(),
-        ];
-        let result = parse_from(args);
-        assert!(result.is_ok());
-        let config = result.unwrap();
-        assert_eq!(config.signal.number, 9);
-        assert_eq!(config.criteria.users, vec!["root".to_string()]);
-        assert!(config.verbose);
     }
 
     #[test]
@@ -761,49 +787,6 @@ mod tests {
         let config = result.unwrap();
         assert_eq!(config.criteria.users, vec!["root".to_string()]);
         assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
-    }
-
-    #[test]
-    fn test_parse_from_signal_with_all_options() {
-        let args = vec![
-            "skill".to_string(),
-            "-s".to_string(),
-            "HUP".to_string(),
-            "-u".to_string(),
-            "root".to_string(),
-            "-t".to_string(),
-            "pts/0".to_string(),
-            "-c".to_string(),
-            "bash".to_string(),
-            "-p".to_string(),
-            "1234".to_string(),
-            "-v".to_string(),
-            "-i".to_string(),
-        ];
-        let result = parse_from(args);
-        assert!(result.is_ok());
-        let config = result.unwrap();
-        assert_eq!(config.signal.number, 1);
-        assert_eq!(config.signal.name, "HUP");
-        assert_eq!(config.criteria.users, vec!["root".to_string()]);
-        assert_eq!(config.criteria.ttys, vec!["pts/0".to_string()]);
-        assert_eq!(config.criteria.commands, vec!["bash".to_string()]);
-        assert_eq!(config.criteria.pids, vec![1234]);
-        assert!(config.verbose);
-        assert!(config.interactive);
-    }
-
-    #[test]
-    fn test_parse_from_invalid_signal() {
-        let args = vec![
-            "skill".to_string(),
-            "-s".to_string(),
-            "INVALID".to_string(),
-            "-u".to_string(),
-            "root".to_string(),
-        ];
-        let result = parse_from(args);
-        assert!(result.is_err());
     }
 
     #[test]
