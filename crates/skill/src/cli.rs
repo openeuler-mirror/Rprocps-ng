@@ -272,13 +272,13 @@ fn normalize_tty(tty: &str) -> Option<String> {
 /// 通过尝试获取用户信息来验证用户名是否存在。
 fn user_exists(username: &str) -> bool {
     use std::ffi::CString;
-    
+
     // 尝试将用户名转换为 C 字符串
     let c_username = match CString::new(username) {
         Ok(s) => s,
         Err(_) => return false,
     };
-    
+
     // 调用 getpwnam 检查用户是否存在
     unsafe {
         let pwd = libc::getpwnam(c_username.as_ptr());

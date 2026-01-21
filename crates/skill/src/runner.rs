@@ -105,9 +105,11 @@ impl Runner {
                     match sender.send(process.pid, check_signal) {
                         Ok(()) => {
                             // 原生格式：tty user pid command status
+                            // 命令名称截断为 16 个字符以匹配原生行为
+                            let cmd = truncate_command(&process.command, 16);
                             eprintln!(
                                 "{:<8} {:<8} {:>5} {:<18} Success",
-                                tty_str, process.user, process.pid, process.command
+                                tty_str, process.user, process.pid, cmd
                             );
                             success_count += 1;
                         }
@@ -120,9 +122,10 @@ impl Runner {
                                 crate::error::SkillError::NoSuchProcess { .. } => "No such process",
                                 _ => "Error",
                             };
+                            let cmd = truncate_command(&process.command, 16);
                             eprintln!(
                                 "{:<8} {:<8} {:>5} {:<18} {}",
-                                tty_str, process.user, process.pid, process.command, status
+                                tty_str, process.user, process.pid, cmd, status
                             );
                             error_count += 1;
                         }
@@ -140,9 +143,10 @@ impl Runner {
                 Ok(()) => {
                     if self.config.verbose {
                         let tty_str = process.tty.as_deref().unwrap_or("?");
+                        let cmd = truncate_command(&process.command, 16);
                         eprintln!(
                             "{:<8} {:<8} {:>5} {:<18} Success",
-                            tty_str, process.user, process.pid, process.command
+                            tty_str, process.user, process.pid, cmd
                         );
                     }
                     success_count += 1;
@@ -157,9 +161,10 @@ impl Runner {
                             crate::error::SkillError::NoSuchProcess { .. } => "No such process",
                             _ => "Error",
                         };
+                        let cmd = truncate_command(&process.command, 16);
                         eprintln!(
                             "{:<8} {:<8} {:>5} {:<18} {}",
-                            tty_str, process.user, process.pid, process.command, status
+                            tty_str, process.user, process.pid, cmd, status
                         );
                     } else {
                         // 输出错误信息
@@ -215,6 +220,26 @@ impl Runner {
         // 检查用户输入
         let response = line.trim().to_lowercase();
         response == "y" || response == "yes"
+    }
+}
+
+/// 截断命令名称以匹配原生 skill 的行为
+///
+/// 原生 skill 将命令名称截断为固定长度（16 个字符）
+///
+/// # 参数
+///
+/// * `command` - 原始命令名称
+/// * `max_len` - 最大长度
+///
+/// # 返回
+///
+/// 截断后的命令名称
+fn truncate_command(command: &str, max_len: usize) -> String {
+    if command.len() <= max_len {
+        command.to_string()
+    } else {
+        command.chars().take(max_len).collect()
     }
 }
 
