@@ -78,18 +78,14 @@ impl Selector {
 
     /// 内部匹配逻辑（不考虑 deselect）
     fn matches_internal(&self, process: &ProcessInfo) -> bool {
-        // 需求 2.6: BSD 风格 r - 只显示运行中的进程
-        // 这个条件应该在所有其他条件之前检查
         if self.config.running_only && !process.is_running() {
             return false;
         }
 
-        // 需求 2.1: -A 或 -e 显示所有进程
         if self.config.all {
             return true;
         }
 
-        // 需求 2.4: -d 显示所有进程（除会话领导者）
         if self.config.all_no_leaders {
             return !process.is_session_leader();
         }
@@ -103,8 +99,6 @@ impl Selector {
         let has_list_selection = self.has_list_selection();
 
         if has_list_selection {
-            // 有列表选择条件时，使用列表选择逻辑
-            // 需求 2.17: 同类条件 OR，不同类条件 AND
             return self.matches_list_criteria(process);
         }
 
@@ -127,57 +121,48 @@ impl Selector {
 
     /// 检查是否匹配列表选择条件
     ///
-    /// 需求 2.17: 同类条件使用 OR 逻辑，不同类条件使用 AND 逻辑
+    /// 同类条件使用 OR 逻辑，不同类条件使用 AND 逻辑
     fn matches_list_criteria(&self, process: &ProcessInfo) -> bool {
-        // 需求 2.8: PID 选择
         if !self.config.pids.is_empty() && !self.config.pids.contains(&process.pid) {
             return false;
         }
 
-        // 需求 2.9: 父 PID 选择
         if !self.config.ppids.is_empty() && !self.config.ppids.contains(&process.ppid) {
             return false;
         }
 
-        // 需求 2.10: 有效用户选择
         if !self.config.effective_users.is_empty()
             && !self.matches_any_user(&self.config.effective_users, process.euid, &process.user)
         {
             return false;
         }
 
-        // 需求 2.11: 真实用户选择
         if !self.config.real_users.is_empty()
             && !self.matches_any_user(&self.config.real_users, process.uid, process.real_user())
         {
             return false;
         }
 
-        // 需求 2.12: 有效组选择
         if !self.config.effective_groups.is_empty()
             && !self.matches_any_group(&self.config.effective_groups, process.egid, &process.group)
         {
             return false;
         }
 
-        // 需求 2.13: 真实组选择
         if !self.config.real_groups.is_empty()
             && !self.matches_any_group(&self.config.real_groups, process.gid, process.real_group())
         {
             return false;
         }
 
-        // 需求 2.14: 终端选择
         if !self.config.ttys.is_empty() && !self.matches_any_tty(&self.config.ttys, process) {
             return false;
         }
 
-        // 需求 2.15: 命令名选择
         if !self.config.commands.is_empty() && !self.config.commands.contains(&process.comm) {
             return false;
         }
 
-        // 需求 2.16: 会话 ID 选择
         if !self.config.sids.is_empty() && !self.config.sids.contains(&process.sid) {
             return false;
         }
@@ -197,13 +182,10 @@ impl Selector {
             return self.matches_current_terminal(process);
         }
 
-        // 需求 2.2: UNIX -a 显示所有有 TTY 的进程（除会话领导者）
         if self.config.unix_all_with_tty {
             return process.has_tty() && !process.is_session_leader();
         }
 
-        // 需求 2.3: BSD 风格 a - 显示所有有 TTY 的进程（包括其他用户）
-        // 需求 2.7: BSD 风格 x - 显示没有控制终端的进程
         if self.config.all_with_tty || self.config.no_tty {
             return self.matches_bsd_ax_criteria(process);
         }
@@ -547,7 +529,6 @@ mod tests {
 
     #[test]
     fn test_unix_all_with_tty() {
-        // 需求 2.2: UNIX -a 显示所有有 TTY 的进程（除会话领导者）
         let config = SelectionConfig {
             unix_all_with_tty: true,
             ..Default::default()
@@ -587,7 +568,6 @@ mod tests {
 
     #[test]
     fn test_bsd_all_with_tty() {
-        // 需求 2.3: BSD a 显示所有有 TTY 的进程（包括其他用户）
         let config = SelectionConfig {
             all_with_tty: true,
             ..Default::default()
@@ -617,7 +597,6 @@ mod tests {
 
     #[test]
     fn test_bsd_ax_combination() {
-        // 需求 2.3 + 2.7: BSD ax 组合显示所有进程
         let config = SelectionConfig {
             all_with_tty: true,
             no_tty: true,
@@ -646,7 +625,6 @@ mod tests {
 
     #[test]
     fn test_running_only() {
-        // 需求 2.6: BSD r 只显示运行中的进程
         let config = SelectionConfig {
             running_only: true,
             all: true, // 需要配合其他选项使用
@@ -673,7 +651,6 @@ mod tests {
 
     #[test]
     fn test_select_by_effective_user() {
-        // 需求 2.10: 按有效用户选择
         let config = SelectionConfig {
             effective_users: vec!["testuser".to_string()],
             ..Default::default()
@@ -699,7 +676,6 @@ mod tests {
 
     #[test]
     fn test_select_by_command() {
-        // 需求 2.15: 按命令名选择
         let config = SelectionConfig {
             commands: vec!["bash".to_string()],
             ..Default::default()
@@ -723,7 +699,6 @@ mod tests {
 
     #[test]
     fn test_select_by_session() {
-        // 需求 2.16: 按会话 ID 选择
         let config = SelectionConfig {
             sids: vec![1000],
             ..Default::default()
@@ -747,7 +722,6 @@ mod tests {
 
     #[test]
     fn test_multiple_criteria_and_logic() {
-        // 需求 2.17: 不同类条件使用 AND 逻辑
         let config = SelectionConfig {
             pids: vec![1234],
             effective_users: vec!["testuser".to_string()],
@@ -785,7 +759,6 @@ mod tests {
 
     #[test]
     fn test_multiple_pids_or_logic() {
-        // 需求 2.17: 同类条件使用 OR 逻辑
         let config = SelectionConfig {
             pids: vec![1234, 5678],
             ..Default::default()

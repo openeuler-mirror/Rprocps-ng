@@ -386,7 +386,6 @@ mod tests {
 
     #[test]
     fn test_use_percent_zero_num_objs() {
-        // 需求 7.3: 当 num_objs 为零时，使用率显示为 0%
         let slab = SlabInfo {
             active_objs: 0,
             num_objs: 0,

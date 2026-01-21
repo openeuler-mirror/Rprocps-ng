@@ -143,11 +143,7 @@ impl Runner {
     ///
     /// 持续刷新显示，直到用户退出。
     ///
-    /// # 需求
     ///
-    /// - 需求 1.1: 从 /proc/slabinfo 读取数据并显示 slab 缓存实时列表
-    /// - 需求 2.1: 使用指定的秒数作为刷新间隔
-    /// - 需求 2.2: 默认使用 3 秒作为刷新间隔
     fn run_interactive(&mut self) -> Result<()> {
         // 创建 UI
         let mut ui = SlabtopUI::new()?;
