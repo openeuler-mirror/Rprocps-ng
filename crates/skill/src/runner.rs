@@ -105,10 +105,8 @@ impl Runner {
 
             // 模拟模式下不实际发送信号
             if self.config.no_action {
-                // 原生 skill 的 no-action 行为：
-                // - 位置参数模式：完全静默
-                // - 选项模式（-u, -t, -c, -p）：输出 PID
-                if self.config.used_options && !self.config.verbose {
+                // 原生 skill 的 no-action 行为：输出 PID（除非在 verbose 模式下）
+                if !self.config.verbose {
                     println!("{}", process.pid);
                 }
                 success_count += 1;

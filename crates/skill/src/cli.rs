@@ -221,6 +221,18 @@ fn extract_option_from_error(err_msg: &str) -> Option<(String, bool)> {
     None
 }
 
+/// 从 clap 错误信息中提取无效的参数值
+fn extract_invalid_value(err_msg: &str) -> Option<String> {
+    // 尝试匹配 "invalid value 'xxx'" 格式
+    if let Some(start) = err_msg.find("invalid value '") {
+        let start = start + "invalid value '".len();
+        if let Some(end) = err_msg[start..].find('\'') {
+            return Some(err_msg[start..start + end].to_string());
+        }
+    }
+    None
+}
+
 /// 检查字符串是否是信号格式（数字或信号名称）
 fn is_signal_format(s: &str) -> bool {
     // 纯数字（1-31）
@@ -291,6 +303,14 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
                     std::process::exit(1);
                 }
             }
+            // 检查是否是参数解析错误（如无效的数字格式）
+            if err_msg.contains("invalid value") || err_msg.contains("invalid digit") {
+                // 提取无效的参数值
+                if let Some(invalid_arg) = extract_invalid_value(&err_msg) {
+                    eprintln!("skill: failed to parse argument: '{}'", invalid_arg);
+                    std::process::exit(1);
+                }
+            }
             // 其他错误，使用默认处理
             e.exit();
         }
@@ -343,6 +363,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     let mut pids = cli.pid;
 
     // 检测是否使用了选项（而不是位置参数）
+    // 必须在处理位置参数之前检查，以区分选项模式和位置参数模式
     let used_options =
         !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
 
@@ -886,5 +907,19 @@ mod tests {
         let config = result.unwrap();
         assert_eq!(config.signal.number, 1);
         assert_eq!(config.signal.name, "HUP");
+    }
+
+    #[test]
+    fn test_extract_invalid_value() {
+        // 测试提取无效值
+        let err_msg = "error: invalid value 'invalid' for '--pid <PID>': invalid digit found in string";
+        assert_eq!(extract_invalid_value(err_msg), Some("invalid".to_string()));
+
+        let err_msg2 = "error: invalid value 'abc' for '--pid <PID>': invalid digit found in string";
+        assert_eq!(extract_invalid_value(err_msg2), Some("abc".to_string()));
+
+        // 测试没有无效值的情况
+        let err_msg3 = "some other error message";
+        assert_eq!(extract_invalid_value(err_msg3), None);
     }
 }
