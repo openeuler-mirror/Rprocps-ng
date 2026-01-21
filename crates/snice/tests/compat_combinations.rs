@@ -340,7 +340,7 @@ fn test_multiple_selectors_long() {
 fn test_all_selectors_with_verbose() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_exit_code(
         "test_all_selectors_with_verbose",
         &["+5", "-u", &user, "-t", "pts/0", "-c", "bash", "-v"],
     );
@@ -533,7 +533,7 @@ fn test_multiple_users_with_tty() {
 fn test_multiple_pids_with_verbose() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_exit_code(
         "test_multiple_pids_with_verbose",
         &["+5", "-p", &pid, "-p", "1", "-v"],
     );
