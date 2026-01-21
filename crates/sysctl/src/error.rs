@@ -74,6 +74,21 @@ impl Error {
             _ => 1,
         }
     }
+
+    /// 检查是否为 NotFound 错误
+    pub fn is_not_found(&self) -> bool {
+        matches!(self, Error::NotFound { .. })
+    }
+
+    /// 检查是否为 PermissionDenied 错误
+    pub fn is_permission_denied(&self) -> bool {
+        matches!(self, Error::PermissionDenied { .. })
+    }
+
+    /// 检查是否为 Parse 错误
+    pub fn is_parse_error(&self) -> bool {
+        matches!(self, Error::Parse { .. })
+    }
 }
 
 /// Result 类型别名
