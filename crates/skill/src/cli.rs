@@ -234,22 +234,25 @@ fn is_signal_format(s: &str) -> bool {
 
 /// 规范化终端名称
 ///
-/// 将终端名称转换为标准格式（如 "0" -> "pts/0"）
-fn normalize_tty(tty: &str) -> String {
+/// 将终端名称转换为标准格式。
+/// 注意：原生 skill 不接受 /dev/ 前缀和纯数字格式，
+/// 这些格式会被视为无效并导致 "no process selection criteria" 错误。
+/// 返回 None 表示无效的终端格式。
+fn normalize_tty(tty: &str) -> Option<String> {
     let tty = tty.trim();
 
-    // 如果已经是完整路径，去掉 /dev/ 前缀
-    if let Some(stripped) = tty.strip_prefix("/dev/") {
-        return stripped.to_string();
+    // 原生 skill 不接受 /dev/ 前缀的路径
+    if tty.starts_with("/dev/") {
+        return None;
     }
 
-    // 如果是纯数字，假设是 pts/N
+    // 原生 skill 不接受纯数字格式
     if tty.chars().all(|c| c.is_ascii_digit()) {
-        return format!("pts/{}", tty);
+        return None;
     }
 
     // 其他情况，原样返回
-    tty.to_string()
+    Some(tty.to_string())
 }
 
 /// 解析命令行参数
@@ -322,7 +325,20 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
 
     // 收集选择条件
     let mut users = cli.user;
-    let ttys: Vec<String> = cli.tty.iter().map(|t| normalize_tty(t)).collect();
+    
+    // 规范化终端名称，如果有无效格式则报错
+    let mut ttys = Vec::new();
+    for tty in &cli.tty {
+        match normalize_tty(tty) {
+            Some(normalized) => ttys.push(normalized),
+            None => {
+                // 原生 skill 在遇到无效终端格式时会报错
+                eprintln!("skill: no process selection criteria");
+                std::process::exit(1);
+            }
+        }
+    }
+    
     let commands = cli.command;
     let mut pids = cli.pid;
 
@@ -523,27 +539,29 @@ mod tests {
 
     #[test]
     fn test_normalize_tty_number() {
-        assert_eq!(normalize_tty("0"), "pts/0");
-        assert_eq!(normalize_tty("1"), "pts/1");
-        assert_eq!(normalize_tty("10"), "pts/10");
+        // 原生 skill 不接受纯数字格式
+        assert_eq!(normalize_tty("0"), None);
+        assert_eq!(normalize_tty("1"), None);
+        assert_eq!(normalize_tty("10"), None);
     }
 
     #[test]
     fn test_normalize_tty_pts() {
-        assert_eq!(normalize_tty("pts/0"), "pts/0");
-        assert_eq!(normalize_tty("pts/1"), "pts/1");
+        assert_eq!(normalize_tty("pts/0"), Some("pts/0".to_string()));
+        assert_eq!(normalize_tty("pts/1"), Some("pts/1".to_string()));
     }
 
     #[test]
     fn test_normalize_tty_dev_path() {
-        assert_eq!(normalize_tty("/dev/pts/0"), "pts/0");
-        assert_eq!(normalize_tty("/dev/tty1"), "tty1");
+        // 原生 skill 不接受 /dev/ 前缀
+        assert_eq!(normalize_tty("/dev/pts/0"), None);
+        assert_eq!(normalize_tty("/dev/tty1"), None);
     }
 
     #[test]
     fn test_normalize_tty_tty() {
-        assert_eq!(normalize_tty("tty1"), "tty1");
-        assert_eq!(normalize_tty("tty0"), "tty0");
+        assert_eq!(normalize_tty("tty1"), Some("tty1".to_string()));
+        assert_eq!(normalize_tty("tty0"), Some("tty0".to_string()));
     }
 
     #[test]
@@ -795,7 +813,7 @@ mod tests {
             "-u".to_string(),
             "root".to_string(),
             "-t".to_string(),
-            "0".to_string(),
+            "pts/0".to_string(),
         ];
         let result = parse_from(args);
         assert!(result.is_ok());
@@ -809,9 +827,9 @@ mod tests {
         let args = vec![
             "skill".to_string(),
             "-t".to_string(),
-            "/dev/pts/0".to_string(),
+            "pts/0".to_string(),
             "-t".to_string(),
-            "1".to_string(),
+            "pts/1".to_string(),
             "-t".to_string(),
             "tty1".to_string(),
         ];
