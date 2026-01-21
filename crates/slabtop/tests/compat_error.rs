@@ -50,3 +50,58 @@ fn test_invalid_sort_key_special() {
     let mut comparator = Comparator::new("slabtop");
     comparator.compare_all("test_invalid_sort_key_special", &["-s", "@"]);
 }
+
+// ============================================================================
+// 无效延迟值测试
+// ============================================================================
+
+/// 测试负数延迟值 -1.0
+///
+/// 验证使用负数延迟值时，错误信息和退出码与原生 slabtop 一致
+/// 延迟值必须为正数
+#[test]
+fn test_invalid_delay_negative() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_invalid_delay_negative", &["-d", "-1.0"]);
+}
+
+/// 测试零延迟值 0.0
+///
+/// 验证使用零延迟值时，错误信息和退出码与原生 slabtop 一致
+/// 延迟值必须大于零
+#[test]
+fn test_invalid_delay_zero() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_invalid_delay_zero", &["-d", "0.0"]);
+}
+
+/// 测试非数字延迟值 "abc"
+///
+/// 验证使用非数字字符串作为延迟值时，错误信息和退出码与原生 slabtop 一致
+#[test]
+fn test_invalid_delay_non_numeric() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_invalid_delay_non_numeric", &["-d", "abc"]);
+}
+
+// ============================================================================
+// 缺少参数测试
+// ============================================================================
+
+/// 测试 -d 选项缺少延迟参数
+///
+/// 验证当 -d 选项后没有提供延迟值时，错误信息和退出码与原生 slabtop 一致
+#[test]
+fn test_missing_delay_argument() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_missing_delay_argument", &["-d"]);
+}
+
+/// 测试 -s 选项缺少排序键参数
+///
+/// 验证当 -s 选项后没有提供排序键时，错误信息和退出码与原生 slabtop 一致
+#[test]
+fn test_missing_sort_argument() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_missing_sort_argument", &["-s"]);
+}
