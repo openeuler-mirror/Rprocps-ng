@@ -104,8 +104,8 @@ mod tests {
         #[test]
         fn test_nice_range_is_valid() {
             // 确保范围有效：min < default < max
-            assert!(NICE_MIN < NICE_DEFAULT);
-            assert!(NICE_DEFAULT < NICE_MAX);
+            const { assert!(NICE_MIN < NICE_DEFAULT) };
+            const { assert!(NICE_DEFAULT < NICE_MAX) };
         }
 
         #[test]
