@@ -2,11 +2,6 @@
 //!
 //! 定义 skill 命令的主运行逻辑。
 //!
-//! # 需求
-//!
-//! - 需求 5.1: 成功发送信号时返回退出码 0
-//! - 需求 5.2: 发生错误时返回与上游一致的非零退出码
-
 use std::io::{self, BufRead, Write};
 
 use crate::collector::ProcessCollector;
@@ -18,11 +13,6 @@ use crate::types::MatchedProcess;
 /// Skill 运行器
 ///
 /// 协调进程采集、匹配和信号发送的主要组件。
-///
-/// # 需求
-///
-/// - 需求 5.1: 成功发送信号时返回退出码 0
-/// - 需求 5.2: 发生错误时返回与上游一致的非零退出码
 pub struct Runner {
     /// 运行时配置
     config: Config,
@@ -56,11 +46,6 @@ impl Runner {
     ///
     /// * `0` - 成功发送信号到至少一个进程
     /// * `1` - 发生错误或无匹配进程
-    ///
-    /// # 需求
-    ///
-    /// - 需求 5.1: 成功发送信号时返回退出码 0
-    /// - 需求 5.2: 发生错误时返回与上游一致的非零退出码
     pub fn run(&self) -> i32 {
         // 检查是否有选择条件
         if self.config.criteria.is_empty() {
@@ -97,11 +82,6 @@ impl Runner {
     ///
     /// * `0` - 成功发送信号到至少一个进程
     /// * `1` - 所有进程都发送失败
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 向指定用户的所有进程发送信号
-    /// - 需求 5.1: 成功发送信号时返回退出码 0
     fn send_signals(&self, processes: &[MatchedProcess]) -> i32 {
         let sender = SignalSender::new();
         let mut success_count = 0;
@@ -254,11 +234,11 @@ mod tests {
         assert_eq!(runner.config.signal.name, "CONT");
     }
 
-    // ========== run() 方法测试 - 需求 5.1, 5.2 ==========
+    // ========== run() 方法测试 ==========
 
     #[test]
     fn test_run_empty_criteria() {
-        // 需求 5.2: 空条件应该返回错误退出码 1
+        // 空条件应该返回错误退出码 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -269,7 +249,7 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_process() {
-        // 需求 5.1: 无匹配进程时返回 0（与上游行为一致）
+        // 无匹配进程时返回 0（与上游行为一致）
         let mut criteria = SelectCriteria::new();
         criteria.users.push("nonexistent_user_12345".to_string());
         let config = make_config(criteria);
@@ -292,7 +272,7 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_command() {
-        // 需求 3.2: 无匹配进程时返回适当退出码
+        // 无匹配进程时返回适当退出码
         let mut criteria = SelectCriteria::new();
         criteria
             .commands
@@ -306,7 +286,7 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_tty() {
-        // 需求 2.2: 终端不存在时的行为
+        // 终端不存在时的行为
         let mut criteria = SelectCriteria::new();
         criteria.ttys.push("nonexistent_tty_xyz".to_string());
         let config = make_config(criteria);
@@ -344,7 +324,7 @@ mod tests {
 
     #[test]
     fn test_send_signals_to_test_process() {
-        // 需求 5.1: 成功发送信号应该返回 0
+        // 成功发送信号应该返回 0
         // 使用专门创建的测试进程和无害信号
         let mut child = spawn_test_process();
         let pid = child.id() as i32;
@@ -371,7 +351,7 @@ mod tests {
 
     #[test]
     fn test_send_signals_nonexistent_process() {
-        // 需求 5.2: 发送失败应该返回 1
+        // 发送失败应该返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -389,7 +369,7 @@ mod tests {
 
     #[test]
     fn test_send_signals_multiple_test_processes() {
-        // 需求 5.1: 多个进程都成功时返回 0
+        // 多个进程都成功时返回 0
         let mut children: Vec<Child> = (0..3).map(|_| spawn_test_process()).collect();
         let pids: Vec<i32> = children.iter().map(|c| c.id() as i32).collect();
 
@@ -418,7 +398,7 @@ mod tests {
 
     #[test]
     fn test_send_signals_multiple_nonexistent_processes() {
-        // 需求 5.2: 多个进程都失败时返回 1
+        // 多个进程都失败时返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -549,11 +529,11 @@ mod tests {
         assert_eq!(exit_code, 0);
     }
 
-    // ========== 退出码测试 - 需求 5.1, 5.2 ==========
+    // ========== 退出码测试 ==========
 
     #[test]
     fn test_exit_code_empty_criteria_returns_1() {
-        // 需求 5.2: 空条件返回 1
+        // 空条件返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -593,7 +573,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_send_success_returns_0() {
-        // 需求 5.1: 发送成功返回 0
+        // 发送成功返回 0
         let mut child = spawn_test_process();
         let pid = child.id() as i32;
 
