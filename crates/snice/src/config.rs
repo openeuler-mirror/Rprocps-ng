@@ -55,6 +55,11 @@ pub struct Config {
     ///
     /// 启用后会在调整每个进程优先级前询问用户确认。
     pub interactive: bool,
+
+    /// 是否为 dry-run 模式（不实际执行操作）
+    ///
+    /// 启用后只显示将要操作的进程 PID，不实际调整优先级。
+    pub no_action: bool,
 }
 
 impl Config {
@@ -71,12 +76,14 @@ impl Config {
         nice_value: i32,
         verbose: bool,
         interactive: bool,
+        no_action: bool,
     ) -> Self {
         Self {
             criteria,
             nice_value,
             verbose,
             interactive,
+            no_action,
         }
     }
 
@@ -89,6 +96,7 @@ impl Config {
             nice_value: NICE_DEFAULT,
             verbose: false,
             interactive: false,
+            no_action: false,
         }
     }
 
@@ -135,6 +143,7 @@ impl Config {
         pids: Vec<i32>,
         verbose: bool,
         interactive: bool,
+        no_action: bool,
     ) -> Result<Self, SniceError> {
         // 不在这里验证 nice 值范围，让系统调用来处理
         // 这与原生 snice 的行为一致
@@ -152,6 +161,7 @@ impl Config {
             nice_value,
             verbose,
             interactive,
+            no_action,
         })
     }
 }
@@ -215,7 +225,7 @@ mod tests {
             let mut criteria = SelectCriteria::new();
             criteria.users.push("root".to_string());
 
-            let config = Config::new(criteria, 10, true, true);
+            let config = Config::new(criteria, 10, true, true, false);
 
             assert_eq!(config.nice_value, 10);
             assert_eq!(config.criteria.users, vec!["root".to_string()]);
@@ -226,7 +236,7 @@ mod tests {
         #[test]
         fn test_new_with_negative_nice() {
             let criteria = SelectCriteria::new();
-            let config = Config::new(criteria, -10, false, false);
+            let config = Config::new(criteria, -10, false, false, false);
             assert_eq!(config.nice_value, -10);
         }
     }
@@ -238,7 +248,7 @@ mod tests {
         #[test]
         fn test_from_cli_default_nice() {
             let config =
-                Config::from_cli(NICE_DEFAULT, vec![], vec![], vec![], vec![], false, false)
+                Config::from_cli(NICE_DEFAULT, vec![], vec![], vec![], vec![], false, false, false)
                     .unwrap();
 
             assert_eq!(config.nice_value, NICE_DEFAULT);
@@ -252,6 +262,7 @@ mod tests {
                 vec![],
                 vec![],
                 vec![],
+                false,
                 false,
                 false,
             )
@@ -272,6 +283,7 @@ mod tests {
                 vec![],
                 false,
                 false,
+                false,
             )
             .unwrap();
 
@@ -289,6 +301,7 @@ mod tests {
                 vec![],
                 false,
                 false,
+                false,
             )
             .unwrap();
 
@@ -299,7 +312,7 @@ mod tests {
         #[test]
         fn test_from_cli_with_pids() {
             let config =
-                Config::from_cli(4, vec![], vec![], vec![], vec![1234, 5678], false, false)
+                Config::from_cli(4, vec![], vec![], vec![], vec![1234, 5678], false, false, false)
                     .unwrap();
 
             assert_eq!(config.criteria.pids.len(), 2);
@@ -309,7 +322,7 @@ mod tests {
 
         #[test]
         fn test_from_cli_verbose_true() {
-            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], true, false).unwrap();
+            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], true, false, false).unwrap();
 
             assert!(config.verbose);
             assert!(!config.interactive);
@@ -317,7 +330,7 @@ mod tests {
 
         #[test]
         fn test_from_cli_interactive_true() {
-            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], false, true).unwrap();
+            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], false, true, false).unwrap();
 
             assert!(!config.verbose);
             assert!(config.interactive);
@@ -333,6 +346,7 @@ mod tests {
                 vec![1234],
                 true,
                 true,
+                false,
             )
             .unwrap();
 
@@ -348,7 +362,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_min() {
             let config =
-                Config::from_cli(NICE_MIN, vec![], vec![], vec![], vec![], false, false).unwrap();
+                Config::from_cli(NICE_MIN, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, NICE_MIN);
             assert_eq!(config.nice_value, -20);
@@ -357,7 +371,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_max() {
             let config =
-                Config::from_cli(NICE_MAX, vec![], vec![], vec![], vec![], false, false).unwrap();
+                Config::from_cli(NICE_MAX, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, NICE_MAX);
             assert_eq!(config.nice_value, 19);
@@ -365,7 +379,7 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_zero() {
-            let config = Config::from_cli(0, vec![], vec![], vec![], vec![], false, false).unwrap();
+            let config = Config::from_cli(0, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, 0);
         }
@@ -373,7 +387,7 @@ mod tests {
         #[test]
         fn test_from_cli_negative_nice() {
             let config =
-                Config::from_cli(-10, vec![], vec![], vec![], vec![], false, false).unwrap();
+                Config::from_cli(-10, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, -10);
         }
@@ -381,7 +395,7 @@ mod tests {
         #[test]
         fn test_from_cli_positive_nice() {
             let config =
-                Config::from_cli(15, vec![], vec![], vec![], vec![], false, false).unwrap();
+                Config::from_cli(15, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, 15);
         }
@@ -394,7 +408,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_below_min() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(-21, vec![], vec![], vec![], vec![], false, false);
+            let result = Config::from_cli(-21, vec![], vec![], vec![], vec![], false, false, false);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, -21);
@@ -403,7 +417,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_above_max() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(20, vec![], vec![], vec![], vec![], false, false);
+            let result = Config::from_cli(20, vec![], vec![], vec![], vec![], false, false, false);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, 20);
@@ -412,7 +426,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_very_negative() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false);
+            let result = Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false, false);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, -100);
@@ -421,7 +435,7 @@ mod tests {
         #[test]
         fn test_from_cli_nice_very_positive() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(100, vec![], vec![], vec![], vec![], false, false);
+            let result = Config::from_cli(100, vec![], vec![], vec![], vec![], false, false, false);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, 100);
@@ -442,6 +456,7 @@ mod tests {
                 vec![1234],
                 true,
                 true,
+                false,
             )
             .unwrap();
 
