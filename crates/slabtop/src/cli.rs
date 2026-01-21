@@ -23,7 +23,12 @@ use clap::Parser;
 )]
 pub struct Cli {
     /// 刷新间隔（秒）
-    #[arg(short = 'd', long = "delay", value_name = "secs", allow_hyphen_values = true)]
+    #[arg(
+        short = 'd',
+        long = "delay",
+        value_name = "secs",
+        allow_hyphen_values = true
+    )]
     pub delay: Option<f64>,
 
     /// 排序键
@@ -79,11 +84,11 @@ pub fn parse() -> Cli {
         Ok(cli) => cli,
         Err(e) => {
             use clap::error::ErrorKind;
-            
+
             // 提取 clap 错误信息中的核心错误描述
             let error_msg = extract_error_message(&e);
             eprintln!("slabtop: {}", error_msg);
-            
+
             // 只在特定错误类型时输出帮助信息
             // ValueValidation 错误（如非数字延迟值）不输出帮助信息
             match e.kind() {
@@ -96,7 +101,7 @@ pub fn parse() -> Cli {
                     print_help_to_stderr();
                 }
             }
-            
+
             std::process::exit(1);
         }
     }

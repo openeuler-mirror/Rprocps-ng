@@ -28,13 +28,13 @@ fn main() -> ExitCode {
 
     // 4. 提前验证参数组合（匹配原生 slabtop 行为）
     // 原生 slabtop 在访问 slabinfo 之前进行这些验证
-    
+
     // 4.1 检查 -d 和 -o 选项是否同时使用
     if cli_args.delay.is_some() && cli_args.once {
         eprintln!("slabtop: Cannot combine -d and -o options");
         return ExitCode::FAILURE;
     }
-    
+
     // 4.2 验证 delay 参数值
     if let Some(delay) = cli_args.delay {
         if delay <= 0.0 {
@@ -60,7 +60,10 @@ fn main() -> ExitCode {
         } else {
             &error_msg
         };
-        eprintln!("slabtop: Unable to create slabinfo structure: {}", simplified_msg);
+        eprintln!(
+            "slabtop: Unable to create slabinfo structure: {}",
+            simplified_msg
+        );
         return ExitCode::FAILURE;
     }
 
