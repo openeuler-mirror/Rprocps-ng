@@ -105,3 +105,25 @@ fn test_missing_sort_argument() {
     let mut comparator = Comparator::new("slabtop");
     comparator.compare_all("test_missing_sort_argument", &["-s"]);
 }
+
+// ============================================================================
+// 无效选项测试
+// ============================================================================
+
+/// 测试无效短选项 -x
+///
+/// 验证使用不存在的短选项 -x 时，错误信息和退出码与原生 slabtop 一致
+#[test]
+fn test_invalid_option_short() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_invalid_option_short", &["-x"]);
+}
+
+/// 测试无效长选项 --invalid
+///
+/// 验证使用不存在的长选项 --invalid 时，错误信息和退出码与原生 slabtop 一致
+#[test]
+fn test_invalid_option_long() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_all("test_invalid_option_long", &["--invalid"]);
+}
