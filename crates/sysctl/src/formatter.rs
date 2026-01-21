@@ -8,7 +8,7 @@ use crate::types::{OutputMode, SysctlParam};
 
 /// Sysctl 输出格式化器
 ///
-/// 负责将 `SysctlParam` 格式化为不同的输出格式。
+/// 负责将 SysctlParam 格式化为不同的输出格式。
 ///
 /// # 示例
 ///

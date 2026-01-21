@@ -6,7 +6,7 @@
 //!
 //! - [`cli`] - 命令行参数解析，使用 clap 定义所有命令行选项
 //! - [`config`] - 运行时配置结构，包含操作类型、输出模式等选项
-//! - [`types`] - 核心类型定义，包括 `Operation`、`OutputMode`、`SysctlParam`
+//! - [`types`] - 核心类型定义，包括 Operation、OutputMode、SysctlParam
 //! - [`error`] - 错误类型定义，提供与上游 procps-ng 一致的错误消息格式
 //! - [`collector`] - 数据采集器，负责从 /proc/sys 读取和写入内核参数
 //! - [`formatter`] - 输出格式化器，支持标准、仅名称、仅值和二进制输出模式
@@ -120,9 +120,9 @@ pub mod runner;
 /// 核心类型定义模块
 ///
 /// 定义 sysctl 命令使用的核心类型：
-/// - `Operation`: 操作类型枚举
-/// - `OutputMode`: 输出模式枚举
-/// - `SysctlParam`: 内核参数结构，包含名称、值和路径
+/// - Operation: 操作类型枚举
+/// - OutputMode: 输出模式枚举
+/// - SysctlParam: 内核参数结构，包含名称、值和路径
 pub mod types;
 
 // 重新导出常用类型，方便外部使用
