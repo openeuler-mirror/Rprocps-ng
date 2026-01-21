@@ -124,3 +124,12 @@ pub mod runner;
 /// - `OutputMode`: 输出模式枚举
 /// - `SysctlParam`: 内核参数结构，包含名称、值和路径
 pub mod types;
+
+// 重新导出常用类型，方便外部使用
+pub use cli::Cli;
+pub use collector::SysctlCollector;
+pub use config::Config;
+pub use error::{Result, SysctlError};
+pub use formatter::SysctlFormatter;
+pub use runner::Runner;
+pub use types::{Operation, OutputMode, SysctlParam};
