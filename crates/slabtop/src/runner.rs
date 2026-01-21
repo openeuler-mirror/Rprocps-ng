@@ -302,6 +302,7 @@ mod tests {
     use super::*;
 
     /// 创建测试用的 SlabInfo
+    #[allow(clippy::too_many_arguments)]
     fn make_slab(
         name: &str,
         active_objs: u64,
