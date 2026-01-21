@@ -23,7 +23,7 @@ use clap::Parser;
 )]
 pub struct Cli {
     /// 刷新间隔（秒）
-    #[arg(short = 'd', long = "delay", value_name = "secs")]
+    #[arg(short = 'd', long = "delay", value_name = "secs", allow_hyphen_values = true)]
     pub delay: Option<f64>,
 
     /// 排序键
@@ -78,11 +78,25 @@ pub fn parse() -> Cli {
     match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
+            use clap::error::ErrorKind;
+            
             // 提取 clap 错误信息中的核心错误描述
             let error_msg = extract_error_message(&e);
             eprintln!("slabtop: {}", error_msg);
-            eprintln!();
-            print_help_to_stderr();
+            
+            // 只在特定错误类型时输出帮助信息
+            // ValueValidation 错误（如非数字延迟值）不输出帮助信息
+            match e.kind() {
+                ErrorKind::ValueValidation => {
+                    // 不输出帮助信息
+                }
+                _ => {
+                    // 其他错误输出帮助信息
+                    eprintln!();
+                    print_help_to_stderr();
+                }
+            }
+            
             std::process::exit(1);
         }
     }
@@ -98,6 +112,16 @@ fn extract_error_message(error: &clap::Error) -> String {
     let error_str = error.to_string();
 
     match error.kind() {
+        ErrorKind::ValueValidation => {
+            // 处理值验证错误（如非数字的延迟值）
+            if error_str.contains("--delay") || error_str.contains("-d") {
+                // 提取无效的值
+                if let Some(value) = extract_invalid_value(&error_str) {
+                    return format!("illegal delay: '{}'", value);
+                }
+            }
+            error_str
+        }
         ErrorKind::InvalidValue => {
             // clap 将缺少参数值视为 InvalidValue
             if error_str.contains("--delay") {
@@ -146,6 +170,22 @@ fn extract_unknown_argument(error_str: &str) -> Option<String> {
     if let Some(start) = error_str.find('\'') {
         if let Some(end) = error_str[start + 1..].find('\'') {
             return Some(error_str[start + 1..start + 1 + end].to_string());
+        }
+    }
+    None
+}
+
+/// 从 clap 错误信息中提取无效的值
+///
+/// 从类似 "invalid value 'abc' for '--delay <secs>'" 的错误信息中提取 'abc'
+fn extract_invalid_value(error_str: &str) -> Option<String> {
+    // 查找 "invalid value" 后的第一个单引号包围的值
+    if let Some(pos) = error_str.find("invalid value") {
+        let remaining = &error_str[pos..];
+        if let Some(start) = remaining.find('\'') {
+            if let Some(end) = remaining[start + 1..].find('\'') {
+                return Some(remaining[start + 1..start + 1 + end].to_string());
+            }
         }
     }
     None

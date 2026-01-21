@@ -29,7 +29,18 @@ fn main() -> ExitCode {
     let config = match Config::from_cli(&cli_args) {
         Ok(config) => config,
         Err(e) => {
-            eprintln!("slabtop: {}", e);
+            // 对于 InvalidArgument 错误，直接输出错误消息（不添加前缀）
+            if e.is_invalid_argument() {
+                // 提取错误消息（去掉 "无效参数: " 前缀）
+                let msg = e.to_string();
+                if let Some(stripped) = msg.strip_prefix("无效参数: ") {
+                    eprintln!("slabtop: {}", stripped);
+                } else {
+                    eprintln!("slabtop: {}", msg);
+                }
+            } else {
+                eprintln!("slabtop: {}", e);
+            }
             return ExitCode::from(e.exit_code() as u8);
         }
     };
