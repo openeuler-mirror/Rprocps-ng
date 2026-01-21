@@ -133,6 +133,10 @@ pub struct SlabSummary {
     pub avg_obj_size: u64,
     /// 最大对象大小
     pub max_obj_size: u64,
+    /// 活跃缓存数（有活跃对象的缓存数量）
+    pub active_caches: u64,
+    /// 缓存总数
+    pub total_caches: u64,
 }
 
 #[cfg(test)]
@@ -282,6 +286,8 @@ mod tests {
             min_obj_size: 32,
             avg_obj_size: 128,
             max_obj_size: 4096,
+            active_caches: 50,
+            total_caches: 100,
         };
         let cloned = summary.clone();
         assert_eq!(summary.active_slabs, cloned.active_slabs);

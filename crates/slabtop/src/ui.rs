@@ -445,6 +445,8 @@ mod tests {
             min_obj_size: 32,
             avg_obj_size: 128,
             max_obj_size: 4096,
+            active_caches: 50,
+            total_caches: 100,
         };
         let lines = ui.formatter().format_summary(&summary);
         assert_eq!(lines.len(), 5);

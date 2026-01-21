@@ -135,6 +135,12 @@ impl SlabCollector {
             let active_size = slab.active_slabs * slab.pages_per_slab * PAGE_SIZE;
             summary.active_size += active_size;
 
+            // 统计缓存数量
+            summary.total_caches += 1;
+            if slab.active_objs > 0 {
+                summary.active_caches += 1;
+            }
+
             // 统计对象大小
             if slab.obj_size > 0 {
                 min_obj_size = min_obj_size.min(slab.obj_size);
