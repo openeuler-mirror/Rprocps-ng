@@ -241,6 +241,25 @@ fn is_nice_format(s: &str) -> bool {
     rest.chars().all(|c| c.is_ascii_digit())
 }
 
+/// 检查用户是否存在
+///
+/// 通过尝试获取用户信息来验证用户名是否存在。
+fn user_exists(username: &str) -> bool {
+    use std::ffi::CString;
+
+    // 尝试将用户名转换为 C 字符串
+    let c_username = match CString::new(username) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+
+    // 调用 getpwnam 检查用户是否存在
+    unsafe {
+        let pwd = libc::getpwnam(c_username.as_ptr());
+        !pwd.is_null()
+    }
+}
+
 /// 规范化终端名称
 ///
 /// 将终端名称转换为标准格式（如 "0" -> "pts/0"）
@@ -335,7 +354,17 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     }
 
     // 收集选择条件
-    let mut users = cli.user;
+    // 验证用户名是否存在
+    let mut users = Vec::new();
+    for user in &cli.user {
+        // 尝试获取用户信息以验证用户是否存在
+        if !user_exists(user) {
+            // 原生 snice 在遇到不存在的用户时会静默退出（无输出）
+            std::process::exit(0);
+        }
+        users.push(user.clone());
+    }
+
     let ttys: Vec<String> = cli.tty.iter().map(|t| normalize_tty(t)).collect();
     let commands = cli.command;
     let mut pids = cli.pid;
@@ -364,14 +393,18 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     }
 
     // 处理位置参数（传统语法）
-    // 如果没有通过选项指定条件，位置参数被视为用户名或 PID
-    if users.is_empty() && ttys.is_empty() && commands.is_empty() && pids.is_empty() {
-        for arg in &positional_args {
-            if let Ok(pid) = arg.parse::<i32>() {
-                pids.push(pid);
-            } else {
-                users.push(arg.clone());
+    // 位置参数被视为用户名或 PID，无论是否已通过选项指定条件
+    // 这与原生 snice 的行为一致
+    for arg in &positional_args {
+        if let Ok(pid) = arg.parse::<i32>() {
+            pids.push(pid);
+        } else {
+            // 验证用户是否存在
+            if !user_exists(arg) {
+                // 原生 snice 在遇到不存在的用户时会静默退出（无输出）
+                std::process::exit(0);
             }
+            users.push(arg.clone());
         }
     }
 
