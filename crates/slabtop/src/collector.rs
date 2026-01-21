@@ -18,9 +18,6 @@ use libproc::slabinfo::{self, SlabInfo};
 use crate::error::{Result, SlabtopError};
 use crate::types::SlabSummary;
 
-/// 页大小常量（字节）
-const PAGE_SIZE: u64 = 4096;
-
 /// Slab 数据采集器
 ///
 /// 负责从 /proc/slabinfo 采集 slab 缓存数据，并计算摘要统计。
@@ -115,8 +112,7 @@ impl SlabCollector {
         let mut summary = SlabSummary::default();
         let mut min_obj_size = u64::MAX;
         let mut max_obj_size = 0u64;
-        let mut total_obj_size = 0u64;
-        let mut obj_count = 0u64;
+        let mut has_valid_obj_size = false;
 
         for slab in slabs {
             // 累加 slab 数
@@ -127,13 +123,13 @@ impl SlabCollector {
             summary.active_objs += slab.active_objs;
             summary.total_objs += slab.num_objs;
 
-            // 计算缓存大小: num_slabs × pages_per_slab × PAGE_SIZE
-            let cache_size = slab.num_slabs * slab.pages_per_slab * PAGE_SIZE;
-            summary.total_size += cache_size;
-
-            // 计算活跃大小: active_slabs × pages_per_slab × PAGE_SIZE
-            let active_size = slab.active_slabs * slab.pages_per_slab * PAGE_SIZE;
-            summary.active_size += active_size;
+            // 计算大小：基于对象数量和对象大小（与原生 slabtop 一致）
+            // total_size = num_objs × obj_size
+            // active_size = active_objs × obj_size
+            let total_obj_bytes = slab.num_objs * slab.obj_size;
+            let active_obj_bytes = slab.active_objs * slab.obj_size;
+            summary.total_size += total_obj_bytes;
+            summary.active_size += active_obj_bytes;
 
             // 统计缓存数量
             summary.total_caches += 1;
@@ -145,16 +141,19 @@ impl SlabCollector {
             if slab.obj_size > 0 {
                 min_obj_size = min_obj_size.min(slab.obj_size);
                 max_obj_size = max_obj_size.max(slab.obj_size);
-                total_obj_size += slab.obj_size;
-                obj_count += 1;
+                has_valid_obj_size = true;
             }
         }
 
         // 设置对象大小统计
-        if obj_count > 0 {
+        if has_valid_obj_size {
             summary.min_obj_size = min_obj_size;
             summary.max_obj_size = max_obj_size;
-            summary.avg_obj_size = total_obj_size / obj_count;
+        }
+        
+        // 平均对象大小 = 总对象大小 / 总对象数
+        if summary.total_objs > 0 {
+            summary.avg_obj_size = summary.total_size / summary.total_objs;
         }
 
         summary
@@ -219,10 +218,10 @@ mod tests {
         assert_eq!(summary.total_slabs, 10);
         assert_eq!(summary.active_objs, 100);
         assert_eq!(summary.total_objs, 200);
-        // total_size = 10 * 1 * 4096 = 40960
-        assert_eq!(summary.total_size, 40960);
-        // active_size = 5 * 1 * 4096 = 20480
-        assert_eq!(summary.active_size, 20480);
+        // total_size = 200 * 64 = 12800
+        assert_eq!(summary.total_size, 12800);
+        // active_size = 100 * 64 = 6400
+        assert_eq!(summary.active_size, 6400);
         assert_eq!(summary.min_obj_size, 64);
         assert_eq!(summary.avg_obj_size, 64);
         assert_eq!(summary.max_obj_size, 64);
@@ -272,17 +271,17 @@ mod tests {
         assert_eq!(summary.active_objs, 100 + 50 + 1000);
         assert_eq!(summary.total_objs, 200 + 100 + 1500);
 
-        // total_size = (10*1 + 8*2 + 75*1) * 4096 = (10 + 16 + 75) * 4096 = 101 * 4096
-        assert_eq!(summary.total_size, 101 * PAGE_SIZE);
+        // total_size = 200*64 + 100*256 + 1500*192 = 12800 + 25600 + 288000 = 326400
+        assert_eq!(summary.total_size, 326400);
 
-        // active_size = (5*1 + 3*2 + 50*1) * 4096 = (5 + 6 + 50) * 4096 = 61 * 4096
-        assert_eq!(summary.active_size, 61 * PAGE_SIZE);
+        // active_size = 100*64 + 50*256 + 1000*192 = 6400 + 12800 + 192000 = 211200
+        assert_eq!(summary.active_size, 211200);
 
         // 对象大小统计
         assert_eq!(summary.min_obj_size, 64);
         assert_eq!(summary.max_obj_size, 256);
-        // avg = (64 + 256 + 192) / 3 = 512 / 3 = 170
-        assert_eq!(summary.avg_obj_size, 170);
+        // avg = total_size / total_objs = 326400 / 1800 = 181
+        assert_eq!(summary.avg_obj_size, 181);
     }
 
     #[test]
@@ -315,8 +314,9 @@ mod tests {
 
         // 零大小的 slab 不参与对象大小统计
         assert_eq!(summary.min_obj_size, 128);
-        assert_eq!(summary.avg_obj_size, 128);
         assert_eq!(summary.max_obj_size, 128);
+        // avg = total_size / total_objs = (0 + 12800) / 300 = 42
+        assert_eq!(summary.avg_obj_size, 42);
     }
 
     #[test]
@@ -361,15 +361,15 @@ mod tests {
         assert_eq!(summary.total_slabs, 200_000);
         assert_eq!(summary.active_objs, 1_000_000);
         assert_eq!(summary.total_objs, 2_000_000);
-        // total_size = 200_000 * 8 * 4096 = 6_553_600_000
-        assert_eq!(summary.total_size, 200_000 * 8 * PAGE_SIZE);
-        // active_size = 100_000 * 8 * 4096 = 3_276_800_000
-        assert_eq!(summary.active_size, 100_000 * 8 * PAGE_SIZE);
+        // total_size = 2_000_000 * 8192 = 16_384_000_000
+        assert_eq!(summary.total_size, 2_000_000 * 8192);
+        // active_size = 1_000_000 * 8192 = 8_192_000_000
+        assert_eq!(summary.active_size, 1_000_000 * 8192);
     }
 
     #[test]
-    fn test_calculate_summary_cache_size_formula() {
-        // 验证需求 7.1: 缓存大小 = num_slabs × pages_per_slab × PAGE_SIZE
+    fn test_calculate_summary_size_formula() {
+        // 验证大小计算公式: total_size = num_objs × obj_size
         let collector = SlabCollector::new();
         let slabs = vec![SlabInfo {
             name: "test".to_string(),
@@ -384,8 +384,9 @@ mod tests {
 
         let summary = collector.calculate_summary(&slabs);
 
-        // 验证公式: 10 * 4 * 4096 = 163840
-        let expected_size = 10u64 * 4 * PAGE_SIZE;
-        assert_eq!(summary.total_size, expected_size);
+        // 验证公式: 200 * 64 = 12800
+        assert_eq!(summary.total_size, 12800);
+        // active_size: 100 * 64 = 6400
+        assert_eq!(summary.active_size, 6400);
     }
 }
