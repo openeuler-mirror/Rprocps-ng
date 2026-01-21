@@ -4,7 +4,7 @@
 //!
 //! # 支持的选项
 //!
-//! - `-n, --adjustment <VALUE>`: 指定 nice 值（默认 4）
+//! - `-n <VALUE>`: 指定 nice 值（默认 4）
 //! - `-u, --user <USER>`: 按用户选择进程
 //! - `-t, --tty <TTY>`: 按终端选择进程
 //! - `-c, --command <COMMAND>`: 按命令选择进程
@@ -62,9 +62,10 @@ pub struct Cli {
     ///
     /// 指定要设置的 nice 值。正值降低优先级，负值提高优先级（需要权限）。
     /// 范围：-20（最高优先级）到 19（最低优先级）。
+    /// 注意：-n 选项在原生 snice 中表示 --no-action（不实际执行），
+    /// 但为了兼容性，我们将其用作 nice 值的短选项（无长选项）。
     #[arg(
         short = 'n',
-        long = "adjustment",
         value_name = "VALUE",
         allow_hyphen_values = true
     )]
@@ -118,43 +119,47 @@ pub struct Cli {
     pub args: Vec<String>,
 }
 
-/// 打印自定义帮助信息
+/// 打印自定义帮助信息到 stderr
 fn print_help() {
-    println!("\nUsage:");
-    println!(" snice [new priority] [options] <expression>");
-    println!();
-    println!("Options:");
-    println!(" -f, --fast         fast mode (not implemented)");
-    println!(" -i, --interactive  interactive");
-    println!(" -l, --list         list all signal names");
-    println!(" -L, --table        list all signal names in a nice table");
-    println!(" -n, --no-action    do not actually kill processes; just print what would happen");
-    println!(" -v, --verbose      explain what is being done");
-    println!(" -w, --warnings     enable warnings (not implemented)");
-    println!();
-    println!("Expression can be: terminal, user, pid, command.");
-    println!("The options below may be used to ensure correct interpretation.");
-    println!(" -c, --command <command>  expression is a command name");
-    println!(" -p, --pid <pid>          expression is a process id number");
-    println!(" -t, --tty <tty>          expression is a terminal");
-    println!(" -u, --user <username>    expression is a username");
-    println!();
-    println!("Alternatively, expression can be:");
-    println!(" --ns <pid>               match the processes that belong to the same");
-    println!("                          namespace as <pid>");
-    println!(" --nslist <ns,...>        list which namespaces will be considered for");
-    println!("                          the --ns option; available namespaces are");
-    println!(":                          ipc, mnt, net, pid, user, uts");
-    println!();
-    println!();
-    println!(" -h, --help     display this help and exit");
-    println!(" -V, --version  output version information and exit");
-    println!();
-    println!("The default priority is +4. (snice +4 ...)");
-    println!("Priority numbers range from +20 (slowest) to -20 (fastest).");
-    println!("Negative priority numbers are restricted to administrative users.");
-    println!();
-    println!("For more details see snice(1).");
+    use std::io::Write;
+    let mut stderr = std::io::stderr();
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "Usage:");
+    let _ = writeln!(stderr, " snice [new priority] [options] <expression>");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "Options:");
+    let _ = writeln!(stderr, " -f, --fast         fast mode (not implemented)");
+    let _ = writeln!(stderr, " -i, --interactive  interactive");
+    let _ = writeln!(stderr, " -l, --list         list all signal names");
+    let _ = writeln!(stderr, " -L, --table        list all signal names in a nice table");
+    let _ = writeln!(stderr, " -n, --no-action    do not actually kill processes; just print what would happen");
+    let _ = writeln!(stderr, " -v, --verbose      explain what is being done");
+    let _ = writeln!(stderr, " -w, --warnings     enable warnings (not implemented)");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "Expression can be: terminal, user, pid, command.");
+    let _ = writeln!(stderr, "The options below may be used to ensure correct interpretation.");
+    let _ = writeln!(stderr, " -c, --command <command>  expression is a command name");
+    let _ = writeln!(stderr, " -p, --pid <pid>          expression is a process id number");
+    let _ = writeln!(stderr, " -t, --tty <tty>          expression is a terminal");
+    let _ = writeln!(stderr, " -u, --user <username>    expression is a username");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "Alternatively, expression can be:");
+    let _ = writeln!(stderr, " --ns <pid>               match the processes that belong to the same");
+    let _ = writeln!(stderr, "                          namespace as <pid>");
+    let _ = writeln!(stderr, " --nslist <ns,...>        list which namespaces will be considered for");
+    let _ = writeln!(stderr, "                          the --ns option; available namespaces are");
+    let _ = writeln!(stderr, ":                          ipc, mnt, net, pid, user, uts");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, " -h, --help     display this help and exit");
+    let _ = writeln!(stderr, " -V, --version  output version information and exit");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "The default priority is +4. (snice +4 ...)");
+    let _ = writeln!(stderr, "Priority numbers range from +20 (slowest) to -20 (fastest).");
+    let _ = writeln!(stderr, "Negative priority numbers are restricted to administrative users.");
+    let _ = writeln!(stderr);
+    let _ = writeln!(stderr, "For more details see snice(1).");
+    let _ = stderr.flush();
 }
 
 /// 预处理命令行参数，将传统 nice 值格式转换为标准格式
@@ -175,7 +180,6 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
     // 需要值的选项
     let options_with_value = [
         "-n",
-        "--adjustment",
         "-u",
         "--user",
         "-t",
@@ -309,8 +313,34 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     // 预处理参数，转换传统 nice 值格式
     let processed_args = preprocess_args(args);
 
-    // 使用 clap 解析
-    let cli = Cli::parse_from(processed_args);
+    // 使用 clap 解析，捕获错误以自定义错误处理
+    let cli = match Cli::try_parse_from(processed_args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 提取错误信息并格式化为原生风格
+            let error_msg = e.to_string();
+            // 查找 "unexpected argument" 或其他错误类型
+            if error_msg.contains("unexpected argument") {
+                // 提取选项名称
+                if let Some(start) = error_msg.find('\'') {
+                    if let Some(end) = error_msg[start + 1..].find('\'') {
+                        let option = &error_msg[start + 1..start + 1 + end];
+                        eprintln!("/usr/bin/snice: unrecognized option '{}'", option);
+                    } else {
+                        eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+                    }
+                } else {
+                    eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+                }
+            } else {
+                eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+            }
+            // 显示完整帮助信息
+            print_help();
+            // 使用退出码 1（与原生实现一致）
+            std::process::exit(1);
+        }
+    };
 
     // 处理帮助标志
     if cli.help {
@@ -399,19 +429,19 @@ mod tests {
     }
 
     #[test]
-    fn test_preprocess_args_long_option() {
+    fn test_preprocess_args_short_option() {
         let args = vec![
             "snice".to_string(),
-            "--adjustment".to_string(),
+            "-n".to_string(),
             "10".to_string(),
         ];
         let result = preprocess_args(args);
-        // 长选项不应被修改
+        // 短选项不应被修改
         assert_eq!(
             result,
             vec![
                 "snice".to_string(),
-                "--adjustment".to_string(),
+                "-n".to_string(),
                 "10".to_string()
             ]
         );
@@ -673,7 +703,7 @@ mod tests {
     fn test_parse_from_long_options() {
         let args = vec![
             "snice".to_string(),
-            "--adjustment".to_string(),
+            "-n".to_string(),
             "10".to_string(),
             "--user".to_string(),
             "root".to_string(),
@@ -835,10 +865,10 @@ mod tests {
         );
     }
 
-    // === 无效参数测试 ===
+    // === 超出范围的 nice 值测试（不在解析阶段验证）===
 
     #[test]
-    fn test_parse_from_invalid_nice_below_min() {
+    fn test_parse_from_nice_below_min() {
         let args = vec![
             "snice".to_string(),
             "-n".to_string(),
@@ -847,15 +877,14 @@ mod tests {
             "root".to_string(),
         ];
         let result = parse_from(args);
-        assert!(result.is_err());
-        match result.unwrap_err() {
-            SniceError::InvalidNice(val) => assert_eq!(val, -21),
-            _ => panic!("期望 InvalidNice 错误"),
-        }
+        // 配置阶段不验证，应该成功解析
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.nice_value, -21);
     }
 
     #[test]
-    fn test_parse_from_invalid_nice_above_max() {
+    fn test_parse_from_nice_above_max() {
         let args = vec![
             "snice".to_string(),
             "-n".to_string(),
@@ -864,11 +893,10 @@ mod tests {
             "root".to_string(),
         ];
         let result = parse_from(args);
-        assert!(result.is_err());
-        match result.unwrap_err() {
-            SniceError::InvalidNice(val) => assert_eq!(val, 20),
-            _ => panic!("期望 InvalidNice 错误"),
-        }
+        // 配置阶段不验证，应该成功解析
+        assert!(result.is_ok());
+        let config = result.unwrap();
+        assert_eq!(config.nice_value, 20);
     }
 
     // === 边界值测试 ===

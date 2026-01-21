@@ -172,10 +172,9 @@ impl Renicer {
     /// Renicer::renice(pid, 10).unwrap();
     /// ```
     pub fn renice(pid: i32, nice_value: i32) -> Result<(), SniceError> {
-        // 验证 nice 值范围
-        if !is_valid_nice(nice_value) {
-            return Err(SniceError::InvalidNice(nice_value));
-        }
+        // 不验证 nice 值范围，让 setpriority 系统调用来处理
+        // 系统调用会自动将值限制在有效范围内（-20 到 19）
+        // 这与原生 snice 的行为一致
 
         let result =
             unsafe { libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, nice_value) };
@@ -384,18 +383,19 @@ mod tests {
         use super::*;
 
         #[test]
-        fn test_renice_invalid_nice_value() {
+        fn test_renice_out_of_range_nice_value() {
             let pid = std::process::id() as i32;
 
-            // 测试超出范围的 nice 值
-            assert!(matches!(
-                Renicer::renice(pid, -21),
-                Err(SniceError::InvalidNice(-21))
-            ));
-            assert!(matches!(
-                Renicer::renice(pid, 20),
-                Err(SniceError::InvalidNice(20))
-            ));
+            // 超出范围的 nice 值不会在 renice 中验证
+            // 系统调用会自动将其限制在有效范围内
+            // 测试 nice 值 20（超出最大值 19）
+            let result = Renicer::renice(pid, 20);
+            // 应该成功，系统会将其限制为 19
+            assert!(result.is_ok());
+            
+            // 验证实际设置的值
+            let current = Renicer::get_priority(pid).unwrap();
+            assert_eq!(current, 19); // 系统将 20 限制为 19
         }
 
         #[test]
