@@ -22,6 +22,11 @@ use std::path::{Path, PathBuf};
 use crate::error::{Result, SysctlError};
 use crate::types::{SysctlParam, DEFAULT_PROC_SYS_PATH};
 
+/// 系统配置加载结果类型
+///
+/// 包含已加载的配置文件路径列表和解析出的参数列表
+type SystemLoadResult = (Vec<PathBuf>, Vec<(String, String)>);
+
 /// Sysctl 数据采集器
 ///
 /// 负责从 /proc/sys 文件系统读取和写入内核参数。
@@ -755,7 +760,7 @@ impl SysctlCollector {
     ///     Err(e) => eprintln!("Error: {}", e),
     /// }
     /// ```
-    pub fn load_system(&self) -> Result<(Vec<PathBuf>, Vec<(String, String)>)> {
+    pub fn load_system(&self) -> Result<SystemLoadResult> {
         /// 系统配置目录列表（按优先级顺序）
         const SYSTEM_CONF_DIRS: &[&str] = &[
             "/run/sysctl.d",
