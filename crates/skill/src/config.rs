@@ -32,6 +32,7 @@ use crate::types::{SelectCriteria, Signal};
 ///     verbose: false,
 ///     interactive: false,
 ///     no_action: false,
+///     used_options: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]
