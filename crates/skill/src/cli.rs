@@ -267,6 +267,25 @@ fn normalize_tty(tty: &str) -> Option<String> {
     Some(tty.to_string())
 }
 
+/// 检查用户是否存在
+///
+/// 通过尝试获取用户信息来验证用户名是否存在。
+fn user_exists(username: &str) -> bool {
+    use std::ffi::CString;
+    
+    // 尝试将用户名转换为 C 字符串
+    let c_username = match CString::new(username) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    
+    // 调用 getpwnam 检查用户是否存在
+    unsafe {
+        let pwd = libc::getpwnam(c_username.as_ptr());
+        !pwd.is_null()
+    }
+}
+
 /// 解析命令行参数
 ///
 /// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
@@ -344,7 +363,17 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     }
 
     // 收集选择条件
-    let mut users = cli.user;
+    // 验证用户名是否存在
+    let mut users = Vec::new();
+    for user in &cli.user {
+        // 尝试获取用户信息以验证用户是否存在
+        if !user_exists(user) {
+            // 原生 skill 在遇到不存在的用户时会报错
+            eprintln!("skill: no process selection criteria");
+            std::process::exit(1);
+        }
+        users.push(user.clone());
+    }
 
     // 规范化终端名称，如果有无效格式则报错
     let mut ttys = Vec::new();
@@ -359,7 +388,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         }
     }
 
-    let commands = cli.command;
+    let mut commands = cli.command;
     let mut pids = cli.pid;
 
     // 检测是否使用了选项（而不是位置参数）
@@ -368,13 +397,15 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
 
     // 处理位置参数（传统语法）
-    // 如果没有通过选项指定条件，位置参数被视为用户名或 PID
+    // 如果没有通过选项指定条件，位置参数被视为命令名称或 PID
+    // 注意：原生 skill 将非数字位置参数视为命令名称，而不是用户名
     if !used_options {
         for arg in &cli.args {
             if let Ok(pid) = arg.parse::<i32>() {
                 pids.push(pid);
             } else {
-                users.push(arg.clone());
+                // 原生 skill 将非数字位置参数视为命令名称
+                commands.push(arg.clone());
             }
         }
     }
