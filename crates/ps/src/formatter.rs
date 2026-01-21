@@ -1471,36 +1471,41 @@ impl Formatter {
                 // 根据列类型添加不同数量的空格
                 match column.specifier {
                     FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                        // USER: 左对齐到 11 字符
-                        // 但是当 PID 列宽度增加时，USER 列的宽度会相应减少
-                        // 以保持 USER + PID 的总宽度不变
-                        // 计算 PID 列的宽度（下一列）
-                        let pid_width = if let Some(next_col) = self.columns.get(i + 1) {
-                            if next_col.specifier == FormatSpecifier::Pid {
-                                widths.get(i + 1).copied().unwrap_or(7)
-                            } else {
-                                7 // 默认 PID 宽度
-                            }
-                        } else {
-                            7
-                        };
-                        // USER 列的实际宽度 = 11 - (pid_width - 7)
-                        let user_width = 11_usize.saturating_sub(pid_width.saturating_sub(7));
-                        out.push_str(&format!("{:<width$}", value, width = user_width));
+                        // USER: 左对齐
+                        // USER 列的宽度 = 16 - PID 位数
+                        // 当 PID 是 1 位数时，USER 宽度是 15
+                        // 当 PID 是 5 位数时，USER 宽度是 11
+                        // 当 PID 是 6 位数时，USER 宽度是 10
+                        let pid_value = self.format_field(process, &FormatSpecifier::Pid);
+                        let pid_len = pid_value.len();
+                        let user_width = 16_usize.saturating_sub(pid_len);
+                        let formatted = format!("{:<width$}", value, width = user_width);
+                        eprintln!("DEBUG: pid_value={}, pid_len={}, user_width={}, value={}, formatted=\"{}\" (len={})", pid_value, pid_len, user_width, value, formatted, formatted.len());
+                        out.push_str(&formatted);
                     }
                     FormatSpecifier::Pid => {
-                        // PID: 右对齐到（列宽 - 2）字符，后面 2 个空格
-                        let pid_width = width.saturating_sub(2).max(1);
-                        out.push_str(&format!("{:>width$}  ", value, width = pid_width));
+                        // PID: 直接输出 PID 值，不需要额外的宽度
+                        // 原生 ps 的行为：USER + PID 的总宽度是固定的 16 个字符
+                        // USER 列的宽度已经根据 PID 长度调整过了
+                        // PID 后面的空格数量取决于 %CPU 的长度
+                        // 当 %CPU 是两位数（如 70.5）时，PID 后面只有 1 个空格
+                        // 否则，PID 后面有 2 个空格
+                        let pcpu_value = self.format_field(process, &FormatSpecifier::Pcpu);
+                        let pcpu_len = pcpu_value.len();
+                        let pid_trailing_spaces: usize = if pcpu_len >= 4 { 1 } else { 2 };
+                        out.push_str(&format!("{}{}", value, " ".repeat(pid_trailing_spaces)));
                     }
                     FormatSpecifier::Pcpu => {
-                        // %CPU: 右对齐 3 字符，后面的空格数量取决于 %MEM 的长度
+                        // %CPU: 右对齐到实际长度（最小 3 字符），后面的空格数量取决于 %MEM 的长度
                         // 当 %MEM 是 4 位数时，%CPU 后面只有 1 个空格
                         // 否则，%CPU 后面有 2 个空格
                         let pmem_value = self.format_field(process, &FormatSpecifier::Pmem);
                         let pmem_len = pmem_value.len();
-                        let pcpu_trailing_spaces = if pmem_len >= 4 { 1 } else { 2 };
-                        out.push_str(&format!("{:>3}{}", value, " ".repeat(pcpu_trailing_spaces)));
+                        let pcpu_len = value.len();
+                        let pcpu_width = pcpu_len.max(3);
+                        // 尾随空格数：%MEM >= 4 字符时为 1，否则为 2
+                        let pcpu_trailing_spaces: usize = if pmem_len >= 4 { 1 } else { 2 };
+                        out.push_str(&format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width));
                     }
                     FormatSpecifier::Pmem => {
                         // %MEM: 右对齐到实际长度，后面 1 个空格
@@ -1622,6 +1627,12 @@ impl Formatter {
         widths: &[usize],
         prefix: &str,
     ) -> String {
+        // 对于 UserOriented 格式，使用与 format_process 相同的格式化逻辑
+        // 只是在命令列添加树形前缀
+        if self.format_config.style == FormatStyle::UserOriented {
+            return self.format_process_with_prefix_user_oriented(process, widths, prefix);
+        }
+
         let mut parts = Vec::new();
 
         for (i, column) in self.columns.iter().enumerate() {
@@ -1645,6 +1656,155 @@ impl Formatter {
         }
 
         parts.join(" ")
+    }
+
+    /// 格式化单个进程（带树形前缀）- UserOriented 格式专用
+    ///
+    /// 使用与 format_process 相同的 UserOriented 格式化逻辑，
+    /// 只是在命令列添加树形前缀。
+    fn format_process_with_prefix_user_oriented(
+        &self,
+        process: &ProcessInfo,
+        widths: &[usize],
+        prefix: &str,
+    ) -> String {
+        let mut out = String::new();
+
+        for (i, column) in self.columns.iter().enumerate() {
+            let mut value = self.format_field(process, &column.specifier);
+            let width = widths.get(i).copied().unwrap_or(column.width);
+            let is_last = i == self.columns.len() - 1;
+
+            // 对于命令列，添加树形前缀
+            if column.is_command_column() && !prefix.is_empty() {
+                value = format!("{}{}", prefix, value);
+            }
+
+            if width == 0 {
+                // 无限宽度列（如命令列）
+                out.push_str(&value);
+            } else if is_last {
+                // 最后一列：不添加尾随空格
+                match column.align {
+                    Alignment::Right => out.push_str(&format!("{:>width$}", value, width = width)),
+                    Alignment::Left => out.push_str(&value),
+                }
+            } else {
+                // UserOriented 格式：每列有固定的数据宽度和后面的空格数
+                // 根据列类型添加不同数量的空格
+                match column.specifier {
+                    FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
+                        // USER: 左对齐
+                        // USER 列的宽度 = 16 - PID 位数
+                        // 当 PID 是 1 位数时，USER 宽度是 15
+                        // 当 PID 是 5 位数时，USER 宽度是 11
+                        // 当 PID 是 6 位数时，USER 宽度是 10
+                        let pid_value = self.format_field(process, &FormatSpecifier::Pid);
+                        let pid_len = pid_value.len();
+                        let user_width = 16_usize.saturating_sub(pid_len);
+                        out.push_str(&format!("{:<width$}", value, width = user_width));
+                    }
+                    FormatSpecifier::Pid => {
+                        // PID: 直接输出 PID 值，不需要额外的宽度
+                        // 原生 ps 的行为：USER + PID 的总宽度是固定的 16 个字符
+                        // USER 列的宽度已经根据 PID 长度调整过了
+                        // PID 后面的空格数量取决于 %CPU 的长度
+                        // 当 %CPU 是两位数（如 70.5）时，PID 后面只有 1 个空格
+                        // 否则，PID 后面有 2 个空格
+                        let pcpu_value = self.format_field(process, &FormatSpecifier::Pcpu);
+                        let pcpu_len = pcpu_value.len();
+                        let pid_trailing_spaces: usize = if pcpu_len >= 4 { 1 } else { 2 };
+                        out.push_str(&format!("{}{}", value, " ".repeat(pid_trailing_spaces)));
+                    }
+                    FormatSpecifier::Pcpu => {
+                        // %CPU: 右对齐到实际长度（最小 3 字符），后面的空格数量取决于 %MEM 的长度
+                        // 当 %MEM 是 4 位数时，%CPU 后面只有 1 个空格
+                        // 否则，%CPU 后面有 2 个空格
+                        let pmem_value = self.format_field(process, &FormatSpecifier::Pmem);
+                        let pmem_len = pmem_value.len();
+                        let pcpu_len = value.len();
+                        let pcpu_width = pcpu_len.max(3);
+                        // 尾随空格数：%MEM >= 4 字符时为 1，否则为 2
+                        let pcpu_trailing_spaces: usize = if pmem_len >= 4 { 1 } else { 2 };
+                        out.push_str(&format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width));
+                    }
+                    FormatSpecifier::Pmem => {
+                        // %MEM: 右对齐到实际长度，后面 1 个空格
+                        let pmem_len = value.len();
+                        let pmem_width = pmem_len.max(3);
+                        out.push_str(&format!("{:>width$} ", value, width = pmem_width));
+                    }
+                    FormatSpecifier::Vsz => {
+                        // VSZ: 右对齐到指定宽度，后面 1 个空格
+                        // 当 VSZ 长度大于 6 时，宽度会相应增加
+                        let vsz_len = value.len();
+                        let vsz_width = vsz_len.max(6);
+                        out.push_str(&format!("{:>width$} ", value, width = vsz_width));
+                    }
+                    FormatSpecifier::Rss => {
+                        // RSS: 右对齐到实际长度，后面 1 个空格
+                        let rss_len = value.len();
+                        let rss_width = rss_len.max(5);
+                        out.push_str(&format!("{:>width$} ", value, width = rss_width));
+                    }
+                    FormatSpecifier::Tty => {
+                        // TTY: 左对齐到指定宽度
+                        // 当当前进程的 VSZ 长度大于 6 或 RSS 长度大于 5 时，
+                        // TTY 列的宽度会相应减少以保持总宽度不变
+                        // 计算当前进程的 VSZ 长度
+                        let vsz_value = self.format_field(process, &FormatSpecifier::Vsz);
+                        let vsz_len = vsz_value.len();
+                        // 计算当前进程的 RSS 长度
+                        let rss_value = self.format_field(process, &FormatSpecifier::Rss);
+                        let rss_len = rss_value.len();
+                        // TTY 列的实际宽度计算：
+                        // 基础宽度 = 9
+                        // 当 VSZ 长度超过 6 时，减少 (vsz_len - 6)
+                        // 当 RSS 长度超过 5 时，减少 (rss_len - 5)
+                        let mut tty_width = 9_usize;
+                        if vsz_len > 6 {
+                            tty_width = tty_width.saturating_sub(vsz_len - 6);
+                        }
+                        if rss_len > 5 {
+                            tty_width = tty_width.saturating_sub(rss_len - 5);
+                        }
+                        out.push_str(&format!("{:<width$}", value, width = tty_width));
+                    }
+                    FormatSpecifier::Stat => {
+                        // STAT: 左对齐 4 字符，后面 1 个空格
+                        out.push_str(&format!("{:<4} ", value));
+                    }
+                    FormatSpecifier::Start => {
+                        // START: 左对齐 5 字符，后面的空格数量取决于 TIME 的长度
+                        // 当 TIME 是 5 位数时，START 后面只有 2 个空格
+                        // 否则，START 后面有 3 个空格
+                        let time_value = self.format_field(process, &FormatSpecifier::Time);
+                        let time_len = time_value.len();
+                        let start_trailing_spaces = if time_len >= 5 { 2 } else { 3 };
+                        out.push_str(&format!("{:<5}{}", value, " ".repeat(start_trailing_spaces)));
+                    }
+                    FormatSpecifier::Time => {
+                        // TIME: 右对齐到实际长度，后面 1 个空格
+                        let time_len = value.len();
+                        let time_width = time_len.max(4);
+                        out.push_str(&format!("{:>width$} ", value, width = time_width));
+                    }
+                    _ => {
+                        // 其他列：根据对齐方式对齐到列宽
+                        match column.align {
+                            Alignment::Right => {
+                                out.push_str(&format!("{:>width$}", value, width = width))
+                            }
+                            Alignment::Left => {
+                                out.push_str(&format!("{:<width$}", value, width = width))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        out
     }
 
     /// 格式化单个字段
@@ -2030,6 +2190,8 @@ struct ProcessTreeNode<'a> {
     process: &'a ProcessInfo,
     /// 子进程列表
     children: Vec<ProcessTreeNode<'a>>,
+    /// 是否是 PID 1 的直接子进程（用于特殊处理树形前缀）
+    is_pid1_child: bool,
 }
 
 /// 进程树
@@ -2056,7 +2218,11 @@ impl<'a> ProcessTree<'a> {
             .filter(|p| !pid_map.contains_key(&p.ppid))
             .collect();
 
-        // 恢复排序，因为在没有明确排序要求的情况下，按 PID 排序是合理的默认行为
+        // 排序根进程
+        // 原生 ps 的排序规则：
+        // 1. 内核线程（PGID=0 且 SID=0 且 PID > 1，如 kthreadd）优先
+        // 2. 然后按 PID 升序排序
+        // 这样 PID 2 (kthreadd) 会在 PID 1 (systemd) 之前输出
         if sort_descending {
             // BSD 风格排序：先按 PPID 倒序（将同一父进程的子进程分组），再按 PID 倒序
             roots.sort_by(|a, b| {
@@ -2066,7 +2232,19 @@ impl<'a> ProcessTree<'a> {
                     .then(a.pid.cmp(&b.pid).reverse())
             });
         } else {
-            roots.sort_by_key(|p| p.pid);
+            // 默认排序：内核线程优先，然后按 PID 升序
+            roots.sort_by(|a, b| {
+                // 判断是否是内核线程（PGID=0 且 SID=0 且 PID > 1）
+                let a_is_kernel = a.pgid == 0 && a.sid == 0 && a.pid > 1;
+                let b_is_kernel = b.pgid == 0 && b.sid == 0 && b.pid > 1;
+                
+                // 内核线程优先
+                match (a_is_kernel, b_is_kernel) {
+                    (true, false) => std::cmp::Ordering::Less,
+                    (false, true) => std::cmp::Ordering::Greater,
+                    _ => a.pid.cmp(&b.pid),
+                }
+            });
         }
 
         // 递归构建树
@@ -2084,6 +2262,19 @@ impl<'a> ProcessTree<'a> {
         children_map: &HashMap<i32, Vec<&'a ProcessInfo>>,
         sort_descending: bool,
     ) -> ProcessTreeNode<'a> {
+        Self::build_node_with_parent(process, children_map, sort_descending, None)
+    }
+
+    /// 递归构建树节点（带父进程 PID）
+    fn build_node_with_parent(
+        process: &'a ProcessInfo,
+        children_map: &HashMap<i32, Vec<&'a ProcessInfo>>,
+        sort_descending: bool,
+        parent_pid: Option<i32>,
+    ) -> ProcessTreeNode<'a> {
+        // 判断是否是 PID 1 的直接子进程
+        let is_pid1_child = parent_pid == Some(1);
+
         let children: Vec<ProcessTreeNode> = children_map
             .get(&process.pid)
             .map(|kids| {
@@ -2096,12 +2287,12 @@ impl<'a> ProcessTree<'a> {
                 }
                 sorted_kids
                     .into_iter()
-                    .map(|p| Self::build_node(p, children_map, sort_descending))
+                    .map(|p| Self::build_node_with_parent(p, children_map, sort_descending, Some(process.pid)))
                     .collect()
             })
             .unwrap_or_default();
 
-        ProcessTreeNode { process, children }
+        ProcessTreeNode { process, children, is_pid1_child }
     }
 
     /// 迭代进程树，返回进程和对应的树形前缀
@@ -2123,10 +2314,14 @@ impl<'a> ProcessTree<'a> {
         use_spaces: bool,
         result: &mut Vec<(&'a ProcessInfo, String)>,
     ) {
+        // 判断是否应该被视为"根进程"（不显示树形前缀）
+        // 原生 ps 的行为：PID 1 的直接子进程被视为根进程，不显示树形前缀
+        let treat_as_root = is_root || node.is_pid1_child;
+
         // 构建当前进程的前缀
         // -H 选项使用空格缩进（每级 2 个空格）
         // --forest 使用 ASCII 艺术树形字符
-        let current_prefix = if is_root {
+        let current_prefix = if treat_as_root {
             String::new()
         } else if use_spaces {
             // -H 模式：使用空格缩进
@@ -2139,7 +2334,7 @@ impl<'a> ProcessTree<'a> {
         result.push((node.process, current_prefix));
 
         // 构建子进程的前缀
-        let child_prefix = if is_root {
+        let child_prefix = if treat_as_root {
             if use_spaces {
                 "  ".to_string() // -H 模式：根进程的子进程缩进 2 个空格
             } else {

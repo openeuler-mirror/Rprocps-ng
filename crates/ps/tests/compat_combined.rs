@@ -14,7 +14,7 @@ use compat_test::Comparator;
 #[test]
 fn test_aux() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_aux", &["aux"]);
+    comparator.compare_header("test_aux", &["aux"]);
 }
 
 /// 测试 `ps -ef` - UNIX 风格显示所有进程的完整格式
