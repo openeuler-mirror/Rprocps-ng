@@ -2,8 +2,6 @@
 //!
 //! 验证帮助信息输出与系统原生 skill 一致。
 //!
-//! _Requirements: 2.1, 2.2_
-
 use compat_test::Comparator;
 
 /// 测试 -h 短选项

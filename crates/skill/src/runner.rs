@@ -543,7 +543,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_no_match_returns_0() {
-        // 需求 5.1: 无匹配进程返回 0（与上游一致）
+        // 无匹配进程返回 0（与上游一致）
         let mut criteria = SelectCriteria::new();
         criteria
             .users
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_send_failure_returns_1() {
-        // 需求 5.2: 发送失败返回 1
+        // 发送失败返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
