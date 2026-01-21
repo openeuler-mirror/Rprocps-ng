@@ -30,8 +30,8 @@
 use crate::cli::Cli;
 use crate::error::{PsError, Result};
 use crate::types::{FormatPersonality, FormatSpecifier, SortKey};
-use std::ffi::CString;
 use libc;
+use std::ffi::CString;
 
 /// 运行时配置
 #[derive(Debug, Clone, Default)]
@@ -351,17 +351,17 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
     // 解析并合并 PID 列表
     let mut pids = parse_pids(&cli.pid)?;
     pids.extend(cli.bsd_pid.clone());
-    
+
     // Quick PID
     let quick_pids = parse_pids(&cli.quick_pid)?;
     let quick_mode = !quick_pids.is_empty();
     if quick_mode {
         pids.extend(quick_pids);
     }
-    
+
     // PPID
     let ppids = parse_pids(&cli.ppid)?;
-    
+
     // SID
     let sids = parse_pids(&cli.sid)?;
 
@@ -372,7 +372,7 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
 
     // 验证真实用户列表
     validate_users(&cli.real_user)?;
-    
+
     // 验证组列表
     let effective_groups = cli.effective_group.clone();
     validate_groups(&effective_groups)?;
@@ -433,7 +433,11 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
 fn parse_pids(pids_str: &[String]) -> Result<Vec<i32>> {
     let mut pids = Vec::new();
     for pid_str in pids_str {
-        pids.push(pid_str.parse::<i32>().map_err(|_| PsError::InvalidPid(pid_str.clone()))?);
+        pids.push(
+            pid_str
+                .parse::<i32>()
+                .map_err(|_| PsError::InvalidPid(pid_str.clone()))?,
+        );
     }
     Ok(pids)
 }
@@ -457,7 +461,8 @@ fn validate_groups(groups: &[String]) -> Result<()> {
         if group.parse::<u32>().is_ok() {
             continue;
         }
-        let c_group = CString::new(group.as_str()).map_err(|_| PsError::InvalidGroup(group.clone()))?;
+        let c_group =
+            CString::new(group.as_str()).map_err(|_| PsError::InvalidGroup(group.clone()))?;
         let grp = unsafe { libc::getgrnam(c_group.as_ptr()) };
         if grp.is_null() {
             return Err(PsError::InvalidGroup(group.clone()));

@@ -1084,10 +1084,10 @@ mod tests {
         info.sid = 1;
         info.pid = 1; // session leader: s
         info.num_threads = 2; // l
-        
+
         // 期望: S<sl (State, Nice, Session, Threads)
         assert_eq!(info.stat_string(), "S<sl");
-        
+
         // 测试更多组合
         let mut info2 = ProcessInfo::default();
         info2.state = ProcessState::Running; // R
@@ -1099,7 +1099,7 @@ mod tests {
         info2.tty_nr = 1;
         info2.tpgid = 1;
         info2.pgid = 1; // +
-        
+
         // 期望: RNLsl+ (State, Nice, Lock, Session, Threads, Foreground)
         assert_eq!(info2.stat_string(), "RNLsl+");
     }
