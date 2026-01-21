@@ -392,7 +392,7 @@ mod tests {
             let result = Renicer::renice(pid, 20);
             // 应该成功，系统会将其限制为 19
             assert!(result.is_ok());
-            
+
             // 验证实际设置的值
             let current = Renicer::get_priority(pid).unwrap();
             assert_eq!(current, 19); // 系统将 20 限制为 19

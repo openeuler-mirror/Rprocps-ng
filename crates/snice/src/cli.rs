@@ -122,32 +122,71 @@ fn print_help_to<W: std::io::Write>(mut writer: W) {
     let _ = writeln!(writer, " -f, --fast         fast mode (not implemented)");
     let _ = writeln!(writer, " -i, --interactive  interactive");
     let _ = writeln!(writer, " -l, --list         list all signal names");
-    let _ = writeln!(writer, " -L, --table        list all signal names in a nice table");
-    let _ = writeln!(writer, " -n, --no-action    do not actually kill processes; just print what would happen");
+    let _ = writeln!(
+        writer,
+        " -L, --table        list all signal names in a nice table"
+    );
+    let _ = writeln!(
+        writer,
+        " -n, --no-action    do not actually kill processes; just print what would happen"
+    );
     let _ = writeln!(writer, " -v, --verbose      explain what is being done");
-    let _ = writeln!(writer, " -w, --warnings     enable warnings (not implemented)");
+    let _ = writeln!(
+        writer,
+        " -w, --warnings     enable warnings (not implemented)"
+    );
     let _ = writeln!(writer);
     let _ = writeln!(writer, "Expression can be: terminal, user, pid, command.");
-    let _ = writeln!(writer, "The options below may be used to ensure correct interpretation.");
-    let _ = writeln!(writer, " -c, --command <command>  expression is a command name");
-    let _ = writeln!(writer, " -p, --pid <pid>          expression is a process id number");
+    let _ = writeln!(
+        writer,
+        "The options below may be used to ensure correct interpretation."
+    );
+    let _ = writeln!(
+        writer,
+        " -c, --command <command>  expression is a command name"
+    );
+    let _ = writeln!(
+        writer,
+        " -p, --pid <pid>          expression is a process id number"
+    );
     let _ = writeln!(writer, " -t, --tty <tty>          expression is a terminal");
     let _ = writeln!(writer, " -u, --user <username>    expression is a username");
     let _ = writeln!(writer);
     let _ = writeln!(writer, "Alternatively, expression can be:");
-    let _ = writeln!(writer, " --ns <pid>               match the processes that belong to the same");
+    let _ = writeln!(
+        writer,
+        " --ns <pid>               match the processes that belong to the same"
+    );
     let _ = writeln!(writer, "                          namespace as <pid>");
-    let _ = writeln!(writer, " --nslist <ns,...>        list which namespaces will be considered for");
-    let _ = writeln!(writer, "                          the --ns option; available namespaces are");
-    let _ = writeln!(writer, ":                          ipc, mnt, net, pid, user, uts");
+    let _ = writeln!(
+        writer,
+        " --nslist <ns,...>        list which namespaces will be considered for"
+    );
+    let _ = writeln!(
+        writer,
+        "                          the --ns option; available namespaces are"
+    );
+    let _ = writeln!(
+        writer,
+        ":                          ipc, mnt, net, pid, user, uts"
+    );
     let _ = writeln!(writer);
     let _ = writeln!(writer);
     let _ = writeln!(writer, " -h, --help     display this help and exit");
-    let _ = writeln!(writer, " -V, --version  output version information and exit");
+    let _ = writeln!(
+        writer,
+        " -V, --version  output version information and exit"
+    );
     let _ = writeln!(writer);
     let _ = writeln!(writer, "The default priority is +4. (snice +4 ...)");
-    let _ = writeln!(writer, "Priority numbers range from +20 (slowest) to -20 (fastest).");
-    let _ = writeln!(writer, "Negative priority numbers are restricted to administrative users.");
+    let _ = writeln!(
+        writer,
+        "Priority numbers range from +20 (slowest) to -20 (fastest)."
+    );
+    let _ = writeln!(
+        writer,
+        "Negative priority numbers are restricted to administrative users."
+    );
     let _ = writeln!(writer);
     let _ = writeln!(writer, "For more details see snice(1).");
     let _ = writer.flush();
@@ -171,36 +210,40 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
     let mut result = Vec::new();
     let mut found_negative_nice = false;
     let mut prev_needs_value = false;
-    
+
     // 需要值的选项
     let options_with_value = [
-        "-u", "--user",
-        "-t", "--tty",
-        "-c", "--command",
-        "-p", "--pid",
+        "-u",
+        "--user",
+        "-t",
+        "--tty",
+        "-c",
+        "--command",
+        "-p",
+        "--pid",
     ];
-    
+
     for (i, arg) in args.iter().enumerate() {
         // 跳过程序名
         if i == 0 {
             result.push(arg.clone());
             continue;
         }
-        
+
         // 如果前一个参数是需要值的选项，当前参数是该选项的值
         if prev_needs_value {
             result.push(arg.clone());
             prev_needs_value = false;
             continue;
         }
-        
+
         // 检查当前参数是否是需要值的选项
         if options_with_value.contains(&arg.as_str()) {
             result.push(arg.clone());
             prev_needs_value = true;
             continue;
         }
-        
+
         // 检查是否是负数 nice 值格式（如 -5, -10）
         // 必须在第一个位置参数位置，且不是已知选项
         if !found_negative_nice && is_nice_format(arg) && arg.starts_with('-') {
@@ -212,10 +255,10 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
             found_negative_nice = true;
             continue;
         }
-        
+
         result.push(arg.clone());
     }
-    
+
     result
 }
 
@@ -332,13 +375,22 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
                         let option = &error_msg[start + 1..start + 1 + end];
                         eprintln!("/usr/bin/snice: unrecognized option '{}'", option);
                     } else {
-                        eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+                        eprintln!(
+                            "/usr/bin/snice: {}",
+                            error_msg.lines().next().unwrap_or(&error_msg)
+                        );
                     }
                 } else {
-                    eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+                    eprintln!(
+                        "/usr/bin/snice: {}",
+                        error_msg.lines().next().unwrap_or(&error_msg)
+                    );
                 }
             } else {
-                eprintln!("/usr/bin/snice: {}", error_msg.lines().next().unwrap_or(&error_msg));
+                eprintln!(
+                    "/usr/bin/snice: {}",
+                    error_msg.lines().next().unwrap_or(&error_msg)
+                );
             }
             // 显示完整帮助信息到 stderr
             print_help_stderr();
@@ -373,7 +425,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     // 第一个以 +/- 开头的数字参数是 nice 值，其余是用户名或 PID
     let mut nice_value = None;
     let mut positional_args = Vec::new();
-    
+
     for arg in &cli.args {
         // 如果还没找到 nice 值，检查是否是 nice 值格式
         if nice_value.is_none() && is_nice_format(arg) {
@@ -449,7 +501,12 @@ mod tests {
         // 负数 nice 值需要用 -- 分隔符保护
         assert_eq!(
             result,
-            vec!["snice".to_string(), "--".to_string(), "-5".to_string(), "root".to_string()]
+            vec![
+                "snice".to_string(),
+                "--".to_string(),
+                "-5".to_string(),
+                "root".to_string()
+            ]
         );
     }
 
@@ -475,19 +532,10 @@ mod tests {
 
     #[test]
     fn test_preprocess_args_short_option() {
-        let args = vec![
-            "snice".to_string(),
-            "-n".to_string(),
-        ];
+        let args = vec!["snice".to_string(), "-n".to_string()];
         let result = preprocess_args(args);
         // -n 现在是 --no-action 标志
-        assert_eq!(
-            result,
-            vec![
-                "snice".to_string(),
-                "-n".to_string(),
-            ]
-        );
+        assert_eq!(result, vec!["snice".to_string(), "-n".to_string(),]);
     }
 
     #[test]
@@ -497,11 +545,7 @@ mod tests {
         let result = preprocess_args(args);
         assert_eq!(
             result,
-            vec![
-                "snice".to_string(),
-                "+10".to_string(),
-                "+5".to_string()
-            ]
+            vec!["snice".to_string(), "+10".to_string(), "+5".to_string()]
         );
     }
 
