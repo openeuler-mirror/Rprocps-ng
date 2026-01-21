@@ -287,7 +287,42 @@ fn normalize_tty(tty: &str) -> Option<String> {
         return None;
     }
 
-    // 其他情况，原样返回
+    // 验证 TTY 名称格式是否有效
+    // 有效的 TTY 名称应该是：
+    // - pts/N (伪终端)
+    // - tty[0-9]+ (虚拟控制台)
+    // - ttyS[0-9]+ (串口)
+    // - console (控制台)
+    // 其他格式被视为无效
+    if tty.starts_with("pts/") {
+        // pts/N 格式，N 应该是数字
+        let num_part = &tty[4..];
+        if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+    } else if tty.starts_with("tty") {
+        // tty 开头的格式
+        let suffix = &tty[3..];
+        if suffix.is_empty() {
+            return None;
+        }
+        // ttyS[0-9]+ 或 tty[0-9]+
+        if suffix.starts_with('S') {
+            let num_part = &suffix[1..];
+            if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+        } else if !suffix.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+    } else if tty == "console" {
+        // console 是有效的
+    } else {
+        // 其他格式都视为无效
+        return None;
+    }
+
+    // 通过验证，返回原样
     Some(tty.to_string())
 }
 
