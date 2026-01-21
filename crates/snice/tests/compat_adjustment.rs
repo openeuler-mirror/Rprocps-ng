@@ -46,16 +46,17 @@ fn get_current_user() -> String {
     std::env::var("USER").expect("无法获取当前用户名，USER 环境变量未设置")
 }
 
-/// 测试 `-n` 短格式 nice 值选项
+/// 测试 `-n` 短格式选项（--no-action）
 ///
 /// **验证需求：2.1**
 ///
-/// 验证使用 `-n` 选项指定 nice 值时，退出码和标准错误与原生实现一致。
+/// 验证使用 `-n` 选项（--no-action）时，退出码和标准错误与原生实现一致。
+/// 注意：原生 snice 中 `-n` 是 --no-action 标志，不是用来指定 nice 值的。
 #[test]
 fn test_adjustment_short_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_short_option", &["-n", "10", "-u", &user]);
+    comparator.compare_stderr("test_adjustment_short_option", &["-n", "-u", &user]);
 }
 
 /// 测试无效的 `--adjustment` 长格式选项
@@ -108,7 +109,7 @@ fn test_adjustment_traditional_negative() {
 fn test_adjustment_min_boundary() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_min_boundary", &["-n", "-20", "-u", &user]);
+    comparator.compare_stderr("test_adjustment_min_boundary", &["-20", "-u", &user]);
 }
 
 /// 测试最大边界值 19
@@ -120,7 +121,7 @@ fn test_adjustment_min_boundary() {
 fn test_adjustment_max_boundary() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_max_boundary", &["-n", "19", "-u", &user]);
+    comparator.compare_stderr("test_adjustment_max_boundary", &["+19", "-u", &user]);
 }
 
 /// 测试超出范围的正数 nice 值
@@ -134,7 +135,7 @@ fn test_adjustment_out_of_range_positive() {
     let mut comparator = Comparator::new("snice");
     comparator.compare_stderr(
         "test_adjustment_out_of_range_positive",
-        &["-n", "20", "-u", &user],
+        &["+20", "-u", &user],
     );
 }
 
@@ -149,15 +150,16 @@ fn test_adjustment_out_of_range_negative() {
     let mut comparator = Comparator::new("snice");
     comparator.compare_stderr(
         "test_adjustment_out_of_range_negative",
-        &["-n", "-21", "-u", &user],
+        &["-21", "-u", &user],
     );
 }
 
-/// 测试非数字 nice 值输入
+/// 测试非数字 nice 值输入（使用 -n 选项）
 ///
 /// **验证需求：2.8**
 ///
-/// 验证 nice 值为非数字时，错误处理与原生实现一致。
+/// 验证 `-n` 选项后跟非数字时，错误处理与原生实现一致。
+/// 注意：原生 snice 中 `-n` 是 --no-action 标志，后面跟 abc 会被当作用户名。
 #[test]
 fn test_adjustment_non_numeric() {
     let user = get_current_user();
@@ -174,7 +176,7 @@ fn test_adjustment_non_numeric() {
 fn test_adjustment_zero() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_zero", &["-n", "0", "-u", &user]);
+    comparator.compare_stderr("test_adjustment_zero", &["+0", "-u", &user]);
 }
 
 /// 测试传统语法 `+0`
