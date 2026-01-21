@@ -15,6 +15,7 @@ use crate::types::{SelectCriteria, Signal};
 /// * `signal` - 要发送的信号，默认为 SIGTERM
 /// * `verbose` - 是否启用详细输出模式
 /// * `interactive` - 是否启用交互确认模式
+/// * `no_action` - 是否仅模拟，不实际发送信号
 ///
 /// # 示例
 ///
@@ -30,6 +31,7 @@ use crate::types::{SelectCriteria, Signal};
 ///     signal: Signal::default(),
 ///     verbose: false,
 ///     interactive: false,
+///     no_action: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]
@@ -42,6 +44,11 @@ pub struct Config {
     pub verbose: bool,
     /// 是否交互确认
     pub interactive: bool,
+    /// 是否仅模拟，不实际发送信号
+    pub no_action: bool,
+    /// 是否使用了选项（而不是位置参数）
+    /// 这影响 no_action 模式下的输出行为
+    pub used_options: bool,
 }
 
 impl Config {
@@ -53,12 +60,21 @@ impl Config {
     /// * `signal` - 要发送的信号
     /// * `verbose` - 是否详细输出
     /// * `interactive` - 是否交互确认
-    pub fn new(criteria: SelectCriteria, signal: Signal, verbose: bool, interactive: bool) -> Self {
+    /// * `no_action` - 是否仅模拟，不实际发送信号
+    pub fn new(
+        criteria: SelectCriteria,
+        signal: Signal,
+        verbose: bool,
+        interactive: bool,
+        no_action: bool,
+    ) -> Self {
         Self {
             criteria,
             signal,
             verbose,
             interactive,
+            no_action,
+            used_options: false,
         }
     }
 
@@ -71,6 +87,8 @@ impl Config {
             signal: Signal::default(),
             verbose: false,
             interactive: false,
+            no_action: false,
+            used_options: false,
         }
     }
 
@@ -85,11 +103,13 @@ impl Config {
     /// * `pids` - PID 列表
     /// * `verbose` - 是否详细输出
     /// * `interactive` - 是否交互确认
+    /// * `no_action` - 是否仅模拟，不实际发送信号
     ///
     /// # 返回值
     ///
     /// * `Ok(Config)` - 成功构建配置
     /// * `Err(SkillError)` - 无效的信号规范
+    #[allow(clippy::too_many_arguments)]
     pub fn from_cli(
         signal_spec: Option<&str>,
         users: Vec<String>,
@@ -98,6 +118,8 @@ impl Config {
         pids: Vec<i32>,
         verbose: bool,
         interactive: bool,
+        no_action: bool,
+        used_options: bool,
     ) -> Result<Self, SkillError> {
         // 解析信号
         let signal = match signal_spec {
@@ -118,6 +140,8 @@ impl Config {
             signal,
             verbose,
             interactive,
+            no_action,
+            used_options,
         })
     }
 }
@@ -142,12 +166,14 @@ mod tests {
             Signal::from_number(9).unwrap(),
             true,
             false,
+            false,
         );
 
         assert_eq!(config.criteria.users, vec!["root".to_string()]);
         assert_eq!(config.signal.number, 9);
         assert!(config.verbose);
         assert!(!config.interactive);
+        assert!(!config.no_action);
     }
 
     #[test]
@@ -159,6 +185,7 @@ mod tests {
         assert_eq!(config.signal.name, "TERM");
         assert!(!config.verbose);
         assert!(!config.interactive);
+        assert!(!config.no_action);
     }
 
     #[test]
@@ -169,6 +196,7 @@ mod tests {
         assert_eq!(config.signal.number, 15);
         assert!(!config.verbose);
         assert!(!config.interactive);
+        assert!(!config.no_action);
     }
 
     #[test]
@@ -181,6 +209,8 @@ mod tests {
             vec![],
             false,
             false,
+            false,
+            true,
         )
         .unwrap();
 
@@ -199,6 +229,8 @@ mod tests {
             vec![],
             true,
             false,
+            false,
+            true,
         )
         .unwrap();
 
@@ -216,6 +248,8 @@ mod tests {
             vec![],
             vec!["bash".to_string()],
             vec![],
+            false,
+            true,
             false,
             true,
         )
@@ -237,6 +271,8 @@ mod tests {
             vec![],
             false,
             false,
+            false,
+            true,
         )
         .unwrap();
 
@@ -254,6 +290,8 @@ mod tests {
             vec![1234, 5678],
             false,
             false,
+            false,
+            true,
         )
         .unwrap();
 
@@ -271,6 +309,8 @@ mod tests {
             vec![],
             false,
             false,
+            false,
+            false,
         );
 
         assert!(result.is_err());
@@ -279,7 +319,17 @@ mod tests {
 
     #[test]
     fn test_from_cli_invalid_signal_number() {
-        let result = Config::from_cli(Some("99"), vec![], vec![], vec![], vec![], false, false);
+        let result = Config::from_cli(
+            Some("99"),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            false,
+            false,
+            false,
+            false,
+        );
 
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), SkillError::InvalidSignal));
@@ -294,6 +344,8 @@ mod tests {
             vec!["bash".to_string(), "vim".to_string()],
             vec![1000, 2000],
             true,
+            true,
+            false,
             true,
         )
         .unwrap();
@@ -310,7 +362,7 @@ mod tests {
     #[test]
     fn test_from_cli_negative_signal() {
         let config =
-            Config::from_cli(Some("-9"), vec![], vec![], vec![], vec![], false, false).unwrap();
+            Config::from_cli(Some("-9"), vec![], vec![], vec![], vec![], false, false, false, false).unwrap();
 
         assert_eq!(config.signal.number, 9);
         assert_eq!(config.signal.name, "KILL");
@@ -319,7 +371,7 @@ mod tests {
     #[test]
     fn test_from_cli_case_insensitive_signal() {
         let config =
-            Config::from_cli(Some("term"), vec![], vec![], vec![], vec![], false, false).unwrap();
+            Config::from_cli(Some("term"), vec![], vec![], vec![], vec![], false, false, false, false).unwrap();
 
         assert_eq!(config.signal.number, 15);
         assert_eq!(config.signal.name, "TERM");
@@ -335,6 +387,8 @@ mod tests {
             vec![],
             true,
             false,
+            false,
+            true,
         )
         .unwrap();
 

@@ -96,10 +96,26 @@ impl Runner {
             // 详细模式下输出信息
             if self.config.verbose {
                 let tty_str = process.tty.as_deref().unwrap_or("?");
+                // 原生格式：tty user pid command status
                 eprintln!(
-                    "skill: sending signal {} to {} (pid {}) on {}",
-                    self.config.signal.name, process.command, process.pid, tty_str
+                    "{:<8} {:<8} {:>7} {:<18} Success",
+                    tty_str,
+                    process.user,
+                    process.pid,
+                    process.command
                 );
+            }
+
+            // 模拟模式下不实际发送信号
+            if self.config.no_action {
+                // 原生 skill 的 no-action 行为：
+                // - 位置参数模式：完全静默
+                // - 选项模式（-u, -t, -c, -p）：输出 PID
+                if self.config.used_options && !self.config.verbose {
+                    println!("{}", process.pid);
+                }
+                success_count += 1;
+                continue;
             }
 
             // 发送信号
@@ -188,7 +204,7 @@ mod tests {
 
     /// 创建测试用的配置（使用无害信号）
     fn make_config(criteria: SelectCriteria) -> Config {
-        Config::new(criteria, harmless_signal(), false, false)
+        Config::new(criteria, harmless_signal(), false, false, false)
     }
 
     /// 创建带选项的测试配置
@@ -198,7 +214,7 @@ mod tests {
         verbose: bool,
         interactive: bool,
     ) -> Config {
-        Config::new(criteria, signal, verbose, interactive)
+        Config::new(criteria, signal, verbose, interactive, false)
     }
 
     // ========== Runner 创建测试 ==========
@@ -263,7 +279,7 @@ mod tests {
     fn test_run_with_verbose() {
         let mut criteria = SelectCriteria::new();
         criteria.users.push("nonexistent_user_12345".to_string());
-        let config = Config::new(criteria, harmless_signal(), true, false);
+        let config = Config::new(criteria, harmless_signal(), true, false, false);
         let runner = Runner::new(config);
 
         let exit_code = runner.run();

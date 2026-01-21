@@ -83,6 +83,7 @@ For more details see skill(1).";
 )]
 pub struct Cli {
     /// Signal to send (name or number) - internal use only, populated by preprocess_args
+    #[arg(skip)]
     signal: Option<String>,
 
     /// Select processes by user
@@ -148,10 +149,33 @@ pub struct Cli {
 fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>) {
     let mut result = Vec::new();
     let mut signal = None;
+    let mut skip_next = false;
 
-    for arg in args {
+    for (_i, arg) in args.iter().enumerate() {
+        // 如果上一个参数要求跳过这个参数，则跳过
+        if skip_next {
+            result.push(arg.clone());
+            skip_next = false;
+            continue;
+        }
+
         if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
             let rest = &arg[1..];
+
+            // 检查是否是已知的需要参数的选项
+            if matches!(rest, "u" | "t" | "c" | "p") {
+                // 这些选项需要参数，不要将下一个参数当作信号
+                result.push(arg.clone());
+                skip_next = true;
+                continue;
+            }
+
+            // 检查是否是不需要参数的选项
+            if matches!(rest, "v" | "i" | "n" | "l" | "L" | "f" | "w" | "h" | "V") {
+                // 这些选项不需要参数
+                result.push(arg.clone());
+                continue;
+            }
 
             // 检查是否是传统信号格式
             if is_signal_format(rest) {
@@ -162,7 +186,7 @@ fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>) {
                 continue;
             }
         }
-        result.push(arg);
+        result.push(arg.clone());
     }
 
     (result, signal)
@@ -177,7 +201,10 @@ fn extract_option_from_error(err_msg: &str) -> Option<(String, bool)> {
             // 处理 "-- -s" 这种格式（clap 的错误信息）
             if opt.starts_with("-- -") {
                 let actual_opt = &opt[3..]; // 跳过 "-- "
-                if actual_opt.len() == 2 && actual_opt.starts_with('-') && !actual_opt.starts_with("--") {
+                if actual_opt.len() == 2
+                    && actual_opt.starts_with('-')
+                    && !actual_opt.starts_with("--")
+                {
                     return Some((actual_opt[1..].to_string(), false));
                 }
             }
@@ -236,8 +263,8 @@ pub fn parse() -> Result<Config, SkillError> {
 /// 从给定参数解析配置
 pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     // 获取程序名称（用于错误信息）
-    let program_name = args.first().map(|s| s.clone()).unwrap_or_else(|| "skill".to_string());
-    
+    let program_name = args.first().cloned().unwrap_or_else(|| "skill".to_string());
+
     // 预处理参数，提取传统信号格式
     let (processed_args, extracted_signal) = preprocess_args(args);
 
@@ -299,9 +326,12 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     let commands = cli.command;
     let mut pids = cli.pid;
 
+    // 检测是否使用了选项（而不是位置参数）
+    let used_options = !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
+
     // 处理位置参数（传统语法）
     // 如果没有通过选项指定条件，位置参数被视为用户名或 PID
-    if users.is_empty() && ttys.is_empty() && commands.is_empty() && pids.is_empty() {
+    if !used_options {
         for arg in &cli.args {
             if let Ok(pid) = arg.parse::<i32>() {
                 pids.push(pid);
@@ -320,6 +350,8 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         pids,
         cli.verbose,
         cli.interactive,
+        cli.no_action,
+        used_options,
     )
 }
 
@@ -401,13 +433,7 @@ mod tests {
     fn test_preprocess_args_signal_number() {
         let args = vec!["skill".to_string(), "-9".to_string(), "root".to_string()];
         let (result, signal) = preprocess_args(args);
-        assert_eq!(
-            result,
-            vec![
-                "skill".to_string(),
-                "root".to_string()
-            ]
-        );
+        assert_eq!(result, vec!["skill".to_string(), "root".to_string()]);
         assert_eq!(signal, Some("9".to_string()));
     }
 
@@ -415,13 +441,7 @@ mod tests {
     fn test_preprocess_args_signal_name() {
         let args = vec!["skill".to_string(), "-TERM".to_string(), "root".to_string()];
         let (result, signal) = preprocess_args(args);
-        assert_eq!(
-            result,
-            vec![
-                "skill".to_string(),
-                "root".to_string()
-            ]
-        );
+        assert_eq!(result, vec!["skill".to_string(), "root".to_string()]);
         assert_eq!(signal, Some("TERM".to_string()));
     }
 
@@ -433,13 +453,7 @@ mod tests {
             "root".to_string(),
         ];
         let (result, signal) = preprocess_args(args);
-        assert_eq!(
-            result,
-            vec![
-                "skill".to_string(),
-                "root".to_string()
-            ]
-        );
+        assert_eq!(result, vec!["skill".to_string(), "root".to_string()]);
         assert_eq!(signal, Some("SIGKILL".to_string()));
     }
 
