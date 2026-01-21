@@ -46,9 +46,12 @@ impl ProcessMatcher {
         Self { criteria }
     }
 
-    /// 检查进程是否匹配任一条件
+    /// 检查进程是否匹配条件
     ///
-    /// 多个条件之间是 OR 关系。如果没有任何条件，则不匹配任何进程。
+    /// 匹配逻辑：
+    /// - 同一类型的多个条件之间是 OR 关系（如多个 `-c` 或多个 `-u`）
+    /// - 不同类型的条件之间是 AND 关系（如 `-c` 和 `-u` 必须同时满足）
+    /// - 如果没有任何条件，则不匹配任何进程
     ///
     /// # 参数
     ///
@@ -56,34 +59,35 @@ impl ProcessMatcher {
     ///
     /// # 返回
     ///
-    /// 如果进程匹配任一条件则返回 `true`
+    /// 如果进程匹配所有指定类型的条件则返回 `true`
     pub fn matches(&self, process: &ProcessInfo) -> bool {
         // 如果没有任何条件，不匹配任何进程
         if self.criteria.is_empty() {
             return false;
         }
 
-        // 检查 PID 匹配
-        if self.criteria.pids.contains(&process.pid) {
-            return true;
+        // 检查 PID 匹配（如果指定了 PID 条件）
+        if !self.criteria.pids.is_empty() && !self.criteria.pids.contains(&process.pid) {
+            return false;
         }
 
-        // 检查用户匹配
-        if self.matches_user(&process.user) {
-            return true;
+        // 检查用户匹配（如果指定了用户条件）
+        if !self.criteria.users.is_empty() && !self.matches_user(&process.user) {
+            return false;
         }
 
-        // 检查终端匹配
-        if self.matches_tty(process.tty.as_deref()) {
-            return true;
+        // 检查终端匹配（如果指定了终端条件）
+        if !self.criteria.ttys.is_empty() && !self.matches_tty(process.tty.as_deref()) {
+            return false;
         }
 
-        // 检查命令匹配
-        if self.matches_command(&process.command) {
-            return true;
+        // 检查命令匹配（如果指定了命令条件）
+        if !self.criteria.commands.is_empty() && !self.matches_command(&process.command) {
+            return false;
         }
 
-        false
+        // 所有指定的条件都满足
+        true
     }
 
     /// 检查用户匹配
@@ -218,31 +222,55 @@ mod tests {
         }
 
         #[test]
-        fn test_or_logic_user_matches() {
+        fn test_and_logic_user_and_command_both_match() {
+            let mut criteria = make_criteria();
+            criteria.users.push("root".to_string());
+            criteria.commands.push("bash".to_string());
+            let matcher = ProcessMatcher::new(criteria);
+            let process = make_process(1234, "root", Some("pts/0"), "bash");
+
+            // 用户和命令都匹配，应该返回 true
+            assert!(matcher.matches(&process));
+        }
+
+        #[test]
+        fn test_and_logic_user_matches_command_not() {
             let mut criteria = make_criteria();
             criteria.users.push("root".to_string());
             criteria.commands.push("zsh".to_string()); // 不匹配
             let matcher = ProcessMatcher::new(criteria);
             let process = make_process(1234, "root", Some("pts/0"), "bash");
 
-            // 用户匹配，即使命令不匹配也应该返回 true
+            // 用户匹配但命令不匹配，应该返回 false（AND 逻辑）
+            assert!(!matcher.matches(&process));
+        }
+
+        #[test]
+        fn test_and_logic_tty_and_user_both_match() {
+            let mut criteria = make_criteria();
+            criteria.users.push("root".to_string());
+            criteria.ttys.push("pts/0".to_string());
+            let matcher = ProcessMatcher::new(criteria);
+            let process = make_process(1234, "root", Some("pts/0"), "bash");
+
+            // 终端和用户都匹配，应该返回 true
             assert!(matcher.matches(&process));
         }
 
         #[test]
-        fn test_or_logic_tty_matches() {
+        fn test_and_logic_tty_matches_user_not() {
             let mut criteria = make_criteria();
             criteria.users.push("nobody".to_string()); // 不匹配
             criteria.ttys.push("pts/0".to_string());
             let matcher = ProcessMatcher::new(criteria);
             let process = make_process(1234, "root", Some("pts/0"), "bash");
 
-            // 终端匹配，即使用户不匹配也应该返回 true
-            assert!(matcher.matches(&process));
+            // 终端匹配但用户不匹配，应该返回 false（AND 逻辑）
+            assert!(!matcher.matches(&process));
         }
 
         #[test]
-        fn test_or_logic_command_matches() {
+        fn test_and_logic_command_matches_others_not() {
             let mut criteria = make_criteria();
             criteria.users.push("nobody".to_string()); // 不匹配
             criteria.ttys.push("pts/1".to_string()); // 不匹配
@@ -250,8 +278,8 @@ mod tests {
             let matcher = ProcessMatcher::new(criteria);
             let process = make_process(1234, "root", Some("pts/0"), "bash");
 
-            // 命令匹配，即使用户和终端不匹配也应该返回 true
-            assert!(matcher.matches(&process));
+            // 命令匹配但用户和终端不匹配，应该返回 false（AND 逻辑）
+            assert!(!matcher.matches(&process));
         }
 
         #[test]
@@ -264,6 +292,19 @@ mod tests {
             let process = make_process(1234, "root", Some("pts/0"), "bash");
 
             assert!(!matcher.matches(&process));
+        }
+
+        #[test]
+        fn test_all_conditions_all_match() {
+            let mut criteria = make_criteria();
+            criteria.users.push("root".to_string());
+            criteria.ttys.push("pts/0".to_string());
+            criteria.commands.push("bash".to_string());
+            let matcher = ProcessMatcher::new(criteria);
+            let process = make_process(1234, "root", Some("pts/0"), "bash");
+
+            // 所有条件都匹配，应该返回 true
+            assert!(matcher.matches(&process));
         }
     }
 
