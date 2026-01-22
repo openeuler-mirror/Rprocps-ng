@@ -629,30 +629,30 @@ impl Formatter {
                 match column.specifier {
                     // F 列使用 1 字符宽度
                     FormatSpecifier::Flags => widths[i] = 1,
-                    // S 列使用 6 字符宽度
-                    FormatSpecifier::State => widths[i] = 6,
-                    // UID 列使用 8 字符宽度
-                    FormatSpecifier::Uid => widths[i] = 8,
-                    // PID 列使用 8 字符宽度
-                    FormatSpecifier::Pid => widths[i] = 8,
-                    // PPID 列使用 3 字符宽度
-                    FormatSpecifier::Ppid => widths[i] = 3,
-                    // C 列使用 3 字符宽度
-                    FormatSpecifier::C => widths[i] = 3,
-                    // PRI 列使用 5 字符宽度
-                    FormatSpecifier::Pri => widths[i] = 5,
-                    // NI 列使用 2 字符宽度
-                    FormatSpecifier::Nice => widths[i] = 2,
-                    // ADDR 列使用 3 字符宽度
-                    FormatSpecifier::Addr => widths[i] = 3,
+                    // S 列使用 1 字符宽度
+                    FormatSpecifier::State => widths[i] = 1,
+                    // UID 列使用 5 字符宽度
+                    FormatSpecifier::Uid => widths[i] = 5,
+                    // PID 列使用 7 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 7,
+                    // PPID 列使用 7 字符宽度
+                    FormatSpecifier::Ppid => widths[i] = 7,
+                    // C 列使用 2 字符宽度
+                    FormatSpecifier::C => widths[i] = 2,
+                    // PRI 列使用 3 字符宽度
+                    FormatSpecifier::Pri => widths[i] = 3,
+                    // NI 列使用 3 字符宽度
+                    FormatSpecifier::Nice => widths[i] = 3,
+                    // ADDR 列使用 1 字符宽度
+                    FormatSpecifier::Addr => widths[i] = 1,
                     // SZ 列使用 5 字符宽度
                     FormatSpecifier::Sz => widths[i] = 5,
-                    // WCHAN 列使用 7 字符宽度
-                    FormatSpecifier::Wchan => widths[i] = 7,
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
-                    // TIME 列使用 9 字符宽度
-                    FormatSpecifier::Time => widths[i] = 9,
+                    // WCHAN 列使用 6 字符宽度
+                    FormatSpecifier::Wchan => widths[i] = 6,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
+                    // TIME 列使用 8 字符宽度
+                    FormatSpecifier::Time => widths[i] = 8,
                     _ => {}
                 }
             }
@@ -1849,7 +1849,18 @@ impl Formatter {
                 process.nice.to_string()
             },
             // PRI 列：显示 priority
-            FormatSpecifier::Pri => process.priority.to_string(),
+            FormatSpecifier::Pri => {
+                // UNIX 长格式 (-l) 和相关格式 (-Al, -Fl) 下，PRI 值通常是内核优先级（+60）
+                // 除非显示了调度类 (-c)
+                if (self.format_config.style == FormatStyle::Long
+                    || self.format_config.style == FormatStyle::LongFull)
+                    && !self.format_config.show_class
+                {
+                    (process.priority + 60).to_string()
+                } else {
+                    process.priority.to_string()
+                }
+            },
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）

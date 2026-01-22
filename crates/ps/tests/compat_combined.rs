@@ -66,6 +66,13 @@ fn test_upper_a_l() {
     comparator.compare_header("test_upper_a_l", &["-Al"]);
 }
 
+/// 测试 `ps -l -p 1` - UNIX 风格长格式显示 PID 1（验证 formatting）
+#[test]
+fn test_l_pid1() {
+    let mut comparator = Comparator::new("ps");
+    comparator.compare_all("test_l_pid1", &["-l", "-p", "1"]);
+}
+
 /// 测试 `ps -AF` - UNIX 风格显示所有进程的额外完整格式
 #[test]
 fn test_upper_a_upper_f() {
