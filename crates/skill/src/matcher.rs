@@ -1,12 +1,6 @@
 //! 进程匹配功能
 //!
 //! 定义进程匹配器，用于根据选择条件匹配进程。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 按用户选择进程
-//! - 需求 2.1: 按终端选择进程
-//! - 需求 3.1: 按命令选择进程
 
 use crate::types::SelectCriteria;
 
@@ -41,12 +35,6 @@ impl ProcessInfo {
 ///
 /// 根据选择条件匹配进程。多个条件之间是 OR 关系，
 /// 即进程只需满足任一条件即可被匹配。
-///
-/// # 需求
-///
-/// - 需求 1.1: 按用户选择进程
-/// - 需求 2.1: 按终端选择进程
-/// - 需求 3.1: 按命令选择进程
 pub struct ProcessMatcher {
     /// 选择条件
     criteria: SelectCriteria,
@@ -69,12 +57,6 @@ impl ProcessMatcher {
     /// # 返回
     ///
     /// 如果进程匹配任一条件则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 按用户选择进程
-    /// - 需求 2.1: 按终端选择进程
-    /// - 需求 3.1: 按命令选择进程
     pub fn matches(&self, process: &ProcessInfo) -> bool {
         // 如果没有任何条件，不匹配任何进程
         if self.criteria.is_empty() {
@@ -113,10 +95,6 @@ impl ProcessMatcher {
     /// # 返回
     ///
     /// 如果用户名在选择条件中则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 按用户选择进程
     fn matches_user(&self, user: &str) -> bool {
         self.criteria.users.iter().any(|u| u == user)
     }
@@ -135,10 +113,6 @@ impl ProcessMatcher {
     /// # 返回
     ///
     /// 如果终端在选择条件中则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 2.1: 按终端选择进程
     fn matches_tty(&self, tty: Option<&str>) -> bool {
         let tty = match tty {
             Some(t) => t,
@@ -185,10 +159,6 @@ impl ProcessMatcher {
     /// # 返回
     ///
     /// 如果命令名在选择条件中则返回 `true`
-    ///
-    /// # 需求
-    ///
-    /// - 需求 3.1: 按命令选择进程
     fn matches_command(&self, command: &str) -> bool {
         self.criteria.commands.iter().any(|c| c == command)
     }

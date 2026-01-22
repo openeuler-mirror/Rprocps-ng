@@ -30,6 +30,43 @@ use crate::config::Config;
 use crate::error::SkillError;
 use crate::types::Signal;
 
+/// 自定义帮助信息
+const HELP_MESSAGE: &str = "Usage:
+ skill [signal] [options] <expression>
+
+Options:
+ -f, --fast         fast mode (not implemented)
+ -i, --interactive  interactive
+ -l, --list         list all signal names
+ -L, --table        list all signal names in a nice table
+ -n, --no-action    do not actually kill processes; just print what would happen
+ -v, --verbose      explain what is being done
+ -w, --warnings     enable warnings (not implemented)
+
+Expression can be: terminal, user, pid, command.
+The options below may be used to ensure correct interpretation.
+ -c, --command <command>  expression is a command name
+ -p, --pid <pid>          expression is a process id number
+ -t, --tty <tty>          expression is a terminal
+ -u, --user <username>    expression is a username
+
+Alternatively, expression can be:
+ --ns <pid>               match the processes that belong to the same
+                          namespace as <pid>
+ --nslist <ns,...>        list which namespaces will be considered for
+                          the --ns option; available namespaces are
+:                          ipc, mnt, net, pid, user, uts
+
+
+ -h, --help     display this help and exit
+ -V, --version  output version information and exit
+
+The default signal is TERM. Use -l or -L to list available signals.
+Particularly useful signals include HUP, INT, KILL, STOP, CONT, and 0.
+Alternate signals may be specified in three ways: -SIGKILL -KILL -9
+
+For more details see skill(1).";
+
 /// skill - 按条件向进程发送信号
 ///
 /// 根据用户、终端、命令或 PID 选择进程并发送信号。
@@ -37,51 +74,52 @@ use crate::types::Signal;
 #[command(
     name = "skill",
     version,
-    about = "Send a signal to processes selected by user, terminal, command, or pid",
-    after_help = "The default signal is TERM. Use -l or -L to list available signals.\n\
-                  Particularly useful signals include HUP, INT, KILL, STOP, CONT, and 0.\n\
-                  Alternate signals may be specified in three ways: -SIGKILL -KILL -9\n\n\
-                  For more details see skill(1)."
+    disable_help_flag = true,
+    disable_version_flag = true,
+    override_usage = "skill [signal] [options] <expression>",
+    about = "",
+    long_about = None,
+    after_help = ""
 )]
 pub struct Cli {
     /// Signal to send (name or number)
-    #[arg(short = 's', long = "signal", value_name = "SIGNAL")]
+    #[arg(short = 's', long = "signal", value_name = "SIGNAL", hide = true)]
     pub signal: Option<String>,
 
     /// Select processes by user
-    #[arg(short = 'u', long = "user", value_name = "USER")]
+    #[arg(short = 'u', long = "user", value_name = "USER", hide = true)]
     pub user: Vec<String>,
 
     /// Select processes by terminal
-    #[arg(short = 't', long = "tty", value_name = "TTY")]
+    #[arg(short = 't', long = "tty", value_name = "TTY", hide = true)]
     pub tty: Vec<String>,
 
     /// Select processes by command name
-    #[arg(short = 'c', long = "command", value_name = "COMMAND")]
+    #[arg(short = 'c', long = "command", value_name = "COMMAND", hide = true)]
     pub command: Vec<String>,
 
     /// Select processes by PID
-    #[arg(short = 'p', long = "pid", value_name = "PID")]
+    #[arg(short = 'p', long = "pid", value_name = "PID", hide = true)]
     pub pid: Vec<i32>,
 
     /// Explain what is being done
-    #[arg(short = 'v', long = "verbose")]
+    #[arg(short = 'v', long = "verbose", hide = true)]
     pub verbose: bool,
 
     /// Interactive mode - confirm before sending signal
-    #[arg(short = 'i', long = "interactive")]
+    #[arg(short = 'i', long = "interactive", hide = true)]
     pub interactive: bool,
 
     /// Do not actually send signals, just print what would happen
-    #[arg(short = 'n', long = "no-action")]
+    #[arg(short = 'n', long = "no-action", hide = true)]
     pub no_action: bool,
 
     /// List all signal names
-    #[arg(short = 'l', long = "list")]
+    #[arg(short = 'l', long = "list", hide = true)]
     pub list: bool,
 
     /// List all signal names in a nice table
-    #[arg(short = 'L', long = "table")]
+    #[arg(short = 'L', long = "table", hide = true)]
     pub table: bool,
 
     /// Fast mode (not implemented)
@@ -92,8 +130,16 @@ pub struct Cli {
     #[arg(short = 'w', long = "warnings", hide = true)]
     pub warnings: bool,
 
+    /// Display help and exit
+    #[arg(short = 'h', long = "help", hide = true)]
+    pub help: bool,
+
+    /// Output version information and exit
+    #[arg(short = 'V', long = "version", hide = true)]
+    pub version_flag: bool,
+
     /// Positional arguments (users, terminals, commands, or PIDs in legacy syntax)
-    #[arg(value_name = "EXPRESSION")]
+    #[arg(value_name = "EXPRESSION", hide = true)]
     pub args: Vec<String>,
 }
 
@@ -167,6 +213,18 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
 
     // 使用 clap 解析
     let cli = Cli::parse_from(processed_args);
+
+    // 处理帮助信息
+    if cli.help {
+        print!("\n{}\n", HELP_MESSAGE);
+        std::process::exit(0);
+    }
+
+    // 处理版本信息
+    if cli.version_flag {
+        println!("skill from procps-ng {}", env!("CARGO_PKG_VERSION"));
+        std::process::exit(0);
+    }
 
     // 处理列出信号的请求
     if cli.list {

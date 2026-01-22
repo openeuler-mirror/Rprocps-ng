@@ -1,12 +1,6 @@
 //! 进程数据采集
 //!
 //! 通过 libproc 采集进程信息，利用其类型安全的 Item 系统。
-//!
-//! # 需求
-//!
-//! - 需求 1.1: 按用户选择进程
-//! - 需求 2.1: 按终端选择进程
-//! - 需求 3.1: 按命令选择进程
 
 use libproc::{items::*, ProcInfo};
 
@@ -18,12 +12,6 @@ use crate::types::MatchedProcess;
 ///
 /// 使用 libproc 的 ProcInfo 和 Process 类型访问进程信息，
 /// 利用 Item 类型系统获取各种进程属性。
-///
-/// # 需求
-///
-/// - 需求 1.1: 按用户选择进程
-/// - 需求 2.1: 按终端选择进程
-/// - 需求 3.1: 按命令选择进程
 pub struct ProcessCollector;
 
 impl ProcessCollector {
@@ -43,12 +31,6 @@ impl ProcessCollector {
     /// # 返回
     ///
     /// 成功时返回进程信息列表，失败时返回错误。
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 按用户选择进程
-    /// - 需求 2.1: 按终端选择进程
-    /// - 需求 3.1: 按命令选择进程
     pub fn collect_all(&self) -> Result<Vec<ProcessInfo>, SkillError> {
         let proc_info = ProcInfo::new();
         let mut processes = Vec::new();
@@ -87,12 +69,6 @@ impl ProcessCollector {
     /// # 返回
     ///
     /// 成功时返回匹配的进程列表，失败时返回错误。
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 按用户选择进程
-    /// - 需求 2.1: 按终端选择进程
-    /// - 需求 3.1: 按命令选择进程
     pub fn find_matching(
         &self,
         matcher: &ProcessMatcher,
@@ -156,11 +132,6 @@ impl Default for ProcessCollector {
 /// # 返回
 ///
 /// 用户名字符串。如果无法解析，返回 UID 的字符串表示。
-///
-/// # 需求
-///
-/// - 需求 1.1: 按用户选择进程
-/// - 需求 1.3: 用户不存在时显示错误
 pub fn uid_to_username(uid: u32) -> String {
     // 使用 libc 的 getpwuid 获取用户名
     unsafe {
@@ -189,11 +160,6 @@ pub fn uid_to_username(uid: u32) -> String {
 /// # 返回
 ///
 /// 终端名称。如果终端号为 0 或无法识别，返回 None。
-///
-/// # 需求
-///
-/// - 需求 2.1: 按终端选择进程
-/// - 需求 2.2: 终端不存在时显示错误
 pub fn tty_nr_to_name(tty_nr: i32) -> Option<String> {
     if tty_nr == 0 {
         return None;
