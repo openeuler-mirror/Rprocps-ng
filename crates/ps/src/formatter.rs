@@ -709,8 +709,8 @@ impl Formatter {
                     FormatSpecifier::Pid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
                         widths[i] = 7
                     }
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
                     _ => {}
                 }
             }
