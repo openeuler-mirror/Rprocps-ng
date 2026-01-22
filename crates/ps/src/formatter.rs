@@ -1410,6 +1410,36 @@ impl Formatter {
     ///
     /// 格式化后的进程行字符串
     pub fn format_process(&self, process: &ProcessInfo, widths: &[usize]) -> String {
+        self.format_process_internal(process, widths, None)
+    }
+
+    /// 格式化单个进程（带树形前缀）
+    ///
+    /// # 参数
+    ///
+    /// - `process`: 进程信息
+    /// - `widths`: 列宽度列表
+    /// - `prefix`: 树形前缀
+    ///
+    /// # 返回值
+    ///
+    /// 格式化后的进程行字符串
+    pub fn format_process_with_prefix(
+        &self,
+        process: &ProcessInfo,
+        widths: &[usize],
+        prefix: &str,
+    ) -> String {
+        self.format_process_internal(process, widths, Some(prefix))
+    }
+
+    /// 格式化单个进程（内部实现）
+    fn format_process_internal(
+        &self,
+        process: &ProcessInfo,
+        widths: &[usize],
+        prefix: Option<&str>,
+    ) -> String {
         let mut out = String::new();
         let is_single_column = self.columns.len() == 1;
         // UserOriented 格式的列宽已经包含了分隔空格，不需要额外添加
@@ -1418,7 +1448,14 @@ impl Formatter {
         let mut overflow: isize = 0;
 
         for (i, column) in self.columns.iter().enumerate() {
-            let value = self.format_field(process, &column.specifier);
+            let mut value = self.format_field(process, &column.specifier);
+
+            // 对于命令列，添加树形前缀
+            if let Some(p) = prefix {
+                if !p.is_empty() && column.is_command_column() {
+                    value = format!("{}{}", p, value);
+                }
+            }
             let original_width = widths.get(i).copied().unwrap_or(column.width);
             
             // 计算有效宽度：原始宽度减去之前的溢出
@@ -1686,202 +1723,7 @@ impl Formatter {
         out
     }
 
-    /// 格式化单个进程（带树形前缀）
-    ///
-    /// # 参数
-    ///
-    /// - `process`: 进程信息
-    /// - `widths`: 列宽度列表
-    /// - `prefix`: 树形前缀
-    ///
-    /// # 返回值
-    ///
-    /// 格式化后的进程行字符串
-    pub fn format_process_with_prefix(
-        &self,
-        process: &ProcessInfo,
-        widths: &[usize],
-        prefix: &str,
-    ) -> String {
-        // 对于 UserOriented 格式，使用与 format_process 相同的格式化逻辑
-        // 只是在命令列添加树形前缀
-        if self.format_config.style == FormatStyle::UserOriented {
-            return self.format_process_with_prefix_user_oriented(process, widths, prefix);
-        }
 
-        let mut parts = Vec::new();
-
-        for (i, column) in self.columns.iter().enumerate() {
-            let mut value = self.format_field(process, &column.specifier);
-            let width = widths.get(i).copied().unwrap_or(column.width);
-
-            // 对于命令列，添加树形前缀
-            if column.is_command_column() && !prefix.is_empty() {
-                value = format!("{}{}", prefix, value);
-            }
-
-            if width == 0 {
-                parts.push(value);
-            } else {
-                let formatted = match column.align {
-                    Alignment::Right => format!("{:>width$}", value, width = width),
-                    Alignment::Left => format!("{:<width$}", value, width = width),
-                };
-                parts.push(formatted);
-            }
-        }
-
-        parts.join(" ")
-    }
-
-    /// 格式化单个进程（带树形前缀）- UserOriented 格式专用
-    ///
-    /// 使用与 format_process 相同的 UserOriented 格式化逻辑，
-    /// 只是在命令列添加树形前缀。
-    fn format_process_with_prefix_user_oriented(
-        &self,
-        process: &ProcessInfo,
-        widths: &[usize],
-        prefix: &str,
-    ) -> String {
-        let mut out = String::new();
-
-        for (i, column) in self.columns.iter().enumerate() {
-            let mut value = self.format_field(process, &column.specifier);
-            let width = widths.get(i).copied().unwrap_or(column.width);
-            let is_last = i == self.columns.len() - 1;
-
-            // 对于命令列，添加树形前缀
-            if column.is_command_column() && !prefix.is_empty() {
-                value = format!("{}{}", prefix, value);
-            }
-
-            if width == 0 {
-                // 无限宽度列（如命令列）
-                out.push_str(&value);
-            } else if is_last {
-                // 最后一列：不添加尾随空格
-                match column.align {
-                    Alignment::Right => out.push_str(&format!("{:>width$}", value, width = width)),
-                    Alignment::Left => out.push_str(&value),
-                }
-            } else {
-                // UserOriented 格式：每列有固定的数据宽度和后面的空格数
-                // 根据列类型添加不同数量的空格
-                match column.specifier {
-                    FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                        // USER: 左对齐
-                        // USER 列的宽度 = 16 - PID 位数
-                        // 当 PID 是 1 位数时，USER 宽度是 15
-                        // 当 PID 是 5 位数时，USER 宽度是 11
-                        // 当 PID 是 6 位数时，USER 宽度是 10
-                        let pid_value = self.format_field(process, &FormatSpecifier::Pid);
-                        let pid_len = pid_value.len();
-                        let user_width = 16_usize.saturating_sub(pid_len);
-                        out.push_str(&format!("{:<width$}", value, width = user_width));
-                    }
-                    FormatSpecifier::Pid => {
-                        // PID: 直接输出 PID 值，不需要额外的宽度
-                        // 原生 ps 的行为：USER + PID 的总宽度是固定的 16 个字符
-                        // USER 列的宽度已经根据 PID 长度调整过了
-                        // PID 后面的空格数量取决于 %CPU 的长度
-                        // 当 %CPU 是两位数（如 70.5）时，PID 后面只有 1 个空格
-                        // 否则，PID 后面有 2 个空格
-                        let pcpu_value = self.format_field(process, &FormatSpecifier::Pcpu);
-                        let pcpu_len = pcpu_value.len();
-                        let pid_trailing_spaces: usize = if pcpu_len >= 4 { 1 } else { 2 };
-                        out.push_str(&format!("{}{}", value, " ".repeat(pid_trailing_spaces)));
-                    }
-                    FormatSpecifier::Pcpu => {
-                        // %CPU: 右对齐到实际长度（最小 3 字符），后面的空格数量取决于 %MEM 的长度
-                        // 当 %MEM 是 4 位数时，%CPU 后面只有 1 个空格
-                        // 否则，%CPU 后面有 2 个空格
-                        let pmem_value = self.format_field(process, &FormatSpecifier::Pmem);
-                        let pmem_len = pmem_value.len();
-                        let pcpu_len = value.len();
-                        let pcpu_width = pcpu_len.max(3);
-                        // 尾随空格数：%MEM >= 4 字符时为 1，否则为 2
-                        let pcpu_trailing_spaces: usize = if pmem_len >= 4 { 1 } else { 2 };
-                        out.push_str(&format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width));
-                    }
-                    FormatSpecifier::Pmem => {
-                        // %MEM: 右对齐到实际长度，后面 1 个空格
-                        let pmem_len = value.len();
-                        let pmem_width = pmem_len.max(3);
-                        out.push_str(&format!("{:>width$} ", value, width = pmem_width));
-                    }
-                    FormatSpecifier::Vsz => {
-                        // VSZ: 右对齐到指定宽度，后面 1 个空格
-                        // 当 VSZ 长度大于 6 时，宽度会相应增加
-                        let vsz_len = value.len();
-                        let vsz_width = vsz_len.max(6);
-                        out.push_str(&format!("{:>width$} ", value, width = vsz_width));
-                    }
-                    FormatSpecifier::Rss => {
-                        // RSS: 右对齐到实际长度，后面 1 个空格
-                        let rss_len = value.len();
-                        let rss_width = rss_len.max(5);
-                        out.push_str(&format!("{:>width$} ", value, width = rss_width));
-                    }
-                    FormatSpecifier::Tty => {
-                        // TTY: 左对齐到指定宽度
-                        // 当当前进程的 VSZ 长度大于 6 或 RSS 长度大于 5 时，
-                        // TTY 列的宽度会相应减少以保持总宽度不变
-                        // 计算当前进程的 VSZ 长度
-                        let vsz_value = self.format_field(process, &FormatSpecifier::Vsz);
-                        let vsz_len = vsz_value.len();
-                        // 计算当前进程的 RSS 长度
-                        let rss_value = self.format_field(process, &FormatSpecifier::Rss);
-                        let rss_len = rss_value.len();
-                        // TTY 列的实际宽度计算：
-                        // 基础宽度 = 9
-                        // 当 VSZ 长度超过 6 时，减少 (vsz_len - 6)
-                        // 当 RSS 长度超过 5 时，减少 (rss_len - 5)
-                        let mut tty_width = 9_usize;
-                        if vsz_len > 6 {
-                            tty_width = tty_width.saturating_sub(vsz_len - 6);
-                        }
-                        if rss_len > 5 {
-                            tty_width = tty_width.saturating_sub(rss_len - 5);
-                        }
-                        out.push_str(&format!("{:<width$}", value, width = tty_width));
-                    }
-                    FormatSpecifier::Stat => {
-                        // STAT: 左对齐 4 字符，后面 1 个空格
-                        out.push_str(&format!("{:<4} ", value));
-                    }
-                    FormatSpecifier::Start => {
-                        // START: 左对齐 5 字符，后面的空格数量取决于 TIME 的长度
-                        // 当 TIME 是 5 位数时，START 后面只有 2 个空格
-                        // 否则，START 后面有 3 个空格
-                        let time_value = self.format_field(process, &FormatSpecifier::Time);
-                        let time_len = time_value.len();
-                        let start_trailing_spaces = if time_len >= 5 { 2 } else { 3 };
-                        out.push_str(&format!("{:<5}{}", value, " ".repeat(start_trailing_spaces)));
-                    }
-                    FormatSpecifier::Time => {
-                        // TIME: 右对齐到实际长度，后面 1 个空格
-                        let time_len = value.len();
-                        let time_width = time_len.max(4);
-                        out.push_str(&format!("{:>width$} ", value, width = time_width));
-                    }
-                    _ => {
-                        // 其他列：根据对齐方式对齐到列宽
-                        match column.align {
-                            Alignment::Right => {
-                                out.push_str(&format!("{:>width$}", value, width = width))
-                            }
-                            Alignment::Left => {
-                                out.push_str(&format!("{:<width$}", value, width = width))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        out
-    }
 
     /// 格式化单个字段
     ///
