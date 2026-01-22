@@ -1069,6 +1069,7 @@ impl Formatter {
                     | FormatSpecifier::Pid
                     | FormatSpecifier::Ppid
                     | FormatSpecifier::Tty
+                    | FormatSpecifier::Pri
             ),
 
             // 长完整格式 (-l -f)：特定列使用固定宽度
@@ -1087,6 +1088,7 @@ impl Formatter {
                     | FormatSpecifier::Ppid
                     | FormatSpecifier::Stime
                     | FormatSpecifier::Tty
+                    | FormatSpecifier::Pri
             ),
 
             // BSD 长格式：特定列使用固定宽度
@@ -1105,6 +1107,7 @@ impl Formatter {
                     | FormatSpecifier::Tty
                     | FormatSpecifier::Vsz
                     | FormatSpecifier::Rss
+                    | FormatSpecifier::Pri
             ),
 
             // 完整格式 (-f)：特定列使用固定宽度
@@ -1845,8 +1848,8 @@ impl Formatter {
                 }
                 process.nice.to_string()
             },
-            // PRI 列：显示 priority + 60
-            FormatSpecifier::Pri => (process.priority + 60).to_string(),
+            // PRI 列：显示 priority
+            FormatSpecifier::Pri => process.priority.to_string(),
             FormatSpecifier::Nlwp => process.num_threads.to_string(),
             FormatSpecifier::Lwp => {
                 // 如果 lwp 有值，使用它；否则使用 pid（对于 -T 选项显示 SPID）
