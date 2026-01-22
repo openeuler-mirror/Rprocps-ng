@@ -1818,7 +1818,7 @@ impl Formatter {
             FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time, false),
-            FormatSpecifier::Start => self.format_start_time(process.start_time, true),
+            FormatSpecifier::Start => self.format_start_time(process.start_time, false),
             FormatSpecifier::Comm => {
                 if process.hide_command {
                     "-".to_string()
