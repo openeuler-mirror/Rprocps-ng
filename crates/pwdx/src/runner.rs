@@ -6,7 +6,6 @@
 //! - 决定程序退出码
 
 use crate::config::Config;
-use crate::formatter;
 use crate::types::CwdResult;
 use libproc::{items::Cwd, ProcInfo};
 
@@ -39,8 +38,24 @@ use libproc::{items::Cwd, ProcInfo};
 /// ```
 pub fn run(info: &ProcInfo, config: &Config) -> i32 {
     let results = query_all_pids(info, &config.pids);
-    let output = formatter::format_results(&results);
-    print!("{}", output);
+
+    // 分别输出成功和错误结果
+    for result in &results {
+        match result {
+            CwdResult::Success { pid, cwd } => {
+                println!("{}: {}", pid, cwd);
+            }
+            CwdResult::NotFound { pid } => {
+                eprintln!("{}: No such process", pid);
+            }
+            CwdResult::PermissionDenied { pid } => {
+                eprintln!("{}: Permission denied", pid);
+            }
+            CwdResult::Error { pid, message } => {
+                eprintln!("{}: {}", pid, message);
+            }
+        }
+    }
 
     // 决定退出码
     if results.iter().all(|r| r.is_success()) {

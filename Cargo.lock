@@ -614,6 +614,7 @@ name = "pwdx"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "compat-test",
  "libproc",
  "thiserror 1.0.69",
 ]
