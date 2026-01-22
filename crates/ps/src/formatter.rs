@@ -548,8 +548,8 @@ impl Formatter {
         if self.format_config.style == FormatStyle::Full {
             for (i, column) in self.columns.iter().enumerate() {
                 match column.specifier {
-                    // UID 列（Fuser）使用 10 字符宽度（包含分隔空格）
-                    FormatSpecifier::Fuser => widths[i] = 10,
+                    // UID 列（Fuser）使用 9 字符宽度（原生 ps -f 使用 9 字符宽度 + 1 个分隔空格）
+                    FormatSpecifier::Fuser => widths[i] = 9,
                     // PID 列使用 6 字符宽度
                     FormatSpecifier::Pid => widths[i] = 6,
                     // PPID 列使用 7 字符宽度
@@ -558,8 +558,8 @@ impl Formatter {
                     FormatSpecifier::C => widths[i] = 2,
                     // STIME 列使用 5 字符宽度
                     FormatSpecifier::Stime => widths[i] = 5,
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
                     // TIME 列使用 8 字符宽度
                     FormatSpecifier::Time => widths[i] = 8,
                     _ => {}
