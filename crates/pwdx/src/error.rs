@@ -24,7 +24,7 @@ impl PwdxError {
     #[allow(dead_code)]
     pub fn exit_code(&self) -> i32 {
         match self {
-            Self::NoPidsProvided => 2,
+            Self::NoPidsProvided => 1,
             Self::Libproc(_) => 1,
         }
     }
@@ -49,7 +49,7 @@ mod tests {
     #[test]
     fn test_no_pids_provided_exit_code() {
         let error = PwdxError::NoPidsProvided;
-        assert_eq!(error.exit_code(), 2);
+        assert_eq!(error.exit_code(), 1);
     }
 
     #[test]
