@@ -101,7 +101,7 @@ impl Comparator {
         let system = self.runner.run_system(args).expect("系统命令执行失败");
 
         let result = self.do_compare_header(&our, &system);
-        
+
         if let Some(ref mut logger) = self.logger {
             let _ = logger.log_comparison(test_name, args, &our, &system, &result);
             // 无论测试是否通过，都记录 stdout 的差异
