@@ -3,6 +3,7 @@
 //! 采用模块化架构，充分利用 libproc API 的类型安全、懒加载和缓存特性。
 
 mod cli;
+mod config;
 mod error;
 mod formatter;
 mod runner;
