@@ -585,8 +585,8 @@ impl Formatter {
                 match column.specifier {
                     // UID 列（Fuser）使用 10 字符宽度
                     FormatSpecifier::Fuser => widths[i] = 10,
-                    // PID 列使用 6 字符宽度
-                    FormatSpecifier::Pid => widths[i] = 6,
+                    // PID 列使用 5 字符宽度
+                    FormatSpecifier::Pid => widths[i] = 5,
                     // PPID 列使用 7 字符宽度
                     FormatSpecifier::Ppid => widths[i] = 7,
                     // C 列使用 2 字符宽度
@@ -599,8 +599,8 @@ impl Formatter {
                     FormatSpecifier::Psr => widths[i] = 3,
                     // STIME 列使用 5 字符宽度
                     FormatSpecifier::Stime => widths[i] = 5,
-                    // TTY 列使用 9 字符宽度
-                    FormatSpecifier::Tty => widths[i] = 9,
+                    // TTY 列使用 8 字符宽度
+                    FormatSpecifier::Tty => widths[i] = 8,
                     // TIME 列使用 8 字符宽度
                     FormatSpecifier::Time => widths[i] = 8,
                     _ => {}
@@ -1126,6 +1126,9 @@ impl Formatter {
                     | FormatSpecifier::Pid
                     | FormatSpecifier::Ppid
                     | FormatSpecifier::C
+                    | FormatSpecifier::Sz
+                    | FormatSpecifier::Rss
+                    | FormatSpecifier::Psr
                     | FormatSpecifier::Stime
                     | FormatSpecifier::Tty
                     | FormatSpecifier::Time
@@ -1232,8 +1235,12 @@ impl Formatter {
     ///
     /// 向左扩展的字符数
     fn calculate_left_expansion(&self, column: &Column, value_len: usize, width: usize) -> usize {
-        // 只有 SZ 列允许向左扩展
-        if column.specifier == FormatSpecifier::Sz && value_len > width {
+        // SZ, RSS, PID 列允许向左扩展
+        if (column.specifier == FormatSpecifier::Sz
+            || column.specifier == FormatSpecifier::Rss
+            || column.specifier == FormatSpecifier::Pid)
+            && value_len > width
+        {
             value_len - width
         } else {
             0
@@ -1407,15 +1414,29 @@ impl Formatter {
         let is_single_column = self.columns.len() == 1;
         // UserOriented 格式的列宽已经包含了分隔空格，不需要额外添加
         let use_embedded_spacing = self.format_config.style == FormatStyle::UserOriented;
+        // 跟踪列溢出（正值表示溢出，负值表示有额外空间）
+        let mut overflow: isize = 0;
 
         for (i, column) in self.columns.iter().enumerate() {
             let value = self.format_field(process, &column.specifier);
-            let width = widths.get(i).copied().unwrap_or(column.width);
+            let original_width = widths.get(i).copied().unwrap_or(column.width);
+            
+            // 计算有效宽度：原始宽度减去之前的溢出
+            // 只有在非自定义且非嵌入空格模式下才应用溢出逻辑
+            let effective_width = if !self.use_custom_rules() && !use_embedded_spacing && original_width > 0 {
+                (original_width as isize).saturating_sub(overflow).max(0) as usize
+            } else {
+                original_width
+            };
+
             let is_last = i == self.columns.len() - 1;
 
             // 检查下一列是否允许向左扩展（如 SZ 列）
             let next_expansion = if let Some(next_col) = self.columns.get(i + 1) {
-                if next_col.specifier == FormatSpecifier::Sz {
+                if next_col.specifier == FormatSpecifier::Sz
+                    || next_col.specifier == FormatSpecifier::Rss
+                    || next_col.specifier == FormatSpecifier::Pid
+                {
                     let next_value = self.format_field(process, &next_col.specifier);
                     let next_width = widths.get(i + 1).copied().unwrap_or(next_col.width);
                     self.calculate_left_expansion(next_col, next_value.len(), next_width)
@@ -1435,36 +1456,56 @@ impl Formatter {
                 out.push(' ');
             }
 
-            if width == 0 {
+            let printed_len;
+
+            if original_width == 0 {
                 // 无限宽度列（如命令列）
                 out.push_str(&value);
+                printed_len = value.len();
             } else if allows_left_expansion && next_expansion > 0 {
                 // 当前列允许向左扩展，且下一列需要向左扩展
                 // 减少当前列的填充空格
-                let actual_width = width.saturating_sub(next_expansion);
+                let actual_width = effective_width.saturating_sub(next_expansion);
                 if actual_width > value.len() {
-                    out.push_str(&format!("{:<width$}", value, width = actual_width));
+                    let formatted = format!("{:<width$}", value, width = actual_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 } else {
                     out.push_str(&value);
+                    printed_len = value.len();
                 }
             } else if is_single_column {
                 // 单列格式：不添加尾随空格，只根据对齐方式添加前导空格
                 // START 列在单列格式中特殊处理：右对齐
                 if column.specifier == FormatSpecifier::Start {
-                    out.push_str(&format!("{:>width$}", value, width = width));
+                    let formatted = format!("{:>width$}", value, width = effective_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 } else {
                     match column.align {
                         Alignment::Right => {
-                            out.push_str(&format!("{:>width$}", value, width = width))
+                            let formatted = format!("{:>width$}", value, width = effective_width);
+                            out.push_str(&formatted);
+                            printed_len = formatted.len();
                         }
-                        Alignment::Left => out.push_str(&value),
+                        Alignment::Left => {
+                            out.push_str(&value);
+                            printed_len = value.len();
+                        }
                     }
                 }
             } else if is_last {
                 // 最后一列：不添加尾随空格
                 match column.align {
-                    Alignment::Right => out.push_str(&format!("{:>width$}", value, width = width)),
-                    Alignment::Left => out.push_str(&value),
+                    Alignment::Right => {
+                        let formatted = format!("{:>width$}", value, width = effective_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
+                    }
+                    Alignment::Left => {
+                        out.push_str(&value);
+                        printed_len = value.len();
+                    }
                 }
             } else if use_embedded_spacing {
                 // UserOriented 格式：每列有固定的数据宽度和后面的空格数
@@ -1480,8 +1521,8 @@ impl Formatter {
                         let pid_len = pid_value.len();
                         let user_width = 16_usize.saturating_sub(pid_len);
                         let formatted = format!("{:<width$}", value, width = user_width);
-                        eprintln!("DEBUG: pid_value={}, pid_len={}, user_width={}, value={}, formatted=\"{}\" (len={})", pid_value, pid_len, user_width, value, formatted, formatted.len());
                         out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Pid => {
                         // PID: 直接输出 PID 值，不需要额外的宽度
@@ -1493,7 +1534,9 @@ impl Formatter {
                         let pcpu_value = self.format_field(process, &FormatSpecifier::Pcpu);
                         let pcpu_len = pcpu_value.len();
                         let pid_trailing_spaces: usize = if pcpu_len >= 4 { 1 } else { 2 };
-                        out.push_str(&format!("{}{}", value, " ".repeat(pid_trailing_spaces)));
+                        let formatted = format!("{}{}", value, " ".repeat(pid_trailing_spaces));
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Pcpu => {
                         // %CPU: 右对齐到实际长度（最小 3 字符），后面的空格数量取决于 %MEM 的长度
@@ -1505,26 +1548,34 @@ impl Formatter {
                         let pcpu_width = pcpu_len.max(3);
                         // 尾随空格数：%MEM >= 4 字符时为 1，否则为 2
                         let pcpu_trailing_spaces: usize = if pmem_len >= 4 { 1 } else { 2 };
-                        out.push_str(&format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width));
+                        let formatted = format!("{:>width$}{}", value, " ".repeat(pcpu_trailing_spaces), width = pcpu_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Pmem => {
                         // %MEM: 右对齐到实际长度，后面 1 个空格
                         let pmem_len = value.len();
                         let pmem_width = pmem_len.max(3);
-                        out.push_str(&format!("{:>width$} ", value, width = pmem_width));
+                        let formatted = format!("{:>width$} ", value, width = pmem_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Vsz => {
                         // VSZ: 右对齐到指定宽度，后面 1 个空格
                         // 当 VSZ 长度大于 6 时，宽度会相应增加
                         let vsz_len = value.len();
                         let vsz_width = vsz_len.max(6);
-                        out.push_str(&format!("{:>width$} ", value, width = vsz_width));
+                        let formatted = format!("{:>width$} ", value, width = vsz_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Rss => {
                         // RSS: 右对齐到实际长度，后面 1 个空格
                         let rss_len = value.len();
                         let rss_width = rss_len.max(5);
-                        out.push_str(&format!("{:>width$} ", value, width = rss_width));
+                        let formatted = format!("{:>width$} ", value, width = rss_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Tty => {
                         // TTY: 左对齐到指定宽度
@@ -1547,11 +1598,15 @@ impl Formatter {
                         if rss_len > 5 {
                             tty_width = tty_width.saturating_sub(rss_len - 5);
                         }
-                        out.push_str(&format!("{:<width$}", value, width = tty_width));
+                        let formatted = format!("{:<width$}", value, width = tty_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Stat => {
                         // STAT: 左对齐 4 字符，后面 1 个空格
-                        out.push_str(&format!("{:<4} ", value));
+                        let formatted = format!("{:<4} ", value);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Start => {
                         // START: 左对齐 5 字符，后面的空格数量取决于 TIME 的长度
@@ -1560,22 +1615,30 @@ impl Formatter {
                         let time_value = self.format_field(process, &FormatSpecifier::Time);
                         let time_len = time_value.len();
                         let start_trailing_spaces = if time_len >= 5 { 2 } else { 3 };
-                        out.push_str(&format!("{:<5}{}", value, " ".repeat(start_trailing_spaces)));
+                        let formatted = format!("{:<5}{}", value, " ".repeat(start_trailing_spaces));
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     FormatSpecifier::Time => {
                         // TIME: 右对齐到实际长度，后面 1 个空格
                         let time_len = value.len();
                         let time_width = time_len.max(4);
-                        out.push_str(&format!("{:>width$} ", value, width = time_width));
+                        let formatted = format!("{:>width$} ", value, width = time_width);
+                        out.push_str(&formatted);
+                        printed_len = formatted.len();
                     }
                     _ => {
                         // 其他列：根据对齐方式对齐到列宽
                         match column.align {
                             Alignment::Right => {
-                                out.push_str(&format!("{:>width$}", value, width = width))
+                                let formatted = format!("{:>width$}", value, width = original_width);
+                                out.push_str(&formatted);
+                                printed_len = formatted.len();
                             }
                             Alignment::Left => {
-                                out.push_str(&format!("{:<width$}", value, width = width))
+                                let formatted = format!("{:<width$}", value, width = original_width);
+                                out.push_str(&formatted);
+                                printed_len = formatted.len();
                             }
                         }
                     }
@@ -1592,18 +1655,31 @@ impl Formatter {
                     // 第一列数字列数据：先右对齐到数据宽度（7），然后左对齐到列宽
                     let data_width = 7; // PID 等数字列的数据宽度
                     let right_aligned = format!("{:>width$}", value, width = data_width);
-                    out.push_str(&format!("{:<width$}", right_aligned, width = width));
+                    let formatted = format!("{:<width$}", right_aligned, width = original_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 } else if self.use_custom_rules() && column.align == Alignment::Right {
                     // 其他右对齐列：右对齐到（列宽 - 1），然后添加 1 个尾随空格
-                    let data_width = width.saturating_sub(1);
-                    out.push_str(&format!("{:>width$} ", value, width = data_width));
+                    let data_width = original_width.saturating_sub(1);
+                    let formatted = format!("{:>width$} ", value, width = data_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 } else if column.align == Alignment::Right {
                     // 非自定义格式的右对齐列：右对齐到列宽
-                    out.push_str(&format!("{:>width$}", value, width = width));
+                    let formatted = format!("{:>width$}", value, width = effective_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 } else {
                     // 左对齐列：左对齐到列宽
-                    out.push_str(&format!("{:<width$}", value, width = width));
+                    let formatted = format!("{:<width$}", value, width = effective_width);
+                    out.push_str(&formatted);
+                    printed_len = formatted.len();
                 }
+            }
+            
+            // 更新溢出值
+            if !self.use_custom_rules() && !use_embedded_spacing && original_width > 0 {
+                overflow = overflow + printed_len as isize - original_width as isize;
             }
         }
 

@@ -631,7 +631,10 @@ impl FormatSpecifier {
     /// 某些列（如 ADDR）在原生 ps 中不会填充空格到固定宽度，
     /// 而是让后续列的数据向左扩展。
     pub fn allows_left_expansion(&self) -> bool {
-        matches!(self, Self::Addr)
+        matches!(
+            self,
+            Self::Addr | Self::Uid | Self::Fuser | Self::User | Self::Euser | Self::Ruser
+        )
     }
 
     /// 获取最小宽度
