@@ -372,6 +372,10 @@ impl Formatter {
                 .map_err(|_| PsError::InvalidFormat(spec_str.to_string()))?;
 
             let mut column = Column::from_specifier(specifier);
+            // Native ps treats START as right-aligned in custom format
+            if specifier == FormatSpecifier::Start {
+                column.align = Alignment::Right;
+            }
             if let Some(header) = custom_header {
                 column = column.with_header(header);
             }
@@ -936,27 +940,27 @@ impl Formatter {
                                     11
                                 }
                             } else {
-                                4 // 非第一列：正常宽度
+                                7 // 非第一列：正常宽度
                             };
                         }
                         FormatSpecifier::Ppid | FormatSpecifier::Pgid | FormatSpecifier::Sid => {
                             widths[i] = if is_last { 4 } else { 5 }; // PPID/PGID/SID 列：最后一列时宽度 4，否则宽度 5（包含 1 个尾随空格）
                         }
-                        // USER 列：宽度 = 13（4 字符表头 + 9 个填充空格）
+                        // USER 列：宽度 = 10（4 字符表头 + 6 个填充空格）
                         FormatSpecifier::User | FormatSpecifier::Euser | FormatSpecifier::Ruser => {
-                            widths[i] = if is_last { 4 } else { 13 };
+                            widths[i] = if is_last { 4 } else { 10 };
                         }
                         // TT 列：宽度 = 9（2 字符表头 + 7 个填充空格）
                         FormatSpecifier::Tty => {
                             widths[i] = if is_last { 2 } else { 9 };
                         }
-                        // STAT 列：宽度 = 6（4 字符表头 + 2 个填充空格）
+                        // STAT 列：宽度 = 5（4 字符表头 + 1 个填充空格）
                         FormatSpecifier::Stat => {
-                            widths[i] = if is_last { 4 } else { 6 };
+                            widths[i] = if is_last { 4 } else { 5 };
                         }
-                        // STARTED 列：宽度 = 12（7 字符表头 + 5 个填充空格）
+                        // STARTED 列：宽度 = 9
                         FormatSpecifier::Start => {
-                            widths[i] = if is_last { 7 } else { 12 };
+                            widths[i] = if is_last { 7 } else { 9 };
                         }
                         // COMMAND 列（Comm/Cmd）：宽度 = 16（7 字符表头 + 9 个填充空格）
                         FormatSpecifier::Comm | FormatSpecifier::Cmd => {
@@ -978,9 +982,9 @@ impl Formatter {
                         FormatSpecifier::Rss => {
                             widths[i] = if is_last { 3 } else { 6 };
                         }
-                        // TIME 列：宽度 = 5（4 字符表头 + 1 个填充空格）
+                        // TIME 列：宽度 = 9
                         FormatSpecifier::Time => {
-                            widths[i] = if is_last { 4 } else { 5 };
+                            widths[i] = if is_last { 4 } else { 9 };
                         }
                         // STIME 列：宽度 = 表头长度（不添加填充）
                         FormatSpecifier::Stime => {
@@ -1239,12 +1243,23 @@ impl Formatter {
     /// 向左扩展的字符数
     fn calculate_left_expansion(&self, column: &Column, value_len: usize, width: usize) -> usize {
         // SZ, RSS, PID 列允许向左扩展
-        if (column.specifier == FormatSpecifier::Sz
+        if column.specifier == FormatSpecifier::Sz
             || column.specifier == FormatSpecifier::Rss
-            || column.specifier == FormatSpecifier::Pid)
-            && value_len > width
+            || column.specifier == FormatSpecifier::Pid
         {
-            value_len - width
+            // 在自定义格式中，列宽包含 1 个分隔空格
+            // 所以比较的是 width - 1
+            let effective_width = if self.use_custom_rules() {
+                width.saturating_sub(1)
+            } else {
+                width
+            };
+
+            if value_len > effective_width {
+                value_len - effective_width
+            } else {
+                0
+            }
         } else {
             0
         }
@@ -1802,8 +1817,8 @@ impl Formatter {
             FormatSpecifier::State => process.state.to_char().to_string(),
             FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
-            FormatSpecifier::Stime => self.format_start_time(process.start_time),
-            FormatSpecifier::Start => self.format_start_time(process.start_time),
+            FormatSpecifier::Stime => self.format_start_time(process.start_time, false),
+            FormatSpecifier::Start => self.format_start_time(process.start_time, true),
             FormatSpecifier::Comm => {
                 if process.hide_command {
                     "-".to_string()
@@ -2028,10 +2043,10 @@ impl Formatter {
     /// 格式化进程启动时间
     ///
     /// 根据 procps-ng 的规则：
-    /// - 如果是今天启动的，显示 HH:MM 格式
+    /// - 如果是今天启动的，显示 HH:MM 格式（STIME）或 HH:MM:SS 格式（START）
     /// - 如果不是今天但是今年启动的，显示 MmmDD 格式（如 Jan15）
     /// - 如果不是今年启动的，显示年份
-    fn format_start_time(&self, start_time: u64) -> String {
+    fn format_start_time(&self, start_time: u64, include_seconds: bool) -> String {
         // 计算进程启动的 Unix 时间戳
         let process_start_unix = self.boot_time + (start_time / self.hz);
 
@@ -2056,8 +2071,14 @@ impl Formatter {
         let is_this_year = start_tm.tm_year == now_tm.tm_year;
 
         if is_today {
-            // 今天启动：显示 HH:MM
-            format!("{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min)
+            // 今天启动
+            if include_seconds {
+                // 显示 HH:MM:SS
+                format!("{:02}:{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min, start_tm.tm_sec)
+            } else {
+                // 显示 HH:MM
+                format!("{:02}:{:02}", start_tm.tm_hour, start_tm.tm_min)
+            }
         } else if is_this_year {
             // 今年启动但不是今天：显示 MmmDD（如 Jan15）
             let month_names = [
