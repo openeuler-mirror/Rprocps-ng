@@ -98,7 +98,7 @@ pub fn print_help() {
 /// 打印版本信息到标准输出
 ///
 /// 显示 pwdx 命令的版本信息。
-/// 格式对齐 procps-ng：`pwdx from procps-ng {version}`
+/// 使用 clap 的默认格式：`pwdx {version}`
 ///
 /// # 示例
 ///
@@ -108,7 +108,7 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    println!("pwdx from procps-ng {}", env!("CARGO_PKG_VERSION"));
+    println!("pwdx {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]
