@@ -47,29 +47,97 @@ pub struct Cli {
 /// 解析命令行参数
 ///
 /// 从 `std::env::args()` 读取参数并解析为 [`Cli`] 结构。
+/// 如果解析失败，返回格式化的错误信息。
 ///
 /// # 返回值
 ///
-/// 返回解析后的 `Cli` 结构
+/// 成功时返回 `Ok(Cli)`，失败时返回 `Err(String)` 包含错误信息
 ///
 /// # 示例
 ///
 /// ```rust,no_run
 /// use pwdx::cli;
 ///
-/// let cli = cli::parse();
-/// if cli.help {
-///     cli::print_help();
+/// match cli::parse() {
+///     Ok(cli) => {
+///         if cli.help {
+///             cli::print_help();
+///         }
+///     }
+///     Err(e) => {
+///         eprintln!("{}", e);
+///         std::process::exit(1);
+///     }
 /// }
 /// ```
-pub fn parse() -> Cli {
-    Cli::parse()
+pub fn parse() -> Result<Cli, String> {
+    match Cli::try_parse() {
+        Ok(cli) => Ok(cli),
+        Err(e) => {
+            // 将 clap 错误转换为原生 pwdx 格式
+            let error_msg = format_clap_error(&e);
+            Err(error_msg)
+        }
+    }
+}
+
+/// 将 clap 错误格式化为原生 pwdx 格式
+///
+/// 将 clap 的错误信息转换为与原生 pwdx 一致的格式。
+///
+/// # 参数
+///
+/// * `error` - clap 解析错误
+///
+/// # 返回值
+///
+/// 返回格式化后的错误信息字符串
+fn format_clap_error(error: &clap::Error) -> String {
+    use clap::error::ErrorKind;
+
+    match error.kind() {
+        ErrorKind::ValueValidation => {
+            // 提取无效的值
+            let error_str = error.to_string();
+            if let Some(value) = extract_invalid_value(&error_str) {
+                format!("pwdx: invalid process id: {}", value)
+            } else {
+                "pwdx: invalid process id".to_string()
+            }
+        }
+        _ => {
+            // 其他错误保持 clap 的默认格式
+            error.to_string()
+        }
+    }
+}
+
+/// 从 clap 错误信息中提取无效的值
+///
+/// 解析 clap 的错误信息，提取出用户输入的无效值。
+///
+/// # 参数
+///
+/// * `error_str` - clap 错误信息字符串
+///
+/// # 返回值
+///
+/// 如果找到无效值则返回 `Some(value)`，否则返回 `None`
+fn extract_invalid_value(error_str: &str) -> Option<String> {
+    // clap 的错误格式通常是: "error: invalid value 'abc' for ..."
+    if let Some(start) = error_str.find('\'') {
+        if let Some(end) = error_str[start + 1..].find('\'') {
+            return Some(error_str[start + 1..start + 1 + end].to_string());
+        }
+    }
+    None
 }
 
 /// 打印帮助信息到标准输出
 ///
 /// 显示 pwdx 命令的使用说明和所有可用选项。
 /// 格式完全对齐 procps-ng pwdx --help 的输出。
+/// 用于 -h/--help 选项，输出到标准输出流。
 ///
 /// # 示例
 ///
@@ -79,6 +147,25 @@ pub fn parse() -> Cli {
 /// cli::print_help();
 /// ```
 pub fn print_help() {
+    print_help_to(std::io::stdout());
+}
+
+/// 打印帮助信息到标准错误
+///
+/// 显示 pwdx 命令的使用说明和所有可用选项。
+/// 用于错误情况（如无参数），输出到标准错误流。
+pub fn print_help_to_stderr() {
+    print_help_to(std::io::stderr());
+}
+
+/// 打印帮助信息到指定的输出流
+///
+/// 内部函数，用于测试和灵活输出。
+///
+/// # 参数
+///
+/// * `writer` - 输出流
+fn print_help_to<W: std::io::Write>(mut writer: W) {
     let lines = [
         "",
         "Usage:",
@@ -91,7 +178,7 @@ pub fn print_help() {
         "For more details see pwdx(1).",
     ];
     for line in lines {
-        println!("{line}");
+        let _ = writeln!(writer, "{line}");
     }
 }
 
@@ -221,6 +308,31 @@ mod tests {
     fn test_invalid_pid_float() {
         let result = parse_args(&["123.45"]);
         assert!(result.is_err());
+    }
+
+    // ==================== 错误格式化测试 ====================
+
+    #[test]
+    fn test_format_invalid_pid_error() {
+        let result = parse_args(&["abc"]);
+        assert!(result.is_err());
+        let error = result.unwrap_err();
+        let error_msg = format_clap_error(&error);
+        assert!(error_msg.contains("pwdx: invalid process id"));
+    }
+
+    #[test]
+    fn test_extract_invalid_value() {
+        let error_str = "error: invalid value 'abc' for '[pid]...'";
+        let value = extract_invalid_value(error_str);
+        assert_eq!(value, Some("abc".to_string()));
+    }
+
+    #[test]
+    fn test_extract_invalid_value_no_quotes() {
+        let error_str = "error: some other error";
+        let value = extract_invalid_value(error_str);
+        assert_eq!(value, None);
     }
 
     // ==================== 辅助函数测试 ====================
