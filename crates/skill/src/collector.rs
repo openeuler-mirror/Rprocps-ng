@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn test_collector_default() {
-        let _collector = ProcessCollector::default();
+        let _collector = ProcessCollector;
         // ProcessCollector 是零大小类型，无需断言
     }
 
