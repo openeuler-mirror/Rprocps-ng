@@ -1815,7 +1815,13 @@ impl Formatter {
                 }
             }
             FormatSpecifier::State => process.state.to_char().to_string(),
-            FormatSpecifier::Time => self.format_cpu_time(process.cpu_time),
+            FormatSpecifier::Time => {
+                let mut cpu_time = process.cpu_time;
+                if self.output_config.cumulative {
+                    cpu_time += process.cutime + process.cstime;
+                }
+                self.format_cpu_time(cpu_time)
+            },
             FormatSpecifier::Etime => self.format_elapsed_time(process.start_time),
             FormatSpecifier::Stime => self.format_start_time(process.start_time, false),
             FormatSpecifier::Start => self.format_start_time(process.start_time, false),

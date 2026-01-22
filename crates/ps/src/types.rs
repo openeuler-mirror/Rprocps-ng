@@ -58,6 +58,10 @@ pub struct ProcessInfo {
     pub utime: u64,
     /// 内核态 CPU 时间（时钟滴答）
     pub stime: u64,
+    /// 子进程用户态 CPU 时间（时钟滴答）
+    pub cutime: u64,
+    /// 子进程内核态 CPU 时间（时钟滴答）
+    pub cstime: u64,
     /// CPU 时间（用户时间 + 系统时间，单位：时钟滴答）
     pub cpu_time: u64,
     /// CPU 使用率百分比
