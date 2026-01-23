@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn test_collector_default() {
-        let collector = SlabCollector::default();
+        let collector = SlabCollector;
         let _ = format!("{:?}", collector);
     }
 
