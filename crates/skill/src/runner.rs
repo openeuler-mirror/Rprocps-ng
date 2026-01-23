@@ -117,9 +117,7 @@ impl Runner {
                                 crate::error::SkillError::PermissionDenied { .. } => {
                                     "Operation not permitted"
                                 }
-                                crate::error::SkillError::NoSuchProcess { .. } => {
-                                    "No such process"
-                                }
+                                crate::error::SkillError::NoSuchProcess { .. } => "No such process",
                                 _ => "Error",
                             };
                             eprintln!(
