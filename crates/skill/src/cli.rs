@@ -176,7 +176,7 @@ fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>, Option<St
                     }
                     // 下一个参数作为选项的值
                     result.push(args[i].clone());
-                }  else {
+                } else {
                     // 没有下一个参数，报告缺少参数
                     missing_arg_opt = Some(rest.to_string());
                     break;
@@ -294,21 +294,18 @@ fn normalize_tty(tty: &str) -> Option<String> {
     // - ttyS[0-9]+ (串口)
     // - console (控制台)
     // 其他格式被视为无效
-    if tty.starts_with("pts/") {
+    if let Some(num_part) = tty.strip_prefix("pts/") {
         // pts/N 格式，N 应该是数字
-        let num_part = &tty[4..];
         if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
             return None;
         }
-    } else if tty.starts_with("tty") {
+    } else if let Some(suffix) = tty.strip_prefix("tty") {
         // tty 开头的格式
-        let suffix = &tty[3..];
         if suffix.is_empty() {
             return None;
         }
         // ttyS[0-9]+ 或 tty[0-9]+
-        if suffix.starts_with('S') {
-            let num_part = &suffix[1..];
+        if let Some(num_part) = suffix.strip_prefix('S') {
             if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
                 return None;
             }
@@ -385,7 +382,11 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
                         let opt = &err_msg[opt_start + 1..opt_start + 1 + opt_end];
                         // 提取长选项的短形式
                         if opt.starts_with("--") {
-                            let opt_name = opt.trim_start_matches("--").split_whitespace().next().unwrap_or("");
+                            let opt_name = opt
+                                .trim_start_matches("--")
+                                .split_whitespace()
+                                .next()
+                                .unwrap_or("");
                             // 映射长选项到短选项
                             let short_opt = match opt_name {
                                 "pid" => "p",
@@ -394,7 +395,10 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
                                 "command" => "c",
                                 _ => opt_name,
                             };
-                            eprintln!("{}: option requires an argument -- '{}'", program_name, short_opt);
+                            eprintln!(
+                                "{}: option requires an argument -- '{}'",
+                                program_name, short_opt
+                            );
                             eprintln!();
                             eprint!("{}", HELP_MESSAGE);
                             eprintln!();
@@ -405,7 +409,11 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
                     if let Some(opt_end) = err_msg[opt_start + 1..].find('\'') {
                         let opt = &err_msg[opt_start + 1..opt_start + 1 + opt_end];
                         if opt.starts_with('-') && opt.len() == 2 {
-                            eprintln!("{}: option requires an argument -- '{}'", program_name, &opt[1..]);
+                            eprintln!(
+                                "{}: option requires an argument -- '{}'",
+                                program_name,
+                                &opt[1..]
+                            );
                             eprintln!();
                             eprint!("{}", HELP_MESSAGE);
                             eprintln!();
@@ -1067,5 +1075,46 @@ mod tests {
         // 测试没有无效值的情况
         let err_msg3 = "some other error message";
         assert_eq!(extract_invalid_value(err_msg3), None);
+    }
+
+    // === TTY 验证测试 ===
+
+    #[test]
+    fn test_normalize_tty_invalid_format() {
+        // 无效的 TTY 名称应该被拒绝
+        assert_eq!(normalize_tty("invalid999"), None);
+        assert_eq!(normalize_tty("xyz"), None);
+        assert_eq!(normalize_tty("abc123"), None);
+    }
+
+    #[test]
+    fn test_normalize_tty_console() {
+        // console 是有效的
+        assert_eq!(normalize_tty("console"), Some("console".to_string()));
+    }
+
+    #[test]
+    fn test_normalize_tty_tty_s() {
+        // ttyS[0-9]+ 格式应该有效
+        assert_eq!(normalize_tty("ttyS0"), Some("ttyS0".to_string()));
+        assert_eq!(normalize_tty("ttyS1"), Some("ttyS1".to_string()));
+        assert_eq!(normalize_tty("ttyS10"), Some("ttyS10".to_string()));
+    }
+
+    #[test]
+    fn test_normalize_tty_invalid_pts() {
+        // pts/ 后面必须跟数字
+        assert_eq!(normalize_tty("pts/"), None);
+        assert_eq!(normalize_tty("pts/abc"), None);
+        assert_eq!(normalize_tty("pts/x1"), None);
+    }
+
+    #[test]
+    fn test_normalize_tty_invalid_tty() {
+        // tty 后面必须跟数字或 S+数字
+        assert_eq!(normalize_tty("tty"), None);
+        assert_eq!(normalize_tty("ttyX"), None);
+        assert_eq!(normalize_tty("ttyS"), None);
+        assert_eq!(normalize_tty("ttySx"), None);
     }
 }
