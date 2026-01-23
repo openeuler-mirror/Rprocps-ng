@@ -69,8 +69,62 @@ impl Cli {
 /// 解析命令行参数
 ///
 /// 这是模块级别的便捷函数，等同于 `Cli::parse_args()`。
+///
+/// # 错误处理
+///
+/// 当参数解析失败时，会输出错误信息和帮助文本到标准错误，然后以退出码 1 退出。
+/// 这与原生 procps-ng slabtop 的行为一致。
 pub fn parse() -> Cli {
-    Cli::parse_args()
+    match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 提取 clap 错误信息中的核心错误描述
+            let error_msg = extract_error_message(&e);
+            eprintln!("slabtop: {}", error_msg);
+            eprintln!();
+            print_help();
+            std::process::exit(1);
+        }
+    }
+}
+
+/// 从 clap 错误中提取核心错误信息
+///
+/// 将 clap 的错误信息转换为与原生 slabtop 一致的格式
+fn extract_error_message(error: &clap::Error) -> String {
+    use clap::error::ErrorKind;
+
+    // 获取错误字符串用于调试和匹配
+    let error_str = error.to_string();
+
+    match error.kind() {
+        ErrorKind::InvalidValue => {
+            // clap 将缺少参数值视为 InvalidValue
+            if error_str.contains("--delay") {
+                return "option requires an argument -- 'd'".to_string();
+            } else if error_str.contains("--sort") {
+                return "option requires an argument -- 's'".to_string();
+            }
+            error_str
+        }
+        ErrorKind::MissingRequiredArgument => {
+            // 从错误信息中提取选项名称
+            if error_str.contains("--delay") {
+                return "option requires an argument -- 'd'".to_string();
+            } else if error_str.contains("--sort") {
+                return "option requires an argument -- 's'".to_string();
+            }
+            "missing required argument".to_string()
+        }
+        ErrorKind::UnknownArgument => {
+            // 处理未知参数的情况
+            error_str
+        }
+        _ => {
+            // 其他错误保持原样
+            error_str
+        }
+    }
 }
 
 /// 打印帮助信息到标准输出
