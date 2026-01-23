@@ -429,19 +429,49 @@ mod tests {
     }
 
     #[test]
-    fn test_find_matching_multiple_criteria() {
+    fn test_find_matching_multiple_criteria_and_logic() {
         use crate::types::SelectCriteria;
 
         let collector = ProcessCollector::new();
         let mut criteria = SelectCriteria::new();
-        // 添加多个条件（OR 关系）
+        // 添加多个不同类型的条件（AND 关系）
         criteria.users.push("root".to_string());
         criteria.pids.push(1);
         let matcher = ProcessMatcher::new(criteria);
 
         let matched = collector.find_matching(&matcher).unwrap();
-        // 应该匹配 root 用户的进程或 PID 1
+        // 应该只匹配 PID 1 且属于 root 用户的进程
         assert!(!matched.is_empty());
+        // 验证所有匹配的进程都是 PID 1 且属于 root
+        for process in &matched {
+            assert_eq!(process.pid, 1);
+            assert_eq!(process.user, "root");
+        }
+    }
+
+    #[test]
+    fn test_find_matching_multiple_same_type_or_logic() {
+        use crate::types::SelectCriteria;
+
+        let collector = ProcessCollector::new();
+        
+        // 先找两个不同的进程
+        let all_processes = collector.collect_all().unwrap();
+        if all_processes.len() >= 2 {
+            let pid1 = all_processes[0].pid;
+            let pid2 = all_processes[1].pid;
+            
+            let mut criteria = SelectCriteria::new();
+            // 添加多个相同类型的条件（OR 关系）
+            criteria.pids.push(pid1);
+            criteria.pids.push(pid2);
+            let matcher = ProcessMatcher::new(criteria);
+
+            let matched = collector.find_matching(&matcher).unwrap();
+            // 应该匹配 pid1 或 pid2
+            assert!(!matched.is_empty());
+            assert!(matched.iter().any(|p| p.pid == pid1 || p.pid == pid2));
+        }
     }
 
     // ==================== tty_nr_to_name 边界测试 ====================

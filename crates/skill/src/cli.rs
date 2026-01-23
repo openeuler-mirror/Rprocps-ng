@@ -325,7 +325,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
 
     // 收集选择条件
     let mut users = cli.user;
-    
+
     // 规范化终端名称，如果有无效格式则报错
     let mut ttys = Vec::new();
     for tty in &cli.tty {
@@ -338,7 +338,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
             }
         }
     }
-    
+
     let commands = cli.command;
     let mut pids = cli.pid;
 
