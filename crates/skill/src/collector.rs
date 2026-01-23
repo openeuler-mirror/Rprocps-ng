@@ -454,13 +454,13 @@ mod tests {
         use crate::types::SelectCriteria;
 
         let collector = ProcessCollector::new();
-        
+
         // 先找两个不同的进程
         let all_processes = collector.collect_all().unwrap();
         if all_processes.len() >= 2 {
             let pid1 = all_processes[0].pid;
             let pid2 = all_processes[1].pid;
-            
+
             let mut criteria = SelectCriteria::new();
             // 添加多个相同类型的条件（OR 关系）
             criteria.pids.push(pid1);
