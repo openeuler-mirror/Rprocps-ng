@@ -8,7 +8,7 @@ use crate::collector::ProcessCollector;
 use crate::config::Config;
 use crate::matcher::ProcessMatcher;
 use crate::signal::SignalSender;
-use crate::types::MatchedProcess;
+use crate::types::{MatchedProcess, Signal};
 
 /// Skill 运行器
 ///
@@ -93,34 +93,80 @@ impl Runner {
                 continue;
             }
 
-            // 详细模式下输出信息
-            if self.config.verbose {
-                let tty_str = process.tty.as_deref().unwrap_or("?");
-                // 原生格式：tty user pid command status
-                eprintln!(
-                    "{:<8} {:<8} {:>7} {:<18} Success",
-                    tty_str, process.user, process.pid, process.command
-                );
-            }
-
-            // 模拟模式下不实际发送信号
+            // 模拟模式下不实际发送信号，但在 verbose 模式下需要检查权限
             if self.config.no_action {
-                // 原生 skill 的 no-action 行为：输出 PID（除非在 verbose 模式下）
-                if !self.config.verbose {
+                if self.config.verbose {
+                    // 在 no-action 模式下，使用信号 0 检查权限
+                    let check_signal = Signal {
+                        number: 0,
+                        name: "NULL",
+                    };
+                    let tty_str = process.tty.as_deref().unwrap_or("?");
+                    match sender.send(process.pid, check_signal) {
+                        Ok(()) => {
+                            // 原生格式：tty user pid command status
+                            eprintln!(
+                                "{:<8} {:<8} {:>5} {:<18} Success",
+                                tty_str, process.user, process.pid, process.command
+                            );
+                            success_count += 1;
+                        }
+                        Err(e) => {
+                            // 输出错误状态
+                            let status = match e {
+                                crate::error::SkillError::PermissionDenied { .. } => {
+                                    "Operation not permitted"
+                                }
+                                crate::error::SkillError::NoSuchProcess { .. } => {
+                                    "No such process"
+                                }
+                                _ => "Error",
+                            };
+                            eprintln!(
+                                "{:<8} {:<8} {:>5} {:<18} {}",
+                                tty_str, process.user, process.pid, process.command, status
+                            );
+                            error_count += 1;
+                        }
+                    }
+                } else {
+                    // 原生 skill 的 no-action 行为：输出 PID（除非在 verbose 模式下）
                     println!("{}", process.pid);
+                    success_count += 1;
                 }
-                success_count += 1;
                 continue;
             }
 
             // 发送信号
             match sender.send(process.pid, self.config.signal) {
                 Ok(()) => {
+                    if self.config.verbose {
+                        let tty_str = process.tty.as_deref().unwrap_or("?");
+                        eprintln!(
+                            "{:<8} {:<8} {:>5} {:<18} Success",
+                            tty_str, process.user, process.pid, process.command
+                        );
+                    }
                     success_count += 1;
                 }
                 Err(e) => {
-                    // 输出错误信息
-                    eprintln!("{}", e);
+                    if self.config.verbose {
+                        let tty_str = process.tty.as_deref().unwrap_or("?");
+                        let status = match e {
+                            crate::error::SkillError::PermissionDenied { .. } => {
+                                "Operation not permitted"
+                            }
+                            crate::error::SkillError::NoSuchProcess { .. } => "No such process",
+                            _ => "Error",
+                        };
+                        eprintln!(
+                            "{:<8} {:<8} {:>5} {:<18} {}",
+                            tty_str, process.user, process.pid, process.command, status
+                        );
+                    } else {
+                        // 输出错误信息
+                        eprintln!("{}", e);
+                    }
                     error_count += 1;
                 }
             }

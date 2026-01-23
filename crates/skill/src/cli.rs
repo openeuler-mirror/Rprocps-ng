@@ -912,10 +912,12 @@ mod tests {
     #[test]
     fn test_extract_invalid_value() {
         // 测试提取无效值
-        let err_msg = "error: invalid value 'invalid' for '--pid <PID>': invalid digit found in string";
+        let err_msg =
+            "error: invalid value 'invalid' for '--pid <PID>': invalid digit found in string";
         assert_eq!(extract_invalid_value(err_msg), Some("invalid".to_string()));
 
-        let err_msg2 = "error: invalid value 'abc' for '--pid <PID>': invalid digit found in string";
+        let err_msg2 =
+            "error: invalid value 'abc' for '--pid <PID>': invalid digit found in string";
         assert_eq!(extract_invalid_value(err_msg2), Some("abc".to_string()));
 
         // 测试没有无效值的情况
