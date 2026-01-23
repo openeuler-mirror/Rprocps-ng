@@ -24,3 +24,5 @@ thiserror = "1.0"
 
 [dev-dependencies]
 tempfile = "3.8"
+# 用于集成测试
+compat-test = { path = "../compat-test" }
