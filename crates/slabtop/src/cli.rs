@@ -118,6 +118,17 @@ fn extract_error_message(error: &clap::Error) -> String {
         }
         ErrorKind::UnknownArgument => {
             // 处理未知参数的情况
+            // 提取选项名称并格式化为 GNU 风格错误信息
+            if let Some(arg) = extract_unknown_argument(&error_str) {
+                if arg.starts_with("--") {
+                    // 长选项：unrecognized option '--xxx'
+                    return format!("unrecognized option '{}'", arg);
+                } else if arg.starts_with('-') && arg.len() == 2 {
+                    // 短选项：invalid option -- 'x'
+                    let opt_char = arg.chars().nth(1).unwrap();
+                    return format!("invalid option -- '{}'", opt_char);
+                }
+            }
             error_str
         }
         _ => {
@@ -125,6 +136,19 @@ fn extract_error_message(error: &clap::Error) -> String {
             error_str
         }
     }
+}
+
+/// 从 clap 错误信息中提取未知参数
+///
+/// 从类似 "error: unexpected argument '-x' found" 的错误信息中提取 '-x'
+fn extract_unknown_argument(error_str: &str) -> Option<String> {
+    // 查找单引号或双引号包围的参数
+    if let Some(start) = error_str.find('\'') {
+        if let Some(end) = error_str[start + 1..].find('\'') {
+            return Some(error_str[start + 1..start + 1 + end].to_string());
+        }
+    }
+    None
 }
 
 /// 打印帮助信息到标准输出
