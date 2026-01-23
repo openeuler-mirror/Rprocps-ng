@@ -266,19 +266,22 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     )
 }
 
-/// 打印信号列表（单行格式）
+/// 打印信号列表（每行16个信号名称，与原生 skill 兼容）
 fn print_signal_list() {
     let signals = [
         "HUP", "INT", "QUIT", "ILL", "TRAP", "ABRT", "BUS", "FPE", "KILL", "USR1", "SEGV", "USR2",
         "PIPE", "ALRM", "TERM", "STKFLT", "CHLD", "CONT", "STOP", "TSTP", "TTIN", "TTOU", "URG",
-        "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH", "IO", "PWR", "SYS",
+        "XCPU", "XFSZ", "VTALRM", "PROF", "WINCH", "POLL", "PWR", "SYS",
     ];
-    println!("{}", signals.join(" "));
+    // 原生版本每行16个信号名称
+    for chunk in signals.chunks(16) {
+        println!("{}", chunk.join(" "));
+    }
 }
 
-/// 打印信号表格
+/// 打印信号表格（每行7列，与原生 skill 兼容）
 fn print_signal_table() {
-    let signals = [
+    let signals: [(i32, &str); 31] = [
         (1, "HUP"),
         (2, "INT"),
         (3, "QUIT"),
@@ -307,17 +310,29 @@ fn print_signal_table() {
         (26, "VTALRM"),
         (27, "PROF"),
         (28, "WINCH"),
-        (29, "IO"),
+        (29, "POLL"),
         (30, "PWR"),
         (31, "SYS"),
     ];
 
-    for chunk in signals.chunks(4) {
-        let line: Vec<String> = chunk
-            .iter()
-            .map(|(num, name)| format!("{:2} {:>8}", num, name))
-            .collect();
-        println!("{}", line.join("  "));
+    let total = signals.len();
+    // 原生版本每行7列，格式为 "%2d %-8s"（11字符宽）
+    // 非最后一行的最后一个条目不需要尾随空格
+    // 最后一行的所有条目都保持11字符宽度
+    for (row_idx, chunk) in signals.chunks(7).enumerate() {
+        let is_last_row = (row_idx + 1) * 7 >= total;
+        let mut line = String::new();
+        for (col_idx, (num, name)) in chunk.iter().enumerate() {
+            let is_last_in_row = col_idx == chunk.len() - 1;
+            if is_last_in_row && !is_last_row {
+                // 非最后一行的最后一个条目，不需要尾随空格
+                line.push_str(&format!("{:2} {}", num, name));
+            } else {
+                // 其他条目，需要填充到11字符
+                line.push_str(&format!("{:2} {:<8}", num, name));
+            }
+        }
+        println!("{}", line);
     }
 }
 
