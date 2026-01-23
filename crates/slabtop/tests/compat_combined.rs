@@ -89,3 +89,56 @@ fn test_once_sort_delay_different_keys() {
         &["-o", "-s", "a", "-d", "2.0"],
     );
 }
+
+// ============================================================================
+// 长选项组合测试
+// ============================================================================
+
+/// 测试长选项组合（--once --sort --delay）
+///
+/// 验证使用 --once --sort n --delay 2.0 选项组合时，slabtop 正确处理所有长选项，
+/// 显示一次按名称排序的结果，且表头格式与原生 slabtop 一致。
+///
+/// 此测试验证所有长选项组合使用的兼容性，确保长选项与短选项行为一致。
+#[test]
+fn test_long_options_combined() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_header(
+        "test_long_options_combined",
+        &["--once", "--sort", "n", "--delay", "2.0"],
+    );
+}
+
+// ============================================================================
+// 混合长短选项测试
+// ============================================================================
+
+/// 测试混合使用短选项和长选项（短-长-短）
+///
+/// 验证使用 -o --sort u -d 1.5 选项组合时，slabtop 正确解析混合的长短选项，
+/// 显示一次按使用率排序的结果，且表头格式与原生 slabtop 一致。
+///
+/// 此测试验证短选项（-o, -d）和长选项（--sort）混合使用时的兼容性。
+#[test]
+fn test_mixed_short_long_options() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_header(
+        "test_mixed_short_long_options",
+        &["-o", "--sort", "u", "-d", "1.5"],
+    );
+}
+
+/// 测试混合使用长选项和短选项（长-短-长）
+///
+/// 验证使用 --once -s c --delay 1.0 选项组合时，slabtop 正确解析混合的长短选项，
+/// 显示一次按缓存大小排序的结果，且表头格式与原生 slabtop 一致。
+///
+/// 此测试验证长选项（--once, --delay）和短选项（-s）混合使用时的兼容性。
+#[test]
+fn test_mixed_long_short_options() {
+    let mut comparator = Comparator::new("slabtop");
+    comparator.compare_header(
+        "test_mixed_long_short_options",
+        &["--once", "-s", "c", "--delay", "1.0"],
+    );
+}
