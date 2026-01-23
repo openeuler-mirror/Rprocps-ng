@@ -151,7 +151,7 @@ fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>) {
     let mut signal = None;
     let mut skip_next = false;
 
-    for (_i, arg) in args.iter().enumerate() {
+    for arg in args.iter() {
         // 如果上一个参数要求跳过这个参数，则跳过
         if skip_next {
             result.push(arg.clone());
@@ -327,7 +327,8 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
     let mut pids = cli.pid;
 
     // 检测是否使用了选项（而不是位置参数）
-    let used_options = !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
+    let used_options =
+        !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
 
     // 处理位置参数（传统语法）
     // 如果没有通过选项指定条件，位置参数被视为用户名或 PID

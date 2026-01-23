@@ -99,10 +99,7 @@ impl Runner {
                 // 原生格式：tty user pid command status
                 eprintln!(
                     "{:<8} {:<8} {:>7} {:<18} Success",
-                    tty_str,
-                    process.user,
-                    process.pid,
-                    process.command
+                    tty_str, process.user, process.pid, process.command
                 );
             }
 
