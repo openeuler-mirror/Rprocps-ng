@@ -87,9 +87,10 @@ impl Config {
             } else {
                 format!("{}", delay_val)
             };
-            return Err(SlabtopError::InvalidArgument(
-                format!("illegal delay: '{}'", delay_str),
-            ));
+            return Err(SlabtopError::InvalidArgument(format!(
+                "illegal delay: '{}'",
+                delay_str
+            )));
         }
 
         // 解析排序键

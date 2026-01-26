@@ -150,7 +150,7 @@ impl SlabCollector {
             summary.min_obj_size = min_obj_size;
             summary.max_obj_size = max_obj_size;
         }
-        
+
         // 平均对象大小 = 总对象大小 / 总对象数
         if summary.total_objs > 0 {
             summary.avg_obj_size = summary.total_size / summary.total_objs;
