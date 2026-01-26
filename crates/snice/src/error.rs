@@ -15,6 +15,10 @@ pub enum SniceError {
     #[error("snice: invalid user name: {0}")]
     InvalidUser(String),
 
+    /// 未指定进程选择条件
+    #[error("snice: no process selection criteria")]
+    NoProcessSelectionCriteria,
+
     /// 权限拒绝
     #[error("snice: ({pid}) - Operation not permitted")]
     PermissionDenied {
@@ -40,6 +44,7 @@ impl SniceError {
         match self {
             SniceError::InvalidNice(_) => 1,
             SniceError::InvalidUser(_) => 1,
+            SniceError::NoProcessSelectionCriteria => 1,
             SniceError::PermissionDenied { .. } => 1,
             SniceError::NoSuchProcess { .. } => 1,
             SniceError::Io(_) => 1,
@@ -62,6 +67,12 @@ mod tests {
     #[test]
     fn test_exit_code_invalid_user() {
         let err = SniceError::InvalidUser("nonexistent".to_string());
+        assert_eq!(err.exit_code(), 1);
+    }
+
+    #[test]
+    fn test_exit_code_no_process_selection_criteria() {
+        let err = SniceError::NoProcessSelectionCriteria;
         assert_eq!(err.exit_code(), 1);
     }
 
@@ -102,6 +113,12 @@ mod tests {
     fn test_error_display_invalid_user() {
         let err = SniceError::InvalidUser("baduser".to_string());
         assert_eq!(err.to_string(), "snice: invalid user name: baduser");
+    }
+
+    #[test]
+    fn test_error_display_no_process_selection_criteria() {
+        let err = SniceError::NoProcessSelectionCriteria;
+        assert_eq!(err.to_string(), "snice: no process selection criteria");
     }
 
     #[test]
