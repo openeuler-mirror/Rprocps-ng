@@ -163,9 +163,16 @@ impl SlabtopFormatter {
             summary.active_slabs, summary.total_slabs, slab_percent
         ));
 
-        // Active / Total Caches - 这个值在原版中是缓存数量，我们暂时不统计
-        // 保持格式兼容，显示 0/0
-        lines.push(" Active / Total Caches (% used)     : 0 / 0 (0.0%)".to_string());
+        // Active / Total Caches (% used)
+        let cache_percent = if summary.total_caches == 0 {
+            0.0
+        } else {
+            (summary.active_caches as f64 / summary.total_caches as f64) * 100.0
+        };
+        lines.push(format!(
+            " Active / Total Caches (% used)     : {} / {} ({:.1}%)",
+            summary.active_caches, summary.total_caches, cache_percent
+        ));
 
         // Active / Total Size (% used)
         let size_percent = if summary.total_size == 0 {
@@ -202,10 +209,12 @@ impl SlabtopFormatter {
     pub fn format_header(&self) -> String {
         // 上游格式:
         //   OBJS ACTIVE  USE OBJ SIZE  SLABS OBJ/SLAB CACHE SIZE NAME
-        format!(
+        let header = format!(
             "{:>6} {:>6} {:>4} {:>8} {:>6} {:>8} {:>10} {}",
             "OBJS", "ACTIVE", "USE", "OBJ SIZE", "SLABS", "OBJ/SLAB", "CACHE SIZE", "NAME"
-        )
+        );
+        // 填充到78列（与原生 slabtop 一致）
+        format!("{:<78}", header)
     }
 
     /// 格式化单行 slab 信息
@@ -231,7 +240,7 @@ impl SlabtopFormatter {
 
         // 上游格式:
         // 46848  46824  99%    0.03K    366      128      1464K kmalloc-32
-        format!(
+        let line = format!(
             "{:>6} {:>6} {:>3.0}% {:>7.2}K {:>6} {:>8} {:>9.0}K {}",
             slab.num_objs,
             slab.active_objs,
@@ -241,7 +250,9 @@ impl SlabtopFormatter {
             slab.objs_per_slab,
             cache_size_k,
             slab.name
-        )
+        );
+        // 填充到78列（与原生 slabtop 一致）
+        format!("{:<78}", line)
     }
 }
 
@@ -421,6 +432,8 @@ mod tests {
             min_obj_size: 32,
             avg_obj_size: 128,
             max_obj_size: 4096,
+            active_caches: 50,
+            total_caches: 100,
         };
 
         let lines = formatter.format_summary(&summary);
