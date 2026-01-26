@@ -93,18 +93,10 @@ impl Config {
         }
 
         // 解析排序键
+        // 注意：原生 slabtop 对于无效的排序键会静默忽略并使用默认值
+        // 这与其他参数的错误处理不同
         let sort_key = if let Some(c) = cli.sort {
-            SortKey::from_char(c).ok_or_else(|| {
-                SlabtopError::InvalidArgument(format!(
-                    "invalid sort key '{}', valid keys are: {}",
-                    c,
-                    SortKey::all_chars()
-                        .iter()
-                        .map(|c| c.to_string())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ))
-            })?
+            SortKey::from_char(c).unwrap_or_default()
         } else {
             SortKey::default()
         };
@@ -296,6 +288,7 @@ mod tests {
     #[test]
     fn test_from_cli_invalid_sort_key() {
         // 创建一个带有无效排序键的 Cli
+        // 注意：原生 slabtop 对于无效的排序键会静默忽略并使用默认值
         let cli = Cli {
             delay: None,
             sort: Some('x'),
@@ -303,11 +296,9 @@ mod tests {
             help: false,
             version: false,
         };
-        let result = Config::from_cli(&cli);
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert!(err.is_invalid_argument());
-        assert!(err.to_string().contains("invalid sort key"));
+        let config = Config::from_cli(&cli).unwrap();
+        // 无效的排序键应该被忽略，使用默认值
+        assert_eq!(config.sort_key, SortKey::default());
     }
 
     #[test]

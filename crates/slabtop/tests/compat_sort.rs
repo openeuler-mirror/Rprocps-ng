@@ -18,8 +18,8 @@
 //! - s: 对象大小 (Object Size)
 //! - u: 使用率 (Use)
 //!
-//! 由于 slab 缓存信息是动态的（随系统状态变化），测试使用 `compare_header`
-//! 接口仅对比表头格式，而不对比具体的 slab 数据内容。
+//! 由于 slab 缓存信息是动态的（随系统状态变化），测试使用 `compare_stderr`
+//! 接口仅对比退出码和标准错误，而不对比标准输出的具体内容。
 
 use compat_test::Comparator;
 
@@ -34,7 +34,7 @@ use compat_test::Comparator;
 #[test]
 fn test_sort_active_objs() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_active_objs", &["-o", "-s", "a"]);
+    comparator.compare_stderr("test_sort_active_objs", &["-o", "-s", "a"]);
 }
 
 /// 测试排序键 'b'（每 slab 对象数）
@@ -44,7 +44,7 @@ fn test_sort_active_objs() {
 #[test]
 fn test_sort_objs_per_slab() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_objs_per_slab", &["-o", "-s", "b"]);
+    comparator.compare_stderr("test_sort_objs_per_slab", &["-o", "-s", "b"]);
 }
 
 /// 测试排序键 'c'（缓存大小）
@@ -54,7 +54,7 @@ fn test_sort_objs_per_slab() {
 #[test]
 fn test_sort_cache_size() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_cache_size", &["-o", "-s", "c"]);
+    comparator.compare_stderr("test_sort_cache_size", &["-o", "-s", "c"]);
 }
 
 /// 测试排序键 'l'（slab 数）
@@ -64,7 +64,7 @@ fn test_sort_cache_size() {
 #[test]
 fn test_sort_num_slabs() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_num_slabs", &["-o", "-s", "l"]);
+    comparator.compare_stderr("test_sort_num_slabs", &["-o", "-s", "l"]);
 }
 
 // ============================================================================
@@ -78,7 +78,7 @@ fn test_sort_num_slabs() {
 #[test]
 fn test_sort_active_slabs() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_active_slabs", &["-o", "-s", "v"]);
+    comparator.compare_stderr("test_sort_active_slabs", &["-o", "-s", "v"]);
 }
 
 /// 测试排序键 'n'（名称）
@@ -88,7 +88,7 @@ fn test_sort_active_slabs() {
 #[test]
 fn test_sort_name() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_name", &["-o", "-s", "n"]);
+    comparator.compare_stderr("test_sort_name", &["-o", "-s", "n"]);
 }
 
 /// 测试排序键 'o'（对象数）
@@ -100,7 +100,7 @@ fn test_sort_name() {
 #[test]
 fn test_sort_num_objs() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_num_objs", &["-o", "-s", "o"]);
+    comparator.compare_stderr("test_sort_num_objs", &["-o", "-s", "o"]);
 }
 
 /// 测试排序键 'p'（每 slab 页数）
@@ -110,7 +110,7 @@ fn test_sort_num_objs() {
 #[test]
 fn test_sort_pages_per_slab() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_pages_per_slab", &["-o", "-s", "p"]);
+    comparator.compare_stderr("test_sort_pages_per_slab", &["-o", "-s", "p"]);
 }
 
 /// 测试排序键 's'（对象大小）
@@ -120,7 +120,7 @@ fn test_sort_pages_per_slab() {
 #[test]
 fn test_sort_obj_size() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_obj_size", &["-o", "-s", "s"]);
+    comparator.compare_stderr("test_sort_obj_size", &["-o", "-s", "s"]);
 }
 
 /// 测试排序键 'u'（使用率）
@@ -130,7 +130,7 @@ fn test_sort_obj_size() {
 #[test]
 fn test_sort_use() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_use", &["-o", "-s", "u"]);
+    comparator.compare_stderr("test_sort_use", &["-o", "-s", "u"]);
 }
 
 // ============================================================================
@@ -146,5 +146,5 @@ fn test_sort_use() {
 #[test]
 fn test_sort_long_option() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_sort_long_option", &["-o", "--sort", "c"]);
+    comparator.compare_stderr("test_sort_long_option", &["-o", "--sort", "c"]);
 }

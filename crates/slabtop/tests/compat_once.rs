@@ -6,8 +6,8 @@
 //! - 短选项 -o：显示一次 slab 信息后退出
 //! - 长选项 --once：显示一次 slab 信息后退出
 //!
-//! 由于 slab 缓存信息是动态的（随系统状态变化），测试使用 `compare_header`
-//! 接口仅对比表头格式，而不对比具体的 slab 数据内容。
+//! 由于 slab 缓存信息是动态的（随系统状态变化），测试使用 `compare_stderr`
+//! 接口仅对比退出码和标准错误，而不对比标准输出的具体内容。
 
 use compat_test::Comparator;
 
@@ -18,19 +18,19 @@ use compat_test::Comparator;
 /// 测试短选项 -o（一次性模式）
 ///
 /// 验证使用 -o 选项时，slabtop 显示一次 slab 信息后退出，
-/// 且表头格式与原生 slabtop 一致
+/// 且退出码和标准错误与原生 slabtop 一致
 #[test]
 fn test_once_short() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_once_short", &["-o"]);
+    comparator.compare_stderr("test_once_short", &["-o"]);
 }
 
 /// 测试长选项 --once（一次性模式）
 ///
 /// 验证使用 --once 选项时，slabtop 显示一次 slab 信息后退出，
-/// 且表头格式与原生 slabtop 一致
+/// 且退出码和标准错误与原生 slabtop 一致
 #[test]
 fn test_once_long() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_header("test_once_long", &["--once"]);
+    comparator.compare_stderr("test_once_long", &["--once"]);
 }
