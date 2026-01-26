@@ -80,8 +80,15 @@ impl Config {
         // 解析刷新间隔
         let delay = cli.delay.unwrap_or(DEFAULT_DELAY);
         if delay <= 0.0 {
+            // 格式化延迟值，确保显示小数点（与原生 slabtop 一致）
+            let delay_val = cli.delay.unwrap_or(0.0);
+            let delay_str = if delay_val.fract() == 0.0 {
+                format!("{:.1}", delay_val)
+            } else {
+                format!("{}", delay_val)
+            };
             return Err(SlabtopError::InvalidArgument(
-                "delay must be greater than 0".to_string(),
+                format!("illegal delay: '{}'", delay_str),
             ));
         }
 
@@ -316,7 +323,7 @@ mod tests {
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert!(err.is_invalid_argument());
-        assert!(err.to_string().contains("greater than 0"));
+        assert!(err.to_string().contains("illegal delay"));
     }
 
     #[test]
