@@ -7,6 +7,7 @@
 
 use std::process::ExitCode;
 
+use libproc::slabinfo::read_slabinfo;
 use slabtop::{cli, Config, Runner};
 
 fn main() -> ExitCode {
@@ -25,7 +26,45 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    // 4. 构建配置
+    // 4. 提前验证参数组合（匹配原生 slabtop 行为）
+    // 原生 slabtop 在访问 slabinfo 之前进行这些验证
+    
+    // 4.1 检查 -d 和 -o 选项是否同时使用
+    if cli_args.delay.is_some() && cli_args.once {
+        eprintln!("slabtop: Cannot combine -d and -o options");
+        return ExitCode::FAILURE;
+    }
+    
+    // 4.2 验证 delay 参数值
+    if let Some(delay) = cli_args.delay {
+        if delay <= 0.0 {
+            // 格式化延迟值，确保显示小数点（与原生 slabtop 一致）
+            let delay_str = if delay.fract() == 0.0 {
+                format!("{:.1}", delay)
+            } else {
+                format!("{}", delay)
+            };
+            eprintln!("slabtop: illegal delay: '{}'", delay_str);
+            return ExitCode::FAILURE;
+        }
+    }
+
+    // 5. 尝试读取 slabinfo（匹配原生 slabtop 行为）
+    // 原生 slabtop 在 sort key 验证之前就尝试访问 /proc/slabinfo
+    // 这样可以确保权限错误优先于 sort key 验证错误
+    if let Err(e) = read_slabinfo() {
+        // 提取错误消息，移除路径信息以匹配原生格式
+        let error_msg = e.to_string();
+        let simplified_msg = if let Some(pos) = error_msg.find(": /proc/") {
+            &error_msg[..pos]
+        } else {
+            &error_msg
+        };
+        eprintln!("slabtop: Unable to create slabinfo structure: {}", simplified_msg);
+        return ExitCode::FAILURE;
+    }
+
+    // 6. 构建配置
     let config = match Config::from_cli(&cli_args) {
         Ok(config) => config,
         Err(e) => {
@@ -45,7 +84,7 @@ fn main() -> ExitCode {
         }
     };
 
-    // 5. 创建并运行 Runner
+    // 7. 创建并运行 Runner
     let mut runner = Runner::new(config);
     let exit_code = runner.run();
 
