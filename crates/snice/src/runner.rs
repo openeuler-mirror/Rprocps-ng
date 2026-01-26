@@ -9,14 +9,12 @@
 //! 2. 根据选择条件匹配进程（复用 skill::matcher::ProcessMatcher）
 //! 3. 调整匹配进程的优先级（使用 renice::Renicer）
 //!
-//! # 需求
+//! # 功能
 //!
-//! - 需求 1.1: 按用户调整优先级
-//! - 需求 2.1: 按进程调整优先级
-//! - 需求 4.1: 按终端调整优先级
-//! - 需求 5.1: 按命令调整优先级
-//! - 需求 6.1: 成功时返回退出码 0
-//! - 需求 6.2: 错误时返回非零退出码
+//! - 按用户、终端、命令或 PID 选择进程
+//! - 调整匹配进程的 nice 值
+//! - 支持详细输出和交互确认模式
+//! - 返回标准退出码（成功返回 0，失败返回 1）
 //!
 //! # 示例
 //!
@@ -53,10 +51,10 @@ use crate::types::MatchedProcess;
 /// Runner 复用 skill 模块的 ProcessCollector 和 ProcessMatcher，
 /// 仅在最终操作上有所不同：snice 调整优先级，skill 发送信号。
 ///
-/// # 需求
+/// # 退出码
 ///
-/// - 需求 6.1: 成功时返回退出码 0
-/// - 需求 6.2: 错误时返回非零退出码
+/// - 成功时返回 0
+/// - 错误时返回 1
 pub struct Runner {
     /// 运行时配置
     config: Config,
@@ -106,11 +104,6 @@ impl Runner {
     ///
     /// * `0` - 成功调整至少一个进程的优先级
     /// * `1` - 发生错误或无匹配进程
-    ///
-    /// # 需求
-    ///
-    /// - 需求 6.1: 成功时返回退出码 0
-    /// - 需求 6.2: 错误时返回非零退出码
     pub fn run(&self) -> i32 {
         // 检查是否有选择条件
         if self.config.criteria.is_empty() {
@@ -147,13 +140,6 @@ impl Runner {
     ///
     /// * `0` - 成功调整至少一个进程的优先级
     /// * `1` - 所有进程都调整失败
-    ///
-    /// # 需求
-    ///
-    /// - 需求 1.1: 按用户调整优先级
-    /// - 需求 2.1: 按进程调整优先级
-    /// - 需求 4.1: 按终端调整优先级
-    /// - 需求 5.1: 按命令调整优先级
     fn renice_processes(&self, processes: &[MatchedProcess]) -> i32 {
         let mut success_count = 0;
         let mut error_count = 0;
@@ -223,10 +209,6 @@ impl Runner {
     ///
     /// * `true` - 用户确认调整
     /// * `false` - 用户拒绝调整
-    ///
-    /// # 需求
-    ///
-    /// - 命令行选项表 (-i): 交互模式
     fn confirm(&self, process: &MatchedProcess) -> bool {
         let tty_str = process.tty.as_deref().unwrap_or("?");
         print!(
@@ -284,7 +266,7 @@ mod tests {
         Config::new(criteria, nice_value, verbose, interactive)
     }
 
-    // ========== Runner 创建测试 - 需求 7.1, 7.2 ==========
+    // ========== Runner 创建测试 ==========
 
     #[test]
     fn test_runner_new() {
@@ -324,11 +306,11 @@ mod tests {
         assert_eq!(runner.config.nice_value, -5);
     }
 
-    // ========== run() 方法测试 - 需求 6.1, 6.2 ==========
+    // ========== run() 方法测试 ==========
 
     #[test]
     fn test_run_empty_criteria() {
-        // 需求 6.2: 空条件应该返回错误退出码 1
+        // 空条件应该返回错误退出码 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -339,7 +321,7 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_process() {
-        // 需求 6.1: 无匹配进程时返回 0（与上游行为一致）
+        // 无匹配进程时返回 0（与上游行为一致）
         let mut criteria = SelectCriteria::new();
         criteria.users.push("nonexistent_user_12345".to_string());
         let config = make_config(criteria);
@@ -397,7 +379,7 @@ mod tests {
         assert_eq!(exit_code, 0);
     }
 
-    // ========== renice_processes() 方法测试 - 需求 1.1, 2.1, 4.1, 5.1 ==========
+    // ========== renice_processes() 方法测试 ==========
 
     #[test]
     fn test_renice_processes_empty_list() {
@@ -412,7 +394,7 @@ mod tests {
 
     #[test]
     fn test_renice_processes_to_test_process() {
-        // 需求 6.1: 成功调整优先级应该返回 0
+        // 成功调整优先级应该返回 0
         // 使用专门创建的测试进程
         let mut child = spawn_test_process();
         let pid = child.id() as i32;
@@ -439,7 +421,7 @@ mod tests {
 
     #[test]
     fn test_renice_processes_nonexistent_process() {
-        // 需求 6.2: 调整失败应该返回 1
+        // 调整失败应该返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -457,7 +439,7 @@ mod tests {
 
     #[test]
     fn test_renice_processes_multiple_test_processes() {
-        // 需求 6.1: 多个进程都成功时返回 0
+        // 多个进程都成功时返回 0
         let mut children: Vec<Child> = (0..3).map(|_| spawn_test_process()).collect();
         let pids: Vec<i32> = children.iter().map(|c| c.id() as i32).collect();
 
@@ -486,7 +468,7 @@ mod tests {
 
     #[test]
     fn test_renice_processes_multiple_nonexistent_processes() {
-        // 需求 6.2: 多个进程都失败时返回 1
+        // 多个进程都失败时返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -589,11 +571,11 @@ mod tests {
         assert_eq!(exit_code, 0);
     }
 
-    // ========== 退出码测试 - 需求 6.1, 6.2 ==========
+    // ========== 退出码测试 ==========
 
     #[test]
     fn test_exit_code_empty_criteria_returns_1() {
-        // 需求 6.2: 空条件返回 1
+        // 空条件返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -603,7 +585,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_no_match_returns_0() {
-        // 需求 6.1: 无匹配进程返回 0（与上游一致）
+        // 无匹配进程返回 0（与上游一致）
         let mut criteria = SelectCriteria::new();
         criteria
             .users
@@ -616,7 +598,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_renice_failure_returns_1() {
-        // 需求 6.2: 调整失败返回 1
+        // 调整失败返回 1
         let criteria = SelectCriteria::new();
         let config = make_config(criteria);
         let runner = Runner::new(config);
@@ -633,7 +615,7 @@ mod tests {
 
     #[test]
     fn test_exit_code_renice_success_returns_0() {
-        // 需求 6.1: 调整成功返回 0
+        // 调整成功返回 0
         let mut child = spawn_test_process();
         let pid = child.id() as i32;
 
