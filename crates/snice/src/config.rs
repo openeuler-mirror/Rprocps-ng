@@ -247,9 +247,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_default_nice() {
-            let config =
-                Config::from_cli(NICE_DEFAULT, vec![], vec![], vec![], vec![], false, false, false)
-                    .unwrap();
+            let config = Config::from_cli(
+                NICE_DEFAULT,
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                false,
+                false,
+                false,
+            )
+            .unwrap();
 
             assert_eq!(config.nice_value, NICE_DEFAULT);
         }
@@ -311,9 +319,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_with_pids() {
-            let config =
-                Config::from_cli(4, vec![], vec![], vec![], vec![1234, 5678], false, false, false)
-                    .unwrap();
+            let config = Config::from_cli(
+                4,
+                vec![],
+                vec![],
+                vec![],
+                vec![1234, 5678],
+                false,
+                false,
+                false,
+            )
+            .unwrap();
 
             assert_eq!(config.criteria.pids.len(), 2);
             assert_eq!(config.criteria.pids[0], 1234);
@@ -322,7 +338,8 @@ mod tests {
 
         #[test]
         fn test_from_cli_verbose_true() {
-            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], true, false, false).unwrap();
+            let config =
+                Config::from_cli(4, vec![], vec![], vec![], vec![], true, false, false).unwrap();
 
             assert!(config.verbose);
             assert!(!config.interactive);
@@ -330,7 +347,8 @@ mod tests {
 
         #[test]
         fn test_from_cli_interactive_true() {
-            let config = Config::from_cli(4, vec![], vec![], vec![], vec![], false, true, false).unwrap();
+            let config =
+                Config::from_cli(4, vec![], vec![], vec![], vec![], false, true, false).unwrap();
 
             assert!(!config.verbose);
             assert!(config.interactive);
@@ -361,8 +379,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_min() {
-            let config =
-                Config::from_cli(NICE_MIN, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let config = Config::from_cli(
+                NICE_MIN,
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                false,
+                false,
+                false,
+            )
+            .unwrap();
 
             assert_eq!(config.nice_value, NICE_MIN);
             assert_eq!(config.nice_value, -20);
@@ -370,8 +397,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_max() {
-            let config =
-                Config::from_cli(NICE_MAX, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let config = Config::from_cli(
+                NICE_MAX,
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                false,
+                false,
+                false,
+            )
+            .unwrap();
 
             assert_eq!(config.nice_value, NICE_MAX);
             assert_eq!(config.nice_value, 19);
@@ -379,7 +415,8 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_zero() {
-            let config = Config::from_cli(0, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let config =
+                Config::from_cli(0, vec![], vec![], vec![], vec![], false, false, false).unwrap();
 
             assert_eq!(config.nice_value, 0);
         }
@@ -426,7 +463,8 @@ mod tests {
         #[test]
         fn test_from_cli_nice_very_negative() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false, false);
+            let result =
+                Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false, false);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, -100);
