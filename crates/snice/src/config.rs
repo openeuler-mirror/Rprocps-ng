@@ -3,7 +3,7 @@
 //! 定义 snice 命令的运行时配置。
 
 use crate::error::SniceError;
-use crate::types::{is_valid_nice, SelectCriteria, NICE_DEFAULT};
+use crate::types::{SelectCriteria, NICE_DEFAULT};
 
 /// 运行时配置
 ///
@@ -136,10 +136,8 @@ impl Config {
         verbose: bool,
         interactive: bool,
     ) -> Result<Self, SniceError> {
-        // 验证 nice 值范围
-        if !is_valid_nice(nice_value) {
-            return Err(SniceError::InvalidNice(nice_value));
-        }
+        // 不在这里验证 nice 值范围，让系统调用来处理
+        // 这与原生 snice 的行为一致
 
         // 构建选择条件
         let criteria = SelectCriteria {
@@ -389,46 +387,44 @@ mod tests {
         }
     }
 
-    /// 测试无效 nice 值
-    mod invalid_nice_tests {
+    /// 测试超出范围的 nice 值（不在配置阶段验证，由系统调用处理）
+    mod out_of_range_nice_tests {
         use super::*;
 
         #[test]
         fn test_from_cli_nice_below_min() {
+            // 配置阶段不验证，应该成功创建配置
             let result = Config::from_cli(-21, vec![], vec![], vec![], vec![], false, false);
-
-            assert!(result.is_err());
-            match result.unwrap_err() {
-                SniceError::InvalidNice(val) => assert_eq!(val, -21),
-                _ => panic!("期望 InvalidNice 错误"),
-            }
+            assert!(result.is_ok());
+            let config = result.unwrap();
+            assert_eq!(config.nice_value, -21);
         }
 
         #[test]
         fn test_from_cli_nice_above_max() {
+            // 配置阶段不验证，应该成功创建配置
             let result = Config::from_cli(20, vec![], vec![], vec![], vec![], false, false);
-
-            assert!(result.is_err());
-            match result.unwrap_err() {
-                SniceError::InvalidNice(val) => assert_eq!(val, 20),
-                _ => panic!("期望 InvalidNice 错误"),
-            }
+            assert!(result.is_ok());
+            let config = result.unwrap();
+            assert_eq!(config.nice_value, 20);
         }
 
         #[test]
         fn test_from_cli_nice_very_negative() {
+            // 配置阶段不验证，应该成功创建配置
             let result = Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false);
-
-            assert!(result.is_err());
-            assert!(matches!(result.unwrap_err(), SniceError::InvalidNice(-100)));
+            assert!(result.is_ok());
+            let config = result.unwrap();
+            assert_eq!(config.nice_value, -100);
         }
 
         #[test]
         fn test_from_cli_nice_very_positive() {
+            // 配置阶段不验证，应该成功创建配置
             let result = Config::from_cli(100, vec![], vec![], vec![], vec![], false, false);
-
-            assert!(result.is_err());
-            assert!(matches!(result.unwrap_err(), SniceError::InvalidNice(100)));
+            assert!(result.is_ok());
+            let config = result.unwrap();
+            assert_eq!(config.nice_value, 100);
         }
     }
 
