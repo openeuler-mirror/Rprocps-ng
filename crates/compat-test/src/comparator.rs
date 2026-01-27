@@ -99,6 +99,33 @@ impl Comparator {
         );
     }
 
+    /// 仅对比退出码（带日志记录）
+    ///
+    /// 适用于会修改系统状态的命令（如 snice），这些命令的输出会因测试顺序而变化。
+    /// 只验证退出码是否一致，不比较标准输出和标准错误。
+    pub fn compare_exit_code(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let result = self.do_compare_exit_code(&our, &system);
+
+        if let Some(ref mut logger) = self.logger {
+            let _ = logger.log_comparison(test_name, args, &our, &system, &result);
+            let _ = logger.finish();
+        }
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
     /// 仅对比表头（stdout 第一行）、标准错误与退出码（带日志记录）
     pub fn compare_header(&mut self, test_name: &str, args: &[&str]) {
         if !self.runner.has_system_command() {
@@ -202,6 +229,22 @@ impl Comparator {
             system_stdout: system.stdout.clone(),
             our_stderr,
             system_stderr,
+        }
+    }
+
+    /// 内部方法：仅对比退出码
+    fn do_compare_exit_code(&self, our: &CommandResult, system: &CommandResult) -> CompareResult {
+        CompareResult {
+            exit_code_match: our.exit_code == system.exit_code,
+            stdout_match: None,
+            stderr_match: None,
+            stdout_label: None,
+            our_exit_code: our.exit_code,
+            system_exit_code: system.exit_code,
+            our_stdout: our.stdout.clone(),
+            system_stdout: system.stdout.clone(),
+            our_stderr: our.stderr.clone(),
+            system_stderr: system.stderr.clone(),
         }
     }
 
