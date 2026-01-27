@@ -50,10 +50,11 @@ use crate::types::NICE_DEFAULT;
 #[command(
     name = "snice",
     version,
+    disable_help_flag = true,
     about = "Renice processes selected by user, terminal, command, or pid",
     after_help = "The default priority is +4. (snice +4 ...)\n\
                   Priority numbers range from +20 (slowest) to -20 (fastest).\n\
-                  Negative priority numbers require root privileges.\n\n\
+                  Negative priority numbers are restricted to administrative users.\n\n\
                   For more details see snice(1)."
 )]
 pub struct Cli {
@@ -105,12 +106,55 @@ pub struct Cli {
     #[arg(short = 'i', long = "interactive")]
     pub interactive: bool,
 
+    /// Print help information
+    #[arg(short = 'h', long = "help")]
+    pub help: bool,
+
     /// Positional arguments (nice value and/or users in legacy syntax)
     ///
     /// 位置参数，用于支持传统语法。
     /// 第一个以 +/- 开头的数字被视为 nice 值，其余被视为用户名或 PID。
     #[arg(value_name = "EXPRESSION")]
     pub args: Vec<String>,
+}
+
+/// 打印自定义帮助信息
+fn print_help() {
+    println!("\nUsage:");
+    println!(" snice [new priority] [options] <expression>");
+    println!();
+    println!("Options:");
+    println!(" -f, --fast         fast mode (not implemented)");
+    println!(" -i, --interactive  interactive");
+    println!(" -l, --list         list all signal names");
+    println!(" -L, --table        list all signal names in a nice table");
+    println!(" -n, --no-action    do not actually kill processes; just print what would happen");
+    println!(" -v, --verbose      explain what is being done");
+    println!(" -w, --warnings     enable warnings (not implemented)");
+    println!();
+    println!("Expression can be: terminal, user, pid, command.");
+    println!("The options below may be used to ensure correct interpretation.");
+    println!(" -c, --command <command>  expression is a command name");
+    println!(" -p, --pid <pid>          expression is a process id number");
+    println!(" -t, --tty <tty>          expression is a terminal");
+    println!(" -u, --user <username>    expression is a username");
+    println!();
+    println!("Alternatively, expression can be:");
+    println!(" --ns <pid>               match the processes that belong to the same");
+    println!("                          namespace as <pid>");
+    println!(" --nslist <ns,...>        list which namespaces will be considered for");
+    println!("                          the --ns option; available namespaces are");
+    println!(":                          ipc, mnt, net, pid, user, uts");
+    println!();
+    println!();
+    println!(" -h, --help     display this help and exit");
+    println!(" -V, --version  output version information and exit");
+    println!();
+    println!("The default priority is +4. (snice +4 ...)");
+    println!("Priority numbers range from +20 (slowest) to -20 (fastest).");
+    println!("Negative priority numbers are restricted to administrative users.");
+    println!();
+    println!("For more details see snice(1).");
 }
 
 /// 预处理命令行参数，将传统 nice 值格式转换为标准格式
@@ -267,6 +311,12 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
 
     // 使用 clap 解析
     let cli = Cli::parse_from(processed_args);
+
+    // 处理帮助标志
+    if cli.help {
+        print_help();
+        std::process::exit(0);
+    }
 
     // 收集选择条件
     let mut users = cli.user;

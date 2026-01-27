@@ -355,7 +355,7 @@ mod tests {
 
             let nice = result.unwrap();
             // nice 值应该在有效范围内
-            assert!(nice >= -20 && nice <= 19);
+            assert!((-20..=19).contains(&nice));
         }
 
         #[test]
@@ -365,7 +365,7 @@ mod tests {
             assert!(result.is_ok());
 
             let nice = result.unwrap();
-            assert!(nice >= -20 && nice <= 19);
+            assert!((-20..=19).contains(&nice));
         }
 
         #[test]
