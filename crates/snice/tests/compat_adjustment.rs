@@ -13,7 +13,7 @@
 //!
 //! ## 接口选择
 //!
-//! 使用 `compare_stderr` 接口，因为：
+//! 使用 `compare_all` 接口，因为：
 //! - snice 的主要输出在标准错误（详细模式）
 //! - 非详细模式下通常无标准输出
 //! - 进程信息是动态的
@@ -56,7 +56,7 @@ fn get_current_user() -> String {
 fn test_adjustment_short_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_short_option", &["-n", "-u", &user]);
+    comparator.compare_all("test_adjustment_short_option", &["-n", "-u", &user]);
 }
 
 /// 测试无效的 `--adjustment` 长格式选项
@@ -69,7 +69,7 @@ fn test_adjustment_short_option() {
 fn test_adjustment_long_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_all(
         "test_adjustment_long_option",
         &["--adjustment", "10", "-u", &user],
     );
@@ -84,7 +84,7 @@ fn test_adjustment_long_option() {
 fn test_adjustment_traditional_positive() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_traditional_positive", &["+10", &user]);
+    comparator.compare_all("test_adjustment_traditional_positive", &["+10", &user]);
 }
 
 /// 测试传统语法 `-N` 指定负数 nice 值
@@ -97,7 +97,7 @@ fn test_adjustment_traditional_positive() {
 fn test_adjustment_traditional_negative() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_traditional_negative", &["-5", &user]);
+    comparator.compare_all("test_adjustment_traditional_negative", &["-5", &user]);
 }
 
 /// 测试最小边界值 -20
@@ -109,7 +109,7 @@ fn test_adjustment_traditional_negative() {
 fn test_adjustment_min_boundary() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_min_boundary", &["-20", "-u", &user]);
+    comparator.compare_all("test_adjustment_min_boundary", &["-20", "-u", &user]);
 }
 
 /// 测试最大边界值 19
@@ -121,7 +121,7 @@ fn test_adjustment_min_boundary() {
 fn test_adjustment_max_boundary() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_max_boundary", &["+19", "-u", &user]);
+    comparator.compare_all("test_adjustment_max_boundary", &["+19", "-u", &user]);
 }
 
 /// 测试超出范围的正数 nice 值
@@ -133,7 +133,7 @@ fn test_adjustment_max_boundary() {
 fn test_adjustment_out_of_range_positive() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_all(
         "test_adjustment_out_of_range_positive",
         &["+20", "-u", &user],
     );
@@ -148,7 +148,7 @@ fn test_adjustment_out_of_range_positive() {
 fn test_adjustment_out_of_range_negative() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_all(
         "test_adjustment_out_of_range_negative",
         &["-21", "-u", &user],
     );
@@ -164,7 +164,7 @@ fn test_adjustment_out_of_range_negative() {
 fn test_adjustment_non_numeric() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_non_numeric", &["-n", "abc", "-u", &user]);
+    comparator.compare_all("test_adjustment_non_numeric", &["-n", "abc", "-u", &user]);
 }
 
 /// 测试 nice 值为零
@@ -176,7 +176,7 @@ fn test_adjustment_non_numeric() {
 fn test_adjustment_zero() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_zero", &["+0", "-u", &user]);
+    comparator.compare_all("test_adjustment_zero", &["+0", "-u", &user]);
 }
 
 /// 测试传统语法 `+0`
@@ -188,5 +188,5 @@ fn test_adjustment_zero() {
 fn test_adjustment_traditional_zero() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr("test_adjustment_traditional_zero", &["+0", &user]);
+    comparator.compare_all("test_adjustment_traditional_zero", &["+0", &user]);
 }

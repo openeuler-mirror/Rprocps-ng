@@ -387,6 +387,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         pids,
         cli.verbose,
         cli.interactive,
+        cli.no_action,
     )
 }
 

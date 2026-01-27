@@ -141,6 +141,14 @@ impl Runner {
     /// * `0` - 成功调整至少一个进程的优先级
     /// * `1` - 所有进程都调整失败
     fn renice_processes(&self, processes: &[MatchedProcess]) -> i32 {
+        // 如果是 no_action 模式，只输出 PID
+        if self.config.no_action {
+            for process in processes {
+                println!("{}", process.pid);
+            }
+            return 0;
+        }
+
         let mut success_count = 0;
         let mut error_count = 0;
 
@@ -253,7 +261,7 @@ mod tests {
 
     /// 创建测试用的配置
     fn make_config(criteria: SelectCriteria) -> Config {
-        Config::new(criteria, NICE_DEFAULT, false, false)
+        Config::new(criteria, NICE_DEFAULT, false, false, false)
     }
 
     /// 创建带选项的测试配置
@@ -263,7 +271,7 @@ mod tests {
         verbose: bool,
         interactive: bool,
     ) -> Config {
-        Config::new(criteria, nice_value, verbose, interactive)
+        Config::new(criteria, nice_value, verbose, interactive, false)
     }
 
     // ========== Runner 创建测试 ==========
