@@ -5,6 +5,30 @@
 use crate::error::SniceError;
 use crate::types::{SelectCriteria, NICE_DEFAULT};
 
+/// CLI 参数构建器
+///
+/// 用于从 CLI 参数构建 Config 的辅助结构体。
+/// 这样可以避免 from_cli 函数参数过多的问题。
+#[derive(Debug, Clone, Default)]
+pub struct CliParams {
+    /// Nice 值
+    pub nice_value: i32,
+    /// 用户列表
+    pub users: Vec<String>,
+    /// 终端列表
+    pub ttys: Vec<String>,
+    /// 命令列表
+    pub commands: Vec<String>,
+    /// PID 列表
+    pub pids: Vec<i32>,
+    /// 是否详细输出
+    pub verbose: bool,
+    /// 是否交互确认
+    pub interactive: bool,
+    /// 是否为 dry-run 模式
+    pub no_action: bool,
+}
+
 /// 运行时配置
 ///
 /// 包含 snice 命令执行所需的所有配置信息。
@@ -104,13 +128,7 @@ impl Config {
     ///
     /// # 参数
     ///
-    /// * `nice_value` - nice 值
-    /// * `users` - 用户列表
-    /// * `ttys` - 终端列表
-    /// * `commands` - 命令列表
-    /// * `pids` - PID 列表
-    /// * `verbose` - 是否详细输出
-    /// * `interactive` - 是否交互确认
+    /// * `params` - CLI 参数结构体
     ///
     /// # 返回值
     ///
@@ -120,48 +138,41 @@ impl Config {
     /// # 示例
     ///
     /// ```
-    /// use snice::config::Config;
+    /// use snice::config::{Config, CliParams};
     ///
-    /// let config = Config::from_cli(
-    ///     10,
-    ///     vec!["root".to_string()],
-    ///     vec![],
-    ///     vec![],
-    ///     vec![],
-    ///     false,
-    ///     false,
-    /// ).unwrap();
+    /// let params = CliParams {
+    ///     nice_value: 10,
+    ///     users: vec!["root".to_string()],
+    ///     ttys: vec![],
+    ///     commands: vec![],
+    ///     pids: vec![],
+    ///     verbose: false,
+    ///     interactive: false,
+    ///     no_action: false,
+    /// };
     ///
+    /// let config = Config::from_cli(params).unwrap();
     /// assert_eq!(config.nice_value, 10);
     /// assert_eq!(config.criteria.users, vec!["root".to_string()]);
     /// ```
-    pub fn from_cli(
-        nice_value: i32,
-        users: Vec<String>,
-        ttys: Vec<String>,
-        commands: Vec<String>,
-        pids: Vec<i32>,
-        verbose: bool,
-        interactive: bool,
-        no_action: bool,
-    ) -> Result<Self, SniceError> {
+    pub fn from_cli(params: CliParams) -> Result<Self, SniceError> {
         // 不在这里验证 nice 值范围，让系统调用来处理
         // 这与原生 snice 的行为一致
 
         // 构建选择条件
         let criteria = SelectCriteria {
-            users,
-            ttys,
-            commands,
-            pids,
+            users: params.users,
+            ttys: params.ttys,
+            commands: params.commands,
+            pids: params.pids,
         };
 
         Ok(Self {
             criteria,
-            nice_value,
-            verbose,
-            interactive,
-            no_action,
+            nice_value: params.nice_value,
+            verbose: params.verbose,
+            interactive: params.interactive,
+            no_action: params.no_action,
         })
     }
 }
@@ -247,34 +258,34 @@ mod tests {
 
         #[test]
         fn test_from_cli_default_nice() {
-            let config = Config::from_cli(
-                NICE_DEFAULT,
-                vec![],
-                vec![],
-                vec![],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: NICE_DEFAULT,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, NICE_DEFAULT);
         }
 
         #[test]
         fn test_from_cli_with_users() {
-            let config = Config::from_cli(
-                4,
-                vec!["root".to_string(), "user1".to_string()],
-                vec![],
-                vec![],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec!["root".to_string(), "user1".to_string()],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.criteria.users.len(), 2);
             assert_eq!(config.criteria.users[0], "root");
@@ -283,17 +294,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_with_ttys() {
-            let config = Config::from_cli(
-                4,
-                vec![],
-                vec!["pts/0".to_string(), "pts/1".to_string()],
-                vec![],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec![],
+                ttys: vec!["pts/0".to_string(), "pts/1".to_string()],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.criteria.ttys.len(), 2);
             assert_eq!(config.criteria.ttys[0], "pts/0");
@@ -301,17 +312,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_with_commands() {
-            let config = Config::from_cli(
-                4,
-                vec![],
-                vec![],
-                vec!["bash".to_string(), "vim".to_string()],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec![],
+                ttys: vec![],
+                commands: vec!["bash".to_string(), "vim".to_string()],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.criteria.commands.len(), 2);
             assert_eq!(config.criteria.commands[0], "bash");
@@ -319,17 +330,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_with_pids() {
-            let config = Config::from_cli(
-                4,
-                vec![],
-                vec![],
-                vec![],
-                vec![1234, 5678],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![1234, 5678],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.criteria.pids.len(), 2);
             assert_eq!(config.criteria.pids[0], 1234);
@@ -338,8 +349,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_verbose_true() {
-            let config =
-                Config::from_cli(4, vec![], vec![], vec![], vec![], true, false, false).unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: true,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert!(config.verbose);
             assert!(!config.interactive);
@@ -347,8 +367,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_interactive_true() {
-            let config =
-                Config::from_cli(4, vec![], vec![], vec![], vec![], false, true, false).unwrap();
+            let params = CliParams {
+                nice_value: 4,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: true,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert!(!config.verbose);
             assert!(config.interactive);
@@ -356,17 +385,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_all_options() {
-            let config = Config::from_cli(
-                10,
-                vec!["root".to_string()],
-                vec!["pts/0".to_string()],
-                vec!["bash".to_string()],
-                vec![1234],
-                true,
-                true,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 10,
+                users: vec!["root".to_string()],
+                ttys: vec!["pts/0".to_string()],
+                commands: vec!["bash".to_string()],
+                pids: vec![1234],
+                verbose: true,
+                interactive: true,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, 10);
             assert_eq!(config.criteria.users.len(), 1);
@@ -379,17 +408,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_min() {
-            let config = Config::from_cli(
-                NICE_MIN,
-                vec![],
-                vec![],
-                vec![],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: NICE_MIN,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, NICE_MIN);
             assert_eq!(config.nice_value, -20);
@@ -397,17 +426,17 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_max() {
-            let config = Config::from_cli(
-                NICE_MAX,
-                vec![],
-                vec![],
-                vec![],
-                vec![],
-                false,
-                false,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: NICE_MAX,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, NICE_MAX);
             assert_eq!(config.nice_value, 19);
@@ -415,24 +444,51 @@ mod tests {
 
         #[test]
         fn test_from_cli_nice_zero() {
-            let config =
-                Config::from_cli(0, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let params = CliParams {
+                nice_value: 0,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, 0);
         }
 
         #[test]
         fn test_from_cli_negative_nice() {
-            let config =
-                Config::from_cli(-10, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let params = CliParams {
+                nice_value: -10,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, -10);
         }
 
         #[test]
         fn test_from_cli_positive_nice() {
-            let config =
-                Config::from_cli(15, vec![], vec![], vec![], vec![], false, false, false).unwrap();
+            let params = CliParams {
+                nice_value: 15,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             assert_eq!(config.nice_value, 15);
         }
@@ -445,7 +501,17 @@ mod tests {
         #[test]
         fn test_from_cli_nice_below_min() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(-21, vec![], vec![], vec![], vec![], false, false, false);
+            let params = CliParams {
+                nice_value: -21,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let result = Config::from_cli(params);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, -21);
@@ -454,7 +520,17 @@ mod tests {
         #[test]
         fn test_from_cli_nice_above_max() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(20, vec![], vec![], vec![], vec![], false, false, false);
+            let params = CliParams {
+                nice_value: 20,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let result = Config::from_cli(params);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, 20);
@@ -463,8 +539,17 @@ mod tests {
         #[test]
         fn test_from_cli_nice_very_negative() {
             // 配置阶段不验证，应该成功创建配置
-            let result =
-                Config::from_cli(-100, vec![], vec![], vec![], vec![], false, false, false);
+            let params = CliParams {
+                nice_value: -100,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let result = Config::from_cli(params);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, -100);
@@ -473,7 +558,17 @@ mod tests {
         #[test]
         fn test_from_cli_nice_very_positive() {
             // 配置阶段不验证，应该成功创建配置
-            let result = Config::from_cli(100, vec![], vec![], vec![], vec![], false, false, false);
+            let params = CliParams {
+                nice_value: 100,
+                users: vec![],
+                ttys: vec![],
+                commands: vec![],
+                pids: vec![],
+                verbose: false,
+                interactive: false,
+                no_action: false,
+            };
+            let result = Config::from_cli(params);
             assert!(result.is_ok());
             let config = result.unwrap();
             assert_eq!(config.nice_value, 100);
@@ -486,17 +581,17 @@ mod tests {
 
         #[test]
         fn test_config_clone() {
-            let config = Config::from_cli(
-                10,
-                vec!["root".to_string()],
-                vec!["pts/0".to_string()],
-                vec!["bash".to_string()],
-                vec![1234],
-                true,
-                true,
-                false,
-            )
-            .unwrap();
+            let params = CliParams {
+                nice_value: 10,
+                users: vec!["root".to_string()],
+                ttys: vec!["pts/0".to_string()],
+                commands: vec!["bash".to_string()],
+                pids: vec![1234],
+                verbose: true,
+                interactive: true,
+                no_action: false,
+            };
+            let config = Config::from_cli(params).unwrap();
 
             let cloned = config.clone();
 

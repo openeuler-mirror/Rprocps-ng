@@ -284,25 +284,6 @@ fn is_nice_format(s: &str) -> bool {
     rest.chars().all(|c| c.is_ascii_digit())
 }
 
-/// 检查用户是否存在
-///
-/// 通过尝试获取用户信息来验证用户名是否存在。
-fn user_exists(username: &str) -> bool {
-    use std::ffi::CString;
-
-    // 尝试将用户名转换为 C 字符串
-    let c_username = match CString::new(username) {
-        Ok(s) => s,
-        Err(_) => return false,
-    };
-
-    // 调用 getpwnam 检查用户是否存在
-    unsafe {
-        let pwd = libc::getpwnam(c_username.as_ptr());
-        !pwd.is_null()
-    }
-}
-
 /// 规范化终端名称
 ///
 /// 将终端名称转换为标准格式（如 "0" -> "pts/0"）
@@ -453,16 +434,16 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     let nice_value = nice_value.unwrap_or(NICE_DEFAULT);
 
     // 构建配置
-    Config::from_cli(
+    Config::from_cli(crate::config::CliParams {
         nice_value,
         users,
         ttys,
         commands,
         pids,
-        cli.verbose,
-        cli.interactive,
-        cli.no_action,
-    )
+        verbose: cli.verbose,
+        interactive: cli.interactive,
+        no_action: cli.no_action,
+    })
 }
 
 #[cfg(test)]
