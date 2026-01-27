@@ -122,8 +122,11 @@ impl Runner {
 
         // 检查是否有匹配的进程
         if matched.is_empty() {
-            // 与上游行为一致：无匹配进程时静默返回
-            return 0;
+            // 原生 snice 的行为：
+            // - 如果有选择条件但没有找到任何匹配的进程，报错
+            // - 这与原生实现一致，表示选择条件无效或没有匹配的进程
+            eprintln!("snice: no process selection criteria");
+            return 1;
         }
 
         // 调整优先级
@@ -329,14 +332,14 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_process() {
-        // 无匹配进程时返回 0（与上游行为一致）
+        // 无匹配进程时返回 1（与上游行为一致）
         let mut criteria = SelectCriteria::new();
         criteria.users.push("nonexistent_user_12345".to_string());
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 0);
+        assert_eq!(exit_code, 1);
     }
 
     #[test]
@@ -347,7 +350,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 0);
+        assert_eq!(exit_code, 1);
     }
 
     #[test]
@@ -360,7 +363,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 0);
+        assert_eq!(exit_code, 1);
     }
 
     #[test]
@@ -371,7 +374,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 0);
+        assert_eq!(exit_code, 1);
     }
 
     #[test]
@@ -384,7 +387,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 0);
+        assert_eq!(exit_code, 1);
     }
 
     // ========== renice_processes() 方法测试 ==========
@@ -592,8 +595,8 @@ mod tests {
     }
 
     #[test]
-    fn test_exit_code_no_match_returns_0() {
-        // 无匹配进程返回 0（与上游一致）
+    fn test_exit_code_no_match_returns_1() {
+        // 无匹配进程返回 1（与上游一致）
         let mut criteria = SelectCriteria::new();
         criteria
             .users
@@ -601,7 +604,7 @@ mod tests {
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
-        assert_eq!(runner.run(), 0);
+        assert_eq!(runner.run(), 1);
     }
 
     #[test]

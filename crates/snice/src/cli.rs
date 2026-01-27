@@ -406,16 +406,9 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     }
 
     // 收集选择条件
-    // 验证用户名是否存在
-    let mut users = Vec::new();
-    for user in &cli.user {
-        // 尝试获取用户信息以验证用户是否存在
-        if !user_exists(user) {
-            // 原生 snice 在遇到不存在的用户时会静默退出（无输出）
-            std::process::exit(0);
-        }
-        users.push(user.clone());
-    }
+    // 不在这里验证用户是否存在，让 runner 来处理
+    // 这样可以统一处理"没有匹配进程"的情况
+    let mut users = cli.user.clone();
 
     let ttys: Vec<String> = cli.tty.iter().map(|t| normalize_tty(t)).collect();
     let commands = cli.command;
@@ -451,11 +444,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         if let Ok(pid) = arg.parse::<i32>() {
             pids.push(pid);
         } else {
-            // 验证用户是否存在
-            if !user_exists(arg) {
-                // 原生 snice 在遇到不存在的用户时会静默退出（无输出）
-                std::process::exit(0);
-            }
+            // 不在这里验证用户是否存在，让 runner 来处理
             users.push(arg.clone());
         }
     }
