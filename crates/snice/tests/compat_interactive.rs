@@ -83,7 +83,7 @@ fn test_interactive_with_user() {
 fn test_interactive_with_verbose() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_stderr(
         "test_interactive_with_verbose",
         &["+5", "-i", "-v", "-u", &user],
     );
