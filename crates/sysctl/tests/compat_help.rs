@@ -6,7 +6,6 @@ use compat_test::Comparator;
 ///
 /// 验证 --help 选项的输出格式与系统 sysctl 一致
 #[test]
-#[ignore]
 fn test_help_long() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_help_long", &["--help"]);
@@ -16,7 +15,6 @@ fn test_help_long() {
 ///
 /// 验证 -h 选项的输出格式与系统 sysctl 一致
 #[test]
-#[ignore]
 fn test_help_short() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_help_short", &["-h"]);
@@ -26,7 +24,6 @@ fn test_help_short() {
 ///
 /// 验证 -d 选项作为帮助别名的行为与系统 sysctl 一致
 #[test]
-#[ignore]
 fn test_help_alias_d() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_help_alias_d", &["-d"]);
@@ -35,7 +32,7 @@ fn test_help_alias_d() {
 /// 测试 --version 选项
 ///
 /// 验证 --version 选项的输出格式与系统 sysctl 一致
-/// 注意：版本号可能不同，此测试可能失败
+/// 注意：版本号不同，此测试不参与兼容性验证
 #[test]
 #[ignore]
 fn test_version_long() {
@@ -46,7 +43,7 @@ fn test_version_long() {
 /// 测试 -V 选项
 ///
 /// 验证 -V 选项的输出格式与系统 sysctl 一致
-/// 注意：版本号可能不同，此测试可能失败
+/// 注意：版本号不同，此测试不参与兼容性验证
 #[test]
 #[ignore]
 fn test_version_short() {
