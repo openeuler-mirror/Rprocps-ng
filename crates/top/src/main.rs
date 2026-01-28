@@ -13,14 +13,12 @@ fn main() -> ExitCode {
     let cli_result = cli::parse();
 
     // 处理 -h/--help 选项：显示帮助信息并退出
-    // 需求 9.1: 当用户使用 -h 或 --help 运行 top 时，top 应向 stdout 显示帮助信息并以退出码 0 退出
     if cli_result.help {
         cli::print_help();
         return ExitCode::SUCCESS;
     }
 
     // 处理 -O 选项：列出所有字段名并退出
-    // 需求 12.2: 当用户指定 -O 时，top 应输出所有可用字段名并退出
     if cli_result.list_fields {
         cli::print_field_names();
         return ExitCode::SUCCESS;

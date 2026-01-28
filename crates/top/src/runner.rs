@@ -31,12 +31,7 @@ use crate::ui::TopUI;
 /// 协调数据采集、格式化和输出的主要组件。
 /// 支持批处理模式和交互模式两种运行方式。
 ///
-/// # 需求
 ///
-/// - 需求 7.1-7.4: 批处理模式
-/// - 需求 3.2: 进程排序
-/// - 需求 6.1-6.4: 进程过滤
-/// - 需求 12.1-12.3: 排序选项
 pub struct Runner {
     /// 运行时配置
     config: Config,
@@ -82,10 +77,7 @@ impl Runner {
     /// * `0` - 成功
     /// * `1` - 发生错误
     ///
-    /// # 需求
     ///
-    /// - 需求 10.1: 正常退出返回 0
-    /// - 需求 10.2-10.4: 错误时返回非零退出码
     pub fn run(&mut self) -> i32 {
         let result = match self.config.mode {
             RunMode::Interactive => self.run_interactive(),
@@ -103,11 +95,7 @@ impl Runner {
 
     /// 交互模式主循环
     ///
-    /// # 需求
     ///
-    /// - 需求 1.1-1.4: 实时显示
-    /// - 需求 4.1-4.6: 交互式命令
-    /// - 需求 14.1: 安全模式限制
     fn run_interactive(&mut self) -> Result<(), TopError> {
         // 创建 UI 和输入处理器
         let mut ui = TopUI::new(TopFormatter::new(
@@ -428,10 +416,7 @@ impl Runner {
     ///
     /// 成功返回 Ok(())，失败返回错误
     ///
-    /// # 需求
     ///
-    /// - 需求 4.2: 按 'k' 时向进程发送信号
-    /// - 需求 14.1: 安全模式下禁用此功能
     pub fn kill_process(&self, pid: i32, signal: i32) -> Result<(), TopError> {
         // 安全模式检查
         if self.config.secure_mode {
@@ -462,10 +447,7 @@ impl Runner {
     ///
     /// 成功返回 Ok(())，失败返回错误
     ///
-    /// # 需求
     ///
-    /// - 需求 4.3: 按 'r' 时调整进程优先级
-    /// - 需求 14.1: 安全模式下禁用此功能
     pub fn renice_process(&self, pid: i32, nice: i32) -> Result<(), TopError> {
         // 安全模式检查
         if self.config.secure_mode {
@@ -498,12 +480,7 @@ impl Runner {
     ///
     /// 以非交互方式输出进程信息，适用于脚本处理。
     ///
-    /// # 需求
     ///
-    /// - 需求 7.1: -b 选项启用批处理模式
-    /// - 需求 7.2: 输出纯文本到 stdout
-    /// - 需求 7.3: -n 选项指定迭代次数
-    /// - 需求 7.4: 输出格式与上游兼容
     fn run_batch(&mut self) -> Result<(), TopError> {
         let iterations = self.config.iterations.unwrap_or(1);
         let stdout = io::stdout();
@@ -559,11 +536,7 @@ impl Runner {
     ///
     /// * `processes` - 要排序的进程列表
     ///
-    /// # 需求
     ///
-    /// - 需求 3.2: 默认按 CPU 使用率降序排序
-    /// - 需求 12.1: -o 选项指定排序字段
-    /// - 需求 12.3: -M 选项按内存排序
     pub fn sort_processes(&self, processes: &mut [ProcessInfo]) {
         let sort_key = self.config.sort_key;
         let descending = self.config.sort_descending;
@@ -610,11 +583,7 @@ impl Runner {
     ///
     /// 过滤后的进程列表
     ///
-    /// # 需求
     ///
-    /// - 需求 6.1: -p 选项按 PID 过滤
-    /// - 需求 6.2: -u 选项按有效 UID 过滤
-    /// - 需求 6.3: -U 选项按任意 UID 过滤
     pub fn filter_processes(&self, processes: Vec<ProcessInfo>) -> Vec<ProcessInfo> {
         processes
             .into_iter()

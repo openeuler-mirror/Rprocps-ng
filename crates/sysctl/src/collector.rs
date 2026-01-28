@@ -1722,8 +1722,7 @@ kernel.ostype = Linux
         let result = collector.load_file(Path::new("/etc/sysctl.conf"));
 
         // 文件可能存在也可能不存在，但如果存在应该能成功解析
-        if result.is_ok() {
-            let params = result.unwrap();
+        if let Ok(params) = result {
             // 验证解析结果是有效的
             for (name, _value) in &params {
                 // 参数名不应该为空（除非有 - 前缀）

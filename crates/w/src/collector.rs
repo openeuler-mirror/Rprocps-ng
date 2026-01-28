@@ -138,16 +138,8 @@ impl SessionCollector {
                 .get_user_process(&entry.line)
                 .unwrap_or_else(|_| "-".to_string());
 
-            // 计算空闲时间（基于终端设备文件的 mtime）
-            // TODO: 在 6.7 任务中实现
             let idle = self.calculate_idle(&entry.line).unwrap_or(Duration::ZERO);
-
-            // 计算 JCPU（终端所有进程的 CPU 时间）
-            // TODO: 在 6.8 任务中实现
             let jcpu = self.calculate_jcpu(&entry.line).unwrap_or(Duration::ZERO);
-
-            // 计算 PCPU（当前进程的 CPU 时间）
-            // TODO: 在 6.9 任务中实现
             let pcpu = self.calculate_pcpu(&entry.line).unwrap_or(Duration::ZERO);
 
             sessions.push(UserSession {
