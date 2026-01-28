@@ -201,6 +201,7 @@ impl Runner {
     /// 执行 `sysctl -w <key>=<value>` 操作，设置指定参数的值。
     fn set_variables_from_tuples(&self, assignments: &[(String, String)]) -> Result<()> {
         let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
 
         for (key, value) in assignments {
             // 执行写入操作
@@ -208,22 +209,39 @@ impl Runner {
                 Ok(()) => {}
                 Err(e) => {
                     if self.config.ignore_errors {
-                        // 忽略错误模式：输出错误但继续处理
-                        eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        // 忽略错误模式：静默跳过错误，不输出任何信息
+                        // 与原生 sysctl -e 行为一致
                     } else {
-                        // 严格模式：立即返回错误
-                        return Err(e);
+                        // 严格模式：输出错误但继续处理后续参数
+                        // 与原生 sysctl 行为一致
+                        eprintln!("{}", self.formatter.format_error(&e));
+                        
+                        // OperationNotPermitted 错误不影响退出码（退出码为 0）
+                        // 与原生 sysctl 行为一致
+                        if !matches!(e, SysctlError::OperationNotPermitted { .. }) {
+                            has_error = true;
+                            if first_error.is_none() {
+                                first_error = Some(e);
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 如果有错误且忽略错误模式，返回错误以设置退出码
+        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
+        // 但使用空 key/message 避免重复输出错误消息
         if has_error {
-            Err(SysctlError::Parse {
-                message: "Some parameters could not be set".to_string(),
-            })
+            if let Some(err) = first_error {
+                match err {
+                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                        message: String::new(),
+                    }),
+                    _ => Err(SysctlError::NotFound { key: String::new() }),
+                }
+            } else {
+                Err(SysctlError::NotFound { key: String::new() })
+            }
         } else {
             Ok(())
         }
@@ -235,19 +253,27 @@ impl Runner {
     #[allow(dead_code)]
     fn set_variables(&self, assignments: &[String]) -> Result<()> {
         let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
 
         for assignment in assignments {
             // 解析 "parameter=value" 格式
             let (key, value) = match self.parse_assignment(assignment) {
                 Some((k, v)) => (k, v),
                 None => {
-                    eprintln!(
-                        "{}",
-                        self.formatter.format_error(&SysctlError::Parse {
-                            message: format!("invalid assignment: {}", assignment),
-                        })
-                    );
-                    has_error = true;
+                    if !self.config.ignore_errors {
+                        eprintln!(
+                            "{}",
+                            self.formatter.format_error(&SysctlError::Parse {
+                                message: format!("invalid assignment: {}", assignment),
+                            })
+                        );
+                        has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(SysctlError::Parse {
+                                message: format!("invalid assignment: {}", assignment),
+                            });
+                        }
+                    }
                     continue;
                 }
             };
@@ -257,22 +283,39 @@ impl Runner {
                 Ok(()) => {}
                 Err(e) => {
                     if self.config.ignore_errors {
-                        // 忽略错误模式：输出错误但继续处理
-                        eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        // 忽略错误模式：静默跳过错误，不输出任何信息
+                        // 与原生 sysctl -e 行为一致
                     } else {
-                        // 严格模式：立即返回错误
-                        return Err(e);
+                        // 严格模式：输出错误但继续处理后续参数
+                        // 与原生 sysctl 行为一致
+                        eprintln!("{}", self.formatter.format_error(&e));
+                        
+                        // OperationNotPermitted 错误不影响退出码（退出码为 0）
+                        // 与原生 sysctl 行为一致
+                        if !matches!(e, SysctlError::OperationNotPermitted { .. }) {
+                            has_error = true;
+                            if first_error.is_none() {
+                                first_error = Some(e);
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 如果有错误且忽略错误模式，返回错误以设置退出码
+        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
+        // 但使用空 key/message 避免重复输出错误消息
         if has_error {
-            Err(SysctlError::Parse {
-                message: "Some parameters could not be set".to_string(),
-            })
+            if let Some(err) = first_error {
+                match err {
+                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                        message: String::new(),
+                    }),
+                    _ => Err(SysctlError::NotFound { key: String::new() }),
+                }
+            } else {
+                Err(SysctlError::NotFound { key: String::new() })
+            }
         } else {
             Ok(())
         }
