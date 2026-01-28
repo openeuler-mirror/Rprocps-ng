@@ -40,7 +40,7 @@ pub enum Error {
     MultipleErrors { count: i32 },
 
     /// 无法打开文件
-    #[error("sysctl: cannot open '{0}': {1}")]
+    #[error("sysctl: cannot open \"{0}\": {1}")]
     CannotOpenFile(PathBuf, io::Error),
 
     /// 冲突的输出选项
