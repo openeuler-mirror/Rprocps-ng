@@ -285,11 +285,10 @@ impl Runner {
         if self.config.dry_run {
             // 试运行模式：检查参数是否可写但不实际写入
             let param = self.collector.check_param_writable(key)?;
-            if !self.config.quiet {
-                // 输出将要设置的值
-                let param_with_value = param.with_value(value);
-                self.output_param(&param_with_value)?;
-            }
+            // 在 dry_run 模式下，总是输出将要设置的值（忽略 quiet 选项）
+            // 这与原生 sysctl 行为一致：dry_run 是预览模式，用户需要看到将要设置的值
+            let param_with_value = param.with_value(value);
+            self.output_param(&param_with_value)?;
         } else {
             // 实际写入
             self.collector.write_param(key, value)?;
