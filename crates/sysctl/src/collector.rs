@@ -176,6 +176,14 @@ impl SysctlCollector {
             });
         }
 
+        // 检查是否有重复的分隔符 - 与上游 procps-ng 行为一致
+        // 只显示从第一个重复分隔符开始的部分
+        if let Some(pos) = name.find("..") {
+            eprintln!("sysctl: separators should not be repeated: {}", &name[pos..]);
+        } else if let Some(pos) = name.find("//") {
+            eprintln!("sysctl: separators should not be repeated: {}", &name[pos..]);
+        }
+
         // 创建 SysctlParam，自动处理参数名规范化和路径转换
         let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
 
