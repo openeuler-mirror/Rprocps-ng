@@ -121,7 +121,7 @@ impl Runner {
                     SysctlError::Parse { message } => !message.is_empty(),
                     _ => true,
                 };
-                
+
                 if should_print {
                     eprintln!("{}", self.formatter.format_error(&e));
                 }
@@ -186,14 +186,10 @@ impl Runner {
                     SysctlError::Parse { .. } => Err(SysctlError::Parse {
                         message: String::new(),
                     }),
-                    _ => Err(SysctlError::NotFound {
-                        key: String::new(),
-                    }),
+                    _ => Err(SysctlError::NotFound { key: String::new() }),
                 }
             } else {
-                Err(SysctlError::NotFound {
-                    key: String::new(),
-                })
+                Err(SysctlError::NotFound { key: String::new() })
             }
         } else {
             Ok(())
