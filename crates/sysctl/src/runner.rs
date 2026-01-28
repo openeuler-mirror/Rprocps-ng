@@ -107,7 +107,7 @@ impl Runner {
             Operation::DisplayAll => self.list_all(),
             Operation::Read(keys) => self.get_variables(keys),
             Operation::Write(assignments) => self.set_variables_from_tuples(assignments),
-            Operation::LoadFile(file) => self.load_file(file.as_deref()),
+            Operation::LoadFile(files) => self.load_files(files),
             Operation::LoadSystem => self.load_system(),
         };
 
@@ -302,13 +302,50 @@ impl Runner {
         Ok(())
     }
 
+    /// 从多个配置文件加载参数
+    ///
+    /// 执行 `sysctl -p [file1] -p [file2] ...` 操作，依次从多个配置文件加载参数设置。
+    fn load_files(&self, files: &[String]) -> Result<()> {
+        // 如果没有指定文件，使用默认配置文件
+        if files.is_empty() {
+            return self.load_file("/etc/sysctl.conf");
+        }
+        
+        // 依次加载每个文件
+        let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
+        
+        for file in files {
+            match self.load_file(file) {
+                Ok(()) => {}
+                Err(e) => {
+                    // 记录错误但继续处理后续文件
+                    has_error = true;
+                    if first_error.is_none() {
+                        first_error = Some(e);
+                    }
+                }
+            }
+        }
+        
+        // 如果有错误，返回第一个错误
+        if has_error {
+            if let Some(err) = first_error {
+                Err(err)
+            } else {
+                Err(SysctlError::NotFound { key: String::new() })
+            }
+        } else {
+            Ok(())
+        }
+    }
+
     /// 从配置文件加载参数
     ///
     /// 执行 `sysctl -p [file]` 操作，从配置文件加载参数设置。
-    fn load_file(&self, file: Option<&str>) -> Result<()> {
-        // 确定配置文件路径
-        let path = file.unwrap_or("/etc/sysctl.conf");
-        let path_obj = Path::new(path);
+    fn load_file(&self, file: &str) -> Result<()> {
+        // 使用提供的文件路径
+        let path_obj = Path::new(file);
 
         // 加载配置文件
         let params = self.collector.load_file(path_obj)?;

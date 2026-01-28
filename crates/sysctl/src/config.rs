@@ -155,8 +155,8 @@ impl Config {
 
         // 优先级 2: -p/--load
         if cli.is_load_file() {
-            let path = cli.get_load_file_path();
-            return Ok(Operation::LoadFile(path));
+            let paths = cli.get_load_file_paths();
+            return Ok(Operation::LoadFile(paths));
         }
 
         // 优先级 3: -a/-A/-X（显示所有参数）
@@ -513,8 +513,8 @@ mod tests {
 
         assert!(config.is_load_file());
         match &config.operation {
-            Operation::LoadFile(path) => {
-                assert_eq!(path, &Some("/etc/sysctl.conf".to_string()));
+            Operation::LoadFile(paths) => {
+                assert_eq!(paths, &vec!["/etc/sysctl.conf".to_string()]);
             }
             _ => panic!("Expected LoadFile operation"),
         }
@@ -527,8 +527,8 @@ mod tests {
 
         assert!(config.is_load_file());
         match &config.operation {
-            Operation::LoadFile(path) => {
-                assert_eq!(path, &Some("/custom/sysctl.conf".to_string()));
+            Operation::LoadFile(paths) => {
+                assert_eq!(paths, &vec!["/custom/sysctl.conf".to_string()]);
             }
             _ => panic!("Expected LoadFile operation"),
         }
@@ -754,7 +754,7 @@ mod tests {
     #[test]
     fn test_config_load_file_operation() {
         let config = Config::new(
-            Operation::LoadFile(Some("/etc/sysctl.conf".to_string())),
+            Operation::LoadFile(vec!["/etc/sysctl.conf".to_string()]),
             OutputMode::Standard,
             false,
             false,
