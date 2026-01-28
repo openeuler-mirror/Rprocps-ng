@@ -29,6 +29,7 @@ use sysctl::runner::Runner;
 
 fn main() {
     // 解析命令行参数并构建配置
+    // 注意：-h/--help 和 -V/--version 选项会在 cli::parse() 中直接处理并退出
     let config = match cli::parse() {
         Ok(config) => config,
         Err(e) => {

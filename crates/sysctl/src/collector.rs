@@ -324,7 +324,7 @@ impl SysctlCollector {
     ///
     /// # 返回
     ///
-    /// 成功时返回包含所有可读参数的 Vec<SysctlParam>。
+    /// 成功时返回包含所有可读参数的 `Vec<SysctlParam>`。
     /// 参数按名称排序。
     ///
     /// # 错误
@@ -365,7 +365,7 @@ impl SysctlCollector {
     ///
     /// # 返回
     ///
-    /// 成功时返回包含所有参数的 Vec<SysctlParam>（值为空字符串）。
+    /// 成功时返回包含所有参数的 `Vec<SysctlParam>`（值为空字符串）。
     /// 参数按名称排序。
     ///
     /// # 错误
