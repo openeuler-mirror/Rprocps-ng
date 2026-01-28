@@ -33,8 +33,15 @@ fn main() {
     let config = match cli::parse() {
         Ok(config) => config,
         Err(e) => {
-            // 输出错误消息到 stderr
-            eprintln!("{}", e);
+            // 只在错误消息非空时输出错误消息到 stderr
+            // 空消息表示错误已经在解析过程中输出过了
+            if let sysctl::error::Error::Parse { message } = &e {
+                if !message.is_empty() {
+                    eprintln!("{}", e);
+                }
+            } else {
+                eprintln!("{}", e);
+            }
             std::process::exit(e.exit_code());
         }
     };

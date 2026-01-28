@@ -166,9 +166,16 @@ impl Config {
 
         // 优先级 4: 写入操作
         if cli.is_write_operation() {
-            let write_params = cli
-                .parse_write_params()
-                .map_err(|e| SysctlError::Parse { message: e })?;
+            let write_params = cli.parse_write_params().map_err(|errors| {
+                // 输出所有错误消息
+                for error in errors {
+                    eprintln!("sysctl: {}", error);
+                }
+                // 返回一个空消息的 Parse 错误，表示错误已经输出过了
+                SysctlError::Parse {
+                    message: String::new(),
+                }
+            })?;
 
             if write_params.is_empty() {
                 return Err(SysctlError::Parse {
@@ -676,7 +683,8 @@ mod tests {
         assert!(result.is_err());
         match result {
             Err(SysctlError::Parse { message }) => {
-                assert!(message.contains("must be of the form name=value"));
+                // 错误消息应该为空，因为已经在 determine_operation 中输出过了
+                assert!(message.is_empty());
             }
             _ => panic!("Expected Parse error"),
         }

@@ -271,17 +271,23 @@ impl Cli {
     /// let params = cli.parse_write_params().unwrap();
     /// assert_eq!(params, vec![("kernel.hostname".to_string(), "myhost".to_string())]);
     /// ```
-    pub fn parse_write_params(&self) -> Result<Vec<(String, String)>, String> {
+    pub fn parse_write_params(&self) -> Result<Vec<(String, String)>, Vec<String>> {
         let mut result = Vec::new();
+        let mut errors = Vec::new();
 
         for param in &self.params {
             if let Some((name, value)) = parse_key_value(param) {
                 result.push((name, value));
             } else if self.write {
-                // 如果使用了 -w 选项但参数不包含 =，返回错误
-                return Err(format!("error: '{}' must be of the form name=value", param));
+                // 如果使用了 -w 选项但参数不包含 =，记录错误
+                // 使用与原生 sysctl 一致的错误消息格式
+                errors.push("command line(0): invalid syntax, continuing...".to_string());
             }
             // 如果没有使用 -w 选项且参数不包含 =，则忽略（可能是读取操作）
+        }
+
+        if !errors.is_empty() {
+            return Err(errors);
         }
 
         Ok(result)
@@ -677,9 +683,16 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
 
     // 优先级 4: 写入操作
     if cli.is_write_operation() {
-        let write_params = cli
-            .parse_write_params()
-            .map_err(|e| SysctlError::Parse { message: e })?;
+        let write_params = cli.parse_write_params().map_err(|errors| {
+            // 输出所有错误消息
+            for error in errors {
+                eprintln!("sysctl: {}", error);
+            }
+            // 返回一个空消息的 Parse 错误，表示错误已经输出过了
+            SysctlError::Parse {
+                message: String::new(),
+            }
+        })?;
 
         if write_params.is_empty() {
             return Err(SysctlError::Parse {
@@ -886,9 +899,9 @@ mod tests {
         let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname"]).unwrap();
         let result = cli.parse_write_params();
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("must be of the form name=value"));
+        let errors = result.unwrap_err();
+        assert!(!errors.is_empty());
+        assert!(errors[0].contains("invalid syntax"));
     }
 
     #[test]
