@@ -1,83 +1,60 @@
-//! sysctl 运行时配置
+//! 配置管理模块
 //!
-//! 本模块定义了 sysctl 命令的运行时配置结构。
+//! 本模块负责管理 sysctl 命令的运行时配置，包括操作类型、输出模式和各种选项。
 
+use crate::error::{Result, SysctlError};
 use crate::types::{Operation, OutputMode};
 
 /// 运行时配置
 ///
-/// 包含 sysctl 命令执行所需的所有配置选项。
-///
-/// # 示例
-///
-/// ```rust
-/// use sysctl::config::Config;
-/// use sysctl::types::{Operation, OutputMode};
-///
-/// // 使用默认配置
-/// let config = Config::default();
-/// assert!(matches!(config.operation, Operation::DisplayAll));
-/// assert!(matches!(config.output_mode, OutputMode::Standard));
-///
-/// // 使用 builder 模式创建配置
-/// let config = Config::default()
-///     .with_operation(Operation::Read(vec!["kernel.hostname".to_string()]))
-///     .with_output_mode(OutputMode::ValuesOnly)
-///     .with_quiet(true);
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// 包含 sysctl 命令执行所需的所有配置信息。
+#[derive(Debug, Clone)]
 pub struct Config {
     /// 操作类型
-    ///
-    /// 定义 sysctl 要执行的操作，如显示所有参数、读取、写入等。
     pub operation: Operation,
 
     /// 输出模式
-    ///
-    /// 控制输出格式，如标准模式、仅名称、仅值或二进制模式。
     pub output_mode: OutputMode,
 
-    /// 忽略错误
-    ///
-    /// 当设置为 true 时，遇到错误会继续执行而不是立即退出。
-    /// 对应 `-e/--ignore` 选项。
+    /// 是否忽略错误
     pub ignore_errors: bool,
 
-    /// 静默模式
-    ///
-    /// 当设置为 true 时，写入操作不显示设置的值。
-    /// 对应 `-q/--quiet` 选项。
+    /// 是否安静模式（不回显）
     pub quiet: bool,
 
-    /// 模拟运行
-    ///
-    /// 当设置为 true 时，显示将要执行的操作但不实际执行。
-    /// 对应 `--dry-run` 选项。
+    /// 是否试运行
     pub dry_run: bool,
 }
 
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            operation: Operation::DisplayAll,
-            output_mode: OutputMode::default(),
-            ignore_errors: false,
-            quiet: false,
-            dry_run: false,
-        }
-    }
-}
-
 impl Config {
-    /// 创建一个新的 Config 实例
+    /// 创建新的配置实例
     ///
     /// # 参数
     ///
     /// * `operation` - 操作类型
     /// * `output_mode` - 输出模式
     /// * `ignore_errors` - 是否忽略错误
-    /// * `quiet` - 是否静默模式
-    /// * `dry_run` - 是否模拟运行
+    /// * `quiet` - 是否安静模式
+    /// * `dry_run` - 是否试运行
+    ///
+    /// # 返回值
+    ///
+    /// 返回新的 `Config` 实例
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use sysctl::config::Config;
+    /// use sysctl::types::{Operation, OutputMode};
+    ///
+    /// let config = Config::new(
+    ///     Operation::DisplayAll,
+    ///     OutputMode::Standard,
+    ///     false,
+    ///     false,
+    ///     false,
+    /// );
+    /// ```
     pub fn new(
         operation: Operation,
         output_mode: OutputMode,
@@ -94,193 +71,689 @@ impl Config {
         }
     }
 
-    /// 设置操作类型
+    /// 从 CLI 参数构建配置
+    ///
+    /// 根据命令行参数确定操作类型、输出模式和其他选项。
     ///
     /// # 参数
     ///
-    /// * `operation` - 新的操作类型
+    /// * `cli` - CLI 参数结构
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 `Ok(Config)`，失败返回 `Err(SysctlError)`
+    ///
+    /// # 错误
+    ///
+    /// - 当输出模式选项冲突时（如同时使用 -n 和 -N）
+    /// - 当操作类型无法确定时
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use sysctl::cli::Cli;
+    /// use sysctl::config::Config;
+    ///
+    /// let cli = Cli::parse_args();
+    /// let config = Config::from_cli(&cli).expect("Failed to build config");
+    /// ```
+    pub fn from_cli(cli: &crate::cli::Cli) -> Result<Self> {
+        // 确定输出模式
+        let output_mode = Self::determine_output_mode(cli)?;
+
+        // 确定操作类型
+        let operation = Self::determine_operation(cli)?;
+
+        // 构建配置
+        Ok(Self {
+            operation,
+            output_mode,
+            ignore_errors: cli.ignore,
+            quiet: cli.quiet,
+            dry_run: cli.dry_run,
+        })
+    }
+
+    /// 确定操作类型
+    ///
+    /// 根据 CLI 参数确定要执行的操作类型。
+    /// 处理操作之间的优先级和冲突。
+    ///
+    /// 优先级顺序：
+    /// 1. --system（从系统目录加载）
+    /// 2. -p/--load（从文件加载）
+    /// 3. -a/-A/-X（显示所有参数）
+    /// 4. 写入操作（参数包含 = 或使用 -w）
+    /// 5. 读取操作（指定参数名）
+    /// 6. 默认显示所有参数
+    ///
+    /// # 参数
+    ///
+    /// * `cli` - CLI 参数结构
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 `Ok(Operation)`，失败返回 `Err(SysctlError)`
+    ///
+    /// # 错误
+    ///
+    /// - 当写入操作没有指定参数时
+    /// - 当参数格式不正确时
+    fn determine_operation(cli: &crate::cli::Cli) -> Result<Operation> {
+        // 优先级 1: --system
+        if cli.is_load_system() {
+            return Ok(Operation::LoadSystem);
+        }
+
+        // 优先级 2: -p/--load
+        if cli.is_load_file() {
+            let path = cli.get_load_file_path();
+            return Ok(Operation::LoadFile(path));
+        }
+
+        // 优先级 3: -a/-A/-X（显示所有参数）
+        if cli.is_display_all() {
+            return Ok(Operation::DisplayAll);
+        }
+
+        // 优先级 4: 写入操作
+        if cli.is_write_operation() {
+            let write_params = cli
+                .parse_write_params()
+                .map_err(|e| SysctlError::Parse { message: e })?;
+
+            if write_params.is_empty() {
+                return Err(SysctlError::Parse {
+                    message: "no variables specified for write operation".to_string(),
+                });
+            }
+
+            return Ok(Operation::Write(write_params));
+        }
+
+        // 优先级 5: 读取操作
+        let read_params = cli.get_read_params();
+        if !read_params.is_empty() {
+            return Ok(Operation::Read(read_params));
+        }
+
+        // 默认: 显示所有参数
+        Ok(Operation::DisplayAll)
+    }
+
+    /// 确定输出模式
+    ///
+    /// 根据 CLI 参数确定输出格式。
+    /// 检测并处理冲突的输出选项（-N 和 -n 互斥）。
+    ///
+    /// # 参数
+    ///
+    /// * `cli` - CLI 参数结构
+    ///
+    /// # 返回值
+    ///
+    /// 成功返回 `Ok(OutputMode)`，失败返回 `Err(SysctlError)`
+    ///
+    /// # 错误
+    ///
+    /// - 当同时使用 -N 和 -n 选项时（由 clap 的 ArgGroup 处理）
+    ///
+    /// # 输出模式优先级
+    ///
+    /// - `-N/--names`: 仅显示参数名
+    /// - `-n/--values`: 仅显示参数值
+    /// - `-b/--binary`: 二进制模式（无换行符）
+    /// - 默认: 标准模式（name = value）
+    fn determine_output_mode(cli: &crate::cli::Cli) -> Result<OutputMode> {
+        // clap 的 ArgGroup 已经确保了 -N, -n, -b 互斥
+        // 这里只需要根据设置的选项返回对应的模式
+        if cli.names {
+            Ok(OutputMode::NamesOnly)
+        } else if cli.values {
+            Ok(OutputMode::ValuesOnly)
+        } else if cli.binary {
+            Ok(OutputMode::Binary)
+        } else {
+            Ok(OutputMode::Standard)
+        }
+    }
+
+    /// 检查是否为显示所有参数操作
+    pub fn is_display_all(&self) -> bool {
+        self.operation.is_display_all()
+    }
+
+    /// 检查是否为读取操作
+    pub fn is_read(&self) -> bool {
+        self.operation.is_read()
+    }
+
+    /// 检查是否为写入操作
+    pub fn is_write(&self) -> bool {
+        self.operation.is_write()
+    }
+
+    /// 检查是否为加载文件操作
+    pub fn is_load_file(&self) -> bool {
+        self.operation.is_load_file()
+    }
+
+    /// 检查是否为加载系统配置操作
+    pub fn is_load_system(&self) -> bool {
+        self.operation.is_load_system()
+    }
+
+    /// 检查是否为标准输出模式
+    pub fn is_standard_output(&self) -> bool {
+        self.output_mode.is_standard()
+    }
+
+    /// 检查是否为仅名称输出模式
+    pub fn is_names_only(&self) -> bool {
+        self.output_mode.is_names_only()
+    }
+
+    /// 检查是否为仅值输出模式
+    pub fn is_values_only(&self) -> bool {
+        self.output_mode.is_values_only()
+    }
+
+    /// 检查是否为二进制输出模式
+    pub fn is_binary(&self) -> bool {
+        self.output_mode.is_binary()
+    }
+
+    /// 设置操作类型（builder 模式）
     pub fn with_operation(mut self, operation: Operation) -> Self {
         self.operation = operation;
         self
     }
 
-    /// 设置输出模式
-    ///
-    /// # 参数
-    ///
-    /// * `output_mode` - 新的输出模式
+    /// 设置输出模式（builder 模式）
     pub fn with_output_mode(mut self, output_mode: OutputMode) -> Self {
         self.output_mode = output_mode;
         self
     }
 
-    /// 设置是否忽略错误
-    ///
-    /// # 参数
-    ///
-    /// * `ignore_errors` - 是否忽略错误
+    /// 设置是否忽略错误（builder 模式）
     pub fn with_ignore_errors(mut self, ignore_errors: bool) -> Self {
         self.ignore_errors = ignore_errors;
         self
     }
 
-    /// 设置是否静默模式
-    ///
-    /// # 参数
-    ///
-    /// * `quiet` - 是否静默模式
+    /// 设置是否安静模式（builder 模式）
     pub fn with_quiet(mut self, quiet: bool) -> Self {
         self.quiet = quiet;
         self
     }
 
-    /// 设置是否模拟运行
-    ///
-    /// # 参数
-    ///
-    /// * `dry_run` - 是否模拟运行
+    /// 设置是否试运行（builder 模式）
     pub fn with_dry_run(mut self, dry_run: bool) -> Self {
         self.dry_run = dry_run;
         self
     }
+}
 
-    /// 检查是否应该显示输出
+impl Default for Config {
+    /// 创建默认配置
     ///
-    /// 在静默模式下，写入操作不应显示输出。
-    pub fn should_show_output(&self) -> bool {
-        !self.quiet
-    }
-
-    /// 检查是否应该实际执行写入操作
-    ///
-    /// 在模拟运行模式下，不应实际执行写入。
-    pub fn should_execute_write(&self) -> bool {
-        !self.dry_run
+    /// 默认配置：
+    /// - 操作类型：DisplayAll
+    /// - 输出模式：Standard
+    /// - 忽略错误：false
+    /// - 安静模式：false
+    /// - 试运行：false
+    fn default() -> Self {
+        Self {
+            operation: Operation::DisplayAll,
+            output_mode: OutputMode::Standard,
+            ignore_errors: false,
+            quiet: false,
+            dry_run: false,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::Cli;
+
+    // ==================== Config::new 测试 ====================
 
     #[test]
-    fn test_config_default() {
-        let config = Config::default();
-        assert!(matches!(config.operation, Operation::DisplayAll));
-        assert!(matches!(config.output_mode, OutputMode::Standard));
+    fn test_config_new() {
+        let config = Config::new(
+            Operation::DisplayAll,
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(config.is_display_all());
+        assert!(config.is_standard_output());
         assert!(!config.ignore_errors);
         assert!(!config.quiet);
         assert!(!config.dry_run);
     }
 
     #[test]
-    fn test_config_new() {
+    fn test_config_new_with_options() {
         let config = Config::new(
-            Operation::Read(vec!["kernel.hostname".to_string()]),
+            Operation::DisplayAll,
             OutputMode::ValuesOnly,
             true,
             true,
             true,
         );
-        assert!(matches!(config.operation, Operation::Read(_)));
-        assert!(matches!(config.output_mode, OutputMode::ValuesOnly));
+
+        assert!(config.is_display_all());
+        assert!(config.is_values_only());
         assert!(config.ignore_errors);
         assert!(config.quiet);
         assert!(config.dry_run);
     }
 
+    // ==================== Config::from_cli 测试 ====================
+
     #[test]
-    fn test_config_with_operation() {
-        let config = Config::default().with_operation(Operation::Write(vec![(
-            "key".to_string(),
-            "value".to_string(),
-        )]));
-        assert!(matches!(config.operation, Operation::Write(_)));
+    fn test_from_cli_default() {
+        let cli = Cli::try_parse_from_args(["sysctl"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_display_all());
+        assert!(config.is_standard_output());
+        assert!(!config.ignore_errors);
+        assert!(!config.quiet);
+        assert!(!config.dry_run);
     }
 
     #[test]
-    fn test_config_with_output_mode() {
-        let config = Config::default().with_output_mode(OutputMode::NamesOnly);
-        assert!(matches!(config.output_mode, OutputMode::NamesOnly));
+    fn test_from_cli_display_all() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_display_all());
     }
 
     #[test]
-    fn test_config_with_ignore_errors() {
-        let config = Config::default().with_ignore_errors(true);
+    fn test_from_cli_display_all_alias_a() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-A"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_display_all());
+    }
+
+    #[test]
+    fn test_from_cli_display_all_alias_x() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-X"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_display_all());
+    }
+
+    #[test]
+    fn test_from_cli_read_single() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_read());
+        match &config.operation {
+            Operation::Read(params) => {
+                assert_eq!(params, &vec!["kernel.hostname".to_string()]);
+            }
+            _ => panic!("Expected Read operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_read_multiple() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname", "kernel.ostype"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_read());
+        match &config.operation {
+            Operation::Read(params) => {
+                assert_eq!(
+                    params,
+                    &vec!["kernel.hostname".to_string(), "kernel.ostype".to_string()]
+                );
+            }
+            _ => panic!("Expected Read operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_write_with_flag() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname=myhost"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_write());
+        match &config.operation {
+            Operation::Write(params) => {
+                assert_eq!(
+                    params,
+                    &vec![("kernel.hostname".to_string(), "myhost".to_string())]
+                );
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_write_without_flag() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname=myhost"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_write());
+        match &config.operation {
+            Operation::Write(params) => {
+                assert_eq!(
+                    params,
+                    &vec![("kernel.hostname".to_string(), "myhost".to_string())]
+                );
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_write_multiple() {
+        let cli = Cli::try_parse_from_args([
+            "sysctl",
+            "-w",
+            "kernel.hostname=myhost",
+            "net.ipv4.ip_forward=1",
+        ])
+        .unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_write());
+        match &config.operation {
+            Operation::Write(params) => {
+                assert_eq!(params.len(), 2);
+                assert_eq!(
+                    params[0],
+                    ("kernel.hostname".to_string(), "myhost".to_string())
+                );
+                assert_eq!(
+                    params[1],
+                    ("net.ipv4.ip_forward".to_string(), "1".to_string())
+                );
+            }
+            _ => panic!("Expected Write operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_load_file_default() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_load_file());
+        match &config.operation {
+            Operation::LoadFile(path) => {
+                assert_eq!(path, &Some("/etc/sysctl.conf".to_string()));
+            }
+            _ => panic!("Expected LoadFile operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_load_file_custom() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_load_file());
+        match &config.operation {
+            Operation::LoadFile(path) => {
+                assert_eq!(path, &Some("/custom/sysctl.conf".to_string()));
+            }
+            _ => panic!("Expected LoadFile operation"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_load_system() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--system"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_load_system());
+    }
+
+    // ==================== 输出模式测试 ====================
+
+    #[test]
+    fn test_from_cli_output_mode_standard() {
+        let cli = Cli::try_parse_from_args(["sysctl", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_standard_output());
+        assert_eq!(config.output_mode, OutputMode::Standard);
+    }
+
+    #[test]
+    fn test_from_cli_output_mode_values() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-n", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_values_only());
+        assert_eq!(config.output_mode, OutputMode::ValuesOnly);
+    }
+
+    #[test]
+    fn test_from_cli_output_mode_names() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-N", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_names_only());
+        assert_eq!(config.output_mode, OutputMode::NamesOnly);
+    }
+
+    #[test]
+    fn test_from_cli_output_mode_binary() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-b", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_binary());
+        assert_eq!(config.output_mode, OutputMode::Binary);
+    }
+
+    // ==================== 选项测试 ====================
+
+    #[test]
+    fn test_from_cli_ignore_errors() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-e", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
         assert!(config.ignore_errors);
     }
 
     #[test]
-    fn test_config_with_quiet() {
-        let config = Config::default().with_quiet(true);
+    fn test_from_cli_quiet() {
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "-q", "-w", "kernel.hostname=myhost"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
         assert!(config.quiet);
     }
 
     #[test]
-    fn test_config_with_dry_run() {
-        let config = Config::default().with_dry_run(true);
+    fn test_from_cli_dry_run() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--dry-run", "-w", "kernel.hostname=myhost"])
+            .unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
         assert!(config.dry_run);
     }
 
     #[test]
-    fn test_config_builder_chain() {
-        let config = Config::default()
-            .with_operation(Operation::LoadFile(Some("/etc/sysctl.conf".to_string())))
-            .with_output_mode(OutputMode::Binary)
-            .with_ignore_errors(true)
-            .with_quiet(true)
-            .with_dry_run(true);
+    fn test_from_cli_combined_options() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a", "-n", "-e"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
 
-        assert!(matches!(config.operation, Operation::LoadFile(_)));
-        assert!(matches!(config.output_mode, OutputMode::Binary));
+        assert!(config.is_display_all());
+        assert!(config.is_values_only());
         assert!(config.ignore_errors);
+    }
+
+    #[test]
+    fn test_from_cli_write_with_quiet_and_dry_run() {
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "-q", "--dry-run", "-w", "kernel.hostname=myhost"])
+                .unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_write());
         assert!(config.quiet);
         assert!(config.dry_run);
     }
 
-    #[test]
-    fn test_config_should_show_output() {
-        let config = Config::default();
-        assert!(config.should_show_output());
+    // ==================== 优先级测试 ====================
 
-        let quiet_config = Config::default().with_quiet(true);
-        assert!(!quiet_config.should_show_output());
+    #[test]
+    fn test_from_cli_priority_system_over_load() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--system", "-p"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_load_system());
     }
 
     #[test]
-    fn test_config_should_execute_write() {
-        let config = Config::default();
-        assert!(config.should_execute_write());
+    fn test_from_cli_priority_load_over_all() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p", "-a"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
 
-        let dry_run_config = Config::default().with_dry_run(true);
-        assert!(!dry_run_config.should_execute_write());
+        assert!(config.is_load_file());
     }
 
     #[test]
-    fn test_config_clone() {
-        let config = Config::default()
-            .with_operation(Operation::Read(vec!["test".to_string()]))
-            .with_quiet(true);
-        let cloned = config.clone();
-        assert_eq!(config, cloned);
+    fn test_from_cli_priority_all_over_read() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-a", "kernel.hostname"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(config.is_display_all());
     }
 
     #[test]
-    fn test_config_equality() {
-        let config1 = Config::default();
-        let config2 = Config::default();
-        assert_eq!(config1, config2);
+    fn test_from_cli_priority_write_over_read() {
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "kernel.hostname", "kernel.ostype=Linux"]).unwrap();
+        let config = Config::from_cli(&cli).unwrap();
 
-        let config3 = Config::default().with_quiet(true);
-        assert_ne!(config1, config3);
+        // 当参数中包含写入操作时，应该识别为写入操作
+        assert!(config.is_write());
+    }
+
+    // ==================== 错误处理测试 ====================
+
+    #[test]
+    fn test_from_cli_write_missing_value() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-w", "kernel.hostname"]).unwrap();
+        let result = Config::from_cli(&cli);
+
+        assert!(result.is_err());
+        match result {
+            Err(SysctlError::Parse { message }) => {
+                assert!(message.contains("must be of the form name=value"));
+            }
+            _ => panic!("Expected Parse error"),
+        }
+    }
+
+    // ==================== 辅助方法测试 ====================
+
+    #[test]
+    fn test_config_is_methods() {
+        let config = Config::new(
+            Operation::DisplayAll,
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(config.is_display_all());
+        assert!(!config.is_read());
+        assert!(!config.is_write());
+        assert!(!config.is_load_file());
+        assert!(!config.is_load_system());
     }
 
     #[test]
-    fn test_config_debug() {
-        let config = Config::default();
-        let debug_str = format!("{:?}", config);
-        assert!(debug_str.contains("Config"));
-        assert!(debug_str.contains("operation"));
-        assert!(debug_str.contains("output_mode"));
+    fn test_config_output_mode_is_methods() {
+        let config = Config::new(
+            Operation::DisplayAll,
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(config.is_standard_output());
+        assert!(!config.is_names_only());
+        assert!(!config.is_values_only());
+        assert!(!config.is_binary());
+    }
+
+    #[test]
+    fn test_config_read_operation() {
+        let config = Config::new(
+            Operation::Read(vec!["kernel.hostname".to_string()]),
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(!config.is_display_all());
+        assert!(config.is_read());
+        assert!(!config.is_write());
+    }
+
+    #[test]
+    fn test_config_write_operation() {
+        let config = Config::new(
+            Operation::Write(vec![("kernel.hostname".to_string(), "myhost".to_string())]),
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(!config.is_display_all());
+        assert!(!config.is_read());
+        assert!(config.is_write());
+    }
+
+    #[test]
+    fn test_config_load_file_operation() {
+        let config = Config::new(
+            Operation::LoadFile(Some("/etc/sysctl.conf".to_string())),
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(!config.is_display_all());
+        assert!(config.is_load_file());
+        assert!(!config.is_load_system());
+    }
+
+    #[test]
+    fn test_config_load_system_operation() {
+        let config = Config::new(
+            Operation::LoadSystem,
+            OutputMode::Standard,
+            false,
+            false,
+            false,
+        );
+
+        assert!(!config.is_display_all());
+        assert!(!config.is_load_file());
+        assert!(config.is_load_system());
     }
 }
