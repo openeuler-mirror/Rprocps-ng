@@ -76,7 +76,8 @@ fn test_display_all_consistency_a_vs_alias_x() {
 #[test]
 fn test_display_all_with_deprecated() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all_ignore_dynamic("test_display_all_with_deprecated", &["-a", "--deprecated"]);
+    comparator
+        .compare_all_ignore_dynamic("test_display_all_with_deprecated", &["-a", "--deprecated"]);
 }
 
 /// 测试 -A 选项与 --deprecated 组合
