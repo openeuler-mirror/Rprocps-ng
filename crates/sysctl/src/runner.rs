@@ -115,7 +115,7 @@ impl Runner {
             Ok(()) => 0,
             Err(e) => {
                 eprintln!("{}", self.formatter.format_error(&e));
-                1
+                e.exit_code()
             }
         }
     }

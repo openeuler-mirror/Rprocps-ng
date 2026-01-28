@@ -169,6 +169,13 @@ impl SysctlCollector {
     /// }
     /// ```
     pub fn read_param(&self, name: &str) -> Result<SysctlParam> {
+        // 检查参数名是否为空 - 与上游 procps-ng 行为一致
+        if name.is_empty() {
+            return Err(SysctlError::Parse {
+                message: format!("\"{}\" is an unknown key", name),
+            });
+        }
+
         // 创建 SysctlParam，自动处理参数名规范化和路径转换
         let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
 

@@ -69,6 +69,7 @@ impl Error {
     pub fn exit_code(&self) -> i32 {
         match self {
             Error::PermissionDenied { .. } => 255,
+            Error::Parse { .. } => 255,
             Error::OperationNotPermitted { .. } => 0,
             Error::MultipleErrors { count } => *count,
             _ => 1,

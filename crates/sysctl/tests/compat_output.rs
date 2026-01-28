@@ -10,7 +10,6 @@ use compat_test::Comparator;
 /// 验证读取单个内核参数时的输出格式与系统 sysctl 一致。
 /// 使用稳定的系统参数 kernel.ostype 进行测试。
 #[test]
-#[ignore]
 fn test_output_single_param() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_output_single_param", &["kernel.ostype"]);
@@ -21,7 +20,6 @@ fn test_output_single_param() {
 /// 验证读取多个内核参数时的输出格式与系统 sysctl 一致。
 /// 使用多个稳定的系统参数进行测试。
 #[test]
-#[ignore]
 fn test_output_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -35,7 +33,6 @@ fn test_output_multiple_params() {
 /// 验证使用斜杠（/）作为分隔符的参数名能够正确处理，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_output_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_output_slash_separator", &["kernel/ostype"]);
@@ -46,7 +43,6 @@ fn test_output_slash_separator() {
 /// 验证同时使用点号和斜杠分隔符的参数能够正确处理，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_output_mixed_separators() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -59,7 +55,6 @@ fn test_output_mixed_separators() {
 ///
 /// 验证多级嵌套的内核参数输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_output_nested_params() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -72,7 +67,6 @@ fn test_output_nested_params() {
 ///
 /// 验证相同参数多次查询时输出格式保持一致。
 #[test]
-#[ignore]
 fn test_output_consistency() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_output_consistency_1", &["kernel.ostype"]);
@@ -83,7 +77,6 @@ fn test_output_consistency() {
 ///
 /// 验证包含空格或特殊字符的参数值能够正确输出。
 #[test]
-#[ignore]
 fn test_output_special_chars() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_output_special_chars", &["kernel.version"]);

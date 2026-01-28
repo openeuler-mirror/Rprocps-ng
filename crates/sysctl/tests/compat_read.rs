@@ -9,7 +9,6 @@ use compat_test::Comparator;
 ///
 /// 验证读取单个内核参数的行为与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_single_param() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_single_param", &["kernel.ostype"]);
@@ -19,7 +18,6 @@ fn test_read_single_param() {
 ///
 /// 验证一次读取多个内核参数的行为与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -33,7 +31,6 @@ fn test_read_multiple_params() {
 /// 验证读取常见的稳定系统参数的行为与系统 sysctl 一致。
 /// 这些参数在大多数 Linux 系统上都存在且值相对稳定。
 #[test]
-#[ignore]
 fn test_read_stable_params() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -51,7 +48,6 @@ fn test_read_stable_params() {
 ///
 /// 验证读取 kernel 命名空间下的参数与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_kernel_namespace() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -64,7 +60,6 @@ fn test_read_kernel_namespace() {
 ///
 /// 验证读取 vm（虚拟内存）命名空间下的参数与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_vm_namespace() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -77,7 +72,6 @@ fn test_read_vm_namespace() {
 ///
 /// 验证读取 net（网络）命名空间下的参数与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_net_namespace() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -90,7 +84,6 @@ fn test_read_net_namespace() {
 ///
 /// 验证读取 fs（文件系统）命名空间下的参数与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_fs_namespace() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_fs_namespace", &["fs.file-max", "fs.inode-max"]);
@@ -100,7 +93,6 @@ fn test_read_fs_namespace() {
 ///
 /// 验证使用斜杠（/）作为分隔符读取参数的行为与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_slash_separator", &["kernel/ostype"]);
@@ -110,7 +102,6 @@ fn test_read_slash_separator() {
 ///
 /// 验证同时使用点号和斜杠分隔符读取参数的行为与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_mixed_separators() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -123,7 +114,6 @@ fn test_read_mixed_separators() {
 ///
 /// 验证读取不存在的参数时的错误处理与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_nonexistent_param", &["kernel.nonexistent.param"]);
@@ -133,7 +123,6 @@ fn test_read_nonexistent_param() {
 ///
 /// 验证读取多个参数时，部分参数不存在的错误处理与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_partial_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all(
@@ -146,7 +135,6 @@ fn test_read_partial_nonexistent() {
 ///
 /// 验证读取空参数名时的错误处理与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_empty_param() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_empty_param", &[""]);
@@ -156,7 +144,6 @@ fn test_read_empty_param() {
 ///
 /// 验证读取包含无效字符的参数名时的错误处理与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_read_invalid_param() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_read_invalid_param", &["kernel..invalid"]);
