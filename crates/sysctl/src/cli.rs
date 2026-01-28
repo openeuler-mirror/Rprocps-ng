@@ -303,9 +303,9 @@ impl Cli {
 
     /// 检查是否为加载文件操作
     ///
-    /// 当 `-p/--load` 选项被指定时返回 true
+    /// 当 `-p/--load` 或 `-f` 选项被指定时返回 true
     pub fn is_load_file(&self) -> bool {
-        self.load.is_some()
+        self.load.is_some() || self.load_alias.is_some()
     }
 
     /// 获取加载文件路径
