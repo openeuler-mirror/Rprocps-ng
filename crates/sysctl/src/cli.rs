@@ -73,7 +73,19 @@ pub struct Cli {
     ///
     /// 对应 `-A` 选项
     #[arg(short = 'A', hide = true)]
-    pub all_alias: bool,
+    pub all_alias_a: bool,
+
+    /// 显示所有内核参数（与 -a 相同）
+    ///
+    /// 对应 `-X` 选项
+    #[arg(short = 'X', hide = true)]
+    pub all_alias_x: bool,
+
+    /// 包含已弃用的参数
+    ///
+    /// 对应 `--deprecated` 选项
+    #[arg(long = "deprecated")]
+    pub deprecated: bool,
 
     /// 仅显示参数值
     ///
@@ -106,11 +118,23 @@ pub struct Cli {
     #[arg(short = 'p', long = "load", num_args = 0..=1, default_missing_value = "")]
     pub load: Option<String>,
 
+    /// 从文件加载配置（与 -p 相同）
+    ///
+    /// 对应 `-f` 选项
+    #[arg(short = 'f', hide = true, num_args = 0..=1, default_missing_value = "")]
+    pub load_alias: Option<String>,
+
     /// 从系统目录加载所有配置
     ///
     /// 对应 `--system` 选项
     #[arg(long = "system")]
     pub system: bool,
+
+    /// 选择匹配表达式的设置
+    ///
+    /// 对应 `-r, --pattern` 选项
+    #[arg(short = 'r', long = "pattern", value_name = "PATTERN")]
+    pub pattern: Option<String>,
 
     /// 忽略未知键的错误
     ///
@@ -129,6 +153,24 @@ pub struct Cli {
     /// 对应 `--dry-run` 选项
     #[arg(long = "dry-run")]
     pub dry_run: bool,
+
+    /// 不执行任何操作（兼容性选项）
+    ///
+    /// 对应 `-o` 选项
+    #[arg(short = 'o', hide = true)]
+    pub obsolete_o: bool,
+
+    /// 不执行任何操作（兼容性选项）
+    ///
+    /// 对应 `-x` 选项
+    #[arg(short = 'x', hide = true)]
+    pub obsolete_x: bool,
+
+    /// 显示帮助信息（与 -h 相同）
+    ///
+    /// 对应 `-d` 选项
+    #[arg(short = 'd', hide = true)]
+    pub help_alias: bool,
 
     /// 显示帮助信息
     ///
@@ -197,9 +239,9 @@ impl Cli {
 
     /// 检查是否请求显示所有参数
     ///
-    /// 当 `-a` 或 `-A` 选项被指定时返回 true
+    /// 当 `-a`、`-A` 或 `-X` 选项被指定时返回 true
     pub fn is_display_all(&self) -> bool {
-        self.all || self.all_alias
+        self.all || self.all_alias_a || self.all_alias_x
     }
 
     /// 检查是否为写入操作
@@ -268,12 +310,12 @@ impl Cli {
 
     /// 获取加载文件路径
     ///
-    /// 返回要加载的配置文件路径。如果使用 `-p` 但未指定文件，
+    /// 返回要加载的配置文件路径。如果使用 `-p` 或 `-f` 但未指定文件，
     /// 返回默认路径 `/etc/sysctl.conf`。
     ///
     /// # 返回值
     ///
-    /// 如果指定了 `-p/--load` 选项，返回 `Some(path)`；否则返回 `None`。
+    /// 如果指定了 `-p/--load` 或 `-f` 选项，返回 `Some(path)`；否则返回 `None`。
     ///
     /// # 示例
     ///
@@ -293,7 +335,10 @@ impl Cli {
     /// assert_eq!(cli.get_load_file_path(), None);
     /// ```
     pub fn get_load_file_path(&self) -> Option<String> {
-        self.load.as_ref().map(|path| {
+        // 优先使用 -p/--load，然后是 -f
+        let path_option = self.load.as_ref().or(self.load_alias.as_ref());
+
+        path_option.map(|path| {
             if path.is_empty() {
                 DEFAULT_SYSCTL_CONF.to_string()
             } else {
@@ -509,7 +554,7 @@ where
     };
 
     // 处理帮助和版本选项（这些会提前退出，不返回 Config）
-    if cli.help {
+    if cli.help || cli.help_alias {
         print_help();
         std::process::exit(0);
     }
@@ -847,16 +892,23 @@ mod tests {
     fn test_cli_default() {
         let cli = Cli::try_parse_from_args(["sysctl"]).unwrap();
         assert!(!cli.all);
-        assert!(!cli.all_alias);
+        assert!(!cli.all_alias_a);
+        assert!(!cli.all_alias_x);
+        assert!(!cli.deprecated);
         assert!(!cli.values);
         assert!(!cli.names);
         assert!(!cli.binary);
         assert!(!cli.write);
         assert!(cli.load.is_none());
+        assert!(cli.load_alias.is_none());
         assert!(!cli.system);
+        assert!(cli.pattern.is_none());
         assert!(!cli.ignore);
         assert!(!cli.quiet);
         assert!(!cli.dry_run);
+        assert!(!cli.obsolete_o);
+        assert!(!cli.obsolete_x);
+        assert!(!cli.help_alias);
         assert!(!cli.help);
         assert!(!cli.version);
         assert!(cli.params.is_empty());
@@ -879,8 +931,21 @@ mod tests {
     #[test]
     fn test_cli_all_alias() {
         let cli = Cli::try_parse_from_args(["sysctl", "-A"]).unwrap();
-        assert!(cli.all_alias);
+        assert!(cli.all_alias_a);
         assert!(cli.is_display_all());
+    }
+
+    #[test]
+    fn test_cli_all_alias_x() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-X"]).unwrap();
+        assert!(cli.all_alias_x);
+        assert!(cli.is_display_all());
+    }
+
+    #[test]
+    fn test_cli_deprecated() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--deprecated", "-a"]).unwrap();
+        assert!(cli.deprecated);
     }
 
     #[test]
@@ -963,6 +1028,20 @@ mod tests {
     }
 
     #[test]
+    fn test_cli_load_alias_f_no_file() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-f"]).unwrap();
+        assert!(cli.load_alias.is_some());
+        assert_eq!(cli.load_alias.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn test_cli_load_alias_f_with_file() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-f", "/custom/sysctl.conf"]).unwrap();
+        assert!(cli.load_alias.is_some());
+        assert_eq!(cli.load_alias.as_deref(), Some("/custom/sysctl.conf"));
+    }
+
+    #[test]
     fn test_cli_load_long_no_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load"]).unwrap();
         assert!(cli.load.is_some());
@@ -1028,6 +1107,24 @@ mod tests {
     #[test]
     fn test_get_load_file_path_long_option_with_equals() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load=/custom/path.conf"]).unwrap();
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/custom/path.conf".to_string())
+        );
+    }
+
+    #[test]
+    fn test_get_load_file_path_f_alias() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-f"]).unwrap();
+        assert_eq!(
+            cli.get_load_file_path(),
+            Some("/etc/sysctl.conf".to_string())
+        );
+    }
+
+    #[test]
+    fn test_get_load_file_path_f_alias_with_file() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-f", "/custom/path.conf"]).unwrap();
         assert_eq!(
             cli.get_load_file_path(),
             Some("/custom/path.conf".to_string())
@@ -1254,6 +1351,64 @@ mod tests {
     fn test_is_display_all_with_big_a() {
         let cli = Cli::try_parse_from_args(["sysctl", "-A"]).unwrap();
         assert!(cli.is_display_all());
+    }
+
+    #[test]
+    fn test_is_display_all_with_big_x() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-X"]).unwrap();
+        assert!(cli.is_display_all());
+    }
+
+    // ==================== 新选项测试 ====================
+
+    #[test]
+    fn test_cli_pattern_short() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-r", "kernel.*"]).unwrap();
+        assert_eq!(cli.pattern, Some("kernel.*".to_string()));
+    }
+
+    #[test]
+    fn test_cli_pattern_long() {
+        let cli = Cli::try_parse_from_args(["sysctl", "--pattern", "net.*"]).unwrap();
+        assert_eq!(cli.pattern, Some("net.*".to_string()));
+    }
+
+    #[test]
+    fn test_cli_obsolete_o() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-o", "kernel.hostname"]).unwrap();
+        assert!(cli.obsolete_o);
+    }
+
+    #[test]
+    fn test_cli_obsolete_x() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-x", "kernel.hostname"]).unwrap();
+        assert!(cli.obsolete_x);
+    }
+
+    #[test]
+    fn test_cli_help_alias_d() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-d"]).unwrap();
+        assert!(cli.help_alias);
+    }
+
+    #[test]
+    fn test_cli_all_aliases_equivalence() {
+        let cli_a = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
+        let cli_big_a = Cli::try_parse_from_args(["sysctl", "-A"]).unwrap();
+        let cli_big_x = Cli::try_parse_from_args(["sysctl", "-X"]).unwrap();
+
+        assert!(cli_a.is_display_all());
+        assert!(cli_big_a.is_display_all());
+        assert!(cli_big_x.is_display_all());
+    }
+
+    #[test]
+    fn test_cli_load_aliases_equivalence() {
+        let cli_p = Cli::try_parse_from_args(["sysctl", "-p", "/test.conf"]).unwrap();
+        let cli_f = Cli::try_parse_from_args(["sysctl", "-f", "/test.conf"]).unwrap();
+
+        assert_eq!(cli_p.get_load_file_path(), Some("/test.conf".to_string()));
+        assert_eq!(cli_f.get_load_file_path(), Some("/test.conf".to_string()));
     }
 
     // ==================== parse_from 测试 ====================
