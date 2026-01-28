@@ -493,7 +493,9 @@ pub fn parse() -> Result<crate::config::Config, crate::error::SysctlError> {
 
 /// 预处理命令行参数
 ///
-/// 移除重复的 `-w` 和 `--write` 选项，只保留第一个。
+/// 1. 移除重复的 `-w` 和 `--write` 选项，只保留第一个
+/// 2. 将选项（如 `--dry-run`）移到位置参数之前，避免被 `trailing_var_arg` 捕获
+///
 /// 这是为了兼容系统 sysctl 的行为，它允许多次使用 `-w` 选项。
 ///
 /// # 参数
@@ -513,22 +515,56 @@ where
         .map(|a| a.into().to_string_lossy().to_string())
         .collect();
 
-    let mut result = Vec::new();
+    let mut options = Vec::new();  // 选项参数
+    let mut positional = Vec::new();  // 位置参数
     let mut seen_write = false;
+    let mut i = 0;
 
-    for arg in args {
-        if arg == "-w" || arg == "--write" {
-            if !seen_write {
-                result.push(arg);
-                seen_write = true;
-            }
-            // 跳过重复的 -w/--write 选项
-        } else {
-            result.push(arg);
-        }
+    // 第一个参数是程序名
+    if !args.is_empty() {
+        options.push(args[0].clone());
+        i = 1;
     }
 
-    result
+    while i < args.len() {
+        let arg = &args[i];
+        
+        // 检查是否是选项
+        if arg.starts_with('-') {
+            // 处理 -w/--write 的重复
+            if arg == "-w" || arg == "--write" {
+                if !seen_write {
+                    options.push(arg.clone());
+                    seen_write = true;
+                }
+                // 跳过重复的 -w/--write 选项
+            } else if arg.starts_with("--") && arg.contains('=') {
+                // 长选项带值（如 --load=/path）
+                options.push(arg.clone());
+            } else if arg.starts_with("--") {
+                // 长选项（如 --dry-run, --system）
+                options.push(arg.clone());
+            } else if arg.len() == 2 {
+                // 短选项（如 -q, -e）
+                options.push(arg.clone());
+            } else if arg.len() > 2 && arg.chars().nth(1).unwrap() != '-' {
+                // 组合短选项（如 -qe）
+                options.push(arg.clone());
+            } else {
+                // 其他情况，当作位置参数
+                positional.push(arg.clone());
+            }
+        } else {
+            // 不以 - 开头，是位置参数
+            positional.push(arg.clone());
+        }
+        
+        i += 1;
+    }
+
+    // 合并：选项在前，位置参数在后
+    options.extend(positional);
+    options
 }
 
 /// 从参数迭代器解析并构建 Config
