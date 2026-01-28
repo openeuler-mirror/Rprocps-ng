@@ -24,6 +24,9 @@ pub struct Config {
 
     /// 是否试运行
     pub dry_run: bool,
+
+    /// 是否包含废弃的参数
+    pub include_deprecated: bool,
 }
 
 impl Config {
@@ -36,6 +39,7 @@ impl Config {
     /// * `ignore_errors` - 是否忽略错误
     /// * `quiet` - 是否安静模式
     /// * `dry_run` - 是否试运行
+    /// * `include_deprecated` - 是否包含废弃的参数
     ///
     /// # 返回值
     ///
@@ -53,6 +57,7 @@ impl Config {
     ///     false,
     ///     false,
     ///     false,
+    ///     false,
     /// );
     /// ```
     pub fn new(
@@ -61,6 +66,7 @@ impl Config {
         ignore_errors: bool,
         quiet: bool,
         dry_run: bool,
+        include_deprecated: bool,
     ) -> Self {
         Self {
             operation,
@@ -68,6 +74,7 @@ impl Config {
             ignore_errors,
             quiet,
             dry_run,
+            include_deprecated,
         }
     }
 
@@ -111,6 +118,7 @@ impl Config {
             ignore_errors: cli.ignore,
             quiet: cli.quiet,
             dry_run: cli.dry_run,
+            include_deprecated: cli.deprecated,
         })
     }
 
@@ -292,6 +300,12 @@ impl Config {
         self.dry_run = dry_run;
         self
     }
+
+    /// 设置是否包含废弃的参数（builder 模式）
+    pub fn with_include_deprecated(mut self, include_deprecated: bool) -> Self {
+        self.include_deprecated = include_deprecated;
+        self
+    }
 }
 
 impl Default for Config {
@@ -303,6 +317,7 @@ impl Default for Config {
     /// - 忽略错误：false
     /// - 安静模式：false
     /// - 试运行：false
+    /// - 包含废弃参数：false
     fn default() -> Self {
         Self {
             operation: Operation::DisplayAll,
@@ -310,6 +325,7 @@ impl Default for Config {
             ignore_errors: false,
             quiet: false,
             dry_run: false,
+            include_deprecated: false,
         }
     }
 }
@@ -329,6 +345,7 @@ mod tests {
             false,
             false,
             false,
+            false,
         );
 
         assert!(config.is_display_all());
@@ -336,6 +353,7 @@ mod tests {
         assert!(!config.ignore_errors);
         assert!(!config.quiet);
         assert!(!config.dry_run);
+        assert!(!config.include_deprecated);
     }
 
     #[test]
@@ -346,6 +364,7 @@ mod tests {
             true,
             true,
             true,
+            true,
         );
 
         assert!(config.is_display_all());
@@ -353,6 +372,7 @@ mod tests {
         assert!(config.ignore_errors);
         assert!(config.quiet);
         assert!(config.dry_run);
+        assert!(config.include_deprecated);
     }
 
     // ==================== Config::from_cli 测试 ====================
@@ -672,6 +692,7 @@ mod tests {
             false,
             false,
             false,
+            false,
         );
 
         assert!(config.is_display_all());
@@ -686,6 +707,7 @@ mod tests {
         let config = Config::new(
             Operation::DisplayAll,
             OutputMode::Standard,
+            false,
             false,
             false,
             false,
@@ -705,6 +727,7 @@ mod tests {
             false,
             false,
             false,
+            false,
         );
 
         assert!(!config.is_display_all());
@@ -717,6 +740,7 @@ mod tests {
         let config = Config::new(
             Operation::Write(vec![("kernel.hostname".to_string(), "myhost".to_string())]),
             OutputMode::Standard,
+            false,
             false,
             false,
             false,
@@ -735,6 +759,7 @@ mod tests {
             false,
             false,
             false,
+            false,
         );
 
         assert!(!config.is_display_all());
@@ -747,6 +772,7 @@ mod tests {
         let config = Config::new(
             Operation::LoadSystem,
             OutputMode::Standard,
+            false,
             false,
             false,
             false,

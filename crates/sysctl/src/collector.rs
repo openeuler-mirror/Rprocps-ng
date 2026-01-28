@@ -45,6 +45,12 @@ pub struct SysctlCollector {
     ///
     /// 默认为 `/proc/sys`，可以通过 `with_path()` 自定义（主要用于测试）。
     proc_sys_path: PathBuf,
+
+    /// 是否包含废弃的参数
+    ///
+    /// 当为 true 时，list_all_params 会包含废弃的参数（如 base_reachable_time）。
+    /// 对应 sysctl 的 --deprecated 选项。
+    include_deprecated: bool,
 }
 
 impl Default for SysctlCollector {
@@ -68,6 +74,7 @@ impl SysctlCollector {
     pub fn new() -> Self {
         Self {
             proc_sys_path: PathBuf::from(DEFAULT_PROC_SYS_PATH),
+            include_deprecated: false,
         }
     }
 
@@ -91,7 +98,26 @@ impl SysctlCollector {
     pub fn with_path(path: PathBuf) -> Self {
         Self {
             proc_sys_path: path,
+            include_deprecated: false,
         }
+    }
+
+    /// 使用自定义路径和 deprecated 标志创建 SysctlCollector 实例
+    ///
+    /// # 参数
+    ///
+    /// * `path` - 自定义的 proc_sys 根路径
+    /// * `include_deprecated` - 是否包含废弃的参数
+    pub fn with_path_and_deprecated(path: PathBuf, include_deprecated: bool) -> Self {
+        Self {
+            proc_sys_path: path,
+            include_deprecated,
+        }
+    }
+
+    /// 设置是否包含废弃的参数
+    pub fn set_include_deprecated(&mut self, include_deprecated: bool) {
+        self.include_deprecated = include_deprecated;
     }
 
     /// 获取 proc_sys 根路径的引用
@@ -432,8 +458,8 @@ impl SysctlCollector {
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
 
-        // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
-        if self.is_deprecated_param(&param.name) {
+        // 跳过废弃的参数（除非设置了 include_deprecated）
+        if !self.include_deprecated && self.is_deprecated_param(&param.name) {
             return None;
         }
 
@@ -482,8 +508,8 @@ impl SysctlCollector {
         // 从路径创建 SysctlParam
         let param = SysctlParam::from_path_with_root(path, &self.proc_sys_path)?;
 
-        // 跳过废弃的参数（与 procps-ng sysctl 行为一致）
-        if self.is_deprecated_param(&param.name) {
+        // 跳过废弃的参数（除非设置了 include_deprecated）
+        if !self.include_deprecated && self.is_deprecated_param(&param.name) {
             return None;
         }
 

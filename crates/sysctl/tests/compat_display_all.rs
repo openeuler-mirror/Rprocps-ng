@@ -20,7 +20,6 @@ fn test_display_all_short() {
 /// 验证 --all 选项能够显示所有可用的内核参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_long() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic("test_display_all_long", &["--all"]);
@@ -31,7 +30,6 @@ fn test_display_all_long() {
 /// 验证 -A 选项作为 -a 的别名，能够显示所有可用的内核参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_alias_a() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic("test_display_all_alias_a", &["-A"]);
@@ -42,7 +40,6 @@ fn test_display_all_alias_a() {
 /// 验证 -X 选项作为 -a 的别名，能够显示所有可用的内核参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_alias_x() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic("test_display_all_alias_x", &["-X"]);
@@ -52,7 +49,6 @@ fn test_display_all_alias_x() {
 ///
 /// 验证 -a 和 -A 选项产生相同的输出结果。
 #[test]
-#[ignore]
 fn test_display_all_consistency_a_vs_alias_a() {
     let mut comparator = Comparator::new("sysctl");
 
@@ -65,7 +61,6 @@ fn test_display_all_consistency_a_vs_alias_a() {
 ///
 /// 验证 -a 和 -X 选项产生相同的输出结果。
 #[test]
-#[ignore]
 fn test_display_all_consistency_a_vs_alias_x() {
     let mut comparator = Comparator::new("sysctl");
 
@@ -79,7 +74,6 @@ fn test_display_all_consistency_a_vs_alias_x() {
 /// 验证 -a --deprecated 选项组合能够显示包括已弃用参数在内的所有参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_with_deprecated() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic("test_display_all_with_deprecated", &["-a", "--deprecated"]);
@@ -90,7 +84,6 @@ fn test_display_all_with_deprecated() {
 /// 验证 -A --deprecated 选项组合能够显示包括已弃用参数在内的所有参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_alias_a_with_deprecated() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic(
@@ -104,7 +97,6 @@ fn test_display_all_alias_a_with_deprecated() {
 /// 验证 -X --deprecated 选项组合能够显示包括已弃用参数在内的所有参数，
 /// 输出格式与系统 sysctl 一致。
 #[test]
-#[ignore]
 fn test_display_all_alias_x_with_deprecated() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic(
@@ -118,7 +110,6 @@ fn test_display_all_alias_x_with_deprecated() {
 /// 验证 -a 选项的输出包含一些常见的内核参数，
 /// 确保基本功能正常工作。
 #[test]
-#[ignore]
 fn test_display_all_contains_common_params() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all_ignore_dynamic("test_display_all_contains_common_params", &["-a"]);

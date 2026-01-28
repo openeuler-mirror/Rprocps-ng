@@ -579,7 +579,7 @@ where
     let operation = determine_operation(&cli)?;
 
     // 构建配置
-    let config = Config::new(operation, output_mode, cli.ignore, cli.quiet, cli.dry_run);
+    let config = Config::new(operation, output_mode, cli.ignore, cli.quiet, cli.dry_run, cli.deprecated);
 
     Ok(config)
 }
