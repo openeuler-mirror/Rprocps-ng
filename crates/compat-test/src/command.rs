@@ -51,6 +51,8 @@ impl CommandRunner {
             system_paths: vec![
                 format!("/usr/bin/{}", binary_name),
                 format!("/bin/{}", binary_name),
+                format!("/usr/sbin/{}", binary_name),
+                format!("/sbin/{}", binary_name),
                 binary_name.to_string(),
             ],
         }
@@ -94,8 +96,8 @@ impl CommandRunner {
 
     /// 检查系统命令是否可用
     pub fn has_system_command(&self) -> bool {
-        for path in &self.system_paths[..2] {
-            // 只检查 /usr/bin 和 /bin
+        for path in &self.system_paths[..4] {
+            // 检查 /usr/bin, /bin, /usr/sbin, /sbin
             if Command::new(path)
                 .arg("--version")
                 .env("LANG", "C")
@@ -126,6 +128,6 @@ mod tests {
     fn test_command_runner_new() {
         let runner = CommandRunner::new("test");
         assert_eq!(runner.binary_name, "test");
-        assert_eq!(runner.system_paths.len(), 3);
+        assert_eq!(runner.system_paths.len(), 5);
     }
 }
