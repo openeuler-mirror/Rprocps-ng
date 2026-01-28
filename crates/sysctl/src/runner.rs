@@ -114,7 +114,17 @@ impl Runner {
         match result {
             Ok(()) => 0,
             Err(e) => {
-                eprintln!("{}", self.formatter.format_error(&e));
+                // 如果是 NotFound 或 Parse 错误且 key/message 为空，
+                // 说明错误已经在循环中输出过了，不需要再次输出错误消息
+                let should_print = match &e {
+                    SysctlError::NotFound { key } => !key.is_empty(),
+                    SysctlError::Parse { message } => !message.is_empty(),
+                    _ => true,
+                };
+                
+                if should_print {
+                    eprintln!("{}", self.formatter.format_error(&e));
+                }
                 e.exit_code()
             }
         }
@@ -142,33 +152,49 @@ impl Runner {
     ///
     /// 执行 `sysctl <key>` 操作，读取指定参数的值。
     fn get_variables(&self, keys: &[String]) -> Result<()> {
-        let mut params = Vec::new();
         let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
 
         for key in keys {
             match self.collector.read_param(key) {
-                Ok(param) => params.push(param),
-                Err(e) => {
-                    if self.config.ignore_errors {
-                        // 忽略错误模式：输出错误但继续处理
+                Ok(param) => {
+                    // 立即输出成功读取的参数（保持命令行参数顺序）
+                    if let Err(e) = self.output_param(&param) {
                         eprintln!("{}", self.formatter.format_error(&e));
                         has_error = true;
-                    } else {
-                        // 严格模式：立即返回错误
-                        return Err(e);
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
+                    }
+                }
+                Err(e) => {
+                    // 输出错误但继续处理后续参数（与原生 sysctl 行为一致）
+                    eprintln!("{}", self.formatter.format_error(&e));
+                    has_error = true;
+                    if first_error.is_none() {
+                        first_error = Some(e);
                     }
                 }
             }
         }
 
-        // 格式化并输出
-        self.output_params(&params)?;
-
-        // 如果有错误且忽略错误模式，返回错误以设置退出码
+        // 如果有错误，返回第一个错误（保持其退出码）
+        // 但使用空 key/message 避免重复输出错误消息
         if has_error {
-            Err(SysctlError::Parse {
-                message: "Some parameters could not be read".to_string(),
-            })
+            if let Some(err) = first_error {
+                match err {
+                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                        message: String::new(),
+                    }),
+                    _ => Err(SysctlError::NotFound {
+                        key: String::new(),
+                    }),
+                }
+            } else {
+                Err(SysctlError::NotFound {
+                    key: String::new(),
+                })
+            }
         } else {
             Ok(())
         }
