@@ -690,9 +690,11 @@ impl SysctlCollector {
                 ErrorKind::InvalidData => "Invalid data",
                 _ => "I/O error",
             };
-            SysctlError::Parse {
-                message: format!("cannot open \"{}\": {}", path.display(), error_desc),
-            }
+            // 文件打开错误使用 CannotOpenFile，它返回退出码 1（与原生 sysctl 一致）
+            SysctlError::CannotOpenFile(
+                path.to_path_buf(),
+                std::io::Error::new(e.kind(), error_desc),
+            )
         })?;
 
         let reader = BufReader::new(file);
