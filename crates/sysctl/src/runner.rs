@@ -71,7 +71,8 @@ impl Runner {
     /// let runner = Runner::new(config);
     /// ```
     pub fn new(config: Config) -> Self {
-        let collector = SysctlCollector::new();
+        let mut collector = SysctlCollector::new();
+        collector.set_include_deprecated(config.include_deprecated);
         let formatter = SysctlFormatter::new(config.output_mode);
 
         Self {
