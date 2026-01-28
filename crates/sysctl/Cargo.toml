@@ -24,3 +24,4 @@ thiserror = "1.0"
 [dev-dependencies]
 tempfile = "3"
 proptest = "1.4"
+compat-test = { path = "../compat-test" }
