@@ -29,8 +29,8 @@ pub enum Operation {
 
     /// 从配置文件加载参数
     ///
-    /// 包含配置文件路径，None 表示使用默认路径 `/etc/sysctl.conf`
-    LoadFile(Option<String>),
+    /// 包含配置文件路径列表，空列表表示使用默认路径 `/etc/sysctl.conf`
+    LoadFile(Vec<String>),
 
     /// 从系统目录加载所有配置
     ///

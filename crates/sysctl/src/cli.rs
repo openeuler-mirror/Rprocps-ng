@@ -115,14 +115,15 @@ pub struct Cli {
     ///
     /// 对应 `-p, --load` 选项
     /// 如果不指定文件路径，默认使用 /etc/sysctl.conf
-    #[arg(short = 'p', long = "load", num_args = 0..=1, default_missing_value = "")]
-    pub load: Option<String>,
+    /// 可以多次使用此选项来加载多个配置文件
+    #[arg(short = 'p', long = "load", num_args = 0..=1, default_missing_value = "", action = clap::ArgAction::Append)]
+    pub load: Vec<String>,
 
     /// 从文件加载配置（与 -p 相同）
     ///
     /// 对应 `-f` 选项
-    #[arg(short = 'f', hide = true, num_args = 0..=1, default_missing_value = "")]
-    pub load_alias: Option<String>,
+    #[arg(short = 'f', hide = true, num_args = 0..=1, default_missing_value = "", action = clap::ArgAction::Append)]
+    pub load_alias: Vec<String>,
 
     /// 从系统目录加载所有配置
     ///
@@ -305,17 +306,17 @@ impl Cli {
     ///
     /// 当 `-p/--load` 或 `-f` 选项被指定时返回 true
     pub fn is_load_file(&self) -> bool {
-        self.load.is_some() || self.load_alias.is_some()
+        !self.load.is_empty() || !self.load_alias.is_empty()
     }
 
-    /// 获取加载文件路径
+    /// 获取加载文件路径列表
     ///
-    /// 返回要加载的配置文件路径。如果使用 `-p` 或 `-f` 但未指定文件，
+    /// 返回要加载的配置文件路径列表。如果使用 `-p` 或 `-f` 但未指定文件，
     /// 返回默认路径 `/etc/sysctl.conf`。
     ///
     /// # 返回值
     ///
-    /// 如果指定了 `-p/--load` 或 `-f` 选项，返回 `Some(path)`；否则返回 `None`。
+    /// 返回文件路径列表。如果没有指定任何加载选项，返回空列表。
     ///
     /// # 示例
     ///
@@ -324,27 +325,42 @@ impl Cli {
     ///
     /// // 使用 -p 不带参数
     /// let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
-    /// assert_eq!(cli.get_load_file_path(), Some("/etc/sysctl.conf".to_string()));
+    /// assert_eq!(cli.get_load_file_paths(), vec!["/etc/sysctl.conf".to_string()]);
     ///
     /// // 使用 -p 带参数
     /// let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
-    /// assert_eq!(cli.get_load_file_path(), Some("/custom/sysctl.conf".to_string()));
+    /// assert_eq!(cli.get_load_file_paths(), vec!["/custom/sysctl.conf".to_string()]);
+    ///
+    /// // 使用多个 -p
+    /// let cli = Cli::try_parse_from_args(["sysctl", "-p", "/file1.conf", "-p", "/file2.conf"]).unwrap();
+    /// assert_eq!(cli.get_load_file_paths(), vec!["/file1.conf".to_string(), "/file2.conf".to_string()]);
     ///
     /// // 不使用 -p
     /// let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
-    /// assert_eq!(cli.get_load_file_path(), None);
+    /// assert_eq!(cli.get_load_file_paths(), Vec::<String>::new());
     /// ```
-    pub fn get_load_file_path(&self) -> Option<String> {
-        // 优先使用 -p/--load，然后是 -f
-        let path_option = self.load.as_ref().or(self.load_alias.as_ref());
-
-        path_option.map(|path| {
+    pub fn get_load_file_paths(&self) -> Vec<String> {
+        let mut paths = Vec::new();
+        
+        // 收集所有 -p/--load 指定的路径
+        for path in &self.load {
             if path.is_empty() {
-                DEFAULT_SYSCTL_CONF.to_string()
+                paths.push(DEFAULT_SYSCTL_CONF.to_string());
             } else {
-                path.clone()
+                paths.push(path.clone());
             }
-        })
+        }
+        
+        // 收集所有 -f 指定的路径
+        for path in &self.load_alias {
+            if path.is_empty() {
+                paths.push(DEFAULT_SYSCTL_CONF.to_string());
+            } else {
+                paths.push(path.clone());
+            }
+        }
+        
+        paths
     }
 
     /// 检查是否为系统加载操作
@@ -614,8 +630,8 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
 
     // 优先级 2: -p/--load
     if cli.is_load_file() {
-        let path = cli.get_load_file_path();
-        return Ok(Operation::LoadFile(path));
+        let paths = cli.get_load_file_paths();
+        return Ok(Operation::LoadFile(paths));
     }
 
     // 优先级 3: -a/-A（显示所有参数）
@@ -906,8 +922,8 @@ mod tests {
         assert!(!cli.names);
         assert!(!cli.binary);
         assert!(!cli.write);
-        assert!(cli.load.is_none());
-        assert!(cli.load_alias.is_none());
+        assert!(cli.load.is_empty());
+        assert!(cli.load_alias.is_empty());
         assert!(!cli.system);
         assert!(cli.pattern.is_none());
         assert!(!cli.ignore);
@@ -1023,43 +1039,43 @@ mod tests {
     #[test]
     fn test_cli_load_short_no_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
-        assert!(cli.load.is_some());
-        assert_eq!(cli.load.as_deref(), Some(""));
+        assert!(!cli.load.is_empty());
+        assert_eq!(cli.load, vec![""]);
     }
 
     #[test]
     fn test_cli_load_short_with_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p", "/etc/sysctl.conf"]).unwrap();
-        assert!(cli.load.is_some());
-        assert_eq!(cli.load.as_deref(), Some("/etc/sysctl.conf"));
+        assert!(!cli.load.is_empty());
+        assert_eq!(cli.load, vec!["/etc/sysctl.conf"]);
     }
 
     #[test]
     fn test_cli_load_alias_f_no_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "-f"]).unwrap();
-        assert!(cli.load_alias.is_some());
-        assert_eq!(cli.load_alias.as_deref(), Some(""));
+        assert!(!cli.load_alias.is_empty());
+        assert_eq!(cli.load_alias, vec![""]);
     }
 
     #[test]
     fn test_cli_load_alias_f_with_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "-f", "/custom/sysctl.conf"]).unwrap();
-        assert!(cli.load_alias.is_some());
-        assert_eq!(cli.load_alias.as_deref(), Some("/custom/sysctl.conf"));
+        assert!(!cli.load_alias.is_empty());
+        assert_eq!(cli.load_alias, vec!["/custom/sysctl.conf"]);
     }
 
     #[test]
     fn test_cli_load_long_no_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load"]).unwrap();
-        assert!(cli.load.is_some());
-        assert_eq!(cli.load.as_deref(), Some(""));
+        assert!(!cli.load.is_empty());
+        assert_eq!(cli.load, vec![""]);
     }
 
     #[test]
     fn test_cli_load_long_with_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load=/etc/sysctl.conf"]).unwrap();
-        assert!(cli.load.is_some());
-        assert_eq!(cli.load.as_deref(), Some("/etc/sysctl.conf"));
+        assert!(!cli.load.is_empty());
+        assert_eq!(cli.load, vec!["/etc/sysctl.conf"]);
     }
 
     // ==================== is_load_file 测试 ====================
@@ -1082,66 +1098,75 @@ mod tests {
         assert!(!cli.is_load_file());
     }
 
-    // ==================== get_load_file_path 测试 ====================
+    // ==================== get_load_file_paths 测试 ====================
 
     #[test]
-    fn test_get_load_file_path_default() {
+    fn test_get_load_file_paths_default() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/etc/sysctl.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/etc/sysctl.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_custom() {
+    fn test_get_load_file_paths_custom() {
         let cli = Cli::try_parse_from_args(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/custom/sysctl.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/custom/sysctl.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_long_option() {
+    fn test_get_load_file_paths_long_option() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/etc/sysctl.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/etc/sysctl.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_long_option_with_equals() {
+    fn test_get_load_file_paths_long_option_with_equals() {
         let cli = Cli::try_parse_from_args(["sysctl", "--load=/custom/path.conf"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/custom/path.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/custom/path.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_f_alias() {
+    fn test_get_load_file_paths_f_alias() {
         let cli = Cli::try_parse_from_args(["sysctl", "-f"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/etc/sysctl.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/etc/sysctl.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_f_alias_with_file() {
+    fn test_get_load_file_paths_f_alias_with_file() {
         let cli = Cli::try_parse_from_args(["sysctl", "-f", "/custom/path.conf"]).unwrap();
         assert_eq!(
-            cli.get_load_file_path(),
-            Some("/custom/path.conf".to_string())
+            cli.get_load_file_paths(),
+            vec!["/custom/path.conf".to_string()]
         );
     }
 
     #[test]
-    fn test_get_load_file_path_none() {
+    fn test_get_load_file_paths_none() {
         let cli = Cli::try_parse_from_args(["sysctl", "-a"]).unwrap();
-        assert_eq!(cli.get_load_file_path(), None);
+        assert_eq!(cli.get_load_file_paths(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn test_get_load_file_paths_multiple() {
+        let cli = Cli::try_parse_from_args(["sysctl", "-p", "/file1.conf", "-p", "/file2.conf"]).unwrap();
+        assert_eq!(
+            cli.get_load_file_paths(),
+            vec!["/file1.conf".to_string(), "/file2.conf".to_string()]
+        );
     }
 
     #[test]
@@ -1414,8 +1439,8 @@ mod tests {
         let cli_p = Cli::try_parse_from_args(["sysctl", "-p", "/test.conf"]).unwrap();
         let cli_f = Cli::try_parse_from_args(["sysctl", "-f", "/test.conf"]).unwrap();
 
-        assert_eq!(cli_p.get_load_file_path(), Some("/test.conf".to_string()));
-        assert_eq!(cli_f.get_load_file_path(), Some("/test.conf".to_string()));
+        assert_eq!(cli_p.get_load_file_paths(), vec!["/test.conf".to_string()]);
+        assert_eq!(cli_f.get_load_file_paths(), vec!["/test.conf".to_string()]);
     }
 
     // ==================== parse_from 测试 ====================
@@ -1542,8 +1567,8 @@ mod tests {
 
         let config = parse_from(["sysctl", "-p"]).unwrap();
         match config.operation {
-            Operation::LoadFile(path) => {
-                assert_eq!(path, Some("/etc/sysctl.conf".to_string()));
+            Operation::LoadFile(paths) => {
+                assert_eq!(paths, vec!["/etc/sysctl.conf".to_string()]);
             }
             _ => panic!("Expected LoadFile operation"),
         }
@@ -1555,8 +1580,8 @@ mod tests {
 
         let config = parse_from(["sysctl", "-p", "/custom/sysctl.conf"]).unwrap();
         match config.operation {
-            Operation::LoadFile(path) => {
-                assert_eq!(path, Some("/custom/sysctl.conf".to_string()));
+            Operation::LoadFile(paths) => {
+                assert_eq!(paths, vec!["/custom/sysctl.conf".to_string()]);
             }
             _ => panic!("Expected LoadFile operation"),
         }
