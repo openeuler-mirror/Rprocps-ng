@@ -721,13 +721,13 @@ impl SysctlCollector {
     /// # 返回
     ///
     /// - `Ok(Some((name, value)))` - 成功解析出参数
-    /// - `Ok(None)` - 该行是注释或空行
+    /// - `Ok(None)` - 该行是注释或空行，或者是无效语法（已输出错误）
     /// - `Err(...)` - 解析错误
     fn parse_config_line(
         &self,
         line: &str,
-        _line_num: usize,
-        _path: &Path,
+        line_num: usize,
+        path: &Path,
     ) -> Result<Option<(String, String)>> {
         // 去除行首空白
         let trimmed = line.trim_start();
@@ -741,12 +741,23 @@ impl SysctlCollector {
         let eq_pos = match trimmed.find('=') {
             Some(pos) => pos,
             None => {
-                // 没有等号，可能是只有参数名的行（用于读取）
-                // 按照 procps-ng 的行为，这种情况下整行作为参数名
+                // 没有等号，检查是否包含空格
+                // 如果包含空格，说明可能是尝试使用空格分隔，这是无效语法
+                // 如果不包含空格，则是只有参数名的行（用于读取）
                 let name = trimmed.trim();
                 if name.is_empty() {
                     return Ok(None);
                 }
+                
+                // 检查是否包含空格或制表符
+                if name.contains(char::is_whitespace) {
+                    // 包含空格，这是无效语法
+                    // 输出错误消息并返回 None（继续处理其他行）
+                    eprintln!("sysctl: {}({}): invalid syntax, continuing...", path.display(), line_num);
+                    return Ok(None);
+                }
+                
+                // 不包含空格，作为只有参数名的行处理
                 return Ok(Some((name.to_string(), String::new())));
             }
         };
