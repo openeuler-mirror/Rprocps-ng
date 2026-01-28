@@ -155,6 +155,29 @@ impl Comparator {
         );
     }
 
+    /// 对比退出码、标准输出和标准错误，忽略动态变化的 sysctl 值（带日志记录）
+    ///
+    /// 此方法专门用于 sysctl -a 等会输出动态变化值的命令。
+    /// 它会过滤掉已知会动态变化的系统参数，只比较稳定的部分。
+    pub fn compare_all_ignore_dynamic(&mut self, test_name: &str, args: &[&str]) {
+        if !self.runner.has_system_command() {
+            println!("跳过测试: 系统没有 {} 命令", self.tool_name);
+            return;
+        }
+
+        let our = self.runner.run_our(args);
+        let system = self.runner.run_system(args).expect("系统命令执行失败");
+
+        let result = self.do_compare_all_ignore_dynamic(&our, &system);
+        self.log_result(test_name, args, &our, &system, &result);
+
+        assert!(
+            result.is_success(),
+            "{}",
+            result.error_message(&format!("{} {}", self.tool_name, test_name), args)
+        );
+    }
+
     /// 记录测试结果到日志
     fn log_result(
         &mut self,
@@ -166,6 +189,7 @@ impl Comparator {
     ) {
         if let Some(ref mut logger) = self.logger {
             let _ = logger.log_comparison(test_name, args, our, system, result);
+            // 如果测试失败，记录差异
             if !result.is_success() {
                 if let Some(false) = result.stdout_match {
                     let _ = logger.log_diff(&our.stdout, &system.stdout);
@@ -173,6 +197,10 @@ impl Comparator {
                 if let Some(false) = result.stderr_match {
                     let _ = logger.log_diff(&our.stderr, &system.stderr);
                 }
+            }
+            // 即使测试通过，如果输出不完全相同（例如忽略了动态值），也记录差异
+            else if result.is_success() && our.stdout != system.stdout {
+                let _ = logger.log_diff(&our.stdout, &system.stdout);
             }
             let _ = logger.finish();
         }
@@ -298,6 +326,63 @@ impl Comparator {
             our_stderr,
             system_stderr,
         }
+    }
+
+    /// 内部方法：对比退出码、标准输出和标准错误，忽略动态变化的 sysctl 值
+    fn do_compare_all_ignore_dynamic(
+        &self,
+        our: &CommandResult,
+        system: &CommandResult,
+    ) -> CompareResult {
+        let our_stderr = Self::normalize_stderr(&our.stderr);
+        let system_stderr = Self::normalize_stderr(&system.stderr);
+
+        // 过滤掉动态变化的行
+        let our_stdout_filtered = Self::filter_dynamic_sysctl_lines(&our.stdout);
+        let system_stdout_filtered = Self::filter_dynamic_sysctl_lines(&system.stdout);
+
+        CompareResult {
+            exit_code_match: our.exit_code == system.exit_code,
+            stdout_match: Some(our_stdout_filtered == system_stdout_filtered),
+            stderr_match: Some(our_stderr == system_stderr),
+            stdout_label: None,
+            our_exit_code: our.exit_code,
+            system_exit_code: system.exit_code,
+            our_stdout: our.stdout.clone(),
+            system_stdout: system.stdout.clone(),
+            our_stderr,
+            system_stderr,
+        }
+    }
+
+    /// 过滤掉动态变化的 sysctl 参数行
+    ///
+    /// 某些 sysctl 参数的值会随时间或系统状态动态变化，
+    /// 这些参数不应该在兼容性测试中进行严格比较。
+    fn filter_dynamic_sysctl_lines(output: &str) -> String {
+        // 动态变化的参数列表
+        const DYNAMIC_PARAMS: &[&str] = &[
+            "fs.dentry-state",
+            "fs.file-nr",
+            "fs.inode-nr",
+            "fs.inode-state",
+            "kernel.ns_last_pid",
+            "kernel.random.uuid",
+            "kernel.random.entropy_avail",
+            "net.netfilter.nf_conntrack_count",
+        ];
+
+        output
+            .lines()
+            .filter(|line| {
+                // 保留不以动态参数开头的行
+                !DYNAMIC_PARAMS
+                    .iter()
+                    .any(|param| line.starts_with(&format!("{} =", param)))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            + if output.ends_with('\n') { "\n" } else { "" }
     }
 }
 
@@ -475,6 +560,85 @@ mod tests {
         assert!(result.is_success());
         assert!(result.exit_code_match);
         assert_eq!(result.stdout_match, Some(true));
+        assert_eq!(result.stderr_match, Some(true));
+    }
+
+    #[test]
+    fn test_filter_dynamic_sysctl_lines_removes_dynamic_params() {
+        let input = "kernel.hostname = test\n\
+                     fs.dentry-state = 15973	10475	45	0	1905	0\n\
+                     kernel.version = #1 SMP\n\
+                     kernel.random.uuid = d7739484-1bf9-4930-923c-618870451597\n\
+                     vm.swappiness = 30\n";
+        let expected = "kernel.hostname = test\n\
+                        kernel.version = #1 SMP\n\
+                        vm.swappiness = 30\n";
+        let result = Comparator::filter_dynamic_sysctl_lines(input);
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn test_filter_dynamic_sysctl_lines_preserves_static_params() {
+        let input = "kernel.hostname = test\n\
+                     kernel.version = #1 SMP\n\
+                     vm.swappiness = 30\n";
+        let result = Comparator::filter_dynamic_sysctl_lines(input);
+        assert_eq!(result, input);
+    }
+
+    #[test]
+    fn test_filter_dynamic_sysctl_lines_handles_empty_input() {
+        let input = "";
+        let result = Comparator::filter_dynamic_sysctl_lines(input);
+        assert_eq!(result, "");
+    }
+
+    #[test]
+    fn test_filter_dynamic_sysctl_lines_preserves_trailing_newline() {
+        let input = "kernel.hostname = test\n\
+                     fs.file-nr = 2112	0	9223372036854775807\n";
+        let expected = "kernel.hostname = test\n";
+        let result = Comparator::filter_dynamic_sysctl_lines(input);
+        assert_eq!(result, expected);
+    }
+
+    #[test]
+    fn test_do_compare_all_ignore_dynamic_success() {
+        let comparator = Comparator::new("test");
+        let our = make_result(
+            "kernel.hostname = test\nfs.dentry-state = 100\nvm.swappiness = 30\n",
+            "",
+            0,
+        );
+        let system = make_result(
+            "kernel.hostname = test\nfs.dentry-state = 200\nvm.swappiness = 30\n",
+            "",
+            0,
+        );
+        let result = comparator.do_compare_all_ignore_dynamic(&our, &system);
+        assert!(result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(true));
+        assert_eq!(result.stderr_match, Some(true));
+    }
+
+    #[test]
+    fn test_do_compare_all_ignore_dynamic_fails_on_static_mismatch() {
+        let comparator = Comparator::new("test");
+        let our = make_result(
+            "kernel.hostname = test1\nfs.dentry-state = 100\nvm.swappiness = 30\n",
+            "",
+            0,
+        );
+        let system = make_result(
+            "kernel.hostname = test2\nfs.dentry-state = 200\nvm.swappiness = 30\n",
+            "",
+            0,
+        );
+        let result = comparator.do_compare_all_ignore_dynamic(&our, &system);
+        assert!(!result.is_success());
+        assert!(result.exit_code_match);
+        assert_eq!(result.stdout_match, Some(false));
         assert_eq!(result.stderr_match, Some(true));
     }
 }
