@@ -513,7 +513,7 @@ mod tests {
         };
         assert_eq!(
             formatter.format_error(&err),
-            "sysctl: permission denied on key 'kernel.hostname'"
+            "sysctl: permission denied reading key 'kernel.hostname'"
         );
     }
 
