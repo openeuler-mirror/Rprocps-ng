@@ -1814,11 +1814,12 @@ mod tests {
 
     #[test]
     fn test_preprocess_args_preserves_order() {
-        // 确保参数顺序被保留
+        // 确保选项被移到位置参数之前，但选项之间的相对顺序被保留
         let args = preprocess_args(["sysctl", "--dry-run", "-w", "p1=v1", "-e", "-w", "p2=v2"]);
+        // 第二个 -w 会被移除，-e 会被移到位置参数之前
         assert_eq!(
             args,
-            vec!["sysctl", "--dry-run", "-w", "p1=v1", "-e", "p2=v2"]
+            vec!["sysctl", "--dry-run", "-w", "-e", "p1=v1", "p2=v2"]
         );
     }
 

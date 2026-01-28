@@ -1836,8 +1836,9 @@ mod tests {
         assert!(result.is_err());
 
         let err = result.unwrap_err();
-        assert!(err.is_parse_error());
+        // CannotOpenFile 错误不是 Parse 错误，它有自己的错误类型
         assert!(err.to_string().contains("cannot open"));
+        assert!(err.to_string().contains("No such file or directory"));
     }
 
     #[test]
