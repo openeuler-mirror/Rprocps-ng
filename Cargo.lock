@@ -891,6 +891,7 @@ dependencies = [
  "proptest",
  "regex",
  "tempfile",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
