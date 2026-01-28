@@ -282,6 +282,18 @@ impl Runner {
     ///
     /// 根据配置的 dry_run 和 quiet 选项执行写入操作。
     fn set_variable(&self, key: &str, value: &str) -> Result<()> {
+        // 如果值为空，表示这是一个读取操作（从配置文件中），不需要输出
+        // 与原生 sysctl 行为一致：配置文件中没有值的行不会输出
+        if value.is_empty() {
+            return Ok(());
+        }
+
+        // 检查是否包含通配符
+        if key.contains('*') {
+            // 通配符参数：需要特殊处理
+            return self.set_variable_wildcard(key, value);
+        }
+
         if self.config.dry_run {
             // 试运行模式：检查参数是否可写但不实际写入
             let param = self.collector.check_param_writable(key)?;
@@ -296,6 +308,84 @@ impl Runner {
                 // 回显设置的参数
                 let param = SysctlParam::from_name(key).with_value(value);
                 self.output_param(&param)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// 设置通配符参数
+    ///
+    /// 处理包含通配符的参数设置。
+    /// 与原生 sysctl 行为一致：展开通配符并输出所有匹配的参数（除了 all 和 default）。
+    fn set_variable_wildcard(&self, pattern: &str, value: &str) -> Result<()> {
+        // 展开通配符获取所有匹配的参数
+        let matches = self.collector.expand_wildcard(pattern)?;
+
+        if matches.is_empty() {
+            return Err(SysctlError::NotFound {
+                key: pattern.to_string(),
+            });
+        }
+
+        // 写入所有匹配的参数
+        let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
+
+        for param_name in &matches {
+            if self.config.dry_run {
+                // 试运行模式：检查参数是否可写但不实际写入
+                match self.collector.check_param_writable(param_name) {
+                    Ok(_) => {
+                        // 只输出非 all 和 default 的接口
+                        // 与原生 sysctl 行为一致
+                        if !param_name.contains(".all.") && !param_name.contains(".default.") {
+                            let param = SysctlParam::from_name(param_name).with_value(value);
+                            if let Err(e) = self.output_param(&param) {
+                                has_error = true;
+                                if first_error.is_none() {
+                                    first_error = Some(e);
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
+                    }
+                }
+            } else {
+                // 实际写入
+                match self.collector.write_param(param_name, value) {
+                    Ok(()) => {
+                        if !self.config.quiet {
+                            // 只输出非 all 和 default 的接口
+                            if !param_name.contains(".all.") && !param_name.contains(".default.") {
+                                let param = SysctlParam::from_name(param_name).with_value(value);
+                                if let Err(e) = self.output_param(&param) {
+                                    has_error = true;
+                                    if first_error.is_none() {
+                                        first_error = Some(e);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
+                    }
+                }
+            }
+        }
+
+        if has_error {
+            if let Some(err) = first_error {
+                return Err(err);
             }
         }
 

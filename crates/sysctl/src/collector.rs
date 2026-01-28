@@ -262,7 +262,8 @@ impl SysctlCollector {
     /// }
     /// ```
     pub fn write_param(&self, name: &str, value: &str) -> Result<()> {
-        // 检查是否包含通配符
+        // 检查是否包含通配符（* 字符）
+        // 注意：不要将 'all' 或 'default' 当作通配符，它们是特殊的接口名
         if name.contains('*') {
             // 展开通配符并写入所有匹配的参数
             return self.write_param_wildcard(name, value);
@@ -282,6 +283,9 @@ impl SysctlCollector {
     ///
     /// 展开通配符并写入所有匹配的参数。
     /// 与原生 sysctl 行为一致：如果没有匹配的参数，返回错误。
+    ///
+    /// 注意：虽然会写入所有匹配的参数，但只返回成功状态，不返回具体写入的参数列表。
+    /// 这是因为在 dry-run 模式下，runner 会负责输出参数。
     fn write_param_wildcard(&self, pattern: &str, value: &str) -> Result<()> {
         // 展开通配符
         let matches = self.expand_wildcard(pattern)?;
@@ -323,7 +327,7 @@ impl SysctlCollector {
     ///
     /// 将包含通配符的参数名展开为所有匹配的实际参数名。
     /// 例如：net.ipv4.conf.*.rp_filter -> [net.ipv4.conf.all.rp_filter, net.ipv4.conf.default.rp_filter, ...]
-    fn expand_wildcard(&self, pattern: &str) -> Result<Vec<String>> {
+    pub fn expand_wildcard(&self, pattern: &str) -> Result<Vec<String>> {
         // 将参数名转换为路径模式
         // 例如：net.ipv4.conf.*.rp_filter -> /proc/sys/net/ipv4/conf/*/rp_filter
         let path_pattern = pattern.replace('.', "/");
