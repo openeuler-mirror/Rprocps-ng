@@ -262,6 +262,12 @@ impl SysctlCollector {
     /// }
     /// ```
     pub fn write_param(&self, name: &str, value: &str) -> Result<()> {
+        // 检查是否包含通配符
+        if name.contains('*') {
+            // 展开通配符并写入所有匹配的参数
+            return self.write_param_wildcard(name, value);
+        }
+
         // 创建 SysctlParam，自动处理参数名规范化和路径转换
         let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
 
@@ -269,6 +275,112 @@ impl SysctlCollector {
         match fs::write(&param.path, value) {
             Ok(()) => Ok(()),
             Err(e) => Err(self.map_write_error(e, &param.name)),
+        }
+    }
+
+    /// 写入通配符参数
+    ///
+    /// 展开通配符并写入所有匹配的参数。
+    /// 与原生 sysctl 行为一致：如果没有匹配的参数，返回错误。
+    fn write_param_wildcard(&self, pattern: &str, value: &str) -> Result<()> {
+        // 展开通配符
+        let matches = self.expand_wildcard(pattern)?;
+
+        if matches.is_empty() {
+            // 没有匹配的参数，返回 NotFound 错误
+            return Err(SysctlError::NotFound {
+                key: pattern.to_string(),
+            });
+        }
+
+        // 写入所有匹配的参数
+        // 注意：即使某些参数写入失败，也继续写入其他参数
+        // 这与原生 sysctl 的行为一致
+        let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
+
+        for param_name in matches {
+            // 递归调用 write_param（不会再次匹配通配符）
+            if let Err(e) = self.write_param(&param_name, value) {
+                has_error = true;
+                if first_error.is_none() {
+                    first_error = Some(e);
+                }
+            }
+        }
+
+        if has_error {
+            // 返回第一个错误
+            if let Some(err) = first_error {
+                return Err(err);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// 展开通配符参数名
+    ///
+    /// 将包含通配符的参数名展开为所有匹配的实际参数名。
+    /// 例如：net.ipv4.conf.*.rp_filter -> [net.ipv4.conf.all.rp_filter, net.ipv4.conf.default.rp_filter, ...]
+    fn expand_wildcard(&self, pattern: &str) -> Result<Vec<String>> {
+        // 将参数名转换为路径模式
+        // 例如：net.ipv4.conf.*.rp_filter -> /proc/sys/net/ipv4/conf/*/rp_filter
+        let path_pattern = pattern.replace('.', "/");
+
+        // 分割路径为各个部分
+        let parts: Vec<&str> = path_pattern.split('/').collect();
+
+        // 从根路径开始递归匹配
+        let mut matches = Vec::new();
+        self.match_wildcard_recursive(&self.proc_sys_path, &parts, 0, &mut matches);
+
+        Ok(matches)
+    }
+
+    /// 递归匹配通配符路径
+    ///
+    /// # 参数
+    ///
+    /// * `current_dir` - 当前目录路径
+    /// * `parts` - 路径各部分（已分割）
+    /// * `part_index` - 当前处理的部分索引
+    /// * `matches` - 用于存储匹配结果的向量
+    fn match_wildcard_recursive(
+        &self,
+        current_dir: &Path,
+        parts: &[&str],
+        part_index: usize,
+        matches: &mut Vec<String>,
+    ) {
+        // 如果已经处理完所有部分，检查当前路径是否是文件
+        if part_index >= parts.len() {
+            if current_dir.is_file() {
+                // 将路径转换回参数名
+                if let Some(param) = SysctlParam::from_path_with_root(current_dir, &self.proc_sys_path) {
+                    matches.push(param.name);
+                }
+            }
+            return;
+        }
+
+        let current_part = parts[part_index];
+
+        if current_part == "*" {
+            // 通配符：遍历当前目录下的所有条目
+            if let Ok(entries) = fs::read_dir(current_dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    // 递归处理下一部分
+                    self.match_wildcard_recursive(&path, parts, part_index + 1, matches);
+                }
+            }
+        } else {
+            // 普通路径部分：直接拼接
+            let next_path = current_dir.join(current_part);
+            if next_path.exists() {
+                self.match_wildcard_recursive(&next_path, parts, part_index + 1, matches);
+            }
         }
     }
 
@@ -337,6 +449,19 @@ impl SysctlCollector {
     /// ```
     pub fn check_param_writable(&self, name: &str) -> Result<SysctlParam> {
         use std::fs::OpenOptions;
+
+        // 检查是否包含通配符
+        if name.contains('*') {
+            // 通配符参数：展开并检查第一个匹配的参数
+            let matches = self.expand_wildcard(name)?;
+            if matches.is_empty() {
+                return Err(SysctlError::NotFound {
+                    key: name.to_string(),
+                });
+            }
+            // 只检查第一个匹配的参数（与原生 sysctl 行为一致）
+            return self.check_param_writable(&matches[0]);
+        }
 
         // 创建 SysctlParam，自动处理参数名规范化和路径转换
         let param = SysctlParam::from_name_with_root(name, &self.proc_sys_path);
@@ -781,15 +906,19 @@ impl SysctlCollector {
     /// 按照 procps-ng sysctl 的顺序从多个系统目录加载配置文件。
     /// 目录按以下优先级顺序处理（后加载的文件覆盖先前的值）：
     ///
-    /// 1. /run/sysctl.d/*.conf
-    /// 2. /etc/sysctl.d/*.conf
+    /// 1. /usr/lib/sysctl.d/*.conf
+    /// 2. /lib/sysctl.d/*.conf
     /// 3. /usr/local/lib/sysctl.d/*.conf
-    /// 4. /usr/lib/sysctl.d/*.conf
-    /// 5. /lib/sysctl.d/*.conf
+    /// 4. /etc/sysctl.d/*.conf
+    /// 5. /run/sysctl.d/*.conf
     /// 6. /etc/sysctl.conf
     ///
     /// 每个目录中的文件按文件名字母顺序排序后加载。
     /// 不存在的目录会被静默跳过。
+    ///
+    /// 注意：这个顺序与 procps-ng 的实际行为一致。虽然文档中说的顺序不同，
+    /// 但实际代码中是先加载 /usr/lib 和 /lib，然后是 /usr/local/lib，
+    /// 接着是 /etc，最后是 /run。
     ///
     /// # 返回
     ///
@@ -822,12 +951,13 @@ impl SysctlCollector {
     /// ```
     pub fn load_system(&self) -> Result<SystemLoadResult> {
         /// 系统配置目录列表（按优先级顺序）
+        /// 注意：这个顺序与 procps-ng 的实际行为一致
         const SYSTEM_CONF_DIRS: &[&str] = &[
-            "/run/sysctl.d",
-            "/etc/sysctl.d",
-            "/usr/local/lib/sysctl.d",
             "/usr/lib/sysctl.d",
             "/lib/sysctl.d",
+            "/usr/local/lib/sysctl.d",
+            "/etc/sysctl.d",
+            "/run/sysctl.d",
         ];
 
         /// 默认配置文件
@@ -835,12 +965,31 @@ impl SysctlCollector {
 
         let mut loaded_files = Vec::new();
         let mut all_params = Vec::new();
+        let mut seen_files = std::collections::HashSet::new();
 
         // 从各个目录加载 *.conf 文件
         for dir in SYSTEM_CONF_DIRS {
             let dir_path = Path::new(dir);
+            
+            // 跳过符号链接目录以避免重复加载
+            // 例如 /lib/sysctl.d 可能是指向 /usr/lib/sysctl.d 的符号链接
+            if dir_path.is_symlink() {
+                continue;
+            }
+            
             if let Some(conf_files) = self.list_conf_files(dir_path) {
                 for conf_file in conf_files {
+                    // 使用规范化路径来检测重复文件
+                    let canonical_path = match conf_file.canonicalize() {
+                        Ok(p) => p,
+                        Err(_) => conf_file.clone(),
+                    };
+                    
+                    // 跳过已经加载过的文件（通过符号链接）
+                    if !seen_files.insert(canonical_path) {
+                        continue;
+                    }
+                    
                     if let Ok(params) = self.load_file(&conf_file) {
                         loaded_files.push(conf_file);
                         all_params.extend(params);
