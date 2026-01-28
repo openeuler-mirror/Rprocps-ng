@@ -316,6 +316,7 @@ impl Runner {
 
         // 处理每个参数设置
         let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
         for (name, value) in params {
             // 检查参数名是否以 - 开头（表示忽略错误）
             let (key, ignore_error) = if let Some(stripped) = name.strip_prefix('-') {
@@ -329,23 +330,33 @@ impl Runner {
                 Ok(()) => {}
                 Err(e) => {
                     if ignore_error || self.config.ignore_errors {
-                        // 忽略错误：输出错误但继续处理
-                        eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        // 忽略错误模式：静默跳过错误，不输出任何信息
+                        // 与原生 sysctl -e 行为一致
                     } else {
                         // 严格模式：输出错误但继续处理其他参数
                         eprintln!("{}", self.formatter.format_error(&e));
                         has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
                     }
                 }
             }
         }
 
-        // 如果有错误，返回错误以设置退出码
+        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
+        // 但使用空 key/message 避免重复输出错误消息
         if has_error {
-            Err(SysctlError::Parse {
-                message: format!("Some parameters in {} could not be set", path),
-            })
+            if let Some(err) = first_error {
+                match err {
+                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                        message: String::new(),
+                    }),
+                    _ => Err(SysctlError::NotFound { key: String::new() }),
+                }
+            } else {
+                Err(SysctlError::NotFound { key: String::new() })
+            }
         } else {
             Ok(())
         }
@@ -365,6 +376,7 @@ impl Runner {
 
         // 处理每个参数设置
         let mut has_error = false;
+        let mut first_error: Option<SysctlError> = None;
         for (name, value) in params {
             // 检查参数名是否以 - 开头（表示忽略错误）
             let (key, ignore_error) = if let Some(stripped) = name.strip_prefix('-') {
@@ -378,23 +390,33 @@ impl Runner {
                 Ok(()) => {}
                 Err(e) => {
                     if ignore_error || self.config.ignore_errors {
-                        // 忽略错误：输出错误但继续处理
-                        eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        // 忽略错误模式：静默跳过错误，不输出任何信息
+                        // 与原生 sysctl -e 行为一致
                     } else {
                         // 输出错误但继续处理其他参数
                         eprintln!("{}", self.formatter.format_error(&e));
                         has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
                     }
                 }
             }
         }
 
-        // 如果有错误，返回错误以设置退出码
+        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
+        // 但使用空 key/message 避免重复输出错误消息
         if has_error {
-            Err(SysctlError::Parse {
-                message: "Some parameters could not be set".to_string(),
-            })
+            if let Some(err) = first_error {
+                match err {
+                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                        message: String::new(),
+                    }),
+                    _ => Err(SysctlError::NotFound { key: String::new() }),
+                }
+            } else {
+                Err(SysctlError::NotFound { key: String::new() })
+            }
         } else {
             Ok(())
         }
