@@ -644,6 +644,13 @@ where
         std::process::exit(0);
     }
 
+    // 检查 -N 和 -q 不能共存
+    if cli.names && cli.quiet {
+        return Err(SysctlError::Parse {
+            message: "options -N and -q cannot coexist".to_string(),
+        });
+    }
+
     // 确定输出模式
     let output_mode = if cli.values {
         OutputMode::ValuesOnly

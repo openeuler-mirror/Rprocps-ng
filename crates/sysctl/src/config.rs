@@ -105,6 +105,13 @@ impl Config {
     /// let config = Config::from_cli(&cli).expect("Failed to build config");
     /// ```
     pub fn from_cli(cli: &crate::cli::Cli) -> Result<Self> {
+        // 检查 -N 和 -q 不能共存
+        if cli.names && cli.quiet {
+            return Err(SysctlError::Parse {
+                message: "options -N and -q cannot coexist".to_string(),
+            });
+        }
+
         // 确定输出模式
         let output_mode = Self::determine_output_mode(cli)?;
 
@@ -687,6 +694,21 @@ mod tests {
                 assert!(message.is_empty());
             }
             _ => panic!("Expected Parse error"),
+        }
+    }
+
+    #[test]
+    fn test_from_cli_names_with_quiet_conflict() {
+        // -N 和 -q 不能共存
+        let cli = Cli::try_parse_from_args(["sysctl", "-N", "-q", "kernel.hostname"]).unwrap();
+        let result = Config::from_cli(&cli);
+
+        assert!(result.is_err());
+        match result {
+            Err(SysctlError::Parse { message }) => {
+                assert_eq!(message, "options -N and -q cannot coexist");
+            }
+            _ => panic!("Expected Parse error for -N and -q conflict"),
         }
     }
 
