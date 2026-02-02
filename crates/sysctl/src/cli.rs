@@ -733,9 +733,17 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
         return Ok(Operation::Write(write_params));
     }
 
-    // 优先级 5: 读取操作
+    // 优先级 5: 读取操作或 -r 选项
+    // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
+    // 例如：sysctl -r "kernel.*" vm.swappiness
+    // 原生 sysctl 会忽略 vm.swappiness，不输出任何内容
     let read_params = cli.get_read_params();
     if !read_params.is_empty() {
+        // 如果使用了 -r 选项，忽略所有参数（与原生 sysctl 行为一致）
+        // 返回空的读取操作，这样不会输出任何内容
+        if cli.pattern.is_some() {
+            return Ok(Operation::Read(Vec::new()));
+        }
         return Ok(Operation::Read(read_params));
     }
 
