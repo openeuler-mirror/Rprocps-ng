@@ -27,6 +27,11 @@ pub struct Config {
 
     /// 是否包含废弃的参数
     pub include_deprecated: bool,
+
+    /// 正则表达式模式（用于过滤输出）
+    /// 当使用 -r 选项时，只输出匹配该模式的参数
+    /// 如果有多个 -r 选项，只使用最后一个
+    pub pattern: Option<String>,
 }
 
 impl Config {
@@ -75,6 +80,7 @@ impl Config {
             quiet,
             dry_run,
             include_deprecated,
+            pattern: None,
         }
     }
 
@@ -118,6 +124,9 @@ impl Config {
         // 确定操作类型
         let operation = Self::determine_operation(cli)?;
 
+        // 获取 pattern（如果有多个，只使用最后一个）
+        let pattern = cli.pattern.last().cloned();
+
         // 构建配置
         Ok(Self {
             operation,
@@ -126,6 +135,7 @@ impl Config {
             quiet: cli.quiet,
             dry_run: cli.dry_run,
             include_deprecated: cli.deprecated,
+            pattern,
         })
     }
 
@@ -193,14 +203,26 @@ impl Config {
             return Ok(Operation::Write(write_params));
         }
 
-        // 优先级 5: 读取操作
+        // 优先级 5: 读取操作或 -r 选项
+        // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
+        // 例如：sysctl -r "kernel.*" vm.swappiness
+        // 原生 sysctl 会忽略 vm.swappiness，不输出任何内容
         let read_params = cli.get_read_params();
         if !read_params.is_empty() {
+            // 如果使用了 -r 选项，忽略所有参数（与原生 sysctl 行为一致）
+            // 返回空的读取操作，这样不会输出任何内容
+            if !cli.pattern.is_empty() {
+                return Ok(Operation::Read(Vec::new()));
+            }
             return Ok(Operation::Read(read_params));
         }
 
-        // 默认: 显示所有参数
-        Ok(Operation::DisplayAll)
+        // 默认: 没有指定任何变量，报错
+        // 与原生 sysctl 行为一致
+        // 注意：即使使用了 -r 选项，如果没有其他参数也会报错
+        Err(SysctlError::Parse {
+            message: "no variables specified".to_string(),
+        })
     }
 
     /// 确定输出模式
@@ -332,6 +354,7 @@ impl Default for Config {
     /// - 安静模式：false
     /// - 试运行：false
     /// - 包含废弃参数：false
+    /// - 模式：None
     fn default() -> Self {
         Self {
             operation: Operation::DisplayAll,
@@ -340,6 +363,7 @@ impl Default for Config {
             quiet: false,
             dry_run: false,
             include_deprecated: false,
+            pattern: None,
         }
     }
 }
@@ -393,14 +417,14 @@ mod tests {
 
     #[test]
     fn test_from_cli_default() {
+        // 当没有任何参数时，应该报错 "no variables specified"
+        // 与原生 sysctl 行为一致
         let cli = Cli::try_parse_from_args(["sysctl"]).unwrap();
-        let config = Config::from_cli(&cli).unwrap();
-
-        assert!(config.is_display_all());
-        assert!(config.is_standard_output());
-        assert!(!config.ignore_errors);
-        assert!(!config.quiet);
-        assert!(!config.dry_run);
+        let result = Config::from_cli(&cli);
+        assert!(result.is_err());
+        if let Err(e) = result {
+            assert!(matches!(e, SysctlError::Parse { .. }));
+        }
     }
 
     #[test]
