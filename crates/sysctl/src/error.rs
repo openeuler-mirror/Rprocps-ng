@@ -68,7 +68,6 @@ impl Error {
     /// 返回与上游 procps-ng sysctl 一致的退出码
     pub fn exit_code(&self) -> i32 {
         match self {
-            Error::NotFound { .. } => 255,
             Error::PermissionDenied { .. } => 255,
             Error::Parse { .. } => 1,
             Error::OperationNotPermitted { .. } => 0,

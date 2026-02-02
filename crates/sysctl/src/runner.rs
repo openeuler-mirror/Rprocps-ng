@@ -119,6 +119,9 @@ impl Runner {
                 let should_print = match &e {
                     SysctlError::NotFound { key } => !key.is_empty(),
                     SysctlError::Parse { message } => !message.is_empty(),
+                    // MultipleErrors 在 quiet 模式下不输出汇总信息
+                    // 与原生 sysctl 行为一致：quiet 模式下只输出各个错误，不输出汇总
+                    SysctlError::MultipleErrors { .. } => !self.config.quiet,
                     _ => true,
                 };
 
@@ -158,7 +161,7 @@ impl Runner {
     ///
     /// 执行 `sysctl <key>` 操作，读取指定参数的值。
     fn get_variables(&self, keys: &[String]) -> Result<()> {
-        let mut has_error = false;
+        let mut error_count = 0;
         let mut first_error: Option<SysctlError> = None;
 
         for key in keys {
@@ -167,7 +170,7 @@ impl Runner {
                     // 立即输出成功读取的参数（保持命令行参数顺序）
                     if let Err(e) = self.output_param(&param) {
                         eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        error_count += 1;
                         if first_error.is_none() {
                             first_error = Some(e);
                         }
@@ -181,7 +184,7 @@ impl Runner {
                         // 严格模式：输出错误但继续处理后续参数
                         // 与原生 sysctl 行为一致
                         eprintln!("{}", self.formatter.format_error(&e));
-                        has_error = true;
+                        error_count += 1;
                         if first_error.is_none() {
                             first_error = Some(e);
                         }
@@ -190,18 +193,24 @@ impl Runner {
             }
         }
 
-        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
-        // 但使用空 key/message 避免重复输出错误消息
-        if has_error {
-            if let Some(err) = first_error {
-                match err {
-                    SysctlError::Parse { .. } => Err(SysctlError::Parse {
-                        message: String::new(),
-                    }),
-                    _ => Err(SysctlError::NotFound { key: String::new() }),
+        // 如果有错误且不是忽略错误模式，返回错误
+        if error_count > 0 {
+            if error_count == 1 {
+                // 单个错误：返回第一个错误（保持其退出码）
+                // 但使用空 key/message 避免重复输出错误消息
+                if let Some(err) = first_error {
+                    match err {
+                        SysctlError::Parse { .. } => Err(SysctlError::Parse {
+                            message: String::new(),
+                        }),
+                        _ => Err(SysctlError::NotFound { key: String::new() }),
+                    }
+                } else {
+                    Err(SysctlError::NotFound { key: String::new() })
                 }
             } else {
-                Err(SysctlError::NotFound { key: String::new() })
+                // 多个错误：返回 MultipleErrors，退出码为错误数量
+                Err(SysctlError::MultipleErrors { count: error_count })
             }
         } else {
             Ok(())
