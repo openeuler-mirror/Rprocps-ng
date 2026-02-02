@@ -72,7 +72,7 @@ impl Error {
             Error::PermissionDenied { .. } => 255,
             Error::Parse { .. } => 1,
             Error::OperationNotPermitted { .. } => 0,
-            Error::MultipleErrors { count} => *count,
+            Error::MultipleErrors { count } => *count,
             _ => 1,
         }
     }
