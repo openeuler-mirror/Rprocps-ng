@@ -325,10 +325,30 @@ impl Runner {
     ///
     /// 根据配置的 dry_run 和 quiet 选项执行写入操作。
     fn set_variable(&self, key: &str, value: &str) -> Result<()> {
+        self.set_variable_internal(key, value, false)
+    }
+
+    /// 设置单个参数（内部实现）
+    ///
+    /// 根据配置的 dry_run 和 quiet 选项执行写入操作。
+    ///
+    /// # 参数
+    ///
+    /// * `key` - 参数名
+    /// * `value` - 参数值
+    /// * `from_config_file` - 是否来自配置文件
+    fn set_variable_internal(&self, key: &str, value: &str, from_config_file: bool) -> Result<()> {
         // 检查是否包含通配符
         if key.contains('*') {
             // 通配符参数：需要特殊处理
             return self.set_variable_wildcard(key, value);
+        }
+
+        // 如果值为空且来自配置文件，表示这是一个读取操作，不需要输出
+        // 与原生 sysctl 行为一致：配置文件中没有值的行不会输出
+        // 这在 dry_run 和非 dry_run 模式下都适用
+        if value.is_empty() && from_config_file {
+            return Ok(());
         }
 
         if self.config.dry_run {
@@ -336,16 +356,9 @@ impl Runner {
             let param = self.collector.check_param_writable(key)?;
             // 在 dry_run 模式下，总是输出将要设置的值（忽略 quiet 选项）
             // 这与原生 sysctl 行为一致：dry_run 是预览模式，用户需要看到将要设置的值
-            // 即使值为空也要输出
             let param_with_value = param.with_value(value);
             self.output_param(&param_with_value)?;
         } else {
-            // 如果值为空且不是 dry_run 模式，表示这是一个读取操作（从配置文件中），不需要输出
-            // 与原生 sysctl 行为一致：配置文件中没有值的行不会输出
-            if value.is_empty() {
-                return Ok(());
-            }
-            
             // 实际写入
             self.collector.write_param(key, value)?;
             if !self.config.quiet {
@@ -496,7 +509,7 @@ impl Runner {
             };
 
             // 执行写入操作
-            match self.set_variable(key, &value) {
+            match self.set_variable_internal(key, &value, true) {
                 Ok(()) => {}
                 Err(e) => {
                     if ignore_error || self.config.ignore_errors {
@@ -556,7 +569,7 @@ impl Runner {
             };
 
             // 执行写入操作
-            match self.set_variable(key, &value) {
+            match self.set_variable_internal(key, &value, true) {
                 Ok(()) => {}
                 Err(e) => {
                     if ignore_error || self.config.ignore_errors {
