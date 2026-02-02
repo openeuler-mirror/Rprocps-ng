@@ -27,7 +27,7 @@
 //! let cli = cli::Cli::parse_args();
 //! ```
 
-use clap::{ArgGroup, Parser};
+use clap::Parser;
 
 /// 默认的 sysctl 配置文件路径
 pub const DEFAULT_SYSCTL_CONF: &str = "/etc/sysctl.conf";
@@ -61,7 +61,6 @@ pub const SYSTEM_SYSCTL_DIRS: &[&str] = &[
     disable_help_flag = true,
     disable_version_flag = true
 )]
-#[command(group(ArgGroup::new("output_format").multiple(false)))]
 pub struct Cli {
     /// 显示所有内核参数
     ///
@@ -90,19 +89,19 @@ pub struct Cli {
     /// 仅显示参数值
     ///
     /// 对应 `-n, --values` 选项
-    #[arg(short = 'n', long = "values", group = "output_format")]
+    #[arg(short = 'n', long = "values")]
     pub values: bool,
 
     /// 仅显示参数名
     ///
     /// 对应 `-N, --names` 选项
-    #[arg(short = 'N', long = "names", group = "output_format")]
+    #[arg(short = 'N', long = "names")]
     pub names: bool,
 
     /// 二进制输出（不添加换行符）
     ///
     /// 对应 `-b, --binary` 选项
-    #[arg(short = 'b', long = "binary", group = "output_format")]
+    #[arg(short = 'b', long = "binary")]
     pub binary: bool,
 
     /// 写入参数值
@@ -994,17 +993,23 @@ mod tests {
     }
 
     #[test]
-    fn test_cli_output_format_mutual_exclusion() {
-        // -n 和 -N 不能同时使用
-        let result = Cli::try_parse_from_args(["sysctl", "-n", "-N", "kernel.hostname"]);
-        assert!(result.is_err());
+    fn test_cli_binary_with_names() {
+        // -b 和 -N 可以同时使用（与原生 sysctl 行为一致）
+        let result = Cli::try_parse_from_args(["sysctl", "-b", "-N", "kernel.hostname"]);
+        assert!(result.is_ok());
+        let cli = result.unwrap();
+        assert!(cli.binary);
+        assert!(cli.names);
     }
 
     #[test]
-    fn test_cli_output_format_mutual_exclusion_binary() {
-        // -n 和 -b 不能同时使用
-        let result = Cli::try_parse_from_args(["sysctl", "-n", "-b", "kernel.hostname"]);
-        assert!(result.is_err());
+    fn test_cli_binary_with_values() {
+        // -b 和 -n 可以同时使用（与原生 sysctl 行为一致）
+        let result = Cli::try_parse_from_args(["sysctl", "-b", "-n", "kernel.hostname"]);
+        assert!(result.is_ok());
+        let cli = result.unwrap();
+        assert!(cli.binary);
+        assert!(cli.values);
     }
 
     #[test]
