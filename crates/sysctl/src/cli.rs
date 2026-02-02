@@ -689,7 +689,8 @@ where
 /// 3. -a/-A（显示所有参数）
 /// 4. 写入操作（参数包含 = 或使用 -w）
 /// 5. 读取操作（指定参数名）
-/// 6. 默认显示所有参数
+/// 6. 如果使用了 -r 但没有其他参数，报错
+/// 7. 默认报错（没有指定任何变量）
 fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::error::SysctlError> {
     use crate::error::SysctlError;
     use crate::types::Operation;
@@ -738,8 +739,12 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
         return Ok(Operation::Read(read_params));
     }
 
-    // 默认: 显示所有参数
-    Ok(Operation::DisplayAll)
+    // 默认: 没有指定任何变量，报错
+    // 与原生 sysctl 行为一致
+    // 注意：即使使用了 -r 选项，如果没有其他参数也会报错
+    Err(SysctlError::Parse {
+        message: "no variables specified".to_string(),
+    })
 }
 
 /// 打印帮助信息
@@ -1525,15 +1530,14 @@ mod tests {
     // ==================== parse_from 测试 ====================
 
     #[test]
-    fn test_parse_from_display_all_default() {
-        use crate::types::{Operation, OutputMode};
-
-        let config = parse_from(["sysctl"]).unwrap();
-        assert!(matches!(config.operation, Operation::DisplayAll));
-        assert!(matches!(config.output_mode, OutputMode::Standard));
-        assert!(!config.ignore_errors);
-        assert!(!config.quiet);
-        assert!(!config.dry_run);
+    fn test_parse_from_no_args_error() {
+        // 当没有任何参数时，应该报错 "no variables specified"
+        // 与原生 sysctl 行为一致
+        let result = parse_from(["sysctl"]);
+        assert!(result.is_err());
+        if let Err(e) = result {
+            assert!(matches!(e, crate::error::SysctlError::Parse { .. }));
+        }
     }
 
     #[test]
