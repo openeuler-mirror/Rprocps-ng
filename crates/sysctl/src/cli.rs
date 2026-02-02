@@ -134,8 +134,9 @@ pub struct Cli {
     /// 选择匹配表达式的设置
     ///
     /// 对应 `-r, --pattern` 选项
-    #[arg(short = 'r', long = "pattern", value_name = "PATTERN")]
-    pub pattern: Option<String>,
+    /// 可以多次使用，但只有最后一个会生效（与原生 sysctl 行为一致）
+    #[arg(short = 'r', long = "pattern", value_name = "PATTERN", action = clap::ArgAction::Append)]
+    pub pattern: Vec<String>,
 
     /// 忽略未知键的错误
     ///
@@ -741,7 +742,7 @@ fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::erro
     if !read_params.is_empty() {
         // 如果使用了 -r 选项，忽略所有参数（与原生 sysctl 行为一致）
         // 返回空的读取操作，这样不会输出任何内容
-        if cli.pattern.is_some() {
+        if !cli.pattern.is_empty() {
             return Ok(Operation::Read(Vec::new()));
         }
         return Ok(Operation::Read(read_params));
@@ -1016,7 +1017,7 @@ mod tests {
         assert!(cli.load.is_empty());
         assert!(cli.load_alias.is_empty());
         assert!(!cli.system);
-        assert!(cli.pattern.is_none());
+        assert!(cli.pattern.is_empty());
         assert!(!cli.ignore);
         assert!(!cli.quiet);
         assert!(!cli.dry_run);
@@ -1488,13 +1489,13 @@ mod tests {
     #[test]
     fn test_cli_pattern_short() {
         let cli = Cli::try_parse_from_args(["sysctl", "-r", "kernel.*"]).unwrap();
-        assert_eq!(cli.pattern, Some("kernel.*".to_string()));
+        assert_eq!(cli.pattern, vec!["kernel.*".to_string()]);
     }
 
     #[test]
     fn test_cli_pattern_long() {
         let cli = Cli::try_parse_from_args(["sysctl", "--pattern", "net.*"]).unwrap();
-        assert_eq!(cli.pattern, Some("net.*".to_string()));
+        assert_eq!(cli.pattern, vec!["net.*".to_string()]);
     }
 
     #[test]
