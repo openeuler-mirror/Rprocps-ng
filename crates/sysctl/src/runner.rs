@@ -666,6 +666,10 @@ impl Runner {
         }
 
         let output = self.formatter.format_params(params);
+        // 如果格式化后的输出为空，不输出任何内容（包括换行符）
+        if output.is_empty() {
+            return Ok(());
+        }
         self.write_output(&output)
     }
 

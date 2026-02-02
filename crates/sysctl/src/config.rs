@@ -207,13 +207,14 @@ impl Config {
         // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
         // 例如：sysctl -r "kernel.*" vm.swappiness
         // 原生 sysctl 会忽略 vm.swappiness，不输出任何内容
+        // 优先级 5: 读取操作或 -r 选项
+        // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
+        // 例如：sysctl -r "kernel.*" vm.swappiness
+        // 原生 sysctl 会忽略 -r 选项，只读取 vm.swappiness
         let read_params = cli.get_read_params();
         if !read_params.is_empty() {
-            // 如果使用了 -r 选项，忽略所有参数（与原生 sysctl 行为一致）
-            // 返回空的读取操作，这样不会输出任何内容
-            if !cli.pattern.is_empty() {
-                return Ok(Operation::Read(Vec::new()));
-            }
+            // 如果同时使用了 -r 选项和具体参数，忽略 -r 选项，只读取具体参数
+            // 这与原生 sysctl 行为一致
             return Ok(Operation::Read(read_params));
         }
 
@@ -244,19 +245,24 @@ impl Config {
     ///
     /// # 输出模式优先级
     ///
-    /// - `-N/--names`: 仅显示参数名
+    /// - `-N/--names`: 仅显示参数名，优先级最高
+    /// - `-b/--binary`: 二进制模式（无换行符），优先级次之
     /// - `-n/--values`: 仅显示参数值
-    /// - `-b/--binary`: 二进制模式（无换行符）
     /// - 默认: 标准模式（name = value）
+    ///
+    /// 注意：
+    /// - 当同时使用 -N 和其他选项时，-N 优先（与原生 sysctl 行为一致）
+    /// - 当同时使用 -b 和 -n 时，-b 优先（与原生 sysctl 行为一致）
     fn determine_output_mode(cli: &crate::cli::Cli) -> Result<OutputMode> {
-        // clap 的 ArgGroup 已经确保了 -N, -n, -b 互斥
-        // 这里只需要根据设置的选项返回对应的模式
+        // -N 选项优先级最高，即使同时使用 -b 或 -n 也使用 NamesOnly 模式
+        // 这与原生 sysctl 行为一致
         if cli.names {
             Ok(OutputMode::NamesOnly)
+        } else if cli.binary {
+            // -b 选项优先级次之，当同时使用 -b 和 -n 时使用 Binary 模式
+            Ok(OutputMode::Binary)
         } else if cli.values {
             Ok(OutputMode::ValuesOnly)
-        } else if cli.binary {
-            Ok(OutputMode::Binary)
         } else {
             Ok(OutputMode::Standard)
         }
