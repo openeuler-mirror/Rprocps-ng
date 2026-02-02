@@ -38,6 +38,7 @@ fn main() {
             if let sysctl::error::Error::Parse { message } = &e {
                 if !message.is_empty() {
                     eprintln!("{}", e);
+                    eprintln!("Try `sysctl --help' for more information.");
                 }
             } else {
                 eprintln!("{}", e);
