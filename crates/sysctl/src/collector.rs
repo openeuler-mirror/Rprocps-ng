@@ -170,9 +170,10 @@ impl SysctlCollector {
     /// ```
     pub fn read_param(&self, name: &str) -> Result<SysctlParam> {
         // 检查参数名是否为空 - 与上游 procps-ng 行为一致
+        // 空参数名应该返回 NotFound 错误（退出码 255）
         if name.is_empty() {
-            return Err(SysctlError::Parse {
-                message: format!("\"{}\" is an unknown key", name),
+            return Err(SysctlError::NotFound {
+                key: name.to_string(),
             });
         }
 

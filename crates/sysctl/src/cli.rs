@@ -620,7 +620,6 @@ where
 {
     use crate::config::Config;
     use crate::error::SysctlError;
-    use crate::types::OutputMode;
 
     // 预处理参数，移除重复的 -w/--write 选项
     let preprocessed_args = preprocess_args(args);
@@ -645,116 +644,10 @@ where
         std::process::exit(0);
     }
 
-    // 检查 -N 和 -q 不能共存
-    if cli.names && cli.quiet {
-        return Err(SysctlError::Parse {
-            message: "options -N and -q cannot coexist".to_string(),
-        });
-    }
-
-    // 确定输出模式
-    let output_mode = if cli.values {
-        OutputMode::ValuesOnly
-    } else if cli.names {
-        OutputMode::NamesOnly
-    } else if cli.binary {
-        OutputMode::Binary
-    } else {
-        OutputMode::Standard
-    };
-
-    // 确定操作类型
-    let operation = determine_operation(&cli)?;
-
-    // 构建配置
-    let config = Config::new(
-        operation,
-        output_mode,
-        cli.ignore,
-        cli.quiet,
-        cli.dry_run,
-        cli.deprecated,
-    );
-
-    Ok(config)
+    // 使用 Config::from_cli 来构建配置，这样可以正确处理 pattern 字段
+    Config::from_cli(&cli)
 }
 
-/// 确定操作类型
-///
-/// 根据 CLI 参数确定要执行的操作类型。
-/// 处理操作之间的优先级和冲突。
-///
-/// 优先级顺序：
-/// 1. --system（从系统目录加载）
-/// 2. -p/--load（从文件加载）
-/// 3. -a/-A（显示所有参数）
-/// 4. 写入操作（参数包含 = 或使用 -w）
-/// 5. 读取操作（指定参数名）
-/// 6. 如果使用了 -r 但没有其他参数，报错
-/// 7. 默认报错（没有指定任何变量）
-fn determine_operation(cli: &Cli) -> Result<crate::types::Operation, crate::error::SysctlError> {
-    use crate::error::SysctlError;
-    use crate::types::Operation;
-
-    // 优先级 1: --system
-    if cli.system {
-        return Ok(Operation::LoadSystem);
-    }
-
-    // 优先级 2: -p/--load
-    if cli.is_load_file() {
-        let paths = cli.get_load_file_paths();
-        return Ok(Operation::LoadFile(paths));
-    }
-
-    // 优先级 3: -a/-A（显示所有参数）
-    if cli.is_display_all() {
-        return Ok(Operation::DisplayAll);
-    }
-
-    // 优先级 4: 写入操作
-    if cli.is_write_operation() {
-        let write_params = cli.parse_write_params().map_err(|errors| {
-            // 输出所有错误消息
-            for error in errors {
-                eprintln!("sysctl: {}", error);
-            }
-            // 返回一个空消息的 Parse 错误，表示错误已经输出过了
-            SysctlError::Parse {
-                message: String::new(),
-            }
-        })?;
-
-        if write_params.is_empty() {
-            return Err(SysctlError::Parse {
-                message: "no variables specified for write operation".to_string(),
-            });
-        }
-
-        return Ok(Operation::Write(write_params));
-    }
-
-    // 优先级 5: 读取操作或 -r 选项
-    // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
-    // 例如：sysctl -r "kernel.*" vm.swappiness
-    // 原生 sysctl 会忽略 vm.swappiness，不输出任何内容
-    let read_params = cli.get_read_params();
-    if !read_params.is_empty() {
-        // 如果使用了 -r 选项，忽略所有参数（与原生 sysctl 行为一致）
-        // 返回空的读取操作，这样不会输出任何内容
-        if !cli.pattern.is_empty() {
-            return Ok(Operation::Read(Vec::new()));
-        }
-        return Ok(Operation::Read(read_params));
-    }
-
-    // 默认: 没有指定任何变量，报错
-    // 与原生 sysctl 行为一致
-    // 注意：即使使用了 -r 选项，如果没有其他参数也会报错
-    Err(SysctlError::Parse {
-        message: "no variables specified".to_string(),
-    })
-}
 
 /// 打印帮助信息
 ///

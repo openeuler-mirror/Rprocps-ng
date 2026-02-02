@@ -134,13 +134,19 @@ impl Runner {
     ///
     /// 执行 `sysctl -a` 操作，列出所有可读的内核参数。
     fn list_all(&self) -> Result<()> {
-        let params = if self.config.output_mode.is_names_only() {
+        let mut params = if self.config.output_mode.is_names_only() {
             // NamesOnly 模式下不读取值，只列出参数名
             self.collector.list_all_param_names()?
         } else {
             // 其他模式下读取参数值
             self.collector.list_all_params()?
         };
+
+        // 如果指定了 pattern，使用正则表达式过滤参数
+        if let Some(pattern) = &self.config.pattern {
+            let regex = regex::Regex::new(pattern)?;
+            params.retain(|param| regex.is_match(&param.name));
+        }
 
         // 格式化并输出
         self.output_params(&params)?;
