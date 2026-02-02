@@ -168,17 +168,23 @@ impl Runner {
                     }
                 }
                 Err(e) => {
-                    // 输出错误但继续处理后续参数（与原生 sysctl 行为一致）
-                    eprintln!("{}", self.formatter.format_error(&e));
-                    has_error = true;
-                    if first_error.is_none() {
-                        first_error = Some(e);
+                    if self.config.ignore_errors {
+                        // 忽略错误模式：静默跳过错误，不输出任何信息
+                        // 与原生 sysctl -e 行为一致
+                    } else {
+                        // 严格模式：输出错误但继续处理后续参数
+                        // 与原生 sysctl 行为一致
+                        eprintln!("{}", self.formatter.format_error(&e));
+                        has_error = true;
+                        if first_error.is_none() {
+                            first_error = Some(e);
+                        }
                     }
                 }
             }
         }
 
-        // 如果有错误，返回第一个错误（保持其退出码）
+        // 如果有错误且不是忽略错误模式，返回第一个错误（保持其退出码）
         // 但使用空 key/message 避免重复输出错误消息
         if has_error {
             if let Some(err) = first_error {
@@ -215,7 +221,7 @@ impl Runner {
                         // 严格模式：输出错误但继续处理后续参数
                         // 与原生 sysctl 行为一致
                         eprintln!("{}", self.formatter.format_error(&e));
-                        
+
                         // OperationNotPermitted 错误不影响退出码（退出码为 0）
                         // 与原生 sysctl 行为一致
                         if !matches!(e, SysctlError::OperationNotPermitted { .. }) {
@@ -289,7 +295,7 @@ impl Runner {
                         // 严格模式：输出错误但继续处理后续参数
                         // 与原生 sysctl 行为一致
                         eprintln!("{}", self.formatter.format_error(&e));
-                        
+
                         // OperationNotPermitted 错误不影响退出码（退出码为 0）
                         // 与原生 sysctl 行为一致
                         if !matches!(e, SysctlError::OperationNotPermitted { .. }) {
@@ -457,11 +463,11 @@ impl Runner {
         if files.is_empty() {
             return self.load_file("/etc/sysctl.conf");
         }
-        
+
         // 依次加载每个文件
         let mut has_error = false;
         let mut first_error: Option<SysctlError> = None;
-        
+
         for file in files {
             match self.load_file(file) {
                 Ok(()) => {}
@@ -474,7 +480,7 @@ impl Runner {
                 }
             }
         }
-        
+
         // 如果有错误，返回第一个错误
         if has_error {
             if let Some(err) = first_error {

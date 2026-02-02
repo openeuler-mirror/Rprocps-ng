@@ -361,7 +361,9 @@ impl SysctlCollector {
         if part_index >= parts.len() {
             if current_dir.is_file() {
                 // 将路径转换回参数名
-                if let Some(param) = SysctlParam::from_path_with_root(current_dir, &self.proc_sys_path) {
+                if let Some(param) =
+                    SysctlParam::from_path_with_root(current_dir, &self.proc_sys_path)
+                {
                     matches.push(param.name);
                 }
             }
@@ -879,15 +881,19 @@ impl SysctlCollector {
                 if name.is_empty() {
                     return Ok(None);
                 }
-                
+
                 // 检查是否包含空格或制表符
                 if name.contains(char::is_whitespace) {
                     // 包含空格，这是无效语法
                     // 输出错误消息并返回 None（继续处理其他行）
-                    eprintln!("sysctl: {}({}): invalid syntax, continuing...", path.display(), line_num);
+                    eprintln!(
+                        "sysctl: {}({}): invalid syntax, continuing...",
+                        path.display(),
+                        line_num
+                    );
                     return Ok(None);
                 }
-                
+
                 // 不包含空格，作为只有参数名的行处理
                 return Ok(Some((name.to_string(), String::new())));
             }
@@ -974,13 +980,13 @@ impl SysctlCollector {
         // 从各个目录加载 *.conf 文件
         for dir in SYSTEM_CONF_DIRS {
             let dir_path = Path::new(dir);
-            
+
             // 跳过符号链接目录以避免重复加载
             // 例如 /lib/sysctl.d 可能是指向 /usr/lib/sysctl.d 的符号链接
             if dir_path.is_symlink() {
                 continue;
             }
-            
+
             if let Some(conf_files) = self.list_conf_files(dir_path) {
                 for conf_file in conf_files {
                     // 使用规范化路径来检测重复文件
@@ -988,12 +994,12 @@ impl SysctlCollector {
                         Ok(p) => p,
                         Err(_) => conf_file.clone(),
                     };
-                    
+
                     // 跳过已经加载过的文件（通过符号链接）
                     if !seen_files.insert(canonical_path) {
                         continue;
                     }
-                    
+
                     if let Ok(params) = self.load_file(&conf_file) {
                         loaded_files.push(conf_file);
                         all_params.extend(params);
