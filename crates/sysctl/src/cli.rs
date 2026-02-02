@@ -347,7 +347,7 @@ impl Cli {
     /// ```
     pub fn get_load_file_paths(&self) -> Vec<String> {
         let mut paths = Vec::new();
-        
+
         // 收集所有 -p/--load 指定的路径
         for path in &self.load {
             if path.is_empty() {
@@ -356,7 +356,7 @@ impl Cli {
                 paths.push(path.clone());
             }
         }
-        
+
         // 收集所有 -f 指定的路径
         for path in &self.load_alias {
             if path.is_empty() {
@@ -365,7 +365,7 @@ impl Cli {
                 paths.push(path.clone());
             }
         }
-        
+
         paths
     }
 
@@ -521,8 +521,8 @@ where
         .map(|a| a.into().to_string_lossy().to_string())
         .collect();
 
-    let mut options = Vec::new();  // 选项参数
-    let mut positional = Vec::new();  // 位置参数
+    let mut options = Vec::new(); // 选项参数
+    let mut positional = Vec::new(); // 位置参数
     let mut seen_write = false;
     let mut i = 0;
 
@@ -538,7 +538,7 @@ where
 
     while i < args.len() {
         let arg = &args[i];
-        
+
         // 检查是否是选项
         if arg.starts_with('-') {
             // 处理 -w/--write 的重复
@@ -586,7 +586,7 @@ where
             // 不以 - 开头，是位置参数
             positional.push(arg.clone());
         }
-        
+
         i += 1;
     }
 
@@ -1233,7 +1233,8 @@ mod tests {
 
     #[test]
     fn test_get_load_file_paths_multiple() {
-        let cli = Cli::try_parse_from_args(["sysctl", "-p", "/file1.conf", "-p", "/file2.conf"]).unwrap();
+        let cli =
+            Cli::try_parse_from_args(["sysctl", "-p", "/file1.conf", "-p", "/file2.conf"]).unwrap();
         assert_eq!(
             cli.get_load_file_paths(),
             vec!["/file1.conf".to_string(), "/file2.conf".to_string()]
