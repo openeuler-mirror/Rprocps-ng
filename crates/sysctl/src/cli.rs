@@ -532,6 +532,10 @@ where
         i = 1;
     }
 
+    // 需要参数的选项列表
+    let short_options_with_args = ["-p", "-f", "-r"];
+    let long_options_with_args = ["--load", "--pattern"];
+
     while i < args.len() {
         let arg = &args[i];
         
@@ -548,11 +552,29 @@ where
                 // 长选项带值（如 --load=/path）
                 options.push(arg.clone());
             } else if arg.starts_with("--") {
-                // 长选项（如 --dry-run, --system）
+                // 长选项（如 --dry-run, --system, --load）
                 options.push(arg.clone());
+                // 检查是否是需要参数的长选项
+                if long_options_with_args.contains(&arg.as_str()) && i + 1 < args.len() {
+                    let next_arg = &args[i + 1];
+                    // 如果下一个参数不是选项，则作为当前选项的参数
+                    if !next_arg.starts_with('-') {
+                        i += 1;
+                        options.push(args[i].clone());
+                    }
+                }
             } else if arg.len() == 2 {
-                // 短选项（如 -q, -e）
+                // 短选项（如 -q, -e, -p）
                 options.push(arg.clone());
+                // 检查是否是需要参数的选项
+                if short_options_with_args.contains(&arg.as_str()) && i + 1 < args.len() {
+                    let next_arg = &args[i + 1];
+                    // 如果下一个参数不是选项，则作为当前选项的参数
+                    if !next_arg.starts_with('-') {
+                        i += 1;
+                        options.push(args[i].clone());
+                    }
+                }
             } else if arg.len() > 2 && arg.chars().nth(1).unwrap() != '-' {
                 // 组合短选项（如 -qe）
                 options.push(arg.clone());
