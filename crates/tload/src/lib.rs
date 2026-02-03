@@ -198,7 +198,7 @@ pub use config::{Config, ConfigError};
 pub use runner::TloadRunner;
 
 // 核心类型
-pub use types::{GraphState, LoadData, TloadError};
+pub use types::{GraphState, LoadData, LoadHistory, TloadError};
 
 // 采集器
 pub use collector::LoadCollector;
