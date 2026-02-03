@@ -170,9 +170,9 @@ impl SysctlCollector {
     /// ```
     pub fn read_param(&self, name: &str) -> Result<SysctlParam> {
         // 检查参数名是否为空 - 与上游 procps-ng 行为一致
-        // 空参数名应该返回 PermissionDenied 错误（退出码 255）
+        // 空参数名应该返回 UnknownKey 错误（退出码 255）
         if name.is_empty() {
-            return Err(SysctlError::PermissionDenied {
+            return Err(SysctlError::UnknownKey {
                 key: name.to_string(),
             });
         }

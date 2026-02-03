@@ -114,11 +114,12 @@ impl Runner {
         match result {
             Ok(()) => 0,
             Err(e) => {
-                // 如果是 NotFound 或 Parse 错误且 key/message 为空，
+                // 如果是 NotFound、Parse 或 UnknownKey 错误且 key/message 为空，
                 // 说明错误已经在循环中输出过了，不需要再次输出错误消息
                 let should_print = match &e {
                     SysctlError::NotFound { key } => !key.is_empty(),
                     SysctlError::Parse { message } => !message.is_empty(),
+                    SysctlError::UnknownKey { key } => !key.is_empty(),
                     // MultipleErrors 在 quiet 模式下不输出汇总信息
                     // 与原生 sysctl 行为一致：quiet 模式下只输出各个错误，不输出汇总
                     SysctlError::MultipleErrors { .. } => !self.config.quiet,
@@ -202,6 +203,9 @@ impl Runner {
                     match err {
                         SysctlError::Parse { .. } => Err(SysctlError::Parse {
                             message: String::new(),
+                        }),
+                        SysctlError::UnknownKey { .. } => Err(SysctlError::UnknownKey {
+                            key: String::new(),
                         }),
                         _ => Err(SysctlError::NotFound { key: String::new() }),
                     }
