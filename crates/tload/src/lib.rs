@@ -167,20 +167,20 @@ pub mod config;
 /// 将负载数据渲染为 ASCII 字符图形。
 pub mod renderer;
 
-/// 主运行器
-///
-/// 协调所有组件，实现主运行循环。
-pub mod runner;
+// /// 主运行器
+// ///
+// /// 协调所有组件，实现主运行循环。
+// pub mod runner;
 
 /// 终端控制
 ///
 /// 提供终端的初始化、输出和清理功能。
 pub mod terminal;
 
-/// 时间控制
-///
-/// 提供精确的更新间隔控制。
-pub mod timer;
+// /// 时间控制
+// ///
+// /// 提供精确的更新间隔控制。
+// pub mod timer;
 
 /// 核心类型定义
 ///
@@ -195,7 +195,7 @@ pub mod types;
 pub use config::{Config, ConfigError};
 
 // 运行器
-pub use runner::TloadRunner;
+// pub use runner::TloadRunner;
 
 // 核心类型
 pub use types::{GraphState, LoadData, LoadHistory, TloadError};
@@ -210,7 +210,7 @@ pub use renderer::{GraphRenderer, RenderConfig};
 pub use terminal::Terminal;
 
 // 定时器
-pub use timer::IntervalTimer;
+// pub use timer::IntervalTimer;
 
 // ============================================================================
 // 库级常量
