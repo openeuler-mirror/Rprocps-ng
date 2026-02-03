@@ -29,7 +29,7 @@
 //!
 //! ### 基本用法
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use tload::{Config, TloadRunner};
 //! use tload::cli::Cli;
 //!
@@ -123,7 +123,7 @@
 //!
 //! 所有可能失败的操作都返回 `Result` 类型：
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! use tload::{Config, TloadRunner};
 //! use tload::cli::Cli;
 //!

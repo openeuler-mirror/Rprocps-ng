@@ -5,7 +5,7 @@
 use std::process::ExitCode;
 use tload::cli::Cli;
 use tload::config::Config;
-use tload::runner::TloadRunner;
+// use tload::runner::TloadRunner;
 
 /// 主程序入口
 ///
@@ -21,8 +21,7 @@ use tload::runner::TloadRunner;
 ///
 /// - 0: 正常退出
 /// - 1: 发生错误
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     // 1. 解析命令行参数
     let cli = Cli::parse_args();
 
@@ -40,21 +39,10 @@ async fn main() -> ExitCode {
         }
     };
 
-    // 4. 创建 TloadRunner
-    let mut runner = match TloadRunner::new(config) {
-        Ok(runner) => runner,
-        Err(e) => {
-            eprintln!("tload: failed to initialize: {}", e);
-            return ExitCode::FAILURE;
-        }
-    };
+    // TODO: 任务 11 - 实现 Runner 模块
+    // TODO: 任务 12 - 更新 main.rs 使用新的 Runner
+    println!("tload: Runner 模块尚未实现（任务 11）");
+    println!("配置: delay={}, scale={}", config.delay, config.scale);
 
-    // 5. 运行 tload
-    match runner.run().await {
-        Ok(_) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("tload: {}", e);
-            ExitCode::FAILURE
-        }
-    }
+    ExitCode::SUCCESS
 }
