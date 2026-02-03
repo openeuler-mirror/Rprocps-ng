@@ -30,20 +30,22 @@
 //! ### 基本用法
 //!
 //! ```rust,ignore
-//! use tload::{Config, TloadRunner};
+//! use tload::{Config, Runner};
 //! use tload::cli::Cli;
 //!
-//! #[tokio::main]
-//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     // 解析命令行参数
 //!     let cli = Cli::parse_args();
+//!     
+//!     // 处理版本信息
+//!     cli.handle_version();
 //!     
 //!     // 创建配置
 //!     let config = Config::from_cli(cli)?;
 //!     
 //!     // 创建并运行 tload
-//!     let mut runner = TloadRunner::new(config)?;
-//!     runner.run().await?;
+//!     let mut runner = Runner::new(config)?;
+//!     runner.run()?;
 //!     
 //!     Ok(())
 //! }
@@ -105,15 +107,15 @@
 //!     ↓
 //! 配置构建和验证
 //!     ↓
-//! 创建 TloadRunner
+//! 创建 Runner
 //!     ↓
 //! 主运行循环:
 //!   ┌─────────────────────────┐
 //!   │ 1. 采集负载数据         │ ← LoadCollector
-//!   │ 2. 更新渲染器           │ ← GraphRenderer
-//!   │ 3. 渲染 ASCII 图形      │ ← GraphRenderer
+//!   │ 2. 更新历史记录         │ ← LoadHistory
+//!   │ 3. 渲染 ASCII 图形      │ ← LoadRenderer
 //!   │ 4. 显示到终端           │ ← Terminal
-//!   │ 5. 等待下一次更新       │ ← UpdateTimer
+//!   │ 5. 等待下一次更新       │ ← Timer
 //!   └─────────────────────────┘
 //!         ↓ (Ctrl+C)
 //!   资源清理和退出
@@ -124,17 +126,18 @@
 //! 所有可能失败的操作都返回 `Result` 类型：
 //!
 //! ```rust,ignore
-//! use tload::{Config, TloadRunner};
+//! use tload::{Config, Runner};
 //! use tload::cli::Cli;
 //!
-//! #[tokio::main]
-//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     let cli = Cli::parse_args();
+//!     cli.handle_version();
+//!     
 //!     let config = Config::from_cli(cli)?;
-//!     let mut runner = TloadRunner::new(config)?;
+//!     let mut runner = Runner::new(config)?;
 //!     
 //!     // 运行可能返回错误
-//!     if let Err(e) = runner.run().await {
+//!     if let Err(e) = runner.run() {
 //!         eprintln!("tload 运行失败: {}", e);
 //!         std::process::exit(1);
 //!     }
@@ -167,10 +170,10 @@ pub mod config;
 /// 将负载数据渲染为 ASCII 字符图形。
 pub mod renderer;
 
-// /// 主运行器
-// ///
-// /// 协调所有组件，实现主运行循环。
-// pub mod runner;
+/// 主运行器
+///
+/// 协调所有组件，实现主运行循环。
+pub mod runner;
 
 /// 终端控制
 ///
@@ -195,13 +198,13 @@ pub mod types;
 pub use config::{Config, ConfigError};
 
 // 运行器
-// pub use runner::TloadRunner;
+pub use runner::{Runner, RunnerError};
 
 // 核心类型
-pub use types::{GraphState, LoadData, LoadHistory, TloadError};
+pub use types::{GraphState, LoadData, LoadHistory};
 
 // 采集器
-pub use collector::LoadCollector;
+pub use collector::{CollectorError, LoadCollector};
 
 // 渲染器
 pub use renderer::{GraphRenderer, RenderConfig};
