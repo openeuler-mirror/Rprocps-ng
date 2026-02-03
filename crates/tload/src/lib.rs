@@ -30,13 +30,16 @@
 //! ### 基本用法
 //!
 //! ```rust,no_run
-//! use tload::{TloadConfig, TloadRunner};
-//! use std::time::Duration;
+//! use tload::{Config, TloadRunner};
+//! use tload::cli::Cli;
 //!
 //! #[tokio::main]
-//! async fn main() -> anyhow::Result<()> {
-//!     // 创建默认配置
-//!     let config = TloadConfig::default();
+//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     // 解析命令行参数
+//!     let cli = Cli::parse_args();
+//!     
+//!     // 创建配置
+//!     let config = Config::from_cli(cli)?;
 //!     
 //!     // 创建并运行 tload
 //!     let mut runner = TloadRunner::new(config)?;
@@ -48,28 +51,25 @@
 //!
 //! ### 自定义配置
 //!
-//! ```rust,no_run
-//! use tload::TloadConfig;
-//! use std::time::Duration;
+//! ```rust
+//! use tload::Config;
+//! use std::path::PathBuf;
 //!
 //! // 创建自定义配置
-//! let config = TloadConfig {
-//!     delay: Duration::from_secs(2),  // 2 秒更新一次
-//!     scale: Some(10),                 // 手动缩放为 10
-//!     tty: None,                       // 使用标准输出
+//! let config = Config {
+//!     delay: 2,        // 2 秒更新一次
+//!     scale: 10,       // 缩放为 10
+//!     tty_path: None,  // 使用标准输出
 //! };
 //! ```
 //!
-//! ### 使用配置构建器
+//! ### 从命令行参数创建配置
 //!
-//! ```rust
-//! use tload::ConfigBuilder;
-//! use std::time::Duration;
+//! ```rust,no_run
+//! use tload::{Config, cli::Cli};
 //!
-//! let config = ConfigBuilder::new()
-//!     .delay(Duration::from_secs(3))
-//!     .scale(5)
-//!     .build()
+//! let cli = Cli::parse_args();
+//! let config = Config::from_cli(cli)
 //!     .expect("配置验证失败");
 //! ```
 //!
@@ -121,14 +121,16 @@
 //!
 //! ## 错误处理
 //!
-//! 所有可能失败的操作都返回 `Result` 类型，使用 `anyhow::Error` 进行错误传播：
+//! 所有可能失败的操作都返回 `Result` 类型：
 //!
 //! ```rust,no_run
-//! use tload::{TloadConfig, TloadRunner};
+//! use tload::{Config, TloadRunner};
+//! use tload::cli::Cli;
 //!
 //! #[tokio::main]
-//! async fn main() -> anyhow::Result<()> {
-//!     let config = TloadConfig::default();
+//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//!     let cli = Cli::parse_args();
+//!     let config = Config::from_cli(cli)?;
 //!     let mut runner = TloadRunner::new(config)?;
 //!     
 //!     // 运行可能返回错误
@@ -190,8 +192,7 @@ pub mod types;
 // ============================================================================
 
 // 配置相关
-pub use config::ConfigBuilder;
-pub use types::Config;
+pub use config::{Config, ConfigError};
 
 // 运行器
 pub use runner::TloadRunner;
@@ -275,22 +276,17 @@ mod tests {
     }
 
     #[test]
-    fn test_default_config() {
-        let config = Config::default();
-        assert_eq!(config.delay, 2.0);
-        assert_eq!(config.scale, None);
-        assert_eq!(config.tty, None);
-    }
-
-    #[test]
-    fn test_config_builder() {
-        let config = ConfigBuilder::new()
-            .delay(2.0)
-            .scale(Some(10))
-            .build()
-            .expect("配置构建失败");
-
-        assert_eq!(config.delay, 2.0);
-        assert_eq!(config.scale, Some(10));
+    fn test_config_from_cli() {
+        use cli::Cli;
+        let cli = Cli {
+            delay: 5,
+            scale: 1,
+            tty: None,
+            help: false,
+            version: false,
+        };
+        let config = Config::from_cli(cli).expect("配置构建失败");
+        assert_eq!(config.delay, 5);
+        assert_eq!(config.scale, 1);
     }
 }

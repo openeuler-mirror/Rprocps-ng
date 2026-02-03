@@ -8,10 +8,11 @@
 //! - 清理资源
 
 use crate::collector::LoadCollector;
+use crate::config::Config;
 use crate::renderer::{GraphRenderer, RenderConfig};
 use crate::terminal::Terminal;
 use crate::timer::IntervalTimer;
-use crate::types::{Config, TloadError};
+use crate::types::TloadError;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -23,11 +24,15 @@ use std::sync::Arc;
 ///
 /// ```no_run
 /// use tload::runner::TloadRunner;
-/// use tload::types::Config;
+/// use tload::config::Config;
 ///
 /// #[tokio::main]
 /// async fn main() {
-///     let config = Config::default();
+///     let config = Config {
+///         delay: 5,
+///         scale: 1,
+///         tty_path: None,
+///     };
 ///     let mut runner = TloadRunner::new(config).unwrap();
 ///     
 ///     if let Err(e) = runner.run().await {
@@ -71,30 +76,36 @@ impl TloadRunner {
     ///
     /// ```no_run
     /// use tload::runner::TloadRunner;
-    /// use tload::types::Config;
+    /// use tload::config::Config;
     ///
-    /// let config = Config::default();
+    /// let config = Config {
+    ///     delay: 5,
+    ///     scale: 1,
+    ///     tty_path: None,
+    /// };
     /// let runner = TloadRunner::new(config).unwrap();
     /// ```
     pub fn new(config: Config) -> Result<Self, TloadError> {
-        // 验证配置
-        config.validate().map_err(TloadError::ConfigError)?;
-
         // 创建负载收集器
         let collector = LoadCollector::default();
 
         // 创建终端控制器
-        let terminal = Terminal::new(config.tty.clone())?;
+        let terminal = Terminal::new(
+            config
+                .tty_path
+                .clone()
+                .map(|p| p.to_string_lossy().to_string()),
+        )?;
         let terminal_size = terminal.size();
 
         // 创建渲染配置
-        let render_config = RenderConfig::new(config.scale.map(|s| s as f64));
+        let render_config = RenderConfig::new(Some(config.scale as f64));
 
         // 创建图形渲染器
         let renderer = GraphRenderer::new(render_config, terminal_size);
 
         // 创建间隔定时器
-        let timer = IntervalTimer::new(config.delay);
+        let timer = IntervalTimer::new(config.delay as f64);
 
         // 创建退出标志
         let should_exit = Arc::new(AtomicBool::new(false));
@@ -124,11 +135,15 @@ impl TloadRunner {
     ///
     /// ```no_run
     /// use tload::runner::TloadRunner;
-    /// use tload::types::Config;
+    /// use tload::config::Config;
     ///
     /// # #[tokio::main]
     /// # async fn main() {
-    /// let config = Config::default();
+    /// let config = Config {
+    ///     delay: 5,
+    ///     scale: 1,
+    ///     tty_path: None,
+    /// };
     /// let mut runner = TloadRunner::new(config).unwrap();
     /// runner.init().unwrap();
     /// # }
@@ -179,11 +194,15 @@ impl TloadRunner {
     ///
     /// ```no_run
     /// use tload::runner::TloadRunner;
-    /// use tload::types::Config;
+    /// use tload::config::Config;
     ///
     /// #[tokio::main]
     /// async fn main() {
-    ///     let config = Config::default();
+    ///     let config = Config {
+    ///         delay: 5,
+    ///         scale: 1,
+    ///         tty_path: None,
+    ///     };
     ///     let mut runner = TloadRunner::new(config).unwrap();
     ///     
     ///     if let Err(e) = runner.run().await {
@@ -256,9 +275,13 @@ impl TloadRunner {
     ///
     /// ```no_run
     /// use tload::runner::TloadRunner;
-    /// use tload::types::Config;
+    /// use tload::config::Config;
     ///
-    /// let config = Config::default();
+    /// let config = Config {
+    ///     delay: 5,
+    ///     scale: 1,
+    ///     tty_path: None,
+    /// };
     /// let mut runner = TloadRunner::new(config).unwrap();
     /// runner.cleanup().unwrap();
     /// ```
@@ -295,34 +318,35 @@ mod tests {
 
     #[test]
     fn test_runner_new() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let result = TloadRunner::new(config);
         assert!(result.is_ok());
     }
 
     #[test]
-    fn test_runner_new_invalid_config() {
-        let config = Config {
-            delay: 0.0, // 无效的 delay
-            ..Default::default()
-        };
-
-        let result = TloadRunner::new(config);
-        assert!(result.is_err());
-    }
-
-    #[test]
     fn test_runner_config_access() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let runner = TloadRunner::new(config.clone()).unwrap();
 
-        assert_eq!(runner.config().delay, config.delay);
-        assert_eq!(runner.config().scale, config.scale);
+        assert_eq!(runner.config().delay, 5);
+        assert_eq!(runner.config().scale, 1);
     }
 
     #[test]
     fn test_runner_should_exit_initial() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let runner = TloadRunner::new(config).unwrap();
 
         // 初始状态应该是 false
@@ -331,7 +355,11 @@ mod tests {
 
     #[test]
     fn test_runner_should_exit_set() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let runner = TloadRunner::new(config).unwrap();
 
         // 设置退出标志
@@ -342,7 +370,11 @@ mod tests {
 
     #[test]
     fn test_runner_cleanup() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let mut runner = TloadRunner::new(config).unwrap();
 
         let result = runner.cleanup();
@@ -351,7 +383,11 @@ mod tests {
 
     #[test]
     fn test_runner_cleanup_multiple() {
-        let config = Config::default();
+        let config = Config {
+            delay: 5,
+            scale: 1,
+            tty_path: None,
+        };
         let mut runner = TloadRunner::new(config).unwrap();
 
         // 多次清理应该都能成功
@@ -362,22 +398,26 @@ mod tests {
     #[test]
     fn test_runner_with_custom_config() {
         let config = Config {
-            delay: 1.5,
-            scale: Some(2),
-            ..Default::default()
+            delay: 2,
+            scale: 2,
+            tty_path: None,
         };
 
         let runner = TloadRunner::new(config).unwrap();
 
-        assert_eq!(runner.config().delay, 1.5);
-        assert_eq!(runner.config().scale, Some(2));
+        assert_eq!(runner.config().delay, 2);
+        assert_eq!(runner.config().scale, 2);
     }
 
     #[test]
     fn test_runner_drop() {
         // 测试 Drop trait
         {
-            let config = Config::default();
+            let config = Config {
+                delay: 5,
+                scale: 1,
+                tty_path: None,
+            };
             let _runner = TloadRunner::new(config).unwrap();
             // runner 在这里被 drop，应该自动清理
         }

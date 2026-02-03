@@ -1,321 +1,222 @@
-//! 配置管理
+//! 配置管理模块
 //!
-//! 本模块负责配置的构建、验证和管理。
-//! 提供配置构建器和默认值设置。
+//! 本模块负责配置的验证和管理，从命令行参数创建配置对象。
 
-use crate::types::Config;
+use crate::cli::Cli;
+use std::path::PathBuf;
+use thiserror::Error;
 
-/// 配置构建器
+/// 配置结构体
 ///
-/// 提供便捷的链式调用方式来构建配置对象。
-///
-/// # 示例
-///
-/// ```
-/// use tload::config::ConfigBuilder;
-///
-/// let config = ConfigBuilder::new()
-///     .delay(1.0)
-///     .scale(Some(5))
-///     .build()
-///     .unwrap();
-///
-/// assert_eq!(config.delay, 1.0);
-/// assert_eq!(config.scale, Some(5));
-/// ```
+/// 存储 tload 运行时的所有配置参数
 #[derive(Debug, Clone)]
-pub struct ConfigBuilder {
-    config: Config,
+pub struct Config {
+    /// 更新延迟（秒）
+    pub delay: u64,
+
+    /// 垂直缩放因子
+    pub scale: u32,
+
+    /// TTY 设备路径（可选）
+    pub tty_path: Option<PathBuf>,
 }
 
-impl ConfigBuilder {
-    /// 创建新的配置构建器
+impl Config {
+    /// 从命令行参数创建配置
     ///
-    /// 使用默认配置值初始化。
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::config::ConfigBuilder;
-    ///
-    /// let builder = ConfigBuilder::new();
-    /// ```
-    pub fn new() -> Self {
-        Self {
-            config: Config::new(),
-        }
-    }
-
-    /// 设置更新延迟（秒）
+    /// 验证所有参数的有效性，如果参数无效则返回错误
     ///
     /// # 参数
     ///
-    /// - `delay`: 更新延迟，必须大于 0
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::config::ConfigBuilder;
-    ///
-    /// let builder = ConfigBuilder::new().delay(1.5);
-    /// ```
-    pub fn delay(mut self, delay: f64) -> Self {
-        self.config.delay = delay;
-        self
-    }
-
-    /// 设置垂直缩放比例
-    ///
-    /// # 参数
-    ///
-    /// - `scale`: 缩放比例（None 表示自动缩放）
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::config::ConfigBuilder;
-    ///
-    /// let builder = ConfigBuilder::new().scale(Some(5));
-    /// ```
-    pub fn scale(mut self, scale: Option<u32>) -> Self {
-        self.config.scale = scale;
-        self
-    }
-
-    /// 设置 TTY 设备路径
-    ///
-    /// # 参数
-    ///
-    /// - `tty`: TTY 设备路径（None 表示使用标准输出）
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::config::ConfigBuilder;
-    ///
-    /// let builder = ConfigBuilder::new().tty(Some("/dev/tty1".to_string()));
-    /// ```
-    pub fn tty(mut self, tty: Option<String>) -> Self {
-        self.config.tty = tty;
-        self
-    }
-
-    /// 构建配置对象
-    ///
-    /// 验证配置的有效性并返回最终的配置对象。
+    /// - `cli`: 解析后的命令行参数
     ///
     /// # 返回值
     ///
     /// - `Ok(Config)`: 有效的配置对象
-    /// - `Err(String)`: 配置无效，包含错误信息
+    /// - `Err(ConfigError)`: 配置无效
     ///
     /// # 示例
     ///
+    /// ```no_run
+    /// use tload::cli::Cli;
+    /// use tload::config::Config;
+    ///
+    /// let cli = Cli::parse_args();
+    /// let config = Config::from_cli(cli)?;
+    /// # Ok::<(), tload::config::ConfigError>(())
     /// ```
-    /// use tload::config::ConfigBuilder;
-    ///
-    /// let config = ConfigBuilder::new()
-    ///     .delay(1.0)
-    ///     .build()
-    ///     .unwrap();
-    /// ```
-    pub fn build(self) -> Result<Config, String> {
-        self.config.validate()?;
-        Ok(self.config)
-    }
-}
-
-impl Default for ConfigBuilder {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// 配置验证辅助函数
-impl Config {
-    /// 验证延迟值是否有效
-    ///
-    /// # 参数
-    ///
-    /// - `delay`: 要验证的延迟值
-    ///
-    /// # 返回值
-    ///
-    /// - `Ok(())`: 延迟值有效
-    /// - `Err(String)`: 延迟值无效
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::types::Config;
-    ///
-    /// assert!(Config::validate_delay(1.0).is_ok());
-    /// assert!(Config::validate_delay(0.0).is_err());
-    /// ```
-    pub fn validate_delay(delay: f64) -> Result<(), String> {
-        if delay <= 0.0 {
-            return Err(format!("Delay must be greater than 0, got {}", delay));
+    pub fn from_cli(cli: Cli) -> Result<Self, ConfigError> {
+        // 验证延迟值
+        if cli.delay == 0 {
+            return Err(ConfigError::InvalidDelay);
         }
-        if delay.is_nan() {
-            return Err("Delay cannot be NaN (Not a Number)".to_string());
-        }
-        if delay.is_infinite() {
-            return Err("Delay cannot be infinite".to_string());
-        }
-        Ok(())
-    }
 
-    /// 验证缩放值是否有效
-    ///
-    /// # 参数
-    ///
-    /// - `scale`: 要验证的缩放值（None 表示自动缩放，总是有效）
-    ///
-    /// # 返回值
-    ///
-    /// - `Ok(())`: 缩放值有效
-    /// - `Err(String)`: 缩放值无效
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::types::Config;
-    ///
-    /// assert!(Config::validate_scale(Some(5)).is_ok());
-    /// assert!(Config::validate_scale(None).is_ok());
-    /// assert!(Config::validate_scale(Some(0)).is_err());
-    /// ```
-    pub fn validate_scale(scale: Option<u32>) -> Result<(), String> {
-        if let Some(s) = scale {
-            if s == 0 {
-                return Err("Scale must be greater than 0".to_string());
+        // 验证缩放值
+        if cli.scale == 0 {
+            return Err(ConfigError::InvalidScale);
+        }
+
+        // 验证 TTY 路径（如果提供）
+        let tty_path = if let Some(tty) = cli.tty {
+            let path = PathBuf::from(tty);
+            if !path.exists() {
+                return Err(ConfigError::TtyNotFound(path));
             }
-        }
-        Ok(())
+            Some(path)
+        } else {
+            None
+        };
+
+        Ok(Config {
+            delay: cli.delay,
+            scale: cli.scale,
+            tty_path,
+        })
     }
+}
+
+/// 配置错误类型
+///
+/// 表示配置验证过程中可能出现的错误
+#[derive(Debug, Error)]
+pub enum ConfigError {
+    /// 延迟值无效（必须大于 0）
+    #[error("延迟值必须大于 0")]
+    InvalidDelay,
+
+    /// 缩放值无效（必须大于 0）
+    #[error("缩放值必须大于 0")]
+    InvalidScale,
+
+    /// TTY 设备不存在
+    #[error("TTY 设备不存在: {0}")]
+    TtyNotFound(PathBuf),
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::Cli;
 
-    // ConfigBuilder 测试
+    /// 辅助函数：创建测试用的 Cli 实例
+    fn create_cli(delay: u64, scale: u32, tty: Option<String>) -> Cli {
+        Cli {
+            delay,
+            scale,
+            tty,
+            help: false,
+            version: false,
+        }
+    }
+
+    // ==================== 有效配置测试 ====================
+
     #[test]
-    fn test_builder_new() {
-        let builder = ConfigBuilder::new();
-        assert_eq!(builder.config.delay, 2.0);
-        assert_eq!(builder.config.scale, None);
-        assert_eq!(builder.config.tty, None);
+    fn test_from_cli_valid_default() {
+        let cli = create_cli(5, 1, None);
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.delay, 5);
+        assert_eq!(config.scale, 1);
+        assert!(config.tty_path.is_none());
     }
 
     #[test]
-    fn test_builder_delay() {
-        let config = ConfigBuilder::new().delay(1.5).build().unwrap();
-        assert_eq!(config.delay, 1.5);
+    fn test_from_cli_valid_custom_delay() {
+        let cli = create_cli(10, 1, None);
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.delay, 10);
     }
 
     #[test]
-    fn test_builder_scale() {
-        let config = ConfigBuilder::new().scale(Some(5)).build().unwrap();
-        assert_eq!(config.scale, Some(5));
+    fn test_from_cli_valid_custom_scale() {
+        let cli = create_cli(5, 3, None);
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.scale, 3);
     }
 
     #[test]
-    fn test_builder_tty() {
-        let config = ConfigBuilder::new()
-            .tty(Some("/dev/tty1".to_string()))
-            .build()
-            .unwrap();
-        assert_eq!(config.tty, Some("/dev/tty1".to_string()));
+    fn test_from_cli_valid_large_values() {
+        let cli = create_cli(100, 50, None);
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.delay, 100);
+        assert_eq!(config.scale, 50);
     }
 
-    #[test]
-    fn test_builder_chain() {
-        let config = ConfigBuilder::new()
-            .delay(1.0)
-            .scale(Some(10))
-            .tty(Some("/dev/tty2".to_string()))
-            .build()
-            .unwrap();
-
-        assert_eq!(config.delay, 1.0);
-        assert_eq!(config.scale, Some(10));
-        assert_eq!(config.tty, Some("/dev/tty2".to_string()));
-    }
+    // ==================== 无效延迟值测试 ====================
 
     #[test]
-    fn test_builder_default() {
-        let builder = ConfigBuilder::default();
-        assert_eq!(builder.config.delay, 2.0);
-    }
-
-    // 验证函数测试
-    #[test]
-    fn test_validate_delay_valid() {
-        assert!(Config::validate_delay(1.0).is_ok());
-        assert!(Config::validate_delay(0.1).is_ok());
-        assert!(Config::validate_delay(100.0).is_ok());
-    }
-
-    #[test]
-    fn test_validate_delay_invalid_zero() {
-        let result = Config::validate_delay(0.0);
+    fn test_from_cli_invalid_delay_zero() {
+        let cli = create_cli(0, 1, None);
+        let result = Config::from_cli(cli);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
+        assert!(matches!(result.unwrap_err(), ConfigError::InvalidDelay));
     }
 
+    // ==================== 无效缩放值测试 ====================
+
     #[test]
-    fn test_validate_delay_invalid_negative() {
-        let result = Config::validate_delay(-1.0);
+    fn test_from_cli_invalid_scale_zero() {
+        let cli = create_cli(5, 0, None);
+        let result = Config::from_cli(cli);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
+        assert!(matches!(result.unwrap_err(), ConfigError::InvalidScale));
     }
 
+    // ==================== TTY 路径测试 ====================
+
     #[test]
-    fn test_validate_delay_invalid_nan() {
-        let result = Config::validate_delay(f64::NAN);
+    fn test_from_cli_tty_not_found() {
+        let cli = create_cli(5, 1, Some("/dev/nonexistent_tty_12345".to_string()));
+        let result = Config::from_cli(cli);
         assert!(result.is_err());
-        assert!(result.unwrap_err().contains("NaN"));
+        match result.unwrap_err() {
+            ConfigError::TtyNotFound(path) => {
+                assert_eq!(path, PathBuf::from("/dev/nonexistent_tty_12345"));
+            }
+            _ => panic!("Expected TtyNotFound error"),
+        }
     }
 
     #[test]
-    fn test_validate_delay_invalid_infinite() {
-        let result = Config::validate_delay(f64::INFINITY);
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("infinite"));
+    fn test_from_cli_tty_exists() {
+        // 使用 /dev/null 作为存在的设备
+        let cli = create_cli(5, 1, Some("/dev/null".to_string()));
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.tty_path, Some(PathBuf::from("/dev/null")));
+    }
+
+    // ==================== 组合测试 ====================
+
+    #[test]
+    fn test_from_cli_all_valid() {
+        let cli = create_cli(3, 2, Some("/dev/null".to_string()));
+        let config = Config::from_cli(cli).unwrap();
+        assert_eq!(config.delay, 3);
+        assert_eq!(config.scale, 2);
+        assert_eq!(config.tty_path, Some(PathBuf::from("/dev/null")));
+    }
+
+    // ==================== 错误消息测试 ====================
+
+    #[test]
+    fn test_error_display_invalid_delay() {
+        let error = ConfigError::InvalidDelay;
+        let message = format!("{}", error);
+        assert!(message.contains("延迟值必须大于 0"));
     }
 
     #[test]
-    fn test_validate_scale_valid() {
-        assert!(Config::validate_scale(Some(1)).is_ok());
-        assert!(Config::validate_scale(Some(5)).is_ok());
-        assert!(Config::validate_scale(Some(100)).is_ok());
-        assert!(Config::validate_scale(None).is_ok());
+    fn test_error_display_invalid_scale() {
+        let error = ConfigError::InvalidScale;
+        let message = format!("{}", error);
+        assert!(message.contains("缩放值必须大于 0"));
     }
 
     #[test]
-    fn test_validate_scale_invalid_zero() {
-        let result = Config::validate_scale(Some(0));
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
-    }
-
-    // 构建验证测试
-    #[test]
-    fn test_build_valid() {
-        let result = ConfigBuilder::new().delay(1.0).scale(Some(5)).build();
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_build_invalid_delay() {
-        let result = ConfigBuilder::new().delay(0.0).build();
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_build_invalid_scale() {
-        let result = ConfigBuilder::new().scale(Some(0)).build();
-        assert!(result.is_err());
+    fn test_error_display_tty_not_found() {
+        let error = ConfigError::TtyNotFound(PathBuf::from("/dev/test"));
+        let message = format!("{}", error);
+        assert!(message.contains("TTY 设备不存在"));
+        assert!(message.contains("/dev/test"));
     }
 }
