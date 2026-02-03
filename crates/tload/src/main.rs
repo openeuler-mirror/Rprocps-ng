@@ -4,7 +4,7 @@
 
 use std::process::ExitCode;
 use tload::cli::Cli;
-use tload::config::ConfigBuilder;
+use tload::config::Config;
 use tload::runner::TloadRunner;
 
 /// 主程序入口
@@ -30,17 +30,8 @@ async fn main() -> ExitCode {
     cli.handle_help();
     cli.handle_version();
 
-    // 3. 构建配置（临时实现，将在任务 3 中完善）
-    let config = match ConfigBuilder::new()
-        .delay(cli.delay as f64)
-        .scale(if cli.scale == 1 {
-            None
-        } else {
-            Some(cli.scale)
-        })
-        .tty(cli.tty)
-        .build()
-    {
+    // 3. 构建配置
+    let config = match Config::from_cli(cli) {
         Ok(config) => config,
         Err(e) => {
             eprintln!("tload: {}", e);

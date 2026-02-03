@@ -1,102 +1,11 @@
 //! 核心类型定义
 //!
 //! 本模块定义了 tload 命令使用的所有核心数据类型，包括：
-//! - 配置类型（Config）
 //! - 运行时类型（LoadData, GraphState）
 //! - 错误类型（TloadError）
 
 use std::collections::VecDeque;
 use std::time::Instant;
-
-/// tload 命令的配置
-///
-/// 包含所有命令行选项和运行时配置。
-#[derive(Debug, Clone)]
-pub struct Config {
-    /// 更新延迟（秒），默认为 2.0
-    pub delay: f64,
-
-    /// 垂直缩放比例（None 表示自动缩放）
-    pub scale: Option<u32>,
-
-    /// TTY 设备路径（None 表示使用标准输出）
-    pub tty: Option<String>,
-}
-
-impl Config {
-    /// 创建一个新的配置实例，使用默认值
-    ///
-    /// # 默认值
-    /// - `delay`: 2.0 秒
-    /// - `scale`: None（自动缩放）
-    /// - `tty`: None（使用标准输出）
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::types::Config;
-    ///
-    /// let config = Config::new();
-    /// assert_eq!(config.delay, 2.0);
-    /// assert_eq!(config.scale, None);
-    /// assert_eq!(config.tty, None);
-    /// ```
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// 验证配置的有效性
-    ///
-    /// # 验证规则
-    /// - `delay` 必须大于 0
-    /// - `scale` 如果存在，必须大于 0
-    ///
-    /// # 返回值
-    /// - `Ok(())` - 配置有效
-    /// - `Err(String)` - 配置无效，返回错误消息
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::types::Config;
-    ///
-    /// let config = Config::new();
-    /// assert!(config.validate().is_ok());
-    /// ```
-    pub fn validate(&self) -> Result<(), String> {
-        // 验证 delay > 0
-        if self.delay <= 0.0 {
-            return Err(format!("Delay must be greater than 0, got {}", self.delay));
-        }
-
-        if self.delay.is_nan() {
-            return Err("Delay cannot be NaN (Not a Number)".to_string());
-        }
-
-        if self.delay.is_infinite() {
-            return Err("Delay cannot be infinite".to_string());
-        }
-
-        // 验证 scale > 0（如果存在）
-        if let Some(scale) = self.scale {
-            if scale == 0 {
-                return Err("Scale must be greater than 0".to_string());
-            }
-        }
-
-        Ok(())
-    }
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            delay: 2.0,
-            scale: None,
-            tty: None,
-        }
-    }
-}
 
 /// 系统负载数据
 ///
@@ -268,81 +177,6 @@ impl From<std::io::Error> for TloadError {
 mod tests {
     use super::*;
     use std::error::Error;
-
-    // Config 测试
-    #[test]
-    fn test_config_default() {
-        let config = Config::default();
-        assert_eq!(config.delay, 2.0);
-        assert_eq!(config.scale, None);
-        assert_eq!(config.tty, None);
-    }
-
-    #[test]
-    fn test_config_new() {
-        let config = Config::new();
-        assert_eq!(config.delay, 2.0);
-        assert_eq!(config.scale, None);
-        assert_eq!(config.tty, None);
-    }
-
-    #[test]
-    fn test_config_validate_valid() {
-        let config = Config::new();
-        assert!(config.validate().is_ok());
-    }
-
-    #[test]
-    fn test_config_validate_invalid_delay_zero() {
-        let mut config = Config::new();
-        config.delay = 0.0;
-        let result = config.validate();
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
-    }
-
-    #[test]
-    fn test_config_validate_invalid_delay_negative() {
-        let mut config = Config::new();
-        config.delay = -1.0;
-        let result = config.validate();
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
-    }
-
-    #[test]
-    fn test_config_validate_invalid_delay_nan() {
-        let mut config = Config::new();
-        config.delay = f64::NAN;
-        let result = config.validate();
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("NaN"));
-    }
-
-    #[test]
-    fn test_config_validate_invalid_delay_infinite() {
-        let mut config = Config::new();
-        config.delay = f64::INFINITY;
-        let result = config.validate();
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("infinite"));
-    }
-
-    #[test]
-    fn test_config_validate_invalid_scale_zero() {
-        let mut config = Config::new();
-        config.scale = Some(0);
-        let result = config.validate();
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("Scale"));
-    }
-
-    #[test]
-    fn test_config_validate_valid_scale() {
-        let mut config = Config::new();
-        config.scale = Some(5);
-        assert!(config.validate().is_ok());
-    }
 
     // LoadData 测试
     #[test]
