@@ -204,9 +204,9 @@ impl Runner {
                         SysctlError::Parse { .. } => Err(SysctlError::Parse {
                             message: String::new(),
                         }),
-                        SysctlError::UnknownKey { .. } => Err(SysctlError::UnknownKey {
-                            key: String::new(),
-                        }),
+                        SysctlError::UnknownKey { .. } => {
+                            Err(SysctlError::UnknownKey { key: String::new() })
+                        }
                         _ => Err(SysctlError::NotFound { key: String::new() }),
                     }
                 } else {

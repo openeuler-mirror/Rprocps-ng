@@ -124,9 +124,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::CannotStat(_, err) | Error::CannotOpenFile(_, err) | Error::Io(err) => {
-                Some(err)
-            }
+            Error::CannotStat(_, err) | Error::CannotOpenFile(_, err) | Error::Io(err) => Some(err),
             Error::InvalidPattern(err) => Some(err),
             Error::Libproc(err) => Some(err),
             _ => None,

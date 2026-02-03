@@ -1,4 +1,4 @@
-//! sysctl 帮助和版本信息兼容性测试
+//! sysctl 帮助信息兼容性测试
 
 use compat_test::Comparator;
 
@@ -27,26 +27,4 @@ fn test_help_short() {
 fn test_help_alias_d() {
     let mut comparator = Comparator::new("sysctl");
     comparator.compare_all("test_help_alias_d", &["-d"]);
-}
-
-/// 测试 --version 选项
-///
-/// 验证 --version 选项的输出格式与系统 sysctl 一致
-/// 注意：版本号不同，此测试不参与兼容性验证
-#[test]
-#[ignore]
-fn test_version_long() {
-    let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_version_long", &["--version"]);
-}
-
-/// 测试 -V 选项
-///
-/// 验证 -V 选项的输出格式与系统 sysctl 一致
-/// 注意：版本号不同，此测试不参与兼容性验证
-#[test]
-#[ignore]
-fn test_version_short() {
-    let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_version_short", &["-V"]);
 }
