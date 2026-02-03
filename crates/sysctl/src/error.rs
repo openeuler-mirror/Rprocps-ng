@@ -19,6 +19,10 @@ pub enum Error {
     #[error("sysctl: permission denied reading key '{key}'")]
     PermissionDenied { key: String },
 
+    /// 未知的参数键（用于空参数名）
+    #[error("sysctl: \"{key}\" is an unknown key")]
+    UnknownKey { key: String },
+
     /// 参数不存在
     #[error("sysctl: cannot stat /proc/sys/{}: No such file or directory", .key.replace('.', "/"))]
     NotFound { key: String },
@@ -69,6 +73,7 @@ impl Error {
     pub fn exit_code(&self) -> i32 {
         match self {
             Error::PermissionDenied { .. } => 255,
+            Error::UnknownKey { .. } => 255,
             Error::Parse { .. } => 1,
             Error::OperationNotPermitted { .. } => 0,
             Error::MultipleErrors { count } => *count,
