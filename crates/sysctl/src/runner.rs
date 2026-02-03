@@ -120,9 +120,9 @@ impl Runner {
                     SysctlError::NotFound { key } => !key.is_empty(),
                     SysctlError::Parse { message } => !message.is_empty(),
                     SysctlError::UnknownKey { key } => !key.is_empty(),
-                    // MultipleErrors 在 quiet 模式下不输出汇总信息
-                    // 与原生 sysctl 行为一致：quiet 模式下只输出各个错误，不输出汇总
-                    SysctlError::MultipleErrors { .. } => !self.config.quiet,
+                    // MultipleErrors 永远不输出汇总信息
+                    // 与原生 sysctl 行为一致：只输出各个错误的详细信息，不输出错误计数汇总
+                    SysctlError::MultipleErrors { .. } => false,
                     _ => true,
                 };
 
