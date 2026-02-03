@@ -177,10 +177,10 @@ pub mod renderer;
 /// 提供终端的初始化、输出和清理功能。
 pub mod terminal;
 
-// /// 时间控制
-// ///
-// /// 提供精确的更新间隔控制。
-// pub mod timer;
+/// 时间控制
+///
+/// 提供精确的更新间隔控制。
+pub mod timer;
 
 /// 核心类型定义
 ///
@@ -210,7 +210,7 @@ pub use renderer::{GraphRenderer, RenderConfig};
 pub use terminal::Terminal;
 
 // 定时器
-// pub use timer::IntervalTimer;
+pub use timer::Timer;
 
 // ============================================================================
 // 库级常量
