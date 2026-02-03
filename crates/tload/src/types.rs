@@ -1,11 +1,125 @@
 //! 核心类型定义
 //!
 //! 本模块定义了 tload 命令使用的所有核心数据类型，包括：
+//! - 负载历史记录（LoadHistory）
 //! - 运行时类型（LoadData, GraphState）
 //! - 错误类型（TloadError）
 
 use std::collections::VecDeque;
 use std::time::Instant;
+
+/// 负载历史记录
+///
+/// 存储用于图形显示的历史负载数据，自动管理容量限制。
+#[derive(Debug, Clone)]
+pub struct LoadHistory {
+    /// 历史负载值
+    values: VecDeque<f64>,
+    /// 最大容量（通常等于终端宽度）
+    capacity: usize,
+}
+
+impl LoadHistory {
+    /// 创建新的负载历史记录
+    ///
+    /// # 参数
+    ///
+    /// - `capacity`: 最大容量，通常设置为终端宽度
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::types::LoadHistory;
+    ///
+    /// let history = LoadHistory::new(80);
+    /// assert_eq!(history.values().len(), 0);
+    /// ```
+    pub fn new(capacity: usize) -> Self {
+        LoadHistory {
+            values: VecDeque::with_capacity(capacity),
+            capacity,
+        }
+    }
+
+    /// 添加新的负载值
+    ///
+    /// 如果历史记录已满，自动移除最旧的值。
+    ///
+    /// # 参数
+    ///
+    /// - `value`: 新的负载值
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::types::LoadHistory;
+    ///
+    /// let mut history = LoadHistory::new(3);
+    /// history.push(1.0);
+    /// history.push(2.0);
+    /// assert_eq!(history.values().len(), 2);
+    /// ```
+    pub fn push(&mut self, value: f64) {
+        if self.values.len() >= self.capacity {
+            self.values.pop_front();
+        }
+        self.values.push_back(value);
+    }
+
+    /// 获取所有历史负载值的引用
+    ///
+    /// # 返回
+    ///
+    /// 返回包含所有历史负载值的 VecDeque 引用
+    pub fn values(&self) -> &VecDeque<f64> {
+        &self.values
+    }
+
+    /// 获取最新的负载值
+    ///
+    /// # 返回
+    ///
+    /// 返回最新的负载值，如果历史记录为空则返回 0.0
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::types::LoadHistory;
+    ///
+    /// let mut history = LoadHistory::new(10);
+    /// history.push(1.5);
+    /// history.push(2.0);
+    /// assert_eq!(history.latest(), 2.0);
+    /// ```
+    pub fn latest(&self) -> f64 {
+        *self.values.back().unwrap_or(&0.0)
+    }
+
+    /// 获取历史记录中的最大负载值
+    ///
+    /// # 返回
+    ///
+    /// 返回历史记录中的最大值，如果历史记录为空则返回 1.0
+    ///
+    /// # 示例
+    ///
+    /// ```
+    /// use tload::types::LoadHistory;
+    ///
+    /// let mut history = LoadHistory::new(10);
+    /// history.push(1.5);
+    /// history.push(3.0);
+    /// history.push(2.0);
+    /// assert_eq!(history.max_value(), 3.0);
+    /// ```
+    pub fn max_value(&self) -> f64 {
+        self.values
+            .iter()
+            .copied()
+            .max_by(|a, b| a.partial_cmp(b).unwrap())
+            .unwrap_or(1.0)
+    }
+}
 
 /// 系统负载数据
 ///
@@ -183,6 +297,101 @@ impl From<crate::collector::CollectorError> for TloadError {
 mod tests {
     use super::*;
     use std::error::Error;
+
+    // LoadHistory 测试
+    #[test]
+    fn test_load_history_new() {
+        let history = LoadHistory::new(10);
+        assert_eq!(history.values().len(), 0);
+        assert_eq!(history.capacity, 10);
+    }
+
+    #[test]
+    fn test_load_history_push() {
+        let mut history = LoadHistory::new(5);
+        history.push(1.0);
+        history.push(2.0);
+        history.push(3.0);
+        assert_eq!(history.values().len(), 3);
+        assert_eq!(history.latest(), 3.0);
+    }
+
+    #[test]
+    fn test_load_history_capacity_limit() {
+        let mut history = LoadHistory::new(3);
+        history.push(1.0);
+        history.push(2.0);
+        history.push(3.0);
+        history.push(4.0);
+        assert_eq!(history.values().len(), 3);
+        // 应该移除最旧的值（1.0），保留 2.0, 3.0, 4.0
+        assert_eq!(history.values()[0], 2.0);
+        assert_eq!(history.values()[1], 3.0);
+        assert_eq!(history.values()[2], 4.0);
+    }
+
+    #[test]
+    fn test_load_history_capacity_limit_multiple_pushes() {
+        let mut history = LoadHistory::new(3);
+        for i in 0..10 {
+            history.push(i as f64);
+        }
+        assert_eq!(history.values().len(), 3);
+        // 应该保留最新的 3 个值：7.0, 8.0, 9.0
+        assert_eq!(history.values()[0], 7.0);
+        assert_eq!(history.values()[1], 8.0);
+        assert_eq!(history.values()[2], 9.0);
+    }
+
+    #[test]
+    fn test_load_history_latest() {
+        let mut history = LoadHistory::new(10);
+        assert_eq!(history.latest(), 0.0); // 空历史记录返回 0.0
+
+        history.push(1.5);
+        assert_eq!(history.latest(), 1.5);
+
+        history.push(2.0);
+        assert_eq!(history.latest(), 2.0);
+    }
+
+    #[test]
+    fn test_load_history_max_value() {
+        let mut history = LoadHistory::new(10);
+        assert_eq!(history.max_value(), 1.0); // 空历史记录返回 1.0
+
+        history.push(1.5);
+        history.push(3.0);
+        history.push(2.0);
+        assert_eq!(history.max_value(), 3.0);
+
+        history.push(5.5);
+        assert_eq!(history.max_value(), 5.5);
+    }
+
+    #[test]
+    fn test_load_history_max_value_after_capacity_limit() {
+        let mut history = LoadHistory::new(3);
+        history.push(5.0);
+        history.push(2.0);
+        history.push(3.0);
+        history.push(1.0); // 这会移除 5.0
+        assert_eq!(history.max_value(), 3.0); // 最大值应该是 3.0，而不是已移除的 5.0
+    }
+
+    #[test]
+    fn test_load_history_values() {
+        let mut history = LoadHistory::new(5);
+        history.push(1.0);
+        history.push(2.0);
+        history.push(3.0);
+
+        let values = history.values();
+        assert_eq!(values.len(), 3);
+        assert_eq!(values[0], 1.0);
+        assert_eq!(values[1], 2.0);
+        assert_eq!(values[2], 3.0);
+    }
 
     // LoadData 测试
     #[test]
