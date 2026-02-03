@@ -173,6 +173,12 @@ impl From<std::io::Error> for TloadError {
     }
 }
 
+impl From<crate::collector::CollectorError> for TloadError {
+    fn from(err: crate::collector::CollectorError) -> Self {
+        TloadError::CollectorError(err.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

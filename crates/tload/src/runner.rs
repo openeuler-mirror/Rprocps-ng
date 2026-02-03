@@ -12,7 +12,7 @@ use crate::config::Config;
 use crate::renderer::{GraphRenderer, RenderConfig};
 use crate::terminal::Terminal;
 use crate::timer::IntervalTimer;
-use crate::types::TloadError;
+use crate::types::{LoadData, TloadError};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -87,7 +87,7 @@ impl TloadRunner {
     /// ```
     pub fn new(config: Config) -> Result<Self, TloadError> {
         // 创建负载收集器
-        let collector = LoadCollector::default();
+        let collector = LoadCollector;
 
         // 创建终端控制器
         let terminal = Terminal::new(
@@ -217,10 +217,11 @@ impl TloadRunner {
         // 主循环
         loop {
             // 1. 收集负载数据
-            let load = self.collector.collect()?;
+            let load1 = self.collector.collect()?;
+            let load_data = LoadData::new(load1, 0.0, 0.0);
 
             // 2. 更新渲染器
-            self.renderer.update(load);
+            self.renderer.update(load_data);
 
             // 3. 渲染图形
             let graph = self.renderer.render();
