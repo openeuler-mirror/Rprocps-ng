@@ -97,6 +97,29 @@ pub fn print_help() {
     }
 }
 
+/// 打印帮助信息到标准错误
+///
+/// 用于错误情况下显示帮助信息
+pub fn print_help_to_stderr() {
+    let lines = [
+        "",
+        "Usage:",
+        " tload [options] [tty]",
+        "",
+        "Options:",
+        " -d, --delay <secs>  update delay in seconds",
+        " -s, --scale <num>   vertical scale",
+        "",
+        " -h, --help     display this help and exit",
+        " -V, --version  output version information and exit",
+        "",
+        "For more details see tload(1).",
+    ];
+    for line in lines {
+        eprintln!("{line}");
+    }
+}
+
 /// 打印版本信息到标准输出
 pub fn print_version() {
     println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
