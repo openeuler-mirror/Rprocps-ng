@@ -877,45 +877,50 @@ impl SysctlCollector {
             return Ok(None);
         }
 
+        // 检查是否以 - 开头（表示忽略错误）
+        // 与原生 sysctl 行为一致：先去掉 - 前缀，然后再检查语法
+        // 如果去掉 - 后的内容无效，不报告错误（因为 - 表示忽略错误）
+        let (content, has_dash_prefix) = if let Some(stripped) = trimmed.strip_prefix('-') {
+            (stripped, true)
+        } else {
+            (trimmed, false)
+        };
+
         // 查找等号位置
-        let eq_pos = match trimmed.find('=') {
+        let eq_pos = match content.find('=') {
             Some(pos) => pos,
             None => {
-                // 没有等号，检查是否包含空格
-                // 如果包含空格，说明可能是尝试使用空格分隔，这是无效语法
-                // 如果不包含空格，则是只有参数名的行（用于读取）
-                let name = trimmed.trim();
-                if name.is_empty() {
-                    return Ok(None);
-                }
-
-                // 检查是否包含空格或制表符
-                if name.contains(char::is_whitespace) {
-                    // 包含空格，这是无效语法
-                    // 输出错误消息并返回 None（继续处理其他行）
+                // 没有等号，这是无效语法
+                // 如果有 - 前缀，静默跳过（不报告错误）
+                // 否则输出错误消息
+                if !has_dash_prefix {
                     eprintln!(
                         "sysctl: {}({}): invalid syntax, continuing...",
                         path.display(),
                         line_num
                     );
-                    return Ok(None);
                 }
-
-                // 不包含空格，作为只有参数名的行处理
-                return Ok(Some((name.to_string(), String::new())));
+                return Ok(None);
             }
         };
 
         // 分割参数名和值
-        let name = trimmed[..eq_pos].trim();
-        let value = trimmed[eq_pos + 1..].trim();
+        let name = content[..eq_pos].trim();
+        let value = content[eq_pos + 1..].trim();
 
         if name.is_empty() {
             // 参数名为空，忽略该行
             return Ok(None);
         }
 
-        Ok(Some((name.to_string(), value.to_string())))
+        // 如果有 - 前缀，需要保留它
+        let final_name = if has_dash_prefix {
+            format!("-{}", name)
+        } else {
+            name.to_string()
+        };
+
+        Ok(Some((final_name, value.to_string())))
     }
 
     /// 从系统目录加载配置
