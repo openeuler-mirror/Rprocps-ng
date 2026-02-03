@@ -492,6 +492,12 @@ impl SysctlCollector {
             ErrorKind::PermissionDenied => SysctlError::PermissionDenied {
                 key: key.to_string(),
             },
+            ErrorKind::NotADirectory => {
+                // 对于 NotADirectory 错误，使用 CannotStat 错误类型
+                // 这与原生 sysctl 的行为一致
+                let param = SysctlParam::from_name_with_root(key, &self.proc_sys_path);
+                SysctlError::CannotStat(param.path, error)
+            }
             _ => SysctlError::Io(error),
         }
     }

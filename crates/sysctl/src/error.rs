@@ -2,70 +2,169 @@
 //!
 //! 提供 sysctl 命令的统一错误类型和错误处理机制。
 
+use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use thiserror::Error;
 
 /// sysctl 错误类型
 ///
 /// 定义了 sysctl 命令可能遇到的所有错误情况。
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum Error {
     /// 无法访问文件
-    #[error("sysctl: cannot stat {0}: {1}")]
     CannotStat(PathBuf, io::Error),
 
     /// 权限拒绝
-    #[error("sysctl: permission denied reading key '{key}'")]
     PermissionDenied { key: String },
 
     /// 未知的参数键（用于空参数名）
-    #[error("sysctl: \"{key}\" is an unknown key")]
     UnknownKey { key: String },
 
     /// 参数不存在
-    #[error("sysctl: cannot stat /proc/sys/{}: No such file or directory", .key.replace('.', "/"))]
     NotFound { key: String },
 
     /// 参数只读
-    #[error("sysctl: setting key \"{key}\": Read-only file system")]
     ReadOnly { key: String },
 
     /// 无效的参数值
-    #[error("sysctl: setting key \"{key}\": {message}")]
     InvalidValue { key: String, message: String },
 
     /// 操作不允许
-    #[error("sysctl: setting key \"{key}\": Operation not permitted")]
     OperationNotPermitted { key: String },
 
     /// 多个错误
-    #[error("sysctl: {count} errors occurred")]
     MultipleErrors { count: i32 },
 
     /// 无法打开文件
-    #[error("sysctl: cannot open \"{0}\": {1}")]
     CannotOpenFile(PathBuf, io::Error),
 
     /// 冲突的输出选项
-    #[error("sysctl: conflicting output options")]
     ConflictingOptions,
 
     /// 解析错误
-    #[error("sysctl: {message}")]
     Parse { message: String },
 
     /// 无效的正则表达式模式
-    #[error("sysctl: invalid pattern: {0}")]
-    InvalidPattern(#[from] regex::Error),
+    InvalidPattern(regex::Error),
 
     /// I/O 错误
-    #[error("sysctl: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
 
     /// Libproc 错误
-    #[error("sysctl: libproc error: {0}")]
-    Libproc(#[from] libproc::Error),
+    Libproc(libproc::Error),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::CannotStat(path, err) => {
+                // 格式化 IO 错误，去掉 "(os error N)" 部分
+                let err_msg = format_io_error_kind(err);
+                write!(f, "sysctl: cannot stat {}: {}", path.display(), err_msg)
+            }
+            Error::PermissionDenied { key } => {
+                write!(f, "sysctl: permission denied reading key '{}'", key)
+            }
+            Error::UnknownKey { key } => {
+                write!(f, "sysctl: \"{}\" is an unknown key", key)
+            }
+            Error::NotFound { key } => {
+                write!(
+                    f,
+                    "sysctl: cannot stat /proc/sys/{}: No such file or directory",
+                    key.replace('.', "/")
+                )
+            }
+            Error::ReadOnly { key } => {
+                write!(f, "sysctl: setting key \"{}\": Read-only file system", key)
+            }
+            Error::InvalidValue { key, message } => {
+                write!(f, "sysctl: setting key \"{}\": {}", key, message)
+            }
+            Error::OperationNotPermitted { key } => {
+                write!(
+                    f,
+                    "sysctl: setting key \"{}\": Operation not permitted",
+                    key
+                )
+            }
+            Error::MultipleErrors { count } => {
+                write!(f, "sysctl: {} errors occurred", count)
+            }
+            Error::CannotOpenFile(path, err) => {
+                let err_msg = format_io_error_kind(err);
+                write!(f, "sysctl: cannot open \"{}\": {}", path.display(), err_msg)
+            }
+            Error::ConflictingOptions => {
+                write!(f, "sysctl: conflicting output options")
+            }
+            Error::Parse { message } => {
+                write!(f, "sysctl: {}", message)
+            }
+            Error::InvalidPattern(err) => {
+                write!(f, "sysctl: invalid pattern: {}", err)
+            }
+            Error::Io(err) => {
+                write!(f, "sysctl: {}", err)
+            }
+            Error::Libproc(err) => {
+                write!(f, "sysctl: libproc error: {}", err)
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::CannotStat(_, err) | Error::CannotOpenFile(_, err) | Error::Io(err) => {
+                Some(err)
+            }
+            Error::InvalidPattern(err) => Some(err),
+            Error::Libproc(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<regex::Error> for Error {
+    fn from(err: regex::Error) -> Self {
+        Error::InvalidPattern(err)
+    }
+}
+
+impl From<io::Error> for Error {
+    fn from(err: io::Error) -> Self {
+        Error::Io(err)
+    }
+}
+
+impl From<libproc::Error> for Error {
+    fn from(err: libproc::Error) -> Self {
+        Error::Libproc(err)
+    }
+}
+
+/// 格式化 IO 错误类型，去掉 "(os error N)" 部分
+fn format_io_error_kind(err: &io::Error) -> String {
+    match err.kind() {
+        io::ErrorKind::NotFound => "No such file or directory".to_string(),
+        io::ErrorKind::PermissionDenied => "Permission denied".to_string(),
+        io::ErrorKind::AlreadyExists => "File exists".to_string(),
+        io::ErrorKind::InvalidInput => "Invalid argument".to_string(),
+        io::ErrorKind::InvalidData => "Invalid data".to_string(),
+        io::ErrorKind::NotADirectory => "Not a directory".to_string(),
+        _ => {
+            // 对于其他错误，尝试从错误消息中提取描述
+            let msg = err.to_string();
+            // 如果消息包含 "(os error N)"，去掉它
+            if let Some(pos) = msg.find(" (os error ") {
+                msg[..pos].to_string()
+            } else {
+                msg
+            }
+        }
+    }
 }
 
 impl Error {
