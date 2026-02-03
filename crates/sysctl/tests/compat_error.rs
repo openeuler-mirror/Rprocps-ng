@@ -229,10 +229,11 @@ fn test_complex_pattern_no_match() {
 /// 测试无效的选项组合错误
 ///
 /// 验证使用无效的选项组合时的错误处理与系统 sysctl 一致。
+/// 注意：系统 sysctl 在使用 -a -w 组合时会忽略 -w，只执行 -a。
 #[test]
 fn test_invalid_option_combination() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_all_ignore_dynamic(
         "test_invalid_option_combination",
         &["-a", "-w", "kernel.hostname=test"],
     );

@@ -191,9 +191,15 @@ impl SysctlParam {
     }
 
     /// 将参数名转换为路径，使用自定义的 proc_sys 根路径
+    ///
+    /// 注意：在转换为路径时，会去除前导斜杠（避免双斜杠），
+    /// 但保留尾随斜杠（与原生 sysctl 行为一致）。
     pub fn name_to_path_with_root(name: &str, proc_sys_root: &Path) -> PathBuf {
+        // 将点号替换为斜杠
         let relative_path = name.replace('.', "/");
-        proc_sys_root.join(relative_path)
+        // 只去除前导斜杠，保留尾随斜杠
+        let trimmed_path = relative_path.trim_start_matches('/');
+        proc_sys_root.join(trimmed_path)
     }
 
     /// 将 /proc/sys 相对路径转换为参数名
@@ -202,6 +208,9 @@ impl SysctlParam {
     }
 
     /// 规范化参数名
+    ///
+    /// 将斜杠替换为点号，但保留前导和尾随的点号。
+    /// 这与原生 sysctl 的行为一致：参数名在显示时保持原样。
     pub fn normalize_name(name: &str) -> String {
         name.replace('/', ".")
     }
