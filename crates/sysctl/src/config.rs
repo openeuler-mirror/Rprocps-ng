@@ -196,7 +196,7 @@ impl Config {
 
             if write_params.is_empty() {
                 return Err(SysctlError::Parse {
-                    message: "no variables specified for write operation".to_string(),
+                    message: "no variables specified".to_string(),
                 });
             }
 
