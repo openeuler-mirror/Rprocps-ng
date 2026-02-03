@@ -3,7 +3,8 @@
 //! 图形化显示系统负载平均值
 
 use std::process::ExitCode;
-use tload::cli::ArgParser;
+use tload::cli::Cli;
+use tload::config::ConfigBuilder;
 use tload::runner::TloadRunner;
 
 /// 主程序入口
@@ -23,32 +24,32 @@ use tload::runner::TloadRunner;
 #[tokio::main]
 async fn main() -> ExitCode {
     // 1. 解析命令行参数
-    let args: Vec<String> = std::env::args().collect();
-    let mut parser = ArgParser::new(args);
+    let cli = Cli::parse_args();
 
-    // 2. 解析参数并处理特殊选项
-    let config = match parser.parse() {
+    // 2. 处理特殊选项
+    cli.handle_help();
+    cli.handle_version();
+
+    // 3. 构建配置（临时实现，将在任务 3 中完善）
+    let config = match ConfigBuilder::new()
+        .delay(cli.delay as f64)
+        .scale(if cli.scale == 1 {
+            None
+        } else {
+            Some(cli.scale)
+        })
+        .tty(cli.tty)
+        .build()
+    {
         Ok(config) => config,
         Err(e) => {
-            // 检查是否是帮助或版本请求
-            if e == "help" {
-                // 打印帮助信息
-                tload::cli::print_help();
-                return ExitCode::SUCCESS;
-            } else if e == "version" {
-                // 打印版本信息
-                tload::cli::print_version();
-                return ExitCode::SUCCESS;
-            } else {
-                // 其他错误
-                eprintln!("tload: {}", e);
-                eprintln!("Try 'tload --help' for more information.");
-                return ExitCode::FAILURE;
-            }
+            eprintln!("tload: {}", e);
+            eprintln!("Try 'tload --help' for more information.");
+            return ExitCode::FAILURE;
         }
     };
 
-    // 3. 创建 TloadRunner
+    // 4. 创建 TloadRunner
     let mut runner = match TloadRunner::new(config) {
         Ok(runner) => runner,
         Err(e) => {
@@ -57,7 +58,7 @@ async fn main() -> ExitCode {
         }
     };
 
-    // 4. 运行 tload
+    // 5. 运行 tload
     match runner.run().await {
         Ok(_) => ExitCode::SUCCESS,
         Err(e) => {
