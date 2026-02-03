@@ -465,14 +465,54 @@ pub fn parse_key_value(s: &str) -> Option<(String, String)> {
     let name = s[..pos].trim();
     let value = s[pos + 1..].to_string();
 
-    if name.is_empty() {
-        return None;
-    }
-
     // 规范化参数名：将斜杠转换为点号
+    // 注意：即使参数名为空，也返回 Some，让后续的 libproc 层面来处理错误
+    // 这与原生 sysctl 行为一致
     let normalized_name = name.replace('/', ".");
 
     Some((normalized_name, value))
+}
+
+/// 格式化 clap 错误消息，使其与原生 sysctl 的格式一致
+///
+/// # 参数
+///
+/// * `err` - clap 错误对象
+///
+/// # 返回值
+///
+/// 返回格式化后的错误消息字符串
+fn format_clap_error(err: &clap::Error) -> String {
+    use clap::error::ErrorKind;
+    
+    match err.kind() {
+        ErrorKind::UnknownArgument => {
+            // 从错误消息中提取选项名称
+            let err_str = err.to_string();
+            // clap 的错误消息格式类似 "error: unexpected argument '--unknown' found"
+            // 或 "error: unexpected argument '-Z' found"
+            if let Some(start) = err_str.find('\'') {
+                if let Some(end) = err_str[start + 1..].find('\'') {
+                    let option = &err_str[start + 1..start + 1 + end];
+                    if option.starts_with("--") {
+                        return format!("sysctl: unrecognized option '{}'", option);
+                    } else if option.starts_with('-') && option.len() == 2 {
+                        let opt_char = &option[1..];
+                        return format!("sysctl: invalid option -- '{}'", opt_char);
+                    }
+                }
+            }
+            // 如果无法解析，返回通用错误消息
+            "sysctl: invalid option".to_string()
+        }
+        ErrorKind::MissingRequiredArgument => {
+            "sysctl: option requires an argument".to_string()
+        }
+        _ => {
+            // 其他错误类型，使用通用格式
+            format!("sysctl: {}", err)
+        }
+    }
 }
 
 /// 解析命令行参数并构建 Config
@@ -626,9 +666,13 @@ where
     let cli = match Cli::try_parse_from(&preprocessed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            return Err(SysctlError::Parse {
-                message: e.to_string(),
-            });
+            // 当解析失败时，先输出错误消息到 stderr，然后输出帮助信息（与原生 sysctl 行为一致）
+            // 将 clap 的错误消息转换为与原生 sysctl 一致的格式
+            let error_msg = format_clap_error(&e);
+            eprintln!("{}", error_msg);
+            print_help();
+            // 返回特殊的解析错误，退出码为 0（与原生 sysctl 一致）
+            return Err(SysctlError::ParseWithHelp);
         }
     };
 
@@ -754,8 +798,10 @@ mod tests {
 
     #[test]
     fn test_parse_key_value_empty_name() {
+        // 现在允许空参数名，让后续的 libproc 层面来处理错误
+        // 这与原生 sysctl 行为一致
         let result = parse_key_value("=value");
-        assert_eq!(result, None);
+        assert_eq!(result, Some(("".to_string(), "value".to_string())));
     }
 
     #[test]

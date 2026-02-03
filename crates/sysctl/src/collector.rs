@@ -263,6 +263,14 @@ impl SysctlCollector {
     /// }
     /// ```
     pub fn write_param(&self, name: &str, value: &str) -> Result<()> {
+        // 检查参数名是否为空
+        // 与原生 sysctl 行为一致：空参数名会导致路径为 /proc/sys/
+        if name.is_empty() {
+            return Err(SysctlError::Parse {
+                message: format!("Path is not under /proc/sys/: {}/", self.proc_sys_path.display()),
+            });
+        }
+
         // 检查是否包含通配符（* 字符）
         // 注意：不要将 'all' 或 'default' 当作通配符，它们是特殊的接口名
         if name.contains('*') {
@@ -456,6 +464,14 @@ impl SysctlCollector {
     /// ```
     pub fn check_param_writable(&self, name: &str) -> Result<SysctlParam> {
         use std::fs::OpenOptions;
+
+        // 检查参数名是否为空
+        // 与原生 sysctl 行为一致：空参数名会导致路径为 /proc/sys/
+        if name.is_empty() {
+            return Err(SysctlError::Parse {
+                message: format!("Path is not under /proc/sys/: {}/", self.proc_sys_path.display()),
+            });
+        }
 
         // 检查是否包含通配符
         if name.contains('*') {

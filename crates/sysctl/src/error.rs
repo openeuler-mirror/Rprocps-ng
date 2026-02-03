@@ -44,6 +44,9 @@ pub enum Error {
     /// 解析错误
     Parse { message: String },
 
+    /// 解析错误（已输出帮助信息）
+    ParseWithHelp,
+
     /// 无效的正则表达式模式
     InvalidPattern(regex::Error),
 
@@ -100,6 +103,10 @@ impl fmt::Display for Error {
             }
             Error::Parse { message } => {
                 write!(f, "sysctl: {}", message)
+            }
+            Error::ParseWithHelp => {
+                // 帮助信息已经输出，不需要额外的错误消息
+                Ok(())
             }
             Error::InvalidPattern(err) => {
                 write!(f, "sysctl: invalid pattern: {}", err)
@@ -174,6 +181,7 @@ impl Error {
             Error::PermissionDenied { .. } => 255,
             Error::UnknownKey { .. } => 255,
             Error::Parse { .. } => 1,
+            Error::ParseWithHelp => 0, // 解析错误但已输出帮助信息，退出码为 0
             Error::OperationNotPermitted { .. } => 0,
             Error::MultipleErrors { count } => *count,
             _ => 1,
