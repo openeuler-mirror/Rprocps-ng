@@ -484,7 +484,7 @@ pub fn parse_key_value(s: &str) -> Option<(String, String)> {
 /// 返回格式化后的错误消息字符串
 fn format_clap_error(err: &clap::Error) -> String {
     use clap::error::ErrorKind;
-    
+
     match err.kind() {
         ErrorKind::UnknownArgument => {
             // 从错误消息中提取选项名称
@@ -505,9 +505,7 @@ fn format_clap_error(err: &clap::Error) -> String {
             // 如果无法解析，返回通用错误消息
             "sysctl: invalid option".to_string()
         }
-        ErrorKind::MissingRequiredArgument => {
-            "sysctl: option requires an argument".to_string()
-        }
+        ErrorKind::MissingRequiredArgument => "sysctl: option requires an argument".to_string(),
         _ => {
             // 其他错误类型，使用通用格式
             format!("sysctl: {}", err)

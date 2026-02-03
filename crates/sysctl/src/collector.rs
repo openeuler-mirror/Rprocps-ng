@@ -267,7 +267,10 @@ impl SysctlCollector {
         // 与原生 sysctl 行为一致：空参数名会导致路径为 /proc/sys/
         if name.is_empty() {
             return Err(SysctlError::Parse {
-                message: format!("Path is not under /proc/sys/: {}/", self.proc_sys_path.display()),
+                message: format!(
+                    "Path is not under /proc/sys/: {}/",
+                    self.proc_sys_path.display()
+                ),
             });
         }
 
@@ -469,7 +472,10 @@ impl SysctlCollector {
         // 与原生 sysctl 行为一致：空参数名会导致路径为 /proc/sys/
         if name.is_empty() {
             return Err(SysctlError::Parse {
-                message: format!("Path is not under /proc/sys/: {}/", self.proc_sys_path.display()),
+                message: format!(
+                    "Path is not under /proc/sys/: {}/",
+                    self.proc_sys_path.display()
+                ),
             });
         }
 

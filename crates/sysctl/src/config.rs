@@ -204,23 +204,52 @@ impl Config {
         }
 
         // 优先级 5: 读取操作或 -r 选项
-        // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
-        // 例如：sysctl -r "kernel.*" vm.swappiness
-        // 原生 sysctl 会忽略 vm.swappiness，不输出任何内容
-        // 优先级 5: 读取操作或 -r 选项
-        // 注意：当使用 -r 选项时，额外的参数会被忽略（与原生 sysctl 行为一致）
-        // 例如：sysctl -r "kernel.*" vm.swappiness
-        // 原生 sysctl 会忽略 -r 选项，只读取 vm.swappiness
+        // 注意：当使用 -r 选项时，额外的参数会被过滤（与原生 sysctl 行为一致）
+        // 例如：
+        // - sysctl -r "kernel.*" vm.swappiness → 不输出任何内容（vm.swappiness 不匹配 kernel.*）
+        // - sysctl -r "^kernel\\.os" kernel.ostype → 输出 kernel.ostype（匹配模式）
         let read_params = cli.get_read_params();
-        if !read_params.is_empty() {
-            // 如果同时使用了 -r 选项和具体参数，忽略 -r 选项，只读取具体参数
+
+        // 如果使用了 -r 选项
+        if !cli.pattern.is_empty() {
+            // 如果同时有具体参数，只读取匹配模式的参数
             // 这与原生 sysctl 行为一致
+            if !read_params.is_empty() {
+                // 获取最后一个 pattern（如果有多个 -r 选项）
+                let pattern_str = cli.pattern.last().unwrap();
+
+                // 编译正则表达式
+                let regex = match regex::Regex::new(pattern_str) {
+                    Ok(r) => r,
+                    Err(_) => {
+                        return Err(SysctlError::Parse {
+                            message: format!("invalid regex pattern: {}", pattern_str),
+                        });
+                    }
+                };
+
+                // 过滤出匹配模式的参数
+                let filtered_params: Vec<String> = read_params
+                    .into_iter()
+                    .filter(|param| regex.is_match(param))
+                    .collect();
+
+                // 返回过滤后的参数列表（可能为空）
+                return Ok(Operation::Read(filtered_params));
+            }
+            // 如果只有 -r 选项没有其他参数，报错
+            return Err(SysctlError::Parse {
+                message: "no variables specified".to_string(),
+            });
+        }
+
+        // 如果有具体参数且没有 -r 选项，执行读取操作
+        if !read_params.is_empty() {
             return Ok(Operation::Read(read_params));
         }
 
         // 默认: 没有指定任何变量，报错
         // 与原生 sysctl 行为一致
-        // 注意：即使使用了 -r 选项，如果没有其他参数也会报错
         Err(SysctlError::Parse {
             message: "no variables specified".to_string(),
         })
