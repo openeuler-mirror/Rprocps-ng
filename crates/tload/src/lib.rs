@@ -283,13 +283,13 @@ mod tests {
         use cli::Cli;
         let cli = Cli {
             delay: 5,
-            scale: 1,
+            scale: Some(1),
             tty: None,
             help: false,
             version: false,
         };
         let config = Config::from_cli(cli).expect("配置构建失败");
         assert_eq!(config.delay, 5);
-        assert_eq!(config.scale, 1);
+        assert_eq!(config.scale, Some(1.0));
     }
 }

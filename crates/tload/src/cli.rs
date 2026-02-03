@@ -27,8 +27,8 @@ pub struct Cli {
     pub delay: u64,
 
     /// 垂直缩放因子
-    #[arg(short = 's', long = "scale", value_name = "num", default_value = "1")]
-    pub scale: u32,
+    #[arg(short = 's', long = "scale", value_name = "num")]
+    pub scale: Option<u32>,
 
     /// TTY 设备路径
     #[arg(value_name = "tty")]
@@ -142,7 +142,7 @@ mod tests {
     fn test_cli_default_values() {
         let cli = parse_args(&[]).unwrap();
         assert_eq!(cli.delay, 5);
-        assert_eq!(cli.scale, 1);
+        assert!(cli.scale.is_none());
         assert!(cli.tty.is_none());
         assert!(!cli.help);
         assert!(!cli.version);
@@ -173,19 +173,19 @@ mod tests {
     #[test]
     fn test_scale_short() {
         let cli = parse_args(&["-s", "2"]).unwrap();
-        assert_eq!(cli.scale, 2);
+        assert_eq!(cli.scale, Some(2));
     }
 
     #[test]
     fn test_scale_long() {
         let cli = parse_args(&["--scale", "5"]).unwrap();
-        assert_eq!(cli.scale, 5);
+        assert_eq!(cli.scale, Some(5));
     }
 
     #[test]
     fn test_scale_large_value() {
         let cli = parse_args(&["-s", "100"]).unwrap();
-        assert_eq!(cli.scale, 100);
+        assert_eq!(cli.scale, Some(100));
     }
 
     // ==================== TTY 位置参数测试 ====================
@@ -237,14 +237,14 @@ mod tests {
     fn test_delay_and_scale() {
         let cli = parse_args(&["-d", "2", "-s", "3"]).unwrap();
         assert_eq!(cli.delay, 2);
-        assert_eq!(cli.scale, 3);
+        assert_eq!(cli.scale, Some(3));
     }
 
     #[test]
     fn test_all_options() {
         let cli = parse_args(&["-d", "1", "-s", "10", "/dev/tty3"]).unwrap();
         assert_eq!(cli.delay, 1);
-        assert_eq!(cli.scale, 10);
+        assert_eq!(cli.scale, Some(10));
         assert_eq!(cli.tty, Some("/dev/tty3".to_string()));
     }
 
@@ -252,14 +252,14 @@ mod tests {
     fn test_long_options_combined() {
         let cli = parse_args(&["--delay", "4", "--scale", "2"]).unwrap();
         assert_eq!(cli.delay, 4);
-        assert_eq!(cli.scale, 2);
+        assert_eq!(cli.scale, Some(2));
     }
 
     #[test]
     fn test_mixed_short_long_options() {
         let cli = parse_args(&["-d", "3", "--scale", "5"]).unwrap();
         assert_eq!(cli.delay, 3);
-        assert_eq!(cli.scale, 5);
+        assert_eq!(cli.scale, Some(5));
     }
 
     // ==================== 错误处理测试 ====================
@@ -324,7 +324,7 @@ mod tests {
     fn test_handle_version_method() {
         let cli = Cli {
             delay: 5,
-            scale: 1,
+            scale: Some(1),
             tty: None,
             help: false,
             version: false,
@@ -337,7 +337,7 @@ mod tests {
     fn test_handle_help_method() {
         let cli = Cli {
             delay: 5,
-            scale: 1,
+            scale: Some(1),
             tty: None,
             help: false,
             version: false,

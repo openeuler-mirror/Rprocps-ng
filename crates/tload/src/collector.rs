@@ -26,21 +26,21 @@ impl LoadCollector {
 
     /// 收集当前系统负载数据
     ///
-    /// 使用 libproc 读取 /proc/loadavg 并提取 1 分钟负载平均值。
+    /// 使用 libproc 读取 /proc/loadavg 并提取所有三个负载平均值。
     ///
     /// # 返回值
     ///
-    /// - `Ok(f64)`: 成功收集的 1 分钟负载平均值
+    /// - `Ok((f64, f64, f64))`: 成功收集的负载平均值 (1分钟, 5分钟, 15分钟)
     /// - `Err(CollectorError)`: 收集失败
     ///
     /// # 错误
     ///
     /// 当无法读取或解析负载数据时返回错误。
-    pub fn collect(&self) -> Result<f64, CollectorError> {
+    pub fn collect(&self) -> Result<(f64, f64, f64), CollectorError> {
         let loadavg =
             libproc::read_loadavg().map_err(|e| CollectorError::ReadFailed(e.to_string()))?;
 
-        Ok(loadavg.load1)
+        Ok((loadavg.load1, loadavg.load5, loadavg.load15))
     }
 }
 
@@ -73,19 +73,25 @@ mod tests {
             let result = collector.collect();
             assert!(result.is_ok());
 
-            let load = result.unwrap();
-            assert!(load >= 0.0);
-            assert!(!load.is_nan());
-            assert!(!load.is_infinite());
+            let (load1, load5, load15) = result.unwrap();
+            assert!(load1 >= 0.0);
+            assert!(load5 >= 0.0);
+            assert!(load15 >= 0.0);
+            assert!(!load1.is_nan());
+            assert!(!load1.is_infinite());
         }
     }
 
     #[test]
-    fn test_collect_returns_load1() {
+    fn test_collect_returns_all_loads() {
         let collector = LoadCollector::new();
         if std::path::Path::new("/proc/loadavg").exists() {
             let result = collector.collect();
             assert!(result.is_ok());
+            let (load1, load5, load15) = result.unwrap();
+            assert!(load1 >= 0.0);
+            assert!(load5 >= 0.0);
+            assert!(load15 >= 0.0);
         }
     }
 }

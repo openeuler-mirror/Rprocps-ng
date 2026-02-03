@@ -15,7 +15,7 @@ pub struct Config {
     pub delay: u64,
 
     /// 垂直缩放因子
-    pub scale: u32,
+    pub scale: Option<f64>,
 
     /// TTY 设备路径（可选）
     pub tty_path: Option<PathBuf>,
@@ -52,8 +52,10 @@ impl Config {
         }
 
         // 验证缩放值
-        if cli.scale == 0 {
-            return Err(ConfigError::InvalidScale);
+        if let Some(scale) = cli.scale {
+            if scale == 0 {
+                return Err(ConfigError::InvalidScale);
+            }
         }
 
         // 验证 TTY 路径（如果提供）
@@ -69,7 +71,7 @@ impl Config {
 
         Ok(Config {
             delay: cli.delay,
-            scale: cli.scale,
+            scale: cli.scale.map(|s| s as f64),
             tty_path,
         })
     }
@@ -99,7 +101,7 @@ mod tests {
     use crate::cli::Cli;
 
     /// 辅助函数：创建测试用的 Cli 实例
-    fn create_cli(delay: u64, scale: u32, tty: Option<String>) -> Cli {
+    fn create_cli(delay: u64, scale: Option<u32>, tty: Option<String>) -> Cli {
         Cli {
             delay,
             scale,
@@ -113,40 +115,40 @@ mod tests {
 
     #[test]
     fn test_from_cli_valid_default() {
-        let cli = create_cli(5, 1, None);
+        let cli = create_cli(5, None, None);
         let config = Config::from_cli(cli).unwrap();
         assert_eq!(config.delay, 5);
-        assert_eq!(config.scale, 1);
+        assert!(config.scale.is_none());
         assert!(config.tty_path.is_none());
     }
 
     #[test]
     fn test_from_cli_valid_custom_delay() {
-        let cli = create_cli(10, 1, None);
+        let cli = create_cli(10, Some(1), None);
         let config = Config::from_cli(cli).unwrap();
         assert_eq!(config.delay, 10);
     }
 
     #[test]
     fn test_from_cli_valid_custom_scale() {
-        let cli = create_cli(5, 3, None);
+        let cli = create_cli(5, Some(3), None);
         let config = Config::from_cli(cli).unwrap();
-        assert_eq!(config.scale, 3);
+        assert_eq!(config.scale, Some(3.0));
     }
 
     #[test]
     fn test_from_cli_valid_large_values() {
-        let cli = create_cli(100, 50, None);
+        let cli = create_cli(100, Some(50), None);
         let config = Config::from_cli(cli).unwrap();
         assert_eq!(config.delay, 100);
-        assert_eq!(config.scale, 50);
+        assert_eq!(config.scale, Some(50.0));
     }
 
     // ==================== 无效延迟值测试 ====================
 
     #[test]
     fn test_from_cli_invalid_delay_zero() {
-        let cli = create_cli(0, 1, None);
+        let cli = create_cli(0, Some(1), None);
         let result = Config::from_cli(cli);
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), ConfigError::InvalidDelay));
@@ -156,7 +158,7 @@ mod tests {
 
     #[test]
     fn test_from_cli_invalid_scale_zero() {
-        let cli = create_cli(5, 0, None);
+        let cli = create_cli(5, Some(0), None);
         let result = Config::from_cli(cli);
         assert!(result.is_err());
         assert!(matches!(result.unwrap_err(), ConfigError::InvalidScale));
@@ -166,7 +168,7 @@ mod tests {
 
     #[test]
     fn test_from_cli_tty_not_found() {
-        let cli = create_cli(5, 1, Some("/dev/nonexistent_tty_12345".to_string()));
+        let cli = create_cli(5, Some(1), Some("/dev/nonexistent_tty_12345".to_string()));
         let result = Config::from_cli(cli);
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -180,7 +182,7 @@ mod tests {
     #[test]
     fn test_from_cli_tty_exists() {
         // 使用 /dev/null 作为存在的设备
-        let cli = create_cli(5, 1, Some("/dev/null".to_string()));
+        let cli = create_cli(5, Some(1), Some("/dev/null".to_string()));
         let config = Config::from_cli(cli).unwrap();
         assert_eq!(config.tty_path, Some(PathBuf::from("/dev/null")));
     }
@@ -189,10 +191,10 @@ mod tests {
 
     #[test]
     fn test_from_cli_all_valid() {
-        let cli = create_cli(3, 2, Some("/dev/null".to_string()));
+        let cli = create_cli(3, Some(2), Some("/dev/null".to_string()));
         let config = Config::from_cli(cli).unwrap();
         assert_eq!(config.delay, 3);
-        assert_eq!(config.scale, 2);
+        assert_eq!(config.scale, Some(2.0));
         assert_eq!(config.tty_path, Some(PathBuf::from("/dev/null")));
     }
 

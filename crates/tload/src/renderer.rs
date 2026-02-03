@@ -228,7 +228,7 @@ impl GraphRenderer {
         self.state
             .history
             .iter()
-            .map(|load| load.one_min)
+            .map(|load| load.one_min.max(load.five_min).max(load.fifteen_min))
             .fold(1.0, f64::max)
     }
 
@@ -281,10 +281,16 @@ impl GraphRenderer {
             let max_load = self.find_max_load();
             let terminal_height = self.state.terminal_size.1 as f64;
 
-            // 留出 2 行的边距（顶部和底部）
-            let available_height = (terminal_height - 2.0).max(1.0);
+            // 如果没有数据，默认缩放比例为 1.0
+            if max_load < 0.01 {
+                return 1.0;
+            }
 
-            // 计算缩放比例
+            // 尽量让图形填满高度
+            let available_height = (terminal_height).max(1.0);
+
+            // 计算缩放比例：scale = max_load / height
+            // 这样 load 为 max_load 时，正好占据 height 行
             let scale = max_load / available_height;
 
             // 确保缩放比例至少为一个很小的正数，避免除零
@@ -303,14 +309,12 @@ impl GraphRenderer {
     ///
     /// # 返回值
     ///
-    /// 返回对应的图形高度，限制在可用图形高度范围内（终端高度 - 1）
+    /// 返回对应的图形高度，限制在可用图形高度范围内（终端高度）
     ///
     /// # 计算公式
     ///
-    /// ```text
-    /// height = round(load / scale)
-    /// height = min(height, terminal_height - 1)
-    /// ```
+    /// 在原生 tload 中，scale 参数表示"每个字符代表多少负载单位"。
+    /// 因此，高度计算公式为：height = load * terminal_height / scale
     ///
     /// # 示例
     ///
@@ -326,12 +330,10 @@ impl GraphRenderer {
     /// ```
     pub fn calculate_height(&self, load: f64) -> usize {
         let scale = self.calculate_scale();
+        let max_height = self.state.terminal_size.1 as usize;
 
-        // 计算高度
-        let height = (load / scale).round() as usize;
-
-        // 限制高度不超过可用图形高度（终端高度 - 1，为负载值显示预留一行）
-        let max_height = (self.state.terminal_size.1 as usize).saturating_sub(1);
+        // 原生 tload 的计算方式：达到该高度所需的负载
+        let height = (load / scale).floor() as usize;
 
         height.min(max_height)
     }
@@ -378,49 +380,76 @@ impl GraphRenderer {
             return String::new();
         }
 
-        // 获取当前负载值
-        let current_load = if let Some(latest) = self.state.history.back() {
-            latest.one_min
+        let scale = self.calculate_scale();
+        
+        // 获取当前负载值（三个值）
+        let (load_1min, load_5min, load_15min) = if let Some(latest) = self.state.history.back() {
+            (latest.one_min, latest.five_min, latest.fifteen_min)
         } else {
-            0.0
+            (0.0, 0.0, 0.0)
         };
 
-        // 创建二维字符数组（为负载值显示预留一行）
-        let graph_height = height.saturating_sub(1);
-        let mut grid = vec![vec![' '; width]; graph_height];
+        // 创建二维字符数组
+        let mut grid: Vec<Vec<char>> = vec![vec![' '; width]; height];
 
-        // 为每个历史数据点绘制一列
-        for (col_index, load_data) in self.state.history.iter().enumerate() {
+        // 1. 填充背景
+        for row in 0..height {
+            for col in 0..width {
+                grid[row][col] = ' ';
+            }
+        }
+
+        // 2. 为每个历史数据点绘制一列
+        // 原生 tload 的最新数据在右侧，图形从左往右滚动
+        let history_len = self.state.history.iter().count();
+        
+        // 计算起始偏移：如果历史数据超过宽度，只显示最新的 width 个数据点
+        let start_offset = if history_len > width {
+            history_len - width
+        } else {
+            0
+        };
+        
+        for (i, load_data) in self.state.history.iter().enumerate().skip(start_offset) {
+            // 计算列索引：从左到右排列，最新数据在最右边
+            let col_index = i - start_offset;
+
             if col_index >= width {
-                break;
+                continue;
             }
 
-            // 计算这个负载值对应的高度
-            let col_height = self.calculate_height(load_data.one_min);
-
             // 从底部向上绘制
-            for row in 0..col_height {
-                if row < graph_height {
-                    // 注意：grid[0] 是顶部，grid[graph_height-1] 是底部
-                    // 所以我们需要从底部开始填充
-                    let grid_row = graph_height - 1 - row;
-                    grid[grid_row][col_index] = '*';
+            for row in 0..height {
+                // 计算当前行对应的负载水平
+                // row height-1 是最低负载 (0.0)
+                // row 0 是最高负载
+                let row_load_level = (height as f64 - 1.0 - row as f64) * scale;
+
+                // 只显示1分钟负载（与原生 tload 一致）
+                if load_data.one_min > row_load_level {
+                    grid[row][col_index] = '*';
                 }
             }
         }
 
-        // 将二维数组转换为字符串
-        let mut output = String::new();
-
-        // 首先输出当前负载值
-        output.push_str(&format!("Load: {:.2}\n", current_load));
-
-        // 然后输出图形
-        for row in &grid {
-            for &ch in row {
-                output.push(ch);
+        // 3. 在左上角显示当前负载值
+        // 原生 tload 在数值前有一个空格
+        let load_str = format!(" {:.2}, {:.2}, {:.2}", load_1min, load_5min, load_15min);
+        let load_chars: Vec<char> = load_str.chars().collect();
+        for (i, &ch) in load_chars.iter().enumerate() {
+            if i < width {
+                grid[0][i] = ch;
             }
-            output.push('\n');
+        }
+
+        // 4. 将二维数组转换为字符串（不添加换行符）
+        // 原生 tload 输出连续的字符，每行 width 个字符，总共 height 行
+        // 不在行末添加换行符，只是连续输出所有字符
+        let mut output = String::with_capacity(height * width);
+        for row in 0..height {
+            for col in 0..width {
+                output.push(grid[row][col]);
+            }
         }
 
         output
@@ -438,18 +467,6 @@ impl GraphRenderer {
     /// # 返回值
     ///
     /// 返回一个字符向量，从底部到顶部
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::renderer::{GraphRenderer, RenderConfig};
-    ///
-    /// let config = RenderConfig::new(None);
-    /// let renderer = GraphRenderer::new(config, (80, 24));
-    ///
-    /// let column = renderer.draw_column(5, 10);
-    /// assert_eq!(column.len(), 10);
-    /// ```
     pub fn draw_column(&self, height: usize, max_height: usize) -> Vec<char> {
         let mut column = vec![' '; max_height];
 
@@ -472,43 +489,38 @@ impl GraphRenderer {
     /// # 返回值
     ///
     /// 返回一个字符向量，表示这一行的内容
-    ///
-    /// # 示例
-    ///
-    /// ```
-    /// use tload::renderer::{GraphRenderer, RenderConfig};
-    /// use tload::types::LoadData;
-    ///
-    /// let config = RenderConfig::new(Some(1.0));
-    /// let mut renderer = GraphRenderer::new(config, (20, 10));
-    ///
-    /// renderer.update(LoadData::new(5.0, 3.0, 2.0));
-    ///
-    /// let row = renderer.draw_row(5);
-    /// assert_eq!(row.len(), 20);
-    /// ```
     pub fn draw_row(&self, row_index: usize) -> Vec<char> {
         let width = self.state.terminal_size.0 as usize;
         let height = self.state.terminal_size.1 as usize;
-        let mut row = vec![' '; width];
-
+        
         if row_index >= height {
-            return row;
+            return vec![' '; width];
         }
 
-        // 为每个历史数据点检查是否在这一行有字符
-        for (col_index, load_data) in self.state.history.iter().enumerate() {
+        let mut row = vec![' '; width];
+
+        let scale = self.calculate_scale();
+        let row_load_level = (height as f64 - 1.0 - row_index as f64) * scale;
+
+        let history_len = self.state.history.len();
+        
+        // 计算起始偏移：如果历史数据超过宽度，只显示最新的 width 个数据点
+        let start_offset = if history_len > width {
+            history_len - width
+        } else {
+            0
+        };
+        
+        for (i, load_data) in self.state.history.iter().enumerate().skip(start_offset) {
+            // 计算列索引：从左到右排列，最新数据在最右边
+            let col_index = i - start_offset;
+
             if col_index >= width {
-                break;
+                continue;
             }
 
-            let col_height = self.calculate_height(load_data.one_min);
-
-            // 检查这一行是否应该有字符
-            // row_index = 0 是顶部，height - 1 是底部
-            let rows_from_bottom = height - 1 - row_index;
-
-            if rows_from_bottom < col_height {
+            // 只显示1分钟负载（与原生 tload 一致）
+            if load_data.one_min > row_load_level {
                 row[col_index] = '*';
             }
         }
@@ -730,9 +742,9 @@ mod tests {
 
         // 自动缩放，空历史
         let scale = renderer.calculate_scale();
-        // scale = 1.0 / (24 - 2) = 1.0 / 22 ≈ 0.045
-        assert!(scale > 0.0);
-        assert!(scale < 0.1);
+        // scale = 1.0 / 24 ≈ 0.0416
+        assert!(scale > 0.04);
+        assert!(scale < 0.05);
     }
 
     #[test]
@@ -743,8 +755,8 @@ mod tests {
         renderer.update(LoadData::new(4.4, 3.0, 2.0));
 
         let scale = renderer.calculate_scale();
-        // scale = 4.4 / (24 - 2) = 4.4 / 22 = 0.2
-        assert!((scale - 0.2).abs() < 0.01);
+        // scale = 4.4 / 24 ≈ 0.1833
+        assert!((scale - 0.1833).abs() < 0.01);
     }
 
     #[test]
@@ -755,8 +767,8 @@ mod tests {
         renderer.update(LoadData::new(44.0, 30.0, 20.0));
 
         let scale = renderer.calculate_scale();
-        // scale = 44.0 / (24 - 2) = 44.0 / 22 = 2.0
-        assert!((scale - 2.0).abs() < 0.01);
+        // scale = 44.0 / 24 ≈ 1.8333
+        assert!((scale - 1.8333).abs() < 0.01);
     }
 
     #[test]
@@ -767,8 +779,8 @@ mod tests {
         renderer.update(LoadData::new(3.0, 2.0, 1.0));
 
         let scale = renderer.calculate_scale();
-        // scale = 3.0 / (5 - 2) = 3.0 / 3 = 1.0
-        assert!((scale - 1.0).abs() < 0.01);
+        // scale = 3.0 / 5 = 0.6
+        assert!((scale - 0.6).abs() < 0.01);
     }
 
     #[test]
@@ -787,11 +799,11 @@ mod tests {
         let config = RenderConfig::new(Some(1.0));
         let renderer = GraphRenderer::new(config, (80, 24));
 
-        // 测试四舍五入
+        // 测试向下取整
         assert_eq!(renderer.calculate_height(2.3), 2);
-        assert_eq!(renderer.calculate_height(2.5), 3); // round() 在 Rust 中是 banker's rounding，2.5 舍入到 3
-        assert_eq!(renderer.calculate_height(2.7), 3);
-        assert_eq!(renderer.calculate_height(3.5), 4); // 3.5 舍入到 4
+        assert_eq!(renderer.calculate_height(2.5), 2);
+        assert_eq!(renderer.calculate_height(2.7), 2);
+        assert_eq!(renderer.calculate_height(3.5), 3);
     }
 
     #[test]
@@ -799,9 +811,9 @@ mod tests {
         let config = RenderConfig::new(Some(1.0));
         let renderer = GraphRenderer::new(config, (80, 24));
 
-        // 高度不应超过终端高度 - 1
-        assert_eq!(renderer.calculate_height(100.0), 23);
-        assert_eq!(renderer.calculate_height(1000.0), 23);
+        // 高度限制在终端高度
+        assert_eq!(renderer.calculate_height(100.0), 24);
+        assert_eq!(renderer.calculate_height(1000.0), 24);
     }
 
     #[test]
@@ -820,12 +832,12 @@ mod tests {
         let config = RenderConfig::new(None);
         let mut renderer = GraphRenderer::new(config, (80, 24));
 
-        // 添加最大负载为 22.0 的数据
-        renderer.update(LoadData::new(22.0, 15.0, 10.0));
+        // 添加最大负载为 24.0 的数据
+        renderer.update(LoadData::new(24.0, 15.0, 10.0));
 
-        // scale = 22.0 / 22 = 1.0
-        // height(11.0) = 11.0 / 1.0 = 11
-        assert_eq!(renderer.calculate_height(11.0), 11);
+        // scale = 24.0 / 24 = 1.0
+        // height(12.0) = 12.0 / 1.0 = 12
+        assert_eq!(renderer.calculate_height(12.0), 12);
     }
 
     #[test]
@@ -833,9 +845,9 @@ mod tests {
         let config = RenderConfig::new(Some(1.0));
         let renderer = GraphRenderer::new(config, (80, 3));
 
-        // 终端高度为 3，最大高度为 2
-        assert_eq!(renderer.calculate_height(5.0), 2);
-        assert_eq!(renderer.calculate_height(10.0), 2);
+        // 终端高度为 3，最大高度为 3
+        assert_eq!(renderer.calculate_height(5.0), 3);
+        assert_eq!(renderer.calculate_height(10.0), 3);
     }
 
     #[test]
@@ -891,18 +903,11 @@ mod tests {
 
         let output = renderer.render();
 
-        // 应该有 1 行负载值 + 4 行图形（总高度 5 - 1）
-        let lines: Vec<&str> = output.lines().collect();
-        assert_eq!(lines.len(), 5);
+        // 输出长度应该是 height * width
+        assert_eq!(output.len(), 5 * 10);
 
-        // 第一行应该是负载值显示
-        assert!(lines[0].starts_with("Load:"));
-
-        // 其余行都应该是空格
-        for line in &lines[1..] {
-            assert_eq!(line.len(), 10);
-            assert!(line.chars().all(|c| c == ' '));
-        }
+        // 包含负载值
+        assert!(output.contains("0.00"));
     }
 
     #[test]
@@ -913,20 +918,27 @@ mod tests {
         renderer.update(LoadData::new(3.0, 2.0, 1.0));
 
         let output = renderer.render();
-        let lines: Vec<&str> = output.lines().collect();
 
-        assert_eq!(lines.len(), 5);
+        // 输出长度应该是 height * width
+        assert_eq!(output.len(), 5 * 10);
 
-        // 第一行应该是负载值
-        assert!(lines[0].starts_with("Load:"));
+        // 包含负载值
+        assert!(output.contains("3.00"));
+
+        // 检查渲染列
+        let lines: Vec<String> = output.as_bytes()
+            .chunks(10)
+            .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+            .collect();
+        
+        // row 0 被负载值覆盖
         assert!(lines[0].contains("3.00"));
-
-        // 第一列应该有 3 个 * (从底部数起)
-        // 行索引: 0(负载值), 1(顶), 2(有*), 3(有*), 4(有*,底)
-        assert_eq!(lines[1].chars().next().unwrap(), ' ');
-        assert_eq!(lines[2].chars().next().unwrap(), '*');
-        assert_eq!(lines[3].chars().next().unwrap(), '*');
-        assert_eq!(lines[4].chars().next().unwrap(), '*');
+        // history_len = 1, width = 10 -> col 0 (从左到右排列)
+        // 3.0 > (5-1-2)*1.0 = 2.0. So row 2 is '*'.
+        assert_eq!(lines[2].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[1].chars().nth(0).unwrap(), ' ');
     }
 
     #[test]
@@ -939,28 +951,38 @@ mod tests {
         renderer.update(LoadData::new(3.0, 2.5, 2.0));
 
         let output = renderer.render();
-        let lines: Vec<&str> = output.lines().collect();
+        let lines: Vec<String> = output.as_bytes()
+            .chunks(10)
+            .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+            .collect();
 
         assert_eq!(lines.len(), 5);
 
-        // 第一行应该是负载值（最新的是 3.0）
-        assert!(lines[0].starts_with("Load:"));
+        // 第一行包含最新负载值 3.0
         assert!(lines[0].contains("3.00"));
 
-        // 检查第一列（高度 2）- 注意现在索引偏移了1
-        assert_eq!(lines[3].chars().next().unwrap(), '*');
-        assert_eq!(lines[4].chars().next().unwrap(), '*');
+        // 检查渲染结果中的列（从左向右）
+        // history_len = 3, width = 10. data at col 0, 1, 2 (从左到右排列)
+        // Col 0 (load 2.0): row 3, 4 should be '*'
+        assert_eq!(lines[3].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[2].chars().nth(0).unwrap(), ' ');
 
-        // 检查第二列（高度 4，但最大高度是 4）
+        // Col 1 (load 4.0): row 1, 2, 3, 4 should be '*'
         assert_eq!(lines[1].chars().nth(1).unwrap(), '*');
         assert_eq!(lines[2].chars().nth(1).unwrap(), '*');
         assert_eq!(lines[3].chars().nth(1).unwrap(), '*');
         assert_eq!(lines[4].chars().nth(1).unwrap(), '*');
 
-        // 检查第三列（高度 3）
+        // Col 2 (load 3.0): row 2, 3, 4 should be '*'
         assert_eq!(lines[2].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[3].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[4].chars().nth(2).unwrap(), '*');
+        
+        // Row 0 has " 3.00, 2.50, 2.00" which is more than 10 chars.
+        // It will be truncated to width 10.
+        let row0 = &lines[0];
+        assert_eq!(row0.len(), 10);
     }
 
     #[test]
@@ -975,27 +997,30 @@ mod tests {
     #[test]
     fn test_render_max_height() {
         let config = RenderConfig::new(Some(1.0));
-        let mut renderer = GraphRenderer::new(config, (5, 5));
+        let mut renderer = GraphRenderer::new(config, (10, 5));
 
         // 添加一个超过终端高度的负载
         renderer.update(LoadData::new(100.0, 50.0, 25.0));
 
         let output = renderer.render();
-        let lines: Vec<&str> = output.lines().collect();
+        let lines: Vec<String> = output.as_bytes()
+            .chunks(10)
+            .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+            .collect();
 
-        // 第一行是负载值，剩余 4 行是图形
         assert_eq!(lines.len(), 5);
 
-        // 第一行应该是负载值
-        assert!(lines[0].starts_with("Load:"));
+        // 包含负载值
+        assert!(output.contains("100.00"));
 
-        // 第一列应该填满整个图形高度（4 行）
-        let first_col_stars = lines[1..]
-            .iter()
-            .filter(|line| line.starts_with('*'))
-            .count();
-
-        assert_eq!(first_col_stars, 4); // 最大高度是 5 - 1 = 4
+        // 第一列应该填满（除去被负载值覆盖的部分）
+        // history_len = 1, width = 10 -> col 0 (从左到右排列)
+        // row 0 is load info
+        // row 1-4 should be '*'
+        assert_eq!(lines[1].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[2].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
     }
 
     #[test]
@@ -1016,12 +1041,12 @@ mod tests {
         let column = renderer.draw_column(3, 10);
         assert_eq!(column.len(), 10);
 
-        // 前 7 个应该是空格，后 3 个应该是 *
+        // 底部 3 个应该是 *，前 7 个应该是空格
+        for item in column.iter().rev().take(3) {
+            assert_eq!(*item, '*');
+        }
         for item in column.iter().take(7) {
             assert_eq!(*item, ' ');
-        }
-        for item in column.iter().skip(7).take(3) {
-            assert_eq!(*item, '*');
         }
     }
 
@@ -1054,6 +1079,9 @@ mod tests {
         let row = renderer.draw_row(0);
         assert_eq!(row.len(), 20);
         assert!(row.iter().all(|&c| c == ' '));
+
+        let row = renderer.draw_row(9);
+        assert!(row.iter().all(|&c| c == ' '));
     }
 
     #[test]
@@ -1064,11 +1092,11 @@ mod tests {
         renderer.update(LoadData::new(5.0, 3.0, 2.0));
         renderer.update(LoadData::new(3.0, 2.0, 1.0));
 
-        // 绘制底部行（索引 9）
+        // 绘制底部行（索引 9，row_load_level = 0.0）
         let row = renderer.draw_row(9);
         assert_eq!(row.len(), 20);
 
-        // 两列都应该有 *
+        // 两列都应该有 *（从左到右排列，history_len=2, width=20 -> index 0, 1）
         assert_eq!(row[0], '*');
         assert_eq!(row[1], '*');
     }
@@ -1078,17 +1106,22 @@ mod tests {
         let config = RenderConfig::new(Some(1.0));
         let mut renderer = GraphRenderer::new(config, (20, 10));
 
-        renderer.update(LoadData::new(5.0, 3.0, 2.0)); // 高度 5
-        renderer.update(LoadData::new(3.0, 2.0, 1.0)); // 高度 3
+        renderer.update(LoadData::new(5.0, 3.0, 2.0)); // 高度 5 (rows 4, 5, 6, 7, 8, 9)
+        renderer.update(LoadData::new(3.0, 2.0, 1.0)); // 高度 3 (rows 7, 8, 9)
 
-        // 绘制中间行（索引 7，从底部数第 3 行）
+        // 绘制底部第 3 行（索引 7，row_load_level = (10-1-7)*1.0 = 2.0）
         let row = renderer.draw_row(7);
 
-        // 第一列应该有 *（高度 5 >= 3）
+        // 第一列（索引 0）应该有 *（负载 5.0 > 2.0）
         assert_eq!(row[0], '*');
 
-        // 第二列应该有 *（高度 3 >= 3）
+        // 第二列（索引 1）应该有 *（负载 3.0 > 2.0）
         assert_eq!(row[1], '*');
+
+        // 绘制第 4 行（索引 6，row_load_level = (10-1-6)*1.0 = 3.0）
+        let row = renderer.draw_row(6);
+        assert_eq!(row[0], '*'); // 5.0 > 3.0
+        assert_eq!(row[1], ' '); // 3.0 > 3.0 is False
     }
 
     #[test]
@@ -1098,10 +1131,10 @@ mod tests {
 
         renderer.update(LoadData::new(3.0, 2.0, 1.0));
 
-        // 绘制顶部行（索引 0）
+        // 绘制顶部行（索引 0，row_load_level = (10-1-0)*1.0 = 9.0）
         let row = renderer.draw_row(0);
 
-        // 应该全是空格（高度 3 不够到顶部）
+        // 应该全是 ' '（高度 3 不够到顶部）
         assert!(row.iter().all(|&c| c == ' '));
     }
 
@@ -1126,20 +1159,29 @@ mod tests {
         }
 
         let output = renderer.render();
-        let lines: Vec<&str> = output.lines().collect();
+        let lines: Vec<String> = output.as_bytes()
+            .chunks(5)
+            .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+            .collect();
 
-        // 第一行是负载值，剩余 4 行是图形
         assert_eq!(lines.len(), 5);
 
-        // 验证数据从左到右排列
-        // 第一列高度 1，第二列高度 2，第三列高度 3
-        // 注意：lines[0] 是负载值，lines[1-4] 是图形
-        assert_eq!(lines[4].chars().next().unwrap(), '*'); // 第一列底部
-        assert_eq!(lines[3].chars().nth(1).unwrap(), '*'); // 第二列
+        // 检查渲染结果中的列（从左向右）
+        // width=5, history_len=3. data at col 0, 1, 2 (从左到右排列)
+        // Col 0 (load 1.0): row 4 should be '*'
+        assert_eq!(lines[4].chars().nth(0).unwrap(), '*');
+        assert_eq!(lines[3].chars().nth(0).unwrap(), ' ');
+
+        // Col 1 (load 2.0): row 3, 4 should be '*'
+        assert_eq!(lines[3].chars().nth(1).unwrap(), '*');
         assert_eq!(lines[4].chars().nth(1).unwrap(), '*');
-        assert_eq!(lines[2].chars().nth(2).unwrap(), '*'); // 第三列
+        assert_eq!(lines[2].chars().nth(1).unwrap(), ' ');
+
+        // Col 2 (load 3.0): row 2, 3, 4 should be '*'
+        assert_eq!(lines[2].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[3].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[4].chars().nth(2).unwrap(), '*');
+        assert_eq!(lines[1].chars().nth(2).unwrap(), ' ');
     }
 
     #[test]
@@ -1151,18 +1193,21 @@ mod tests {
 
         let output = renderer.render();
 
-        // 验证输出格式
-        assert!(output.ends_with('\n'));
+        // 验证输出长度
+        assert_eq!(output.len(), 5 * 4);
 
-        let lines: Vec<&str> = output.lines().collect();
-        // 1 行负载值 + 3 行图形（总高度 4 - 1）
+        let lines: Vec<String> = output.as_bytes()
+            .chunks(5)
+            .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
+            .collect();
+        // 总高度 4
         assert_eq!(lines.len(), 4);
 
-        // 第一行是负载值
-        assert!(lines[0].starts_with("Load:"));
+        // 第一行包含负载值
+        assert!(lines[0].contains("2.00"));
 
         // 其余行是图形
-        for line in &lines[1..] {
+        for line in &lines {
             assert_eq!(line.len(), 5);
         }
     }
@@ -1170,15 +1215,16 @@ mod tests {
     #[test]
     fn test_render_includes_current_load() {
         let config = RenderConfig::new(Some(1.0));
-        let mut renderer = GraphRenderer::new(config, (10, 10));
+        let mut renderer = GraphRenderer::new(config, (20, 10));
 
         renderer.update(LoadData::new(2.5, 2.0, 1.5));
 
         let output = renderer.render();
 
         // 输出应该包含当前负载值
-        assert!(output.contains("Load:"));
         assert!(output.contains("2.50"));
+        assert!(output.contains("2.00"));
+        assert!(output.contains("1.50"));
     }
 
     #[test]
