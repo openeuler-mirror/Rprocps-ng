@@ -5,7 +5,7 @@
 use std::process::ExitCode;
 use tload::cli::Cli;
 use tload::config::Config;
-// use tload::runner::TloadRunner;
+use tload::runner::Runner;
 
 /// 主程序入口
 ///
@@ -14,7 +14,7 @@ use tload::config::Config;
 /// 1. 解析命令行参数
 /// 2. 处理特殊选项（--help, --version）
 /// 3. 构建配置
-/// 4. 创建并运行 TloadRunner
+/// 4. 创建并运行 Runner
 /// 5. 处理错误并返回退出码
 ///
 /// # 退出码
@@ -22,14 +22,16 @@ use tload::config::Config;
 /// - 0: 正常退出
 /// - 1: 发生错误
 fn main() -> ExitCode {
-    // 1. 解析命令行参数
+    // 解析命令行参数
     let cli = Cli::parse_args();
 
-    // 2. 处理特殊选项
-    cli.handle_help();
+    // 处理版本选项
     cli.handle_version();
 
-    // 3. 构建配置
+    // 处理帮助选项
+    cli.handle_help();
+
+    // 创建配置
     let config = match Config::from_cli(cli) {
         Ok(config) => config,
         Err(e) => {
@@ -39,10 +41,20 @@ fn main() -> ExitCode {
         }
     };
 
-    // TODO: 任务 11 - 实现 Runner 模块
-    // TODO: 任务 12 - 更新 main.rs 使用新的 Runner
-    println!("tload: Runner 模块尚未实现（任务 11）");
-    println!("配置: delay={}, scale={}", config.delay, config.scale);
+    // 创建并运行 Runner
+    let mut runner = match Runner::new(config) {
+        Ok(runner) => runner,
+        Err(e) => {
+            eprintln!("tload: {}", e);
+            return ExitCode::FAILURE;
+        }
+    };
+
+    // 执行主逻辑
+    if let Err(e) = runner.run() {
+        eprintln!("tload: {}", e);
+        return ExitCode::FAILURE;
+    }
 
     ExitCode::SUCCESS
 }
