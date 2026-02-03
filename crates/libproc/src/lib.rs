@@ -101,10 +101,26 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! ## 系统负载平均值
+//!
+//! ```rust,no_run
+//! use libproc::read_loadavg;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取系统负载平均值
+//! let loadavg = read_loadavg()?;
+//! println!("1 分钟负载: {}", loadavg.load1);
+//! println!("5 分钟负载: {}", loadavg.load5);
+//! println!("15 分钟负载: {}", loadavg.load15);
+//! # Ok(())
+//! # }
+//! ```
 
 mod cache;
 mod error;
 mod item;
+mod loadavg;
 mod meminfo;
 mod monitor;
 mod proc_info;
@@ -150,6 +166,9 @@ pub use sysctl::{
 
 // 公开 slabinfo 模块的核心类型和函数
 pub use slabinfo::{read_slabinfo, read_slabinfo_from, SlabInfo};
+
+// 公开 loadavg 模块的核心类型和函数
+pub use loadavg::{read_loadavg, LoadAvg};
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
