@@ -20,6 +20,7 @@ libproc = { path = "../libproc" }
 
 [dev-dependencies]
 tempfile = "3.8"
+compat-test = { path = "../compat-test" }
 
 [lib]
 name = "tload"
