@@ -3,6 +3,7 @@
 //! 核心对比逻辑实现
 
 use crate::{CommandResult, CommandRunner, CompareResult, TestLogger};
+use std::time::Duration;
 
 /// 对比器
 pub struct Comparator {
@@ -32,13 +33,26 @@ impl Comparator {
 
     /// 对比退出码、标准输出和标准错误（带日志记录）
     pub fn compare_all(&mut self, test_name: &str, args: &[&str]) {
+        self.compare_all_with_timeout(test_name, args, None);
+    }
+
+    /// 对比退出码、标准输出和标准错误（带超时和日志记录）
+    pub fn compare_all_with_timeout(
+        &mut self,
+        test_name: &str,
+        args: &[&str],
+        timeout: Option<Duration>,
+    ) {
         if !self.runner.has_system_command() {
             println!("跳过测试: 系统没有 {} 命令", self.tool_name);
             return;
         }
 
-        let our = self.runner.run_our(args);
-        let system = self.runner.run_system(args).expect("系统命令执行失败");
+        let our = self.runner.run_our_with_timeout(args, timeout);
+        let system = self
+            .runner
+            .run_system_with_timeout(args, timeout)
+            .expect("系统命令执行失败");
 
         let result = self.do_compare_all(&our, &system);
         self.log_result(test_name, args, &our, &system, &result);
