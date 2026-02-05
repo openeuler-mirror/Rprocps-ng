@@ -120,6 +120,28 @@ impl Terminal {
         self.output.flush()
     }
 
+    /// 移动光标到home位置（左上角）
+    ///
+    /// 使用 ANSI 转义序列移动光标到屏幕左上角。
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(())`: 成功移动
+    /// - `Err(io::Error)`: 移动失败
+    ///
+    /// # 示例
+    ///
+    /// ```no_run
+    /// use tload::terminal::Terminal;
+    ///
+    /// let mut term = Terminal::new().unwrap();
+    /// term.home().unwrap();
+    /// ```
+    pub fn home(&mut self) -> io::Result<()> {
+        write!(self.output, "\x1B[H")?;
+        self.output.flush()
+    }
+
     /// 移动光标到指定位置
     ///
     /// 使用 ANSI 转义序列移动光标。

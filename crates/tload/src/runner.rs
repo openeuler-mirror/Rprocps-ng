@@ -143,43 +143,38 @@ impl Runner {
     /// }
     /// ```
     pub fn run(&mut self) -> Result<(), RunnerError> {
-        // 获取终端尺寸
+        // 获取终端尺寸，如果失败则使用默认值 (80x24)
         let terminal_size = self
             .terminal
             .size()
-            .map_err(|e| RunnerError::TerminalSize(e.to_string()))?;
+            .unwrap_or((80, 24));
 
         // 转换为 u16 类型
         let terminal_size_u16 = (terminal_size.0 as u16, terminal_size.1 as u16);
 
         // 初始化组件
-        let render_config = RenderConfig::new(Some(self.config.scale as f64));
+        let render_config = RenderConfig::new(self.config.scale);
         let mut renderer = GraphRenderer::new(render_config, terminal_size_u16);
         let timer = Timer::new(self.config.delay);
-
-        // 隐藏光标
-        self.terminal
-            .hide_cursor()
-            .map_err(|e| RunnerError::TerminalOp(e.to_string()))?;
 
         // 主循环
         while timer.is_running() {
             // 采集负载数据
-            let load = self
+            let (load1, load5, load15) = self
                 .collector
                 .collect()
                 .map_err(|e| RunnerError::Collect(e.to_string()))?;
 
             // 创建 LoadData 并更新渲染器
-            let load_data = LoadData::new(load, 0.0, 0.0);
+            let load_data = LoadData::new(load1, load5, load15);
             renderer.update(load_data);
 
             // 渲染图形
             let output = renderer.render();
 
-            // 清屏并显示
+            // 移动光标到home位置并显示（不清屏）
             self.terminal
-                .clear()
+                .home()
                 .map_err(|e| RunnerError::TerminalOp(e.to_string()))?;
 
             self.terminal
@@ -189,11 +184,6 @@ impl Runner {
             // 等待下一次更新
             timer.sleep();
         }
-
-        // 显示光标
-        self.terminal
-            .show_cursor()
-            .map_err(|e| RunnerError::TerminalOp(e.to_string()))?;
 
         Ok(())
     }
