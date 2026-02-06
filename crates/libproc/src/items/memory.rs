@@ -93,6 +93,21 @@ impl Item for Majflt {
     }
 }
 
+/// 共享内存大小（字节）
+pub struct ShrBytes;
+
+impl Item for ShrBytes {
+    const ID: ItemId = ItemId::ShrBytes;
+    type Value = u64;
+
+    fn extract(data: &ProcessData) -> Result<u64> {
+        let statm = data.statm()?;
+        // shared 在 statm 中以页为单位，需要转换为字节
+        let page_size = page_size();
+        Ok(statm.shared * page_size)
+    }
+}
+
 /// 获取系统页大小
 fn page_size() -> u64 {
     // 在 Linux 上，页大小通常是 4096 字节
@@ -142,5 +157,15 @@ mod tests {
         let size = page_size();
         // 页大小应该是 4096
         assert_eq!(size, 4096);
+    }
+
+    #[test]
+    fn test_shr_item() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+
+        let shr = process.get::<ShrBytes>();
+        // init/systemd 应该能够获取共享内存信息
+        assert!(shr.is_ok());
     }
 }

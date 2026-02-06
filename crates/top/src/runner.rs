@@ -30,8 +30,6 @@ use crate::ui::TopUI;
 ///
 /// 协调数据采集、格式化和输出的主要组件。
 /// 支持批处理模式和交互模式两种运行方式。
-///
-///
 pub struct Runner {
     /// 运行时配置
     config: Config,
@@ -76,8 +74,6 @@ impl Runner {
     ///
     /// * `0` - 成功
     /// * `1` - 发生错误
-    ///
-    ///
     pub fn run(&mut self) -> i32 {
         let result = match self.config.mode {
             RunMode::Interactive => self.run_interactive(),
@@ -94,8 +90,6 @@ impl Runner {
     }
 
     /// 交互模式主循环
-    ///
-    ///
     fn run_interactive(&mut self) -> Result<(), TopError> {
         // 创建 UI 和输入处理器
         let mut ui = TopUI::new(TopFormatter::new(
@@ -415,8 +409,6 @@ impl Runner {
     /// # 返回值
     ///
     /// 成功返回 Ok(())，失败返回错误
-    ///
-    ///
     pub fn kill_process(&self, pid: i32, signal: i32) -> Result<(), TopError> {
         // 安全模式检查
         if self.config.secure_mode {
@@ -446,8 +438,6 @@ impl Runner {
     /// # 返回值
     ///
     /// 成功返回 Ok(())，失败返回错误
-    ///
-    ///
     pub fn renice_process(&self, pid: i32, nice: i32) -> Result<(), TopError> {
         // 安全模式检查
         if self.config.secure_mode {
@@ -479,8 +469,6 @@ impl Runner {
     /// 批处理模式
     ///
     /// 以非交互方式输出进程信息，适用于脚本处理。
-    ///
-    ///
     fn run_batch(&mut self) -> Result<(), TopError> {
         let iterations = self.config.iterations.unwrap_or(1);
         let stdout = io::stdout();
@@ -535,8 +523,6 @@ impl Runner {
     /// # 参数
     ///
     /// * `processes` - 要排序的进程列表
-    ///
-    ///
     pub fn sort_processes(&self, processes: &mut [ProcessInfo]) {
         let sort_key = self.config.sort_key;
         let descending = self.config.sort_descending;
@@ -582,8 +568,6 @@ impl Runner {
     /// # 返回值
     ///
     /// 过滤后的进程列表
-    ///
-    ///
     pub fn filter_processes(&self, processes: Vec<ProcessInfo>) -> Vec<ProcessInfo> {
         processes
             .into_iter()
