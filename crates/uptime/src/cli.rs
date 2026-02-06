@@ -7,9 +7,7 @@
 //!
 //! - `-h, --help`: 显示帮助信息
 //! - `-V, --version`: 显示版本信息
-//! - `-c, --container`: 显示容器运行时间
 //! - `-p, --pretty`: 以友好格式显示
-//! - `-r, --raw`: 以原始数据格式显示
 //! - `-s, --since`: 显示系统启动时间
 
 use clap::Parser;
@@ -32,17 +30,9 @@ pub struct Cli {
     #[arg(short = 'V', long = "version")]
     pub version: bool,
 
-    /// 显示容器运行时间
-    #[arg(short = 'c', long = "container")]
-    pub container: bool,
-
     /// 以友好格式显示运行时间
     #[arg(short = 'p', long = "pretty")]
     pub pretty: bool,
-
-    /// 以原始数据格式显示
-    #[arg(short = 'r', long = "raw")]
-    pub raw: bool,
 
     /// 显示系统启动时间
     #[arg(short = 's', long = "since")]
@@ -61,10 +51,7 @@ fn validate_args() -> Result<(), String> {
 
         // 检查长选项
         if let Some(long_opt) = arg.strip_prefix("--") {
-            if !matches!(
-                long_opt,
-                "help" | "version" | "container" | "pretty" | "raw" | "since"
-            ) {
+            if !matches!(long_opt, "help" | "version" | "pretty" | "since") {
                 return Err(format!("unrecognized option '{arg}'"));
             }
         }
@@ -75,7 +62,7 @@ fn validate_args() -> Result<(), String> {
             }
 
             for ch in short_opts.chars() {
-                if !matches!(ch, 'h' | 'V' | 'c' | 'p' | 'r' | 's') {
+                if !matches!(ch, 'h' | 'V' | 'p' | 's') {
                     return Err(format!("invalid option -- '{ch}'"));
                 }
             }
@@ -129,12 +116,9 @@ pub fn print_help() {
     println!(" uptime [options]");
     println!();
     println!("Options:");
-    println!(" -c, --container show container uptime");
     println!(" -p, --pretty   show uptime in pretty format");
-    println!(" -r, --raw      show uptime values in raw format");
-    println!(" -s, --since    system up since");
-    println!();
     println!(" -h, --help     display this help and exit");
+    println!(" -s, --since    system up since");
     println!(" -V, --version  output version information and exit");
     println!();
     println!("For more details see uptime(1).");
@@ -158,17 +142,13 @@ mod tests {
     fn test_cli_default_values() {
         let cli = Cli {
             help: false,
-            container: false,
             pretty: false,
-            raw: false,
             since: false,
             version: false,
         };
 
         assert!(!cli.help);
-        assert!(!cli.container);
         assert!(!cli.pretty);
-        assert!(!cli.raw);
         assert!(!cli.since);
         assert!(!cli.version);
     }
@@ -177,17 +157,13 @@ mod tests {
     fn test_cli_all_flags_true() {
         let cli = Cli {
             help: true,
-            container: true,
             pretty: true,
-            raw: true,
             since: true,
             version: true,
         };
 
         assert!(cli.help);
-        assert!(cli.container);
         assert!(cli.pretty);
-        assert!(cli.raw);
         assert!(cli.since);
         assert!(cli.version);
     }
@@ -196,18 +172,14 @@ mod tests {
     fn test_cli_clone() {
         let cli = Cli {
             help: true,
-            container: false,
             pretty: true,
-            raw: false,
             since: true,
             version: false,
         };
 
         let cloned = cli.clone();
         assert_eq!(cli.help, cloned.help);
-        assert_eq!(cli.container, cloned.container);
         assert_eq!(cli.pretty, cloned.pretty);
-        assert_eq!(cli.raw, cloned.raw);
         assert_eq!(cli.since, cloned.since);
         assert_eq!(cli.version, cloned.version);
     }
@@ -216,9 +188,7 @@ mod tests {
     fn test_cli_debug() {
         let cli = Cli {
             help: false,
-            container: false,
             pretty: false,
-            raw: false,
             since: false,
             version: false,
         };
@@ -262,20 +232,7 @@ mod tests {
                 "help",
                 Cli {
                     help: true,
-                    container: false,
                     pretty: false,
-                    raw: false,
-                    since: false,
-                    version: false,
-                },
-            ),
-            (
-                "container",
-                Cli {
-                    help: false,
-                    container: true,
-                    pretty: false,
-                    raw: false,
                     since: false,
                     version: false,
                 },
@@ -284,20 +241,7 @@ mod tests {
                 "pretty",
                 Cli {
                     help: false,
-                    container: false,
                     pretty: true,
-                    raw: false,
-                    since: false,
-                    version: false,
-                },
-            ),
-            (
-                "raw",
-                Cli {
-                    help: false,
-                    container: false,
-                    pretty: false,
-                    raw: true,
                     since: false,
                     version: false,
                 },
@@ -306,9 +250,7 @@ mod tests {
                 "since",
                 Cli {
                     help: false,
-                    container: false,
                     pretty: false,
-                    raw: false,
                     since: true,
                     version: false,
                 },
@@ -317,9 +259,7 @@ mod tests {
                 "version",
                 Cli {
                     help: false,
-                    container: false,
                     pretty: false,
-                    raw: false,
                     since: false,
                     version: true,
                 },
@@ -328,17 +268,10 @@ mod tests {
 
         for (name, cli) in flags {
             // 验证只有一个标志被设置
-            let count = [
-                cli.help,
-                cli.container,
-                cli.pretty,
-                cli.raw,
-                cli.since,
-                cli.version,
-            ]
-            .iter()
-            .filter(|&&x| x)
-            .count();
+            let count = [cli.help, cli.pretty, cli.since, cli.version]
+                .iter()
+                .filter(|&&x| x)
+                .count();
             assert_eq!(count, 1, "Flag {name} should be the only one set");
         }
     }
@@ -347,17 +280,13 @@ mod tests {
     fn test_cli_multiple_flag_combinations() {
         let cli = Cli {
             help: false,
-            container: true,
             pretty: true,
-            raw: false,
             since: false,
             version: false,
         };
 
         assert!(!cli.help);
-        assert!(cli.container);
         assert!(cli.pretty);
-        assert!(!cli.raw);
         assert!(!cli.since);
         assert!(!cli.version);
     }
@@ -367,16 +296,13 @@ mod tests {
         // 测试冲突的标志组合（虽然在 CLI 层面允许）
         let cli = Cli {
             help: false,
-            container: false,
             pretty: true,
-            raw: true,
             since: true,
             version: false,
         };
 
         // 应该能够创建，即使标志冲突
         assert!(cli.pretty);
-        assert!(cli.raw);
         assert!(cli.since);
     }
 
@@ -385,7 +311,7 @@ mod tests {
     #[test]
     fn test_cli_struct_size() {
         use std::mem::size_of;
-        // 确保结构体大小合理（6个bool字段）
+        // 确保结构体大小合理（4个bool字段）
         assert!(size_of::<Cli>() <= 16);
     }
 
@@ -393,9 +319,7 @@ mod tests {
     fn test_cli_field_access() {
         let mut cli = Cli {
             help: false,
-            container: false,
             pretty: false,
-            raw: false,
             since: false,
             version: false,
         };
@@ -404,14 +328,8 @@ mod tests {
         cli.help = true;
         assert!(cli.help);
 
-        cli.container = true;
-        assert!(cli.container);
-
         cli.pretty = true;
         assert!(cli.pretty);
-
-        cli.raw = true;
-        assert!(cli.raw);
 
         cli.since = true;
         assert!(cli.since);
@@ -426,9 +344,7 @@ mod tests {
     fn test_help_and_version_together() {
         let cli = Cli {
             help: true,
-            container: false,
             pretty: false,
-            raw: false,
             since: false,
             version: true,
         };
@@ -439,55 +355,16 @@ mod tests {
     }
 
     #[test]
-    fn test_container_with_output_modes() {
-        let modes = vec![
-            Cli {
-                help: false,
-                container: true,
-                pretty: true,
-                raw: false,
-                since: false,
-                version: false,
-            },
-            Cli {
-                help: false,
-                container: true,
-                pretty: false,
-                raw: true,
-                since: false,
-                version: false,
-            },
-            Cli {
-                help: false,
-                container: true,
-                pretty: false,
-                raw: false,
-                since: true,
-                version: false,
-            },
-        ];
-
-        for cli in modes {
-            assert!(cli.container);
-            // 验证至少有一个输出模式被设置
-            assert!(cli.pretty || cli.raw || cli.since);
-        }
-    }
-
-    #[test]
     fn test_all_output_modes() {
         let cli = Cli {
             help: false,
-            container: false,
             pretty: true,
-            raw: true,
             since: true,
             version: false,
         };
 
         // 所有输出模式都可以同时设置（虽然只会使用一个）
         assert!(cli.pretty);
-        assert!(cli.raw);
         assert!(cli.since);
     }
 }

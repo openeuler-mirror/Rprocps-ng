@@ -28,9 +28,7 @@ use crate::formatter::Formatter;
 /// let cli_args = cli::Cli {
 ///     help: false,
 ///     version: false,
-///     container: false,
 ///     pretty: false,
-///     raw: false,
 ///     since: false,
 /// };
 /// let config = config::Config::from_cli(&cli_args);
@@ -40,7 +38,7 @@ use crate::formatter::Formatter;
 /// ```
 pub fn run(config: &Config) -> Result<()> {
     // 创建采集器
-    let collector = Collector::new(config.container_mode);
+    let collector = Collector::new();
 
     // 采集数据
     let info = collector.collect()?;
@@ -66,7 +64,6 @@ mod tests {
     fn test_run_standard_mode() {
         let config = Config {
             display_mode: DisplayMode::Standard,
-            container_mode: false,
         };
         let result = run(&config);
         assert!(result.is_ok());
@@ -76,7 +73,6 @@ mod tests {
     fn test_run_pretty_mode() {
         let config = Config {
             display_mode: DisplayMode::Pretty,
-            container_mode: false,
         };
         let result = run(&config);
         assert!(result.is_ok());
@@ -86,27 +82,6 @@ mod tests {
     fn test_run_since_mode() {
         let config = Config {
             display_mode: DisplayMode::Since,
-            container_mode: false,
-        };
-        let result = run(&config);
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_run_raw_mode() {
-        let config = Config {
-            display_mode: DisplayMode::Raw,
-            container_mode: false,
-        };
-        let result = run(&config);
-        assert!(result.is_ok());
-    }
-
-    #[test]
-    fn test_run_container_mode() {
-        let config = Config {
-            display_mode: DisplayMode::Standard,
-            container_mode: true,
         };
         let result = run(&config);
         assert!(result.is_ok());
@@ -118,14 +93,10 @@ mod tests {
             DisplayMode::Standard,
             DisplayMode::Pretty,
             DisplayMode::Since,
-            DisplayMode::Raw,
         ];
 
         for mode in modes {
-            let config = Config {
-                display_mode: mode,
-                container_mode: false,
-            };
+            let config = Config { display_mode: mode };
             let result = run(&config);
             assert!(result.is_ok());
         }

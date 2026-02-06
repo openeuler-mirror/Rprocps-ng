@@ -46,7 +46,6 @@ impl Formatter {
             DisplayMode::Standard => self.format_standard(info),
             DisplayMode::Pretty => self.format_pretty(info),
             DisplayMode::Since => self.format_since(info),
-            DisplayMode::Raw => self.format_raw(info),
         }
     }
 
@@ -114,19 +113,6 @@ impl Formatter {
             .unwrap_or_else(Local::now);
 
         datetime.format("%Y-%m-%d %H:%M:%S").to_string()
-    }
-
-    /// 格式化 raw 输出
-    ///
-    /// 格式: 仅输出系统运行时间的秒数
-    fn format_raw(&self, info: &UptimeInfo) -> String {
-        let uptime = if info.uptime_secs.is_finite() {
-            info.uptime_secs
-        } else {
-            0.0
-        };
-
-        format!("{:.0}", uptime)
     }
 
     /// 格式化运行时间为人类可读格式
@@ -232,15 +218,6 @@ mod tests {
     }
 
     #[test]
-    fn test_format_raw() {
-        let formatter = Formatter::new(DisplayMode::Raw);
-        let info = create_test_info();
-        let result = formatter.format(&info);
-
-        assert!(result.contains("7380"));
-    }
-
-    #[test]
     fn test_format_users_one() {
         let formatter = Formatter::new(DisplayMode::Standard);
         let result = formatter.format_users(1);
@@ -286,22 +263,12 @@ mod tests {
     }
 
     #[test]
-    fn test_format_raw_infinity() {
-        let formatter = Formatter::new(DisplayMode::Raw);
-        let mut info = create_test_info();
-        info.uptime_secs = f64::INFINITY;
-        let result = formatter.format(&info);
-        assert_eq!(result, "0");
-    }
-
-    #[test]
     fn test_all_modes() {
         let info = create_test_info();
         let modes = vec![
             DisplayMode::Standard,
             DisplayMode::Pretty,
             DisplayMode::Since,
-            DisplayMode::Raw,
         ];
 
         for mode in modes {

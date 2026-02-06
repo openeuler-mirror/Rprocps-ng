@@ -23,11 +23,6 @@ pub enum DisplayMode {
     ///
     /// 显示系统启动时间，格式为 "YYYY-MM-DD HH:MM:SS"。
     Since,
-
-    /// Raw 格式
-    ///
-    /// 仅输出系统运行时间的秒数。
-    Raw,
 }
 
 /// 系统运行时间数据
@@ -85,12 +80,10 @@ mod tests {
         let standard = DisplayMode::Standard;
         let pretty = DisplayMode::Pretty;
         let since = DisplayMode::Since;
-        let raw = DisplayMode::Raw;
 
         assert_eq!(standard, DisplayMode::Standard);
         assert_eq!(pretty, DisplayMode::Pretty);
         assert_eq!(since, DisplayMode::Since);
-        assert_eq!(raw, DisplayMode::Raw);
     }
 
     #[test]
@@ -98,15 +91,13 @@ mod tests {
         assert_eq!(DisplayMode::Standard, DisplayMode::Standard);
         assert_eq!(DisplayMode::Pretty, DisplayMode::Pretty);
         assert_eq!(DisplayMode::Since, DisplayMode::Since);
-        assert_eq!(DisplayMode::Raw, DisplayMode::Raw);
     }
 
     #[test]
     fn test_display_mode_inequality() {
         assert_ne!(DisplayMode::Standard, DisplayMode::Pretty);
         assert_ne!(DisplayMode::Pretty, DisplayMode::Since);
-        assert_ne!(DisplayMode::Since, DisplayMode::Raw);
-        assert_ne!(DisplayMode::Raw, DisplayMode::Standard);
+        assert_ne!(DisplayMode::Since, DisplayMode::Standard);
     }
 
     #[test]
@@ -125,9 +116,9 @@ mod tests {
 
     #[test]
     fn test_display_mode_debug() {
-        let mode = DisplayMode::Raw;
+        let mode = DisplayMode::Since;
         let debug_str = format!("{mode:?}");
-        assert!(debug_str.contains("Raw"));
+        assert!(debug_str.contains("Since"));
     }
 
     // ========== UptimeInfo 测试 ==========

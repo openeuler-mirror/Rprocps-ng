@@ -31,10 +31,6 @@ pub enum UptimeError {
     #[allow(dead_code)]
     TimeFormat(String),
 
-    /// 容器模式错误
-    #[error("容器模式错误: {0}")]
-    Container(String),
-
     /// 整数解析错误
     #[error("整数解析错误: {0}")]
     ParseInt(#[from] std::num::ParseIntError),
@@ -66,9 +62,9 @@ mod tests {
     }
 
     #[test]
-    fn test_error_display_container() {
-        let err = UptimeError::Container("cannot read /proc/1/stat".to_string());
-        assert_eq!(err.to_string(), "容器模式错误: cannot read /proc/1/stat");
+    fn test_error_source_time_format() {
+        let err = UptimeError::TimeFormat("test".to_string());
+        assert!(err.source().is_none());
     }
 
     #[test]
@@ -100,18 +96,6 @@ mod tests {
         let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
         let err = UptimeError::Io(io_err);
         assert!(err.source().is_some());
-    }
-
-    #[test]
-    fn test_error_source_time_format() {
-        let err = UptimeError::TimeFormat("test".to_string());
-        assert!(err.source().is_none());
-    }
-
-    #[test]
-    fn test_error_source_container() {
-        let err = UptimeError::Container("test".to_string());
-        assert!(err.source().is_none());
     }
 
     #[test]
@@ -155,10 +139,8 @@ mod tests {
         let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "test");
         let err1 = UptimeError::Io(io_err);
         let err2 = UptimeError::TimeFormat("test".to_string());
-        let err3 = UptimeError::Container("test".to_string());
 
         assert!(matches!(err1, UptimeError::Io(_)));
         assert!(matches!(err2, UptimeError::TimeFormat(_)));
-        assert!(matches!(err3, UptimeError::Container(_)));
     }
 }
