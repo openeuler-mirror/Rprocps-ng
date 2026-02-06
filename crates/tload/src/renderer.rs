@@ -381,7 +381,7 @@ impl GraphRenderer {
         }
 
         let scale = self.calculate_scale();
-        
+
         // 获取当前负载值（三个值）
         let (load_1min, load_5min, load_15min) = if let Some(latest) = self.state.history.back() {
             (latest.one_min, latest.five_min, latest.fifteen_min)
@@ -393,23 +393,19 @@ impl GraphRenderer {
         let mut grid: Vec<Vec<char>> = vec![vec![' '; width]; height];
 
         // 1. 填充背景
-        for row in 0..height {
-            for col in 0..width {
-                grid[row][col] = ' ';
+        for row in grid.iter_mut().take(height) {
+            for cell in row.iter_mut().take(width) {
+                *cell = ' ';
             }
         }
 
         // 2. 为每个历史数据点绘制一列
-        // 原生 tload 的最新数据在右侧，图形从左往右滚动
-        let history_len = self.state.history.iter().count();
-        
+        // 原生 tload 的最新数据在右侧,图形从左往右滚动
+        let history_len = self.state.history.len();
+
         // 计算起始偏移：如果历史数据超过宽度，只显示最新的 width 个数据点
-        let start_offset = if history_len > width {
-            history_len - width
-        } else {
-            0
-        };
-        
+        let start_offset = history_len.saturating_sub(width);
+
         for (i, load_data) in self.state.history.iter().enumerate().skip(start_offset) {
             // 计算列索引：从左到右排列，最新数据在最右边
             let col_index = i - start_offset;
@@ -419,7 +415,7 @@ impl GraphRenderer {
             }
 
             // 从底部向上绘制
-            for row in 0..height {
+            for (row, row_data) in grid.iter_mut().enumerate().take(height) {
                 // 计算当前行对应的负载水平
                 // row height-1 是最低负载 (0.0)
                 // row 0 是最高负载
@@ -427,7 +423,7 @@ impl GraphRenderer {
 
                 // 只显示1分钟负载（与原生 tload 一致）
                 if load_data.one_min > row_load_level {
-                    grid[row][col_index] = '*';
+                    row_data[col_index] = '*';
                 }
             }
         }
@@ -446,9 +442,9 @@ impl GraphRenderer {
         // 原生 tload 输出连续的字符，每行 width 个字符，总共 height 行
         // 不在行末添加换行符，只是连续输出所有字符
         let mut output = String::with_capacity(height * width);
-        for row in 0..height {
-            for col in 0..width {
-                output.push(grid[row][col]);
+        for row_data in grid.iter().take(height) {
+            for cell in row_data.iter().take(width) {
+                output.push(*cell);
             }
         }
 
@@ -492,7 +488,7 @@ impl GraphRenderer {
     pub fn draw_row(&self, row_index: usize) -> Vec<char> {
         let width = self.state.terminal_size.0 as usize;
         let height = self.state.terminal_size.1 as usize;
-        
+
         if row_index >= height {
             return vec![' '; width];
         }
@@ -503,14 +499,10 @@ impl GraphRenderer {
         let row_load_level = (height as f64 - 1.0 - row_index as f64) * scale;
 
         let history_len = self.state.history.len();
-        
+
         // 计算起始偏移：如果历史数据超过宽度，只显示最新的 width 个数据点
-        let start_offset = if history_len > width {
-            history_len - width
-        } else {
-            0
-        };
-        
+        let start_offset = history_len.saturating_sub(width);
+
         for (i, load_data) in self.state.history.iter().enumerate().skip(start_offset) {
             // 计算列索引：从左到右排列，最新数据在最右边
             let col_index = i - start_offset;
@@ -926,11 +918,12 @@ mod tests {
         assert!(output.contains("3.00"));
 
         // 检查渲染列
-        let lines: Vec<String> = output.as_bytes()
+        let lines: Vec<String> = output
+            .as_bytes()
             .chunks(10)
             .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
             .collect();
-        
+
         // row 0 被负载值覆盖
         assert!(lines[0].contains("3.00"));
         // history_len = 1, width = 10 -> col 0 (从左到右排列)
@@ -951,7 +944,8 @@ mod tests {
         renderer.update(LoadData::new(3.0, 2.5, 2.0));
 
         let output = renderer.render();
-        let lines: Vec<String> = output.as_bytes()
+        let lines: Vec<String> = output
+            .as_bytes()
             .chunks(10)
             .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
             .collect();
@@ -978,7 +972,7 @@ mod tests {
         assert_eq!(lines[2].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[3].chars().nth(2).unwrap(), '*');
         assert_eq!(lines[4].chars().nth(2).unwrap(), '*');
-        
+
         // Row 0 has " 3.00, 2.50, 2.00" which is more than 10 chars.
         // It will be truncated to width 10.
         let row0 = &lines[0];
@@ -1003,7 +997,8 @@ mod tests {
         renderer.update(LoadData::new(100.0, 50.0, 25.0));
 
         let output = renderer.render();
-        let lines: Vec<String> = output.as_bytes()
+        let lines: Vec<String> = output
+            .as_bytes()
             .chunks(10)
             .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
             .collect();
@@ -1159,7 +1154,8 @@ mod tests {
         }
 
         let output = renderer.render();
-        let lines: Vec<String> = output.as_bytes()
+        let lines: Vec<String> = output
+            .as_bytes()
             .chunks(5)
             .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
             .collect();
@@ -1196,7 +1192,8 @@ mod tests {
         // 验证输出长度
         assert_eq!(output.len(), 5 * 4);
 
-        let lines: Vec<String> = output.as_bytes()
+        let lines: Vec<String> = output
+            .as_bytes()
             .chunks(5)
             .map(|chunk| String::from_utf8_lossy(chunk).into_owned())
             .collect();

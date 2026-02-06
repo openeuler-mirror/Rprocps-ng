@@ -144,10 +144,7 @@ impl Runner {
     /// ```
     pub fn run(&mut self) -> Result<(), RunnerError> {
         // 获取终端尺寸，如果失败则使用默认值 (80x24)
-        let terminal_size = self
-            .terminal
-            .size()
-            .unwrap_or((80, 24));
+        let terminal_size = self.terminal.size().unwrap_or((80, 24));
 
         // 转换为 u16 类型
         let terminal_size_u16 = (terminal_size.0 as u16, terminal_size.1 as u16);
