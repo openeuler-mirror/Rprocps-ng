@@ -1110,6 +1110,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "libc",
  "libproc",
  "thiserror 1.0.69",
 ]

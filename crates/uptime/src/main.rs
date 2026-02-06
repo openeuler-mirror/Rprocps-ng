@@ -35,5 +35,10 @@ fn main() {
 
     // 创建配置并执行
     let config = config::Config::from_cli(&cli_args);
-    runner::run(&config);
+
+    // 执行主逻辑并处理错误
+    if let Err(e) = runner::run(&config) {
+        eprintln!("uptime: {}", e);
+        std::process::exit(1);
+    }
 }

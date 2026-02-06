@@ -1,220 +1,150 @@
-//! # 数据收集器模块
+//! 数据采集模块
 //!
-//! 负责从系统收集运行时间、用户数和负载信息。
-//!
-//! ## 示例
-//!
-//! ```rust
-//! use uptime::collector::SystemCollector;
-//!
-//! let collector = SystemCollector::new(false);
-//! let data = collector.collect().unwrap();
-//! println!("Uptime: {} seconds", data.uptime_secs);
-//! ```
+//! 通过 libproc 采集系统运行时间、用户数和负载信息。
 
-use crate::error::{Result, UptimeError};
+use crate::error::Result;
+use crate::types::UptimeInfo;
 use std::fs;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-/// 系统数据
-#[derive(Debug, Clone)]
-pub struct SystemData {
-    /// 系统运行时间（秒）
-    pub uptime_secs: f64,
-    /// 系统启动时间（Unix 时间戳）
-    pub boot_time: u64,
-    /// 当前登录用户数
-    pub users: u32,
-    /// 负载平均值
-    pub load_avg: LoadAverage,
-    /// 当前时间（Unix 时间戳）
-    pub current_time: i64,
-}
-
-/// 负载平均值
-#[derive(Debug, Clone, Copy)]
-pub struct LoadAverage {
-    /// 1分钟负载
-    pub one_min: f64,
-    /// 5分钟负载
-    pub five_min: f64,
-    /// 15分钟负载
-    pub fifteen_min: f64,
-}
-
-/// 系统数据收集器
-pub struct SystemCollector {
-    /// 是否使用容器模式
+/// 数据采集器
+///
+/// 负责从系统采集 uptime 工具需要的所有数据。
+pub struct Collector {
+    /// 是否为容器模式
     container_mode: bool,
 }
 
-impl SystemCollector {
-    /// 创建新的收集器
+impl Collector {
+    /// 创建新的采集器
     ///
     /// # 参数
     ///
-    /// * `container_mode` - 是否使用容器模式
+    /// * `container_mode` - 是否为容器模式
+    ///
+    /// # 示例
+    ///
+    /// ```rust
+    /// use uptime::collector::Collector;
+    ///
+    /// let collector = Collector::new(false);
+    /// ```
     pub fn new(container_mode: bool) -> Self {
         Self { container_mode }
     }
 
-    /// 收集所有系统数据
+    /// 采集系统运行时间数据
+    ///
+    /// 调用 libproc 接口采集所有需要的系统数据。
     ///
     /// # 返回
     ///
-    /// 返回包含所有系统数据的 `SystemData` 结构体
+    /// 成功时返回包含所有系统信息的 `UptimeInfo` 结构体。
     ///
     /// # 错误
     ///
-    /// 如果无法读取系统数据，返回错误
-    pub fn collect(&self) -> Result<SystemData> {
-        Ok(SystemData {
-            uptime_secs: self.get_uptime()?,
-            boot_time: self.get_boot_time()?,
-            users: self.get_users()?,
-            load_avg: self.get_load_avg()?,
-            current_time: self.get_current_time(),
+    /// 当无法读取系统数据时返回错误。
+    ///
+    /// # 示例
+    ///
+    /// ```rust,no_run
+    /// use uptime::collector::Collector;
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let collector = Collector::new(false);
+    /// let info = collector.collect()?;
+    /// println!("系统运行时间: {} 秒", info.uptime_secs);
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn collect(&self) -> Result<UptimeInfo> {
+        let uptime_secs = self.get_uptime()?;
+        let boot_time = self.get_boot_time()?;
+        let user_count = self.get_user_count()?;
+        let (load1, load5, load15) = self.get_load_average()?;
+
+        Ok(UptimeInfo {
+            uptime_secs,
+            boot_time,
+            user_count,
+            load1,
+            load5,
+            load15,
         })
     }
 
-    /// 获取运行时间
+    /// 获取系统运行时间（秒）
     ///
-    /// 根据容器模式选择获取系统运行时间或容器运行时间
+    /// 根据容器模式选择获取系统运行时间或容器运行时间。
     fn get_uptime(&self) -> Result<f64> {
         if self.container_mode {
-            // 尝试获取容器运行时间，失败则降级到系统运行时间
             self.get_container_uptime()
-                .or_else(|_| self.get_system_uptime())
         } else {
-            self.get_system_uptime()
+            let uptime_data = libproc::read_uptime()?;
+            Ok(uptime_data.uptime.as_secs_f64())
         }
     }
 
-    /// 获取系统运行时间
+    /// 获取系统启动时间（Unix 时间戳）
     ///
-    /// 从 /proc/uptime 读取系统运行时间
-    fn get_system_uptime(&self) -> Result<f64> {
-        let content = fs::read_to_string("/proc/uptime")?;
-        let uptime = content
-            .split_whitespace()
-            .next()
-            .ok_or_else(|| UptimeError::Parse("uptime".to_string()))?
-            .parse::<f64>()?;
-        Ok(uptime)
-    }
-
-    /// 获取容器运行时间
-    ///
-    /// 从 /proc/1/stat 读取 PID 1 的启动时间，计算容器运行时间
-    fn get_container_uptime(&self) -> Result<f64> {
-        let content = fs::read_to_string("/proc/1/stat")?;
-        let parts: Vec<&str> = content.split_whitespace().collect();
-
-        if parts.len() <= 21 {
-            return Err(UptimeError::Parse("container uptime".to_string()));
-        }
-
-        let start_time = parts[21].parse::<u64>()?;
-        let hz = self.get_clock_ticks();
-        let system_uptime = self.get_system_uptime()?;
-
-        // 容器运行时间 = 系统运行时间 - (进程启动时间 / HZ)
-        Ok(system_uptime - (start_time as f64 / hz as f64))
-    }
-
-    /// 获取系统启动时间
-    ///
-    /// 从 /proc/stat 读取 btime 字段
-    fn get_boot_time(&self) -> Result<u64> {
-        let content = fs::read_to_string("/proc/stat")?;
-
-        for line in content.lines() {
-            if line.starts_with("btime ") {
-                if let Some(time_str) = line.split_whitespace().nth(1) {
-                    return time_str.parse::<u64>().map_err(UptimeError::ParseInt);
-                }
-            }
-        }
-
-        Err(UptimeError::Parse("boot time not found".to_string()))
+    /// 调用 libproc::read_boot_time() 获取系统启动时间。
+    fn get_boot_time(&self) -> Result<i64> {
+        let boot_time = libproc::read_boot_time()?;
+        Ok(boot_time)
     }
 
     /// 获取登录用户数
     ///
-    /// 从 /var/run/utmp 或 /run/utmp 读取用户信息
-    fn get_users(&self) -> Result<u32> {
-        let utmp_paths = ["/var/run/utmp", "/run/utmp"];
-
-        for path in &utmp_paths {
-            if let Ok(metadata) = fs::metadata(path) {
-                // utmp 记录大小通常是 384 字节
-                const UTMP_RECORD_SIZE: u64 = 384;
-                let count = (metadata.len() / UTMP_RECORD_SIZE) as u32;
-                return Ok(count);
-            }
-        }
-
-        // 如果无法读取 utmp，返回 0
-        Ok(0)
+    /// 调用 libproc::read_user_count() 获取登录用户数。
+    fn get_user_count(&self) -> Result<usize> {
+        let user_count = libproc::read_user_count()?;
+        Ok(user_count)
     }
 
-    /// 获取负载平均值
+    /// 获取系统负载
     ///
-    /// 从 /proc/loadavg 读取负载信息
-    fn get_load_avg(&self) -> Result<LoadAverage> {
-        let content = fs::read_to_string("/proc/loadavg")?;
+    /// 调用 libproc::read_loadavg() 获取系统负载平均值。
+    fn get_load_average(&self) -> Result<(f64, f64, f64)> {
+        let loadavg = libproc::read_loadavg()?;
+        Ok((loadavg.load1, loadavg.load5, loadavg.load15))
+    }
+
+    /// 获取容器运行时间（从 PID 1 启动时间计算）
+    ///
+    /// 读取 /proc/1/stat 获取 PID 1 的启动时间，
+    /// 然后计算容器运行时间。
+    fn get_container_uptime(&self) -> Result<f64> {
+        // 读取 /proc/1/stat
+        let content = fs::read_to_string("/proc/1/stat")?;
+
+        // 解析 starttime 字段（第 22 个字段，索引 21）
         let parts: Vec<&str> = content.split_whitespace().collect();
-
-        if parts.len() < 3 {
-            return Err(UptimeError::Parse("load average".to_string()));
+        if parts.len() <= 21 {
+            return Err(crate::error::UptimeError::Container(
+                "无法解析 /proc/1/stat".to_string(),
+            ));
         }
 
-        Ok(LoadAverage {
-            one_min: parts[0].parse()?,
-            five_min: parts[1].parse()?,
-            fifteen_min: parts[2].parse()?,
-        })
-    }
+        let starttime = parts[21]
+            .parse::<u64>()
+            .map_err(|_| crate::error::UptimeError::Container("无法解析 starttime".to_string()))?;
 
-    /// 获取当前时间
-    ///
-    /// 返回当前 Unix 时间戳（秒）
-    fn get_current_time(&self) -> i64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0)
-    }
+        // 获取系统启动时间
+        let boot_time = libproc::read_boot_time()?;
 
-    /// 获取系统时钟频率
-    ///
-    /// 大多数系统使用 100 HZ
-    fn get_clock_ticks(&self) -> u64 {
-        100
-    }
+        // 获取系统时钟频率（通常是 100）
+        let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) } as f64;
 
-    /// 检测是否在容器环境中
-    ///
-    /// 检查多个标识来判断是否在容器中运行
-    pub fn detect_container() -> bool {
-        // 检查环境变量
-        if std::env::var("container").is_ok() {
-            return true;
-        }
+        // 计算 PID 1 的启动时间戳
+        let pid1_start_time = boot_time as f64 + (starttime as f64 / hz);
 
-        // 检查 Docker 标识
-        if fs::metadata("/.dockerenv").is_ok() {
-            return true;
-        }
+        // 获取当前时间
+        let current_time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs_f64())
+            .unwrap_or(0.0);
 
-        // 检查 cgroup
-        if let Ok(content) = fs::read_to_string("/proc/1/cgroup") {
-            if content.contains("docker") || content.contains("lxc") {
-                return true;
-            }
-        }
-
-        false
+        // 容器运行时间 = 当前时间 - PID 1 启动时间
+        Ok(current_time - pid1_start_time)
     }
 }
 
@@ -223,127 +153,90 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_system_collector_new() {
-        let collector = SystemCollector::new(false);
+    fn test_collector_new() {
+        let collector = Collector::new(false);
         assert!(!collector.container_mode);
 
-        let collector = SystemCollector::new(true);
+        let collector = Collector::new(true);
         assert!(collector.container_mode);
     }
 
     #[test]
-    fn test_get_system_uptime() {
-        let collector = SystemCollector::new(false);
-        let uptime = collector.get_system_uptime();
-        assert!(uptime.is_ok());
-        let uptime_val = uptime.unwrap();
-        assert!(uptime_val > 0.0);
-        assert!(uptime_val.is_finite());
+    fn test_collect_standard_mode() {
+        let collector = Collector::new(false);
+        let result = collector.collect();
+        assert!(result.is_ok());
+
+        let info = result.unwrap();
+        assert!(info.uptime_secs > 0.0);
+        assert!(info.boot_time > 946684800); // 2000年之后
+        assert!(info.load1 >= 0.0);
+        assert!(info.load5 >= 0.0);
+        assert!(info.load15 >= 0.0);
+    }
+
+    #[test]
+    fn test_get_uptime() {
+        let collector = Collector::new(false);
+        let result = collector.get_uptime();
+        assert!(result.is_ok());
+
+        let uptime = result.unwrap();
+        assert!(uptime > 0.0);
+        assert!(uptime.is_finite());
     }
 
     #[test]
     fn test_get_boot_time() {
-        let collector = SystemCollector::new(false);
-        let boot_time = collector.get_boot_time();
-        assert!(boot_time.is_ok());
-        let boot_time_val = boot_time.unwrap();
-        // 应该是一个合理的时间戳（2000年之后）
-        assert!(boot_time_val > 946684800);
+        let collector = Collector::new(false);
+        let result = collector.get_boot_time();
+        assert!(result.is_ok());
+
+        let boot_time = result.unwrap();
+        assert!(boot_time > 946684800); // 2000年之后
     }
 
     #[test]
-    fn test_get_users() {
-        let collector = SystemCollector::new(false);
-        let users = collector.get_users();
-        assert!(users.is_ok());
-        // 用户数是 u32 类型，总是非负的
-        let _users_val = users.unwrap();
+    fn test_get_user_count() {
+        let collector = Collector::new(false);
+        let result = collector.get_user_count();
+        assert!(result.is_ok());
     }
 
     #[test]
-    fn test_get_load_avg() {
-        let collector = SystemCollector::new(false);
-        let load_avg = collector.get_load_avg();
-        assert!(load_avg.is_ok());
-        let load = load_avg.unwrap();
-        assert!(load.one_min >= 0.0);
-        assert!(load.five_min >= 0.0);
-        assert!(load.fifteen_min >= 0.0);
-        assert!(load.one_min.is_finite());
-        assert!(load.five_min.is_finite());
-        assert!(load.fifteen_min.is_finite());
+    fn test_get_load_average() {
+        let collector = Collector::new(false);
+        let result = collector.get_load_average();
+        assert!(result.is_ok());
+
+        let (load1, load5, load15) = result.unwrap();
+        assert!(load1 >= 0.0);
+        assert!(load5 >= 0.0);
+        assert!(load15 >= 0.0);
+        assert!(load1.is_finite());
+        assert!(load5.is_finite());
+        assert!(load15.is_finite());
     }
 
     #[test]
-    fn test_get_current_time() {
-        let collector = SystemCollector::new(false);
-        let time = collector.get_current_time();
-        // 应该是一个合理的时间戳（2020年之后）
-        assert!(time > 1577836800);
-        // 应该在 2100 年之前
-        assert!(time < 4102444800);
+    fn test_container_mode() {
+        let collector = Collector::new(true);
+        let result = collector.get_uptime();
+        // 即使在非容器环境中，也应该能够获取运行时间
+        assert!(result.is_ok());
+        assert!(result.unwrap() > 0.0);
     }
 
     #[test]
-    fn test_get_clock_ticks() {
-        let collector = SystemCollector::new(false);
-        let hz = collector.get_clock_ticks();
-        assert_eq!(hz, 100);
-    }
+    fn test_uptime_info_fields() {
+        let collector = Collector::new(false);
+        let info = collector.collect().unwrap();
 
-    #[test]
-    fn test_collect() {
-        let collector = SystemCollector::new(false);
-        let data = collector.collect();
-        assert!(data.is_ok());
-
-        let data = data.unwrap();
-        assert!(data.uptime_secs > 0.0);
-        assert!(data.boot_time > 946684800);
-        // users 是 u32 类型，总是非负的，无需检查
-        assert!(data.load_avg.one_min >= 0.0);
-        assert!(data.current_time > 1577836800);
-    }
-
-    #[test]
-    fn test_detect_container() {
-        // 这个测试的结果取决于运行环境
-        let _is_container = SystemCollector::detect_container();
-        // 只验证函数能够正常执行，不检查返回值
-    }
-
-    #[test]
-    fn test_system_data_clone() {
-        let collector = SystemCollector::new(false);
-        let data = collector.collect().unwrap();
-        let cloned = data.clone();
-
-        assert_eq!(data.uptime_secs, cloned.uptime_secs);
-        assert_eq!(data.boot_time, cloned.boot_time);
-        assert_eq!(data.users, cloned.users);
-        assert_eq!(data.current_time, cloned.current_time);
-    }
-
-    #[test]
-    fn test_load_average_copy() {
-        let load = LoadAverage {
-            one_min: 1.0,
-            five_min: 2.0,
-            fifteen_min: 3.0,
-        };
-        let copied = load;
-        assert_eq!(load.one_min, copied.one_min);
-        assert_eq!(load.five_min, copied.five_min);
-        assert_eq!(load.fifteen_min, copied.fifteen_min);
-    }
-
-    #[test]
-    fn test_container_mode_fallback() {
-        // 测试容器模式降级
-        let collector = SystemCollector::new(true);
-        let uptime = collector.get_uptime();
-        // 即使在非容器环境中，也应该能够获取系统运行时间
-        assert!(uptime.is_ok());
-        assert!(uptime.unwrap() > 0.0);
+        // 验证所有字段都有合理的值
+        assert!(info.uptime_secs > 0.0);
+        assert!(info.boot_time > 0);
+        assert!(info.load1.is_finite());
+        assert!(info.load5.is_finite());
+        assert!(info.load15.is_finite());
     }
 }

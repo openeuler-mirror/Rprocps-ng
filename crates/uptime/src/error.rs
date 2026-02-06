@@ -33,12 +33,7 @@ pub enum UptimeError {
 
     /// 容器模式错误
     #[error("容器模式错误: {0}")]
-    #[allow(dead_code)]
     Container(String),
-
-    /// 解析错误
-    #[error("解析错误: {0}")]
-    Parse(String),
 
     /// 整数解析错误
     #[error("整数解析错误: {0}")]
@@ -74,12 +69,6 @@ mod tests {
     fn test_error_display_container() {
         let err = UptimeError::Container("cannot read /proc/1/stat".to_string());
         assert_eq!(err.to_string(), "容器模式错误: cannot read /proc/1/stat");
-    }
-
-    #[test]
-    fn test_error_display_parse() {
-        let err = UptimeError::Parse("invalid data".to_string());
-        assert_eq!(err.to_string(), "解析错误: invalid data");
     }
 
     #[test]
@@ -126,12 +115,6 @@ mod tests {
     }
 
     #[test]
-    fn test_error_source_parse() {
-        let err = UptimeError::Parse("test".to_string());
-        assert!(err.source().is_none());
-    }
-
-    #[test]
     fn test_error_source_parse_int() {
         let parse_err = "not_a_number".parse::<u64>().unwrap_err();
         let err = UptimeError::ParseInt(parse_err);
@@ -173,11 +156,9 @@ mod tests {
         let err1 = UptimeError::Io(io_err);
         let err2 = UptimeError::TimeFormat("test".to_string());
         let err3 = UptimeError::Container("test".to_string());
-        let err4 = UptimeError::Parse("test".to_string());
 
         assert!(matches!(err1, UptimeError::Io(_)));
         assert!(matches!(err2, UptimeError::TimeFormat(_)));
         assert!(matches!(err3, UptimeError::Container(_)));
-        assert!(matches!(err4, UptimeError::Parse(_)));
     }
 }
