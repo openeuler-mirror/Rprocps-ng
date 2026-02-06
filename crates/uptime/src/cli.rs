@@ -1,31 +1,52 @@
+//! 命令行参数解析模块
+//!
+//! 本模块负责解析 uptime 命令的所有命令行参数，
+//! 使用 clap 4.5+ 的 derive 特性实现。
+//!
+//! # 支持的选项
+//!
+//! - `-h, --help`: 显示帮助信息
+//! - `-V, --version`: 显示版本信息
+//! - `-c, --container`: 显示容器运行时间
+//! - `-p, --pretty`: 以友好格式显示
+//! - `-r, --raw`: 以原始数据格式显示
+//! - `-s, --since`: 显示系统启动时间
+
 use clap::Parser;
 
+/// 命令行参数结构
 #[derive(Clone, Debug, Parser)]
-#[command(name = "uptime", disable_help_flag = true, disable_version_flag = true)]
+#[command(
+    name = "uptime",
+    version,
+    about = "显示系统运行时间、用户数和负载信息",
+    disable_help_flag = true,
+    disable_version_flag = true
+)]
 pub struct Cli {
-    /// Display this help and exit
+    /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
 
-    /// Show container uptime
+    /// 显示版本信息
+    #[arg(short = 'V', long = "version")]
+    pub version: bool,
+
+    /// 显示容器运行时间
     #[arg(short = 'c', long = "container")]
     pub container: bool,
 
-    /// Show uptime in pretty format
+    /// 以友好格式显示运行时间
     #[arg(short = 'p', long = "pretty")]
     pub pretty: bool,
 
-    /// Show uptime values in raw format
+    /// 以原始数据格式显示
     #[arg(short = 'r', long = "raw")]
     pub raw: bool,
 
-    /// System up since
+    /// 显示系统启动时间
     #[arg(short = 's', long = "since")]
     pub since: bool,
-
-    /// Output version information and exit
-    #[arg(short = 'V', long = "version")]
-    pub version: bool,
 }
 
 /// 验证参数是否有效
@@ -69,6 +90,22 @@ fn validate_args() -> Result<(), String> {
 }
 
 /// 解析命令行参数
+///
+/// 使用 clap 4.5+ 的 derive 特性解析参数。
+/// 当参数解析失败时，会输出错误信息并退出。
+///
+/// # 返回值
+///
+/// 解析后的 `Cli` 结构体
+///
+/// # 示例
+///
+/// ```no_run
+/// let cli = uptime::cli::parse();
+/// if cli.help {
+///     uptime::cli::print_help();
+/// }
+/// ```
 pub fn parse() -> Cli {
     // 先验证参数
     if let Err(err) = validate_args() {
@@ -83,6 +120,9 @@ pub fn parse() -> Cli {
 }
 
 /// 打印帮助信息
+///
+/// 输出 uptime 命令的使用说明，包括所有支持的选项。
+/// 格式与原生 procps-ng uptime 保持一致。
 pub fn print_help() {
     println!();
     println!("Usage:");
@@ -101,6 +141,9 @@ pub fn print_help() {
 }
 
 /// 打印版本信息
+///
+/// 输出 uptime 命令的版本号。
+/// 版本号从 Cargo.toml 中自动获取。
 pub fn print_version() {
     println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
