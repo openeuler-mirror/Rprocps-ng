@@ -1111,6 +1111,7 @@ dependencies = [
  "chrono",
  "clap",
  "libproc",
+ "thiserror 1.0.69",
 ]
 
 [[package]]

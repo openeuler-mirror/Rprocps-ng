@@ -5,6 +5,7 @@ mod config;
 mod error;
 mod formatter;
 mod runner;
+mod types;
 
 // 旧模块（保留用于测试对比）
 #[cfg(test)]

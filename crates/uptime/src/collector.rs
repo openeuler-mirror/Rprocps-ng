@@ -12,7 +12,7 @@
 //! println!("Uptime: {} seconds", data.uptime_secs);
 //! ```
 
-use crate::error::{Error, Result};
+use crate::error::{Result, UptimeError};
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -98,7 +98,7 @@ impl SystemCollector {
         let uptime = content
             .split_whitespace()
             .next()
-            .ok_or(Error::Parse("uptime"))?
+            .ok_or_else(|| UptimeError::Parse("uptime".to_string()))?
             .parse::<f64>()?;
         Ok(uptime)
     }
@@ -111,7 +111,7 @@ impl SystemCollector {
         let parts: Vec<&str> = content.split_whitespace().collect();
 
         if parts.len() <= 21 {
-            return Err(Error::Parse("container uptime"));
+            return Err(UptimeError::Parse("container uptime".to_string()));
         }
 
         let start_time = parts[21].parse::<u64>()?;
@@ -131,14 +131,12 @@ impl SystemCollector {
         for line in content.lines() {
             if line.starts_with("btime ") {
                 if let Some(time_str) = line.split_whitespace().nth(1) {
-                    return time_str
-                        .parse::<u64>()
-                        .map_err(|_| Error::Parse("boot time"));
+                    return time_str.parse::<u64>().map_err(UptimeError::ParseInt);
                 }
             }
         }
 
-        Err(Error::NotFound("boot time"))
+        Err(UptimeError::Parse("boot time not found".to_string()))
     }
 
     /// 获取登录用户数
@@ -168,7 +166,7 @@ impl SystemCollector {
         let parts: Vec<&str> = content.split_whitespace().collect();
 
         if parts.len() < 3 {
-            return Err(Error::Parse("load average"));
+            return Err(UptimeError::Parse("load average".to_string()));
         }
 
         Ok(LoadAverage {
