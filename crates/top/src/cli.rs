@@ -166,7 +166,7 @@ mod tests {
         Cli::try_parse_from(full_args)
     }
 
-    // ========== 4.1 Cli 结构定义测试 ==========
+    // ========== Cli 结构定义测试 ==========
 
     #[test]
     fn test_cli_default_values() {
@@ -192,7 +192,7 @@ mod tests {
         assert!(!cli.help);
     }
 
-    // ========== 4.2 命令行选项测试 ==========
+    // ========== 命令行选项测试 ==========
 
     #[test]
     fn test_batch_mode_short() {
@@ -490,7 +490,7 @@ mod tests {
         assert!(cli.sort_by_mem);
     }
 
-    // ========== 4.3 parse() 函数测试 ==========
+    // ========== parse() 函数测试 ==========
 
     #[test]
     fn test_print_help_no_panic() {
