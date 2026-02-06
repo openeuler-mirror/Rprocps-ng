@@ -20,12 +20,11 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use libproc::{
-    Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority, ProcInfo, RssBytes, State, Stime, SysInfo,
-    Utime, VsizeBytes,
+    read_loadavg, read_stat, read_uptime, Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority,
+    ProcInfo, RssBytes, ShrBytes, State, Stime, SysInfo, Utime, VsizeBytes,
 };
 
 use crate::config::Config;
@@ -73,8 +72,6 @@ struct RawProcessStats {
 /// 负责从 /proc 文件系统采集系统和进程信息。
 /// 支持缓存以计算 CPU 使用率等增量数据。
 pub struct SystemCollector {
-    /// /proc 路径
-    proc_path: PathBuf,
     /// libproc 进程信息源
     proc_info: ProcInfo,
     /// libproc 系统信息源
@@ -93,21 +90,6 @@ impl SystemCollector {
     /// 创建新的采集器
     pub fn new() -> Self {
         Self {
-            proc_path: PathBuf::from("/proc"),
-            proc_info: ProcInfo::new(),
-            sys_info: SysInfo::new(),
-            previous_cpu: None,
-            previous_processes: HashMap::new(),
-            hz: Self::get_clock_ticks(),
-            previous_uptime: None,
-        }
-    }
-
-    /// 使用自定义路径创建采集器（用于测试）
-    #[allow(dead_code)]
-    pub fn with_path(path: PathBuf) -> Self {
-        Self {
-            proc_path: path,
             proc_info: ProcInfo::new(),
             sys_info: SysInfo::new(),
             previous_cpu: None,
@@ -129,82 +111,34 @@ impl SystemCollector {
     }
 
     /// 读取系统运行时间
-    ///
-    /// 从 /proc/uptime 读取，格式为：
-    /// uptime_seconds idle_seconds
     pub fn read_uptime(&self) -> Result<Duration, TopError> {
-        let path = self.proc_path.join("uptime");
-        let content = fs::read_to_string(&path)?;
-
-        let uptime_secs = content
-            .split_whitespace()
-            .next()
-            .ok_or_else(|| TopError::Parse("uptime: empty file".to_string()))?
-            .parse::<f64>()
-            .map_err(|e| TopError::Parse(format!("uptime: {}", e)))?;
-
-        Ok(Duration::from_secs_f64(uptime_secs))
+        let uptime_data = read_uptime().map_err(|e| TopError::LibProc(e.to_string()))?;
+        Ok(uptime_data.uptime)
     }
 
     /// 读取负载平均值
-    ///
-    /// 从 /proc/loadavg 读取，格式为：
-    /// load1 load5 load15 running/total last_pid
     pub fn read_loadavg(&self) -> Result<(f64, f64, f64), TopError> {
-        let path = self.proc_path.join("loadavg");
-        let content = fs::read_to_string(&path)?;
-
-        let parts: Vec<&str> = content.split_whitespace().collect();
-        if parts.len() < 3 {
-            return Err(TopError::Parse("loadavg: insufficient fields".to_string()));
-        }
-
-        let load1 = parts[0]
-            .parse::<f64>()
-            .map_err(|e| TopError::Parse(format!("loadavg[0]: {}", e)))?;
-        let load5 = parts[1]
-            .parse::<f64>()
-            .map_err(|e| TopError::Parse(format!("loadavg[1]: {}", e)))?;
-        let load15 = parts[2]
-            .parse::<f64>()
-            .map_err(|e| TopError::Parse(format!("loadavg[2]: {}", e)))?;
-
-        Ok((load1, load5, load15))
+        let loadavg = read_loadavg().map_err(|e| TopError::LibProc(e.to_string()))?;
+        Ok((loadavg.load1, loadavg.load5, loadavg.load15))
     }
 
     /// 读取 CPU 统计
-    ///
-    /// 从 /proc/stat 读取，格式为：
-    /// cpu user nice system idle iowait irq softirq steal guest guest_nice
     fn read_cpu_stats(&self) -> Result<RawCpuStats, TopError> {
-        let path = self.proc_path.join("stat");
-        let content = fs::read_to_string(&path)?;
+        let stat_data = read_stat().map_err(|e| TopError::LibProc(e.to_string()))?;
+        let cpu = stat_data.cpu;
 
-        for line in content.lines() {
-            if line.starts_with("cpu ") {
-                let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() < 8 {
-                    return Err(TopError::Parse(
-                        "cpu stats: insufficient fields".to_string(),
-                    ));
-                }
-
-                return Ok(RawCpuStats {
-                    user: parts[1].parse().unwrap_or(0),
-                    nice: parts[2].parse().unwrap_or(0),
-                    system: parts[3].parse().unwrap_or(0),
-                    idle: parts[4].parse().unwrap_or(0),
-                    iowait: parts.get(5).and_then(|s| s.parse().ok()).unwrap_or(0),
-                    irq: parts.get(6).and_then(|s| s.parse().ok()).unwrap_or(0),
-                    softirq: parts.get(7).and_then(|s| s.parse().ok()).unwrap_or(0),
-                    steal: parts.get(8).and_then(|s| s.parse().ok()).unwrap_or(0),
-                    guest: parts.get(9).and_then(|s| s.parse().ok()).unwrap_or(0),
-                    guest_nice: parts.get(10).and_then(|s| s.parse().ok()).unwrap_or(0),
-                });
-            }
-        }
-
-        Err(TopError::Parse("cpu stats: cpu line not found".to_string()))
+        Ok(RawCpuStats {
+            user: cpu.user,
+            nice: cpu.nice,
+            system: cpu.system,
+            idle: cpu.idle,
+            iowait: cpu.iowait,
+            irq: cpu.irq,
+            softirq: cpu.softirq,
+            steal: cpu.steal,
+            guest: cpu.guest,
+            guest_nice: cpu.guest_nice,
+        })
     }
 
     /// 计算 CPU 使用率百分比
@@ -413,7 +347,7 @@ impl SystemCollector {
             // 获取内存信息
             let virt = process.try_get::<VsizeBytes>().unwrap_or(0) / 1024; // 转换为 KiB
             let res = process.try_get::<RssBytes>().unwrap_or(0) / 1024; // 转换为 KiB
-            let shr = self.get_shared_memory(pid);
+            let shr = self.get_shared_memory(&process);
 
             // 获取用户信息
             let euid = process.try_get::<Euid>().unwrap_or(0);
@@ -513,20 +447,9 @@ impl SystemCollector {
     }
 
     /// 获取进程共享内存
-    fn get_shared_memory(&self, pid: i32) -> u64 {
-        // 从 /proc/[pid]/statm 读取共享内存
-        let path = self.proc_path.join(format!("{}/statm", pid));
-        if let Ok(content) = fs::read_to_string(&path) {
-            let parts: Vec<&str> = content.split_whitespace().collect();
-            if parts.len() >= 3 {
-                // statm 第三个字段是共享页数
-                if let Ok(shared_pages) = parts[2].parse::<u64>() {
-                    // 转换为 KiB（假设页大小为 4096 字节）
-                    return shared_pages * 4;
-                }
-            }
-        }
-        0
+    fn get_shared_memory(&self, process: &libproc::Process) -> u64 {
+        // 使用 libproc 的 ShrBytes Item 获取共享内存
+        process.try_get::<ShrBytes>().unwrap_or(0) / 1024 // 转换为 KiB
     }
 
     /// 将 UID 转换为用户名
@@ -575,23 +498,15 @@ mod tests {
     #[test]
     fn test_system_collector_new() {
         let collector = SystemCollector::new();
-        assert_eq!(collector.proc_path, PathBuf::from("/proc"));
         assert!(collector.previous_cpu.is_none());
         assert!(collector.previous_processes.is_empty());
         assert!(collector.hz > 0);
     }
 
     #[test]
-    fn test_system_collector_with_path() {
-        let path = PathBuf::from("/custom/proc");
-        let collector = SystemCollector::with_path(path.clone());
-        assert_eq!(collector.proc_path, path);
-    }
-
-    #[test]
     fn test_system_collector_default() {
         let collector = SystemCollector::default();
-        assert_eq!(collector.proc_path, PathBuf::from("/proc"));
+        assert!(collector.previous_cpu.is_none());
     }
 
     // ==================== read_uptime() 测试 ====================
@@ -892,15 +807,6 @@ mod tests {
         let username = collector.uid_to_username(99999);
         // 应该返回 UID 字符串
         assert_eq!(username, "99999");
-    }
-
-    #[test]
-    fn test_get_shared_memory() {
-        let collector = SystemCollector::new();
-        // 获取 PID 1 的共享内存
-        let shr = collector.get_shared_memory(1);
-        // 共享内存应该是非负的（可能为 0）
-        assert!(shr < u64::MAX);
     }
 
     // ==================== RawCpuStats 测试 ====================

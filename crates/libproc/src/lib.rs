@@ -116,6 +116,35 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! ## 系统运行时间
+//!
+//! ```rust,no_run
+//! use libproc::read_uptime;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取系统运行时间
+//! let uptime_data = read_uptime()?;
+//! println!("系统运行时间: {:?}", uptime_data.uptime);
+//! println!("系统空闲时间: {:?}", uptime_data.idle);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## CPU 统计信息
+//!
+//! ```rust,no_run
+//! use libproc::read_stat;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取 CPU 统计信息
+//! let stat_data = read_stat()?;
+//! println!("用户态时间: {}", stat_data.cpu.user);
+//! println!("系统态时间: {}", stat_data.cpu.system);
+//! println!("空闲时间: {}", stat_data.cpu.idle);
+//! # Ok(())
+//! # }
+//! ```
 
 mod cache;
 mod error;
@@ -127,7 +156,9 @@ mod proc_info;
 mod process;
 mod process_data;
 mod process_tree;
+mod stat;
 mod sysinfo;
+mod uptime;
 // 公开 sysctl 模块
 pub mod sysctl;
 
@@ -170,6 +201,12 @@ pub use slabinfo::{read_slabinfo, read_slabinfo_from, SlabInfo};
 // 公开 loadavg 模块的核心类型和函数
 pub use loadavg::{read_loadavg, LoadAvg};
 
+// 公开 uptime 模块的核心类型和函数
+pub use uptime::{read_uptime, UptimeData};
+
+// 公开 stat 模块的核心类型和函数
+pub use stat::{read_stat, CpuTime, StatData};
+
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};
 pub use proc_info::ProcInfo;
@@ -204,6 +241,7 @@ pub use items::{
     Ruid,
     Session,
     Sgid,
+    ShrBytes,
     Starttime,
     State,
     Stime,

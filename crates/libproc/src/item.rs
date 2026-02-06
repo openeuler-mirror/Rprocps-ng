@@ -47,6 +47,7 @@ pub enum ItemId {
     // 内存
     VsizeBytes,
     RssBytes,
+    ShrBytes,
     VmLck,
     /// 文本驻留集大小（页）
     Trs,
