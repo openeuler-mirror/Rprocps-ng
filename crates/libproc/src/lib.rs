@@ -145,6 +145,32 @@
 //! # Ok(())
 //! # }
 //! ```
+//!
+//! ## 系统启动时间
+//!
+//! ```rust,no_run
+//! use libproc::read_boot_time;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取系统启动时间戳
+//! let boot_time = read_boot_time()?;
+//! println!("系统启动时间戳: {}", boot_time);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## 登录用户数
+//!
+//! ```rust,no_run
+//! use libproc::read_user_count;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取当前登录用户数
+//! let user_count = read_user_count()?;
+//! println!("当前登录用户数: {}", user_count);
+//! # Ok(())
+//! # }
+//! ```
 
 mod cache;
 mod error;
@@ -159,6 +185,7 @@ mod process_tree;
 mod stat;
 mod sysinfo;
 mod uptime;
+mod utmp;
 // 公开 sysctl 模块
 pub mod sysctl;
 
@@ -205,7 +232,10 @@ pub use loadavg::{read_loadavg, LoadAvg};
 pub use uptime::{read_uptime, UptimeData};
 
 // 公开 stat 模块的核心类型和函数
-pub use stat::{read_stat, CpuTime, StatData};
+pub use stat::{read_boot_time, read_stat, CpuTime, StatData};
+
+// 公开 utmp 模块的核心类型和函数
+pub use utmp::read_user_count;
 
 pub use error::{Error, Result};
 pub use item::{Item, ItemId};

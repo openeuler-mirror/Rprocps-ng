@@ -93,10 +93,43 @@ pub fn read_stat() -> Result<StatData> {
     read_stat_from("/proc/stat")
 }
 
+/// 读取系统启动时间
+///
+/// 从 /proc/stat 文件读取系统启动时间戳（btime 字段）。
+///
+/// # 返回
+///
+/// 成功时返回系统启动时间的 Unix 时间戳（秒）。
+///
+/// # 错误
+///
+/// 当文件不存在、无法读取、btime 字段不存在或格式不正确时返回错误。
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use libproc::read_boot_time;
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let boot_time = read_boot_time()?;
+/// println!("系统启动时间戳: {}", boot_time);
+/// # Ok(())
+/// # }
+/// ```
+pub fn read_boot_time() -> Result<i64> {
+    read_boot_time_from("/proc/stat")
+}
+
 /// 从指定路径读取统计信息（用于测试）
 fn read_stat_from(path: &str) -> Result<StatData> {
     let content = fs::read_to_string(path)?;
     parse_stat(&content)
+}
+
+/// 从指定路径读取启动时间（用于测试）
+fn read_boot_time_from(path: &str) -> Result<i64> {
+    let content = fs::read_to_string(path)?;
+    parse_boot_time(&content)
 }
 
 /// 解析 /proc/stat 文件内容
@@ -111,6 +144,30 @@ fn parse_stat(content: &str) -> Result<StatData> {
     Err(Error::ParseError {
         field: "cpu".to_string(),
         message: "未找到 cpu 行".to_string(),
+    })
+}
+
+/// 解析 /proc/stat 文件内容获取启动时间
+fn parse_boot_time(content: &str) -> Result<i64> {
+    for line in content.lines() {
+        if line.starts_with("btime ") {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() < 2 {
+                return Err(Error::ParseError {
+                    field: "btime".to_string(),
+                    message: "btime 行格式不正确".to_string(),
+                });
+            }
+            return parts[1].parse::<i64>().map_err(|e| Error::ParseError {
+                field: "btime".to_string(),
+                message: format!("无法解析 btime 值 '{}': {}", parts[1], e),
+            });
+        }
+    }
+
+    Err(Error::ParseError {
+        field: "btime".to_string(),
+        message: "未找到 btime 行".to_string(),
     })
 }
 
@@ -307,5 +364,45 @@ mod tests {
 
         let stat_data = result.unwrap();
         assert!(stat_data.cpu.total() > 0);
+    }
+
+    #[test]
+    fn test_parse_boot_time_valid() {
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\nbtime 1704067200\nintr 12345\n";
+        let result = parse_boot_time(content);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1704067200);
+    }
+
+    #[test]
+    fn test_parse_boot_time_not_found() {
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\nintr 12345\n";
+        let result = parse_boot_time(content);
+        assert!(result.is_err());
+        assert!(matches!(result, Err(Error::ParseError { .. })));
+    }
+
+    #[test]
+    fn test_parse_boot_time_invalid_format() {
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\nbtime\nintr 12345\n";
+        let result = parse_boot_time(content);
+        assert!(result.is_err());
+        assert!(matches!(result, Err(Error::ParseError { .. })));
+    }
+
+    #[test]
+    fn test_parse_boot_time_invalid_number() {
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\nbtime abc\nintr 12345\n";
+        let result = parse_boot_time(content);
+        assert!(result.is_err());
+        assert!(matches!(result, Err(Error::ParseError { .. })));
+    }
+
+    #[test]
+    fn test_read_boot_time_real() {
+        let result = read_boot_time();
+        assert!(result.is_ok());
+        let boot_time = result.unwrap();
+        assert!(boot_time > 0);
     }
 }
