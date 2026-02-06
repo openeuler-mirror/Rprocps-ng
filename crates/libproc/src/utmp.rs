@@ -61,9 +61,8 @@ fn read_user_count_from(path: &str) -> Result<usize> {
             Ok(_) => {
                 // 安全地将字节转换为 utmpx 结构体
                 // 使用 ptr::read 而不是 transmute_copy
-                let utmpx: libc::utmpx = unsafe {
-                    std::ptr::read(buffer.as_ptr() as *const libc::utmpx)
-                };
+                let utmpx: libc::utmpx =
+                    unsafe { std::ptr::read(buffer.as_ptr() as *const libc::utmpx) };
 
                 // 只统计 USER_PROCESS 类型的记录
                 if utmpx.ut_type == libc::USER_PROCESS {

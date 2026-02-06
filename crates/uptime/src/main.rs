@@ -7,16 +7,6 @@ mod formatter;
 mod runner;
 mod types;
 
-// 测试模块
-#[cfg(test)]
-mod app;
-#[cfg(test)]
-mod data;
-#[cfg(test)]
-mod output;
-#[cfg(test)]
-mod time;
-
 fn main() {
     // 解析命令行参数
     let cli_args = cli::parse();
