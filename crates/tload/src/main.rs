@@ -2,11 +2,11 @@
 //!
 //! 图形化显示系统负载平均值
 
+use clap::Parser;
 use std::process::ExitCode;
 use tload::cli::Cli;
 use tload::config::Config;
 use tload::runner::Runner;
-use clap::Parser;
 
 /// 从 clap 错误信息中提取无效的参数值
 ///
@@ -71,14 +71,14 @@ fn main() -> ExitCode {
         Err(e) => {
             // 提取导致错误的参数值
             let error_msg = e.to_string();
-            
+
             // 检查是否是缺少参数值的错误
             if let Some(option) = extract_missing_value_option(&error_msg) {
                 eprintln!("tload: option requires an argument -- '{}'", option);
                 tload::cli::print_help_to_stderr();
                 return ExitCode::FAILURE;
             }
-            
+
             // 尝试从错误信息中提取无效的参数值
             if let Some(invalid_value) = extract_invalid_value(&error_msg) {
                 eprintln!("tload: failed to parse argument: '{}'", invalid_value);
