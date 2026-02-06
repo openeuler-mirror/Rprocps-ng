@@ -1089,7 +1089,6 @@ dependencies = [
  "crossterm",
  "libc",
  "libproc",
- "tempfile",
  "thiserror 1.0.69",
 ]
 
