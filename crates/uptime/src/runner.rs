@@ -22,11 +22,18 @@ use crate::formatter::Formatter;
 /// # 示例
 ///
 /// ```rust,no_run
-/// use uptime::config::Config;
-/// use uptime::runner;
+/// use uptime::{cli, config, runner};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let config = Config::default();
+/// let cli_args = cli::Cli {
+///     help: false,
+///     version: false,
+///     container: false,
+///     pretty: false,
+///     raw: false,
+///     since: false,
+/// };
+/// let config = config::Config::from_cli(&cli_args);
 /// runner::run(&config)?;
 /// # Ok(())
 /// # }

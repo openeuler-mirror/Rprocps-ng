@@ -1,4 +1,4 @@
-// 新架构的模块声明
+// 核心模块
 mod cli;
 mod collector;
 mod config;
@@ -7,7 +7,7 @@ mod formatter;
 mod runner;
 mod types;
 
-// 旧模块（保留用于测试对比）
+// 测试模块
 #[cfg(test)]
 mod app;
 #[cfg(test)]
