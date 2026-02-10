@@ -36,39 +36,60 @@ impl Runner {
     }
 
     /// 执行主逻辑
+    ///
+    /// 调用 run_impl() 执行实际逻辑，统一处理错误并返回退出码。
     pub fn run(&self) -> i32 {
-        // 采集系统信息
-        let system_info = match self.collector.collect_system_info() {
-            Ok(info) => info,
+        match self.run_impl() {
+            Ok(()) => 0,
             Err(e) => {
                 eprintln!("w: {e}");
-                return e.exit_code();
+                e.exit_code()
             }
-        };
+        }
+    }
+
+    /// 运行实现
+    ///
+    /// 执行 w 命令的核心逻辑：
+    /// 1. 收集系统信息
+    /// 2. 收集用户会话
+    /// 3. 过滤用户会话
+    /// 4. 更新系统信息中的用户数
+    /// 5. 格式化输出
+    /// 6. 输出到标准输出
+    fn run_impl(&self) -> crate::error::Result<()> {
+        // 采集系统信息
+        let mut system_info = self.collector.collect_system_info()?;
 
         // 采集用户会话
-        let sessions = match self.collector.collect_sessions() {
-            Ok(sessions) => sessions,
-            Err(e) => {
-                eprintln!("w: {e}");
-                return e.exit_code();
-            }
-        };
+        let sessions = self.collector.collect_sessions()?;
 
-        // 过滤用户
-        let filtered_sessions: Vec<_> = if !self.config.user_filter.is_empty() {
-            sessions
-                .into_iter()
-                .filter(|s| self.config.user_filter.contains(&s.user))
-                .collect()
-        } else {
-            sessions
-        };
+        // 过滤用户会话
+        let filtered_sessions = self.filter_sessions(sessions);
+
+        // 更新系统信息中的用户数
+        system_info.users = filtered_sessions.len() as u32;
 
         // 格式化并输出
         let output = self.formatter.format(&system_info, &filtered_sessions);
         print!("{output}");
 
-        0
+        Ok(())
+    }
+
+    /// 过滤用户会话
+    ///
+    /// 根据配置中的用户过滤列表过滤会话。
+    /// 如果 user_filter 为空，返回所有会话；
+    /// 否则只返回匹配的用户会话。
+    fn filter_sessions(&self, sessions: Vec<crate::types::UserSession>) -> Vec<crate::types::UserSession> {
+        if self.config.user_filter.is_empty() {
+            sessions
+        } else {
+            sessions
+                .into_iter()
+                .filter(|s| self.config.user_filter.contains(&s.user))
+                .collect()
+        }
     }
 }
