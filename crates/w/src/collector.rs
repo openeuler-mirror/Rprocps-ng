@@ -175,7 +175,7 @@ impl SessionCollector {
         let proc_info = ProcInfo::new();
         let processes = proc_info
             .processes()
-            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+            .map_err(|e| WError::Io(std::io::Error::other(e)))?;
 
         // 找到控制终端匹配的所有进程
         let mut matching_processes: Vec<(i32, String)> = Vec::new();
@@ -316,7 +316,7 @@ impl SessionCollector {
         let proc_info = ProcInfo::new();
         let processes = proc_info
             .processes()
-            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+            .map_err(|e| WError::Io(std::io::Error::other(e)))?;
 
         let mut total_ticks: u64 = 0;
 
@@ -384,7 +384,7 @@ impl SessionCollector {
         let proc_info = ProcInfo::new();
         let processes = proc_info
             .processes()
-            .map_err(|e| WError::Io(std::io::Error::new(std::io::ErrorKind::Other, e)))?;
+            .map_err(|e| WError::Io(std::io::Error::other(e)))?;
 
         // 找到控制终端匹配的进程中 PID 最大的（通常是前台进程）
         let mut max_pid: i32 = 0;
@@ -692,7 +692,7 @@ mod tests {
     #[test]
     fn test_tty_name_to_nr_pts() {
         // pts/0 -> 主设备号 136，次设备号 0
-        assert_eq!(SessionCollector::tty_name_to_nr("pts/0"), (136 << 8) | 0);
+        assert_eq!(SessionCollector::tty_name_to_nr("pts/0"), 136 << 8);
         // pts/5 -> 主设备号 136，次设备号 5
         assert_eq!(SessionCollector::tty_name_to_nr("pts/5"), (136 << 8) | 5);
         // pts/255 -> 主设备号 136，次设备号 255
@@ -833,8 +833,7 @@ mod tests {
         if let Some(entry) = entries.first() {
             let result = collector.calculate_idle(&entry.line);
             // 对于真实的终端，应该能成功获取空闲时间
-            if result.is_ok() {
-                let idle = result.unwrap();
+            if let Ok(idle) = result {
                 // 空闲时间应该是非负的（Duration 本身就是非负的）
                 // 空闲时间不应该超过系统运行时间
                 let uptime = collector.read_uptime().unwrap();
