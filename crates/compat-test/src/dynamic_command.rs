@@ -92,15 +92,19 @@ impl DynamicCommandRunner {
         let mut pty = PtyMaster::new().map_err(|e| DynamicCommandError::PtyError(e.to_string()))?;
 
         // 启动命令
-        let mut child = self
+        let child = self
             .spawn_with_pty(cmd, args, &pty)
             .map_err(|e| DynamicCommandError::FailedToStart(e.to_string()))?;
 
-        // 捕获输出
-        let result = self.capture_output(&mut child, &mut pty, config);
+        // 使用ResourceGuard确保资源被清理
+        let mut guard = ResourceGuard::new(child);
 
-        // 确保子进程被终止
-        let _ = self.terminate_child(&mut child);
+        // 捕获输出
+        let result = self.capture_output(guard.child_mut(), &mut pty, config);
+
+        // 显式终止子进程
+        let _ = self.terminate_child(guard.child_mut());
+        guard.mark_terminated();
 
         result
     }
@@ -472,6 +476,64 @@ impl Drop for PtyMaster {
     }
 }
 
+/// 资源守护者，确保子进程在任何情况下都被清理
+struct ResourceGuard {
+    child: Child,
+    terminated: bool,
+}
+
+impl ResourceGuard {
+    fn new(child: Child) -> Self {
+        Self {
+            child,
+            terminated: false,
+        }
+    }
+
+    /// 获取子进程的可变引用
+    fn child_mut(&mut self) -> &mut Child {
+        &mut self.child
+    }
+
+    /// 标记子进程已被终止
+    fn mark_terminated(&mut self) {
+        self.terminated = true;
+    }
+}
+
+impl Drop for ResourceGuard {
+    fn drop(&mut self) {
+        if !self.terminated {
+            // 确保子进程被终止
+            let pid = self.child.id() as i32;
+            
+            // 尝试SIGTERM
+            unsafe {
+                libc::kill(pid, libc::SIGTERM);
+            }
+            
+            // 等待短暂时间
+            let timeout = Duration::from_millis(50);
+            let start = Instant::now();
+            
+            while start.elapsed() < timeout {
+                if let Ok(Some(_)) = self.child.try_wait() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            
+            // 强制终止
+            unsafe {
+                libc::kill(pid, libc::SIGKILL);
+            }
+            
+            // 等待进程退出以避免僵尸进程
+            let _ = self.child.wait();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -504,5 +566,55 @@ mod tests {
         let pty = PtyMaster::new().unwrap();
         assert!(pty.set_nonblocking(true).is_ok());
         assert!(pty.set_nonblocking(false).is_ok());
+    }
+
+    #[test]
+    fn test_resource_guard_terminates_child() {
+        use std::process::Command;
+        
+        // 启动一个长时间运行的进程
+        let child = Command::new("sleep")
+            .arg("60")
+            .spawn()
+            .expect("Failed to spawn sleep");
+        
+        let pid = child.id();
+        
+        // 创建ResourceGuard
+        {
+            let _guard = ResourceGuard::new(child);
+            // guard在这里被drop
+        }
+        
+        // 验证进程已被终止
+        std::thread::sleep(Duration::from_millis(100));
+        
+        // 尝试发送信号0来检查进程是否存在
+        let result = unsafe { libc::kill(pid as i32, 0) };
+        
+        // 如果进程不存在，kill返回-1且errno为ESRCH
+        assert_eq!(result, -1);
+    }
+
+    #[test]
+    fn test_resource_guard_marked_terminated() {
+        use std::process::Command;
+        
+        // 启动一个短时间运行的进程
+        let child = Command::new("echo")
+            .arg("test")
+            .spawn()
+            .expect("Failed to spawn echo");
+        
+        let mut guard = ResourceGuard::new(child);
+        
+        // 手动终止并标记
+        let _ = guard.child_mut().wait();
+        guard.mark_terminated();
+        
+        // guard被drop时不应该尝试再次终止
+        drop(guard);
+        
+        // 测试通过表示没有panic
     }
 }

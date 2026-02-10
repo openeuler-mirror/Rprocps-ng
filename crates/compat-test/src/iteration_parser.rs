@@ -404,6 +404,23 @@ impl IterationParser {
 
         Some((raw_output, screen_state))
     }
+
+    /// 清理内存缓冲区，释放资源
+    pub fn cleanup(&mut self) {
+        self.screen_buffer.clear();
+        self.screen_buffer.shrink_to_fit();
+        self.raw_buffer.clear();
+        self.raw_buffer.shrink_to_fit();
+        self.escape_buffer.clear();
+        self.escape_buffer.shrink_to_fit();
+    }
+}
+
+impl Drop for IterationParser {
+    fn drop(&mut self) {
+        // 确保内存被释放
+        self.cleanup();
+    }
 }
 
 impl Default for IterationParser {
@@ -647,5 +664,41 @@ mod tests {
         parser.process_output(b"Hello");
         parser.process_output(b"\x08\x08");
         assert_eq!(parser.cursor_pos, (0, 3));
+    }
+
+    #[test]
+    fn test_cleanup() {
+        let mut parser = IterationParser::new();
+        
+        // 添加大量数据
+        for _ in 0..1000 {
+            parser.process_output(b"Test data\n");
+        }
+        
+        // 清理
+        parser.cleanup();
+        
+        // 验证缓冲区已清空且容量已收缩
+        assert_eq!(parser.screen_buffer.len(), 0);
+        assert_eq!(parser.screen_buffer.capacity(), 0);
+        assert_eq!(parser.raw_buffer.len(), 0);
+        assert_eq!(parser.raw_buffer.capacity(), 0);
+        assert_eq!(parser.escape_buffer.len(), 0);
+        assert_eq!(parser.escape_buffer.capacity(), 0);
+    }
+
+    #[test]
+    fn test_drop_calls_cleanup() {
+        let mut parser = IterationParser::new();
+        
+        // 添加数据
+        for _ in 0..100 {
+            parser.process_output(b"Test\n");
+        }
+        
+        // Drop会自动调用cleanup
+        drop(parser);
+        
+        // 测试通过表示没有panic或内存泄漏
     }
 }

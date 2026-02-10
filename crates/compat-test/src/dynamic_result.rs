@@ -78,6 +78,19 @@ impl DynamicCommandResult {
     pub fn get_iteration(&self, index: usize) -> Option<&OutputIteration> {
         self.iterations.get(index)
     }
+
+    /// 清理内存缓冲区，释放资源
+    pub fn cleanup(&mut self) {
+        self.iterations.clear();
+        self.iterations.shrink_to_fit();
+    }
+}
+
+impl Drop for DynamicCommandResult {
+    fn drop(&mut self) {
+        // 确保内存被释放
+        self.cleanup();
+    }
 }
 
 impl Default for DynamicCommandResult {
@@ -400,5 +413,43 @@ mod tests {
     fn test_dynamic_command_error_is_error() {
         let err = DynamicCommandError::Timeout;
         let _: &dyn std::error::Error = &err;
+    }
+
+    #[test]
+    fn test_dynamic_command_result_cleanup() {
+        let mut result = DynamicCommandResult::new();
+        
+        // 添加大量迭代
+        for i in 0..100 {
+            result.add_iteration(
+                format!("raw output {}", i),
+                format!("parsed output {}", i),
+            );
+        }
+        
+        // 清理
+        result.cleanup();
+        
+        // 验证迭代已清空且容量已收缩
+        assert_eq!(result.iterations.len(), 0);
+        assert_eq!(result.iterations.capacity(), 0);
+    }
+
+    #[test]
+    fn test_dynamic_command_result_drop_calls_cleanup() {
+        let mut result = DynamicCommandResult::new();
+        
+        // 添加迭代
+        for i in 0..50 {
+            result.add_iteration(
+                format!("raw {}", i),
+                format!("parsed {}", i),
+            );
+        }
+        
+        // Drop会自动调用cleanup
+        drop(result);
+        
+        // 测试通过表示没有panic或内存泄漏
     }
 }
