@@ -239,8 +239,7 @@ impl VmStatCollector {
     /// 从 /proc/diskstats 读取所有设备的统计信息
     pub fn collect_all_disk_stats(&self) -> Result<Vec<DiskStats>> {
         let path = self.proc_path.join("diskstats");
-        let content = fs::read_to_string(&path)
-            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
+        let content = fs::read_to_string(&path)?;
 
         let mut stats = Vec::new();
 
@@ -289,8 +288,7 @@ impl VmStatCollector {
     /// 从 /proc/stat 读取 processes 行，返回自系统启动以来的 fork 总数
     pub fn read_forks(&self) -> Result<u64> {
         let path = self.proc_path.join("stat");
-        let content = fs::read_to_string(&path)
-            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
+        let content = fs::read_to_string(&path)?;
 
         for line in content.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
@@ -309,8 +307,7 @@ impl VmStatCollector {
     /// 从 /proc/slabinfo 读取 slab 缓存信息
     pub fn collect_slab_info(&self) -> Result<Vec<crate::types::SlabInfo>> {
         let path = self.proc_path.join("slabinfo");
-        let content = fs::read_to_string(&path)
-            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
+        let content = fs::read_to_string(&path)?;
 
         let mut slabs = Vec::new();
 
@@ -377,8 +374,7 @@ impl VmStatCollector {
     /// 读取 /proc/stat
     fn read_stat(&self) -> Result<HashMap<String, u64>> {
         let path = self.proc_path.join("stat");
-        let content = fs::read_to_string(&path)
-            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
+        let content = fs::read_to_string(&path)?;
 
         let mut data = HashMap::new();
 
@@ -427,8 +423,7 @@ impl VmStatCollector {
     /// 读取 /proc/vmstat
     fn read_vmstat(&self) -> Result<HashMap<String, u64>> {
         let path = self.proc_path.join("vmstat");
-        let content = fs::read_to_string(&path)
-            .map_err(|e| VmstatError::FileNotFound(format!("{}: {}", path.display(), e)))?;
+        let content = fs::read_to_string(&path)?;
 
         let mut data = HashMap::new();
 

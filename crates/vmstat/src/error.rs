@@ -17,14 +17,17 @@ pub enum VmstatError {
     #[error("无效参数: {0}")]
     InvalidArgument(String),
 
-    /// 文件未找到
-    #[error("文件未找到: {0}")]
-    FileNotFound(String),
+    /// libproc 库错误
+    #[error("libproc 错误: {0}")]
+    Libproc(String),
 
-    /// 数据格式错误
-    #[error("数据格式错误: {0}")]
-    InvalidFormat(String),
+    /// 设备不存在
+    #[error("设备不存在: {0}")]
+    DeviceNotFound(String),
 }
+
+/// Result 类型别名
+pub type Result<T> = std::result::Result<T, VmstatError>;
 
 impl VmstatError {
     /// 获取错误对应的退出码
@@ -33,9 +36,15 @@ impl VmstatError {
             VmstatError::Io(_) => 1,
             VmstatError::Parse(_) => 1,
             VmstatError::InvalidArgument(_) => 1,
-            VmstatError::FileNotFound(_) => 1,
-            VmstatError::InvalidFormat(_) => 1,
+            VmstatError::Libproc(_) => 1,
+            VmstatError::DeviceNotFound(_) => 1,
         }
+    }
+}
+
+impl From<libproc::Error> for VmstatError {
+    fn from(err: libproc::Error) -> Self {
+        VmstatError::Libproc(err.to_string())
     }
 }
 
@@ -67,16 +76,16 @@ mod tests {
     }
 
     #[test]
-    fn test_file_not_found_error() {
-        let err = VmstatError::FileNotFound("/proc/stat".to_string());
-        assert_eq!(err.to_string(), "文件未找到: /proc/stat");
+    fn test_libproc_error() {
+        let err = VmstatError::Libproc("libproc 读取失败".to_string());
+        assert_eq!(err.to_string(), "libproc 错误: libproc 读取失败");
         assert_eq!(err.exit_code(), 1);
     }
 
     #[test]
-    fn test_invalid_format_error() {
-        let err = VmstatError::InvalidFormat("期望数字，得到字符串".to_string());
-        assert_eq!(err.to_string(), "数据格式错误: 期望数字，得到字符串");
+    fn test_device_not_found_error() {
+        let err = VmstatError::DeviceNotFound("sda99".to_string());
+        assert_eq!(err.to_string(), "设备不存在: sda99");
         assert_eq!(err.exit_code(), 1);
     }
 
@@ -93,12 +102,26 @@ mod tests {
             VmstatError::Io(io::Error::new(io::ErrorKind::Other, "test")),
             VmstatError::Parse("test".to_string()),
             VmstatError::InvalidArgument("test".to_string()),
-            VmstatError::FileNotFound("test".to_string()),
-            VmstatError::InvalidFormat("test".to_string()),
+            VmstatError::Libproc("test".to_string()),
+            VmstatError::DeviceNotFound("test".to_string()),
         ];
 
         for err in errors {
             assert_eq!(err.exit_code(), 1);
         }
+    }
+
+    #[test]
+    fn test_from_io_error() {
+        let io_err = io::Error::new(io::ErrorKind::PermissionDenied, "权限被拒绝");
+        let vmstat_err: VmstatError = io_err.into();
+        assert!(matches!(vmstat_err, VmstatError::Io(_)));
+    }
+
+    #[test]
+    fn test_display_trait() {
+        let err = VmstatError::Parse("解析失败".to_string());
+        let display_str = format!("{}", err);
+        assert_eq!(display_str, "解析错误: 解析失败");
     }
 }
