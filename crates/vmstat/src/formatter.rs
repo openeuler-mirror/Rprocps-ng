@@ -311,54 +311,21 @@ impl VmstatFormatter {
         let total_io_time: u64 = stats.iter().map(|s| s.io_time).sum();
 
         // 格式化输出
-        output.push_str(&format!(
-            "{:>7} disks\n",
-            stats.len()
-        ));
+        output.push_str(&format!("{:>7} disks\n", stats.len()));
         output.push_str(&format!(
             "{:>7} partitions\n",
             0 // 这里只统计磁盘，不包括分区
         ));
-        output.push_str(&format!(
-            "{:>7} total reads\n",
-            total_reads
-        ));
-        output.push_str(&format!(
-            "{:>7} merged reads\n",
-            total_reads_merged
-        ));
-        output.push_str(&format!(
-            "{:>7} read sectors\n",
-            total_sectors_read
-        ));
-        output.push_str(&format!(
-            "{:>7} milli reading\n",
-            total_read_time
-        ));
-        output.push_str(&format!(
-            "{:>7} writes\n",
-            total_writes
-        ));
-        output.push_str(&format!(
-            "{:>7} merged writes\n",
-            total_writes_merged
-        ));
-        output.push_str(&format!(
-            "{:>7} written sectors\n",
-            total_sectors_written
-        ));
-        output.push_str(&format!(
-            "{:>7} milli writing\n",
-            total_write_time
-        ));
-        output.push_str(&format!(
-            "{:>7} inprogress IO\n",
-            total_io_in_progress
-        ));
-        output.push_str(&format!(
-            "{:>7} milli spent IO\n",
-            total_io_time
-        ));
+        output.push_str(&format!("{:>7} total reads\n", total_reads));
+        output.push_str(&format!("{:>7} merged reads\n", total_reads_merged));
+        output.push_str(&format!("{:>7} read sectors\n", total_sectors_read));
+        output.push_str(&format!("{:>7} milli reading\n", total_read_time));
+        output.push_str(&format!("{:>7} writes\n", total_writes));
+        output.push_str(&format!("{:>7} merged writes\n", total_writes_merged));
+        output.push_str(&format!("{:>7} written sectors\n", total_sectors_written));
+        output.push_str(&format!("{:>7} milli writing\n", total_write_time));
+        output.push_str(&format!("{:>7} inprogress IO\n", total_io_in_progress));
+        output.push_str(&format!("{:>7} milli spent IO\n", total_io_time));
 
         output
     }
@@ -369,11 +336,7 @@ impl VmstatFormatter {
     pub fn format_partition_stats(&self, stats: &DiskStats) -> String {
         format!(
             "{:<10} {:>9} {:>14} {:>9} {:>18}\n",
-            stats.device,
-            stats.reads,
-            stats.sectors_read,
-            stats.writes,
-            stats.sectors_written
+            stats.device, stats.reads, stats.sectors_read, stats.writes, stats.sectors_written
         )
     }
 

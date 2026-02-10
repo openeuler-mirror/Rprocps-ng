@@ -80,7 +80,29 @@ pub struct Cli {
 impl Cli {
     /// 解析命令行参数
     pub fn parse_args() -> Self {
-        Self::parse()
+        // 使用 try_parse 来捕获错误
+        let cli = match Self::try_parse() {
+            Ok(cli) => cli,
+            Err(err) => {
+                // 提取错误信息并以 vmstat 格式输出
+                let msg = extract_error_message(&err.to_string());
+                eprintln!("{}", msg);
+                std::process::exit(1);
+            }
+        };
+
+        // 处理帮助和版本选项
+        if cli.help {
+            print_help();
+            std::process::exit(0);
+        }
+
+        if cli.version {
+            print_version();
+            std::process::exit(0);
+        }
+
+        cli
     }
 }
 
@@ -103,7 +125,7 @@ fn extract_error_message(err_msg: &str) -> String {
             return format!("vmstat: {}", msg);
         }
     }
-    
+
     // 如果找不到特定格式，返回通用错误
     "vmstat: invalid argument".to_string()
 }
