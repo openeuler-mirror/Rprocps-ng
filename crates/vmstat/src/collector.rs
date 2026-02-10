@@ -235,6 +235,19 @@ impl VmStatCollector {
         Ok(stats)
     }
 
+    /// 采集分区统计
+    ///
+    /// 从 /proc/diskstats 读取指定分区的统计信息
+    pub fn collect_partition_stats(&self, device: &str) -> Result<DiskStats> {
+        let all_stats = self.collect_all_disk_stats()?;
+
+        // 查找指定的设备
+        all_stats
+            .into_iter()
+            .find(|stat| stat.device == device)
+            .ok_or_else(|| VmstatError::DeviceNotFound(device.to_string()))
+    }
+
     /// 采集所有磁盘统计（包括分区）
     ///
     /// 从 /proc/diskstats 读取所有设备的统计信息
@@ -780,5 +793,31 @@ mod tests {
 
         let delta = collector.calculate_cpu_total_delta(&curr, &prev);
         assert_eq!(delta, 400); // 总增量应该是 400
+    }
+
+    #[test]
+    fn test_collect_partition_stats_not_found() {
+        let collector = VmStatCollector::new();
+        let result = collector.collect_partition_stats("nonexistent_device_xyz");
+
+        // 应该返回设备不存在错误
+        assert!(result.is_err());
+        if let Err(VmstatError::DeviceNotFound(device)) = result {
+            assert_eq!(device, "nonexistent_device_xyz");
+        } else {
+            panic!("Expected DeviceNotFound error");
+        }
+    }
+
+    #[test]
+    fn test_collect_all_disk_stats() {
+        let collector = VmStatCollector::new();
+        let stats = collector.collect_all_disk_stats().unwrap();
+
+        // 应该能够读取所有设备（包括分区）
+        // 可能没有设备，但不应该出错
+        for disk in &stats {
+            assert!(!disk.device.is_empty());
+        }
     }
 }
