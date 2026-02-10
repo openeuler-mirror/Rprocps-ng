@@ -82,7 +82,10 @@ impl Runner {
     /// 根据配置中的用户过滤列表过滤会话。
     /// 如果 user_filter 为空，返回所有会话；
     /// 否则只返回匹配的用户会话。
-    fn filter_sessions(&self, sessions: Vec<crate::types::UserSession>) -> Vec<crate::types::UserSession> {
+    fn filter_sessions(
+        &self,
+        sessions: Vec<crate::types::UserSession>,
+    ) -> Vec<crate::types::UserSession> {
         if self.config.user_filter.is_empty() {
             sessions
         } else {
