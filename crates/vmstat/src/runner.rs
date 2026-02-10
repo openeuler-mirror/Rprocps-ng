@@ -353,7 +353,7 @@ mod tests {
     use clap::Parser;
 
     fn create_test_config() -> Config {
-        let cli = Cli::parse_from(&["vmstat"]);
+        let cli = Cli::parse_from(["vmstat"]);
         Config::from_cli(&cli).unwrap()
     }
 
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn test_run_memory_stats() {
-        let cli = Cli::parse_from(&["vmstat", "-s"]);
+        let cli = Cli::parse_from(["vmstat", "-s"]);
         let config = Config::from_cli(&cli).unwrap();
         let runner = Runner::new(config);
 
@@ -389,7 +389,7 @@ mod tests {
 
     #[test]
     fn test_run_disk_stats() {
-        let cli = Cli::parse_from(&["vmstat", "-d"]);
+        let cli = Cli::parse_from(["vmstat", "-d"]);
         let config = Config::from_cli(&cli).unwrap();
         let runner = Runner::new(config);
 
@@ -399,7 +399,7 @@ mod tests {
 
     #[test]
     fn test_run_disk_summary() {
-        let cli = Cli::parse_from(&["vmstat", "-D"]);
+        let cli = Cli::parse_from(["vmstat", "-D"]);
         let config = Config::from_cli(&cli).unwrap();
         let runner = Runner::new(config);
 
@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn test_run_with_delay() {
-        let cli = Cli::parse_from(&["vmstat", "1", "2"]);
+        let cli = Cli::parse_from(["vmstat", "1", "2"]);
         let config = Config::from_cli(&cli).unwrap();
         let mut runner = Runner::new(config);
 
@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn test_run_with_active() {
-        let cli = Cli::parse_from(&["vmstat", "-a"]);
+        let cli = Cli::parse_from(["vmstat", "-a"]);
         let config = Config::from_cli(&cli).unwrap();
         let mut runner = Runner::new(config);
 
@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn test_run_with_wide() {
-        let cli = Cli::parse_from(&["vmstat", "-w"]);
+        let cli = Cli::parse_from(["vmstat", "-w"]);
         let config = Config::from_cli(&cli).unwrap();
         let mut runner = Runner::new(config);
 
@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn test_run_with_timestamp() {
-        let cli = Cli::parse_from(&["vmstat", "-t"]);
+        let cli = Cli::parse_from(["vmstat", "-t"]);
         let config = Config::from_cli(&cli).unwrap();
         let mut runner = Runner::new(config);
 

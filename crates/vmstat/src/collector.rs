@@ -715,7 +715,8 @@ mod tests {
         let stats = collector.collect().unwrap();
 
         // 第一次采集应该返回有效数据
-        assert!(stats.memory.free >= 0);
+        // free is u64, so it's always >= 0, just verify we got data
+        assert!(stats.memory.free < u64::MAX);
     }
 
     #[test]

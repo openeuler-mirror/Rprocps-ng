@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_cli_default() {
-        let cli = Cli::parse_from(&["vmstat"]);
+        let cli = Cli::parse_from(["vmstat"]);
         assert!(!cli.active);
         assert!(!cli.forks);
         assert!(!cli.disk);
@@ -164,104 +164,104 @@ mod tests {
 
     #[test]
     fn test_cli_active() {
-        let cli = Cli::parse_from(&["vmstat", "-a"]);
+        let cli = Cli::parse_from(["vmstat", "-a"]);
         assert!(cli.active);
     }
 
     #[test]
     fn test_cli_forks() {
-        let cli = Cli::parse_from(&["vmstat", "-f"]);
+        let cli = Cli::parse_from(["vmstat", "-f"]);
         assert!(cli.forks);
     }
 
     #[test]
     fn test_cli_disk() {
-        let cli = Cli::parse_from(&["vmstat", "-d"]);
+        let cli = Cli::parse_from(["vmstat", "-d"]);
         assert!(cli.disk);
     }
 
     #[test]
     fn test_cli_disk_sum() {
-        let cli = Cli::parse_from(&["vmstat", "-D"]);
+        let cli = Cli::parse_from(["vmstat", "-D"]);
         assert!(cli.disk_sum);
     }
 
     #[test]
     fn test_cli_one_header() {
-        let cli = Cli::parse_from(&["vmstat", "-n"]);
+        let cli = Cli::parse_from(["vmstat", "-n"]);
         assert!(cli.one_header);
     }
 
     #[test]
     fn test_cli_partition() {
-        let cli = Cli::parse_from(&["vmstat", "-p", "sda1"]);
+        let cli = Cli::parse_from(["vmstat", "-p", "sda1"]);
         assert_eq!(cli.partition, Some("sda1".to_string()));
     }
 
     #[test]
     fn test_cli_stats() {
-        let cli = Cli::parse_from(&["vmstat", "-s"]);
+        let cli = Cli::parse_from(["vmstat", "-s"]);
         assert!(cli.stats);
     }
 
     #[test]
     fn test_cli_slabs() {
-        let cli = Cli::parse_from(&["vmstat", "-m"]);
+        let cli = Cli::parse_from(["vmstat", "-m"]);
         assert!(cli.slabs);
     }
 
     #[test]
     fn test_cli_timestamp() {
-        let cli = Cli::parse_from(&["vmstat", "-t"]);
+        let cli = Cli::parse_from(["vmstat", "-t"]);
         assert!(cli.timestamp);
     }
 
     #[test]
     fn test_cli_wide() {
-        let cli = Cli::parse_from(&["vmstat", "-w"]);
+        let cli = Cli::parse_from(["vmstat", "-w"]);
         assert!(cli.wide);
     }
 
     #[test]
     fn test_cli_no_first() {
-        let cli = Cli::parse_from(&["vmstat", "-y"]);
+        let cli = Cli::parse_from(["vmstat", "-y"]);
         assert!(cli.no_first);
     }
 
     #[test]
     fn test_cli_help() {
-        let cli = Cli::parse_from(&["vmstat", "-h"]);
+        let cli = Cli::parse_from(["vmstat", "-h"]);
         assert!(cli.help);
     }
 
     #[test]
     fn test_cli_version() {
-        let cli = Cli::parse_from(&["vmstat", "-V"]);
+        let cli = Cli::parse_from(["vmstat", "-V"]);
         assert!(cli.version);
     }
 
     #[test]
     fn test_cli_unit() {
-        let cli = Cli::parse_from(&["vmstat", "-S", "k"]);
+        let cli = Cli::parse_from(["vmstat", "-S", "k"]);
         assert_eq!(cli.unit, Some('k'));
     }
 
     #[test]
     fn test_cli_delay() {
-        let cli = Cli::parse_from(&["vmstat", "2"]);
+        let cli = Cli::parse_from(["vmstat", "2"]);
         assert_eq!(cli.delay, Some(2.0));
     }
 
     #[test]
     fn test_cli_delay_and_count() {
-        let cli = Cli::parse_from(&["vmstat", "2", "5"]);
+        let cli = Cli::parse_from(["vmstat", "2", "5"]);
         assert_eq!(cli.delay, Some(2.0));
         assert_eq!(cli.count, Some(5));
     }
 
     #[test]
     fn test_cli_long_options() {
-        let cli = Cli::parse_from(&["vmstat", "--active", "--wide", "--timestamp"]);
+        let cli = Cli::parse_from(["vmstat", "--active", "--wide", "--timestamp"]);
         assert!(cli.active);
         assert!(cli.wide);
         assert!(cli.timestamp);
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn test_cli_combined_options() {
-        let cli = Cli::parse_from(&["vmstat", "-a", "-w", "-t", "1", "10"]);
+        let cli = Cli::parse_from(["vmstat", "-a", "-w", "-t", "1", "10"]);
         assert!(cli.active);
         assert!(cli.wide);
         assert!(cli.timestamp);
