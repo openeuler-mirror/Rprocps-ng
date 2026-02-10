@@ -90,18 +90,18 @@ impl Cli {
                 std::process::exit(1);
             }
         };
-        
+
         // 处理帮助和版本选项
         if cli.help {
             print_help();
             std::process::exit(0);
         }
-        
+
         if cli.version {
             print_version();
             std::process::exit(0);
         }
-        
+
         cli
     }
 }
@@ -125,7 +125,7 @@ fn extract_error_message(err_msg: &str) -> String {
             return format!("vmstat: {}", msg);
         }
     }
-    
+
     // 如果找不到特定格式，返回通用错误
     "vmstat: invalid argument".to_string()
 }

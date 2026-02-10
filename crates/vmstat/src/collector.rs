@@ -163,9 +163,7 @@ impl VmStatCollector {
     /// 返回 /proc/meminfo 中的所有字段
     pub fn collect_memory_stats(&self) -> Result<Vec<(String, u64)>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
-            VmstatError::Io(std::io::Error::other(
-                format!("读取 meminfo 失败: {}", e),
-            ))
+            VmstatError::Io(std::io::Error::other(format!("读取 meminfo 失败: {}", e)))
         })?;
 
         // 将 MemInfoData 转换为键值对列表
@@ -456,9 +454,7 @@ impl VmStatCollector {
     /// 读取 /proc/meminfo
     fn read_meminfo(&self) -> Result<HashMap<String, u64>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
-            VmstatError::Io(std::io::Error::other(
-                format!("读取 meminfo 失败: {}", e),
-            ))
+            VmstatError::Io(std::io::Error::other(format!("读取 meminfo 失败: {}", e)))
         })?;
 
         let mut data = HashMap::new();
