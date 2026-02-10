@@ -275,7 +275,8 @@ mod tests {
 
     #[test]
     fn test_parse_stat_valid() {
-        let content = "cpu  100 10 50 800 20 5 10 5 0 0\ncpu0 50 5 25 400 10 2 5 2 0 0\nprocesses 12345\n";
+        let content =
+            "cpu  100 10 50 800 20 5 10 5 0 0\ncpu0 50 5 25 400 10 2 5 2 0 0\nprocesses 12345\n";
         let result = parse_stat(content);
         assert!(result.is_ok());
 
