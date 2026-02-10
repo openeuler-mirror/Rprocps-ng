@@ -16,8 +16,10 @@ pub struct WFormatter {
     /// 是否显示 FROM 字段
     show_from: bool,
     /// 是否显示 IP 地址
+    #[allow(dead_code)]
     show_ip: bool,
     /// 是否使用旧格式
+    #[allow(dead_code)]
     old_style: bool,
 }
 
