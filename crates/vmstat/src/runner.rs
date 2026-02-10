@@ -77,7 +77,9 @@ impl Runner {
                 Ok(())
             })
         } else {
-            // 单次输出
+            // 单次输出 - 也需要显示标题
+            let header = self.formatter.format_header();
+            println!("{}", header);
             let stats = self.collector.collect()?;
             let output = self.formatter.format_vmstats(&stats, self.config.active);
             println!("{}", output);
