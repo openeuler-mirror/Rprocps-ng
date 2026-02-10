@@ -142,6 +142,48 @@
 //! println!("用户态时间: {}", stat_data.cpu.user);
 //! println!("系统态时间: {}", stat_data.cpu.system);
 //! println!("空闲时间: {}", stat_data.cpu.idle);
+//! if let Some(processes) = stat_data.processes {
+//!     println!("进程总数: {}", processes);
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## 虚拟内存统计信息
+//!
+//! ```rust,no_run
+//! use libproc::read_vmstat;
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取虚拟内存统计信息
+//! let vmstat_data = read_vmstat()?;
+//! if let Some(pgpgin) = vmstat_data.get("pgpgin") {
+//!     println!("页面换入: {}", pgpgin);
+//! }
+//! if let Some(pgpgout) = vmstat_data.get("pgpgout") {
+//!     println!("页面换出: {}", pgpgout);
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! ## 磁盘统计信息
+//!
+//! ```rust,no_run
+//! use libproc::{read_diskstats, read_disk_only_stats};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // 读取所有设备的磁盘统计信息
+//! let all_disks = read_diskstats()?;
+//! for disk in all_disks {
+//!     println!("{}: {} reads, {} writes", disk.device, disk.reads, disk.writes);
+//! }
+//!
+//! // 只读取物理磁盘（过滤掉分区）
+//! let disks = read_disk_only_stats()?;
+//! for disk in disks {
+//!     println!("磁盘 {}: {} reads, {} writes", disk.device, disk.reads, disk.writes);
+//! }
 //! # Ok(())
 //! # }
 //! ```
@@ -186,6 +228,8 @@ mod stat;
 mod sysinfo;
 mod uptime;
 mod utmp;
+mod vmstat;
+mod diskstats;
 // 公开 sysctl 模块
 pub mod sysctl;
 
@@ -233,6 +277,14 @@ pub use uptime::{read_uptime, UptimeData};
 
 // 公开 stat 模块的核心类型和函数
 pub use stat::{read_boot_time, read_stat, CpuTime, StatData};
+
+// 公开 vmstat 模块的核心类型和函数
+pub use vmstat::{read_vmstat, VmstatData};
+
+// 公开 diskstats 模块的核心类型和函数
+pub use diskstats::{
+    read_disk_only_stats, read_diskstats, read_diskstats_for_device, DiskStats,
+};
 
 // 公开 utmp 模块的核心类型和函数
 pub use utmp::read_user_count;
