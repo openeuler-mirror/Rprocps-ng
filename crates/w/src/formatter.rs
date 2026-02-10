@@ -15,15 +15,27 @@ pub struct WFormatter {
     show_header: bool,
     /// 是否显示 FROM 字段
     show_from: bool,
+    /// 是否显示 IP 地址
+    show_ip: bool,
+    /// 是否使用旧格式
+    old_style: bool,
 }
 
 impl WFormatter {
     /// 创建新的格式化器
-    pub fn new(format: OutputFormat, show_header: bool, show_from: bool) -> Self {
+    pub fn new(
+        format: OutputFormat,
+        show_header: bool,
+        show_from: bool,
+        show_ip: bool,
+        old_style: bool,
+    ) -> Self {
         Self {
             format,
             show_header,
             show_from,
+            show_ip,
+            old_style,
         }
     }
 
