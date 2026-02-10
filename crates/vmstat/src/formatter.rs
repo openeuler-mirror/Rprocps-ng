@@ -292,6 +292,91 @@ impl VmstatFormatter {
         output
     }
 
+    /// 格式化磁盘统计摘要
+    ///
+    /// 计算所有磁盘的汇总统计信息
+    pub fn format_disk_summary(&self, stats: &[DiskStats]) -> String {
+        let mut output = String::new();
+
+        // 计算汇总
+        let total_reads: u64 = stats.iter().map(|s| s.reads).sum();
+        let total_reads_merged: u64 = stats.iter().map(|s| s.reads_merged).sum();
+        let total_sectors_read: u64 = stats.iter().map(|s| s.sectors_read).sum();
+        let total_read_time: u64 = stats.iter().map(|s| s.read_time).sum();
+        let total_writes: u64 = stats.iter().map(|s| s.writes).sum();
+        let total_writes_merged: u64 = stats.iter().map(|s| s.writes_merged).sum();
+        let total_sectors_written: u64 = stats.iter().map(|s| s.sectors_written).sum();
+        let total_write_time: u64 = stats.iter().map(|s| s.write_time).sum();
+        let total_io_in_progress: u64 = stats.iter().map(|s| s.io_in_progress).sum();
+        let total_io_time: u64 = stats.iter().map(|s| s.io_time).sum();
+
+        // 格式化输出
+        output.push_str(&format!(
+            "{:>7} disks\n",
+            stats.len()
+        ));
+        output.push_str(&format!(
+            "{:>7} partitions\n",
+            0 // 这里只统计磁盘，不包括分区
+        ));
+        output.push_str(&format!(
+            "{:>7} total reads\n",
+            total_reads
+        ));
+        output.push_str(&format!(
+            "{:>7} merged reads\n",
+            total_reads_merged
+        ));
+        output.push_str(&format!(
+            "{:>7} read sectors\n",
+            total_sectors_read
+        ));
+        output.push_str(&format!(
+            "{:>7} milli reading\n",
+            total_read_time
+        ));
+        output.push_str(&format!(
+            "{:>7} writes\n",
+            total_writes
+        ));
+        output.push_str(&format!(
+            "{:>7} merged writes\n",
+            total_writes_merged
+        ));
+        output.push_str(&format!(
+            "{:>7} written sectors\n",
+            total_sectors_written
+        ));
+        output.push_str(&format!(
+            "{:>7} milli writing\n",
+            total_write_time
+        ));
+        output.push_str(&format!(
+            "{:>7} inprogress IO\n",
+            total_io_in_progress
+        ));
+        output.push_str(&format!(
+            "{:>7} milli spent IO\n",
+            total_io_time
+        ));
+
+        output
+    }
+
+    /// 格式化分区统计
+    ///
+    /// 显示指定分区的统计信息
+    pub fn format_partition_stats(&self, stats: &DiskStats) -> String {
+        format!(
+            "{:<10} {:>9} {:>14} {:>9} {:>18}\n",
+            stats.device,
+            stats.reads,
+            stats.sectors_read,
+            stats.writes,
+            stats.sectors_written
+        )
+    }
+
     /// 格式化 fork 统计
     ///
     /// 显示自系统启动以来的 fork 总数
@@ -653,5 +738,196 @@ mod tests {
             let _header = formatter.format_header();
             // 确保每种模式都能生成标题
         }
+    }
+
+    #[test]
+    fn test_format_disk_summary() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::DiskSummary,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
+        let stats = vec![
+            DiskStats {
+                device: "sda".to_string(),
+                reads: 1000,
+                reads_merged: 100,
+                sectors_read: 50000,
+                read_time: 5000,
+                writes: 2000,
+                writes_merged: 200,
+                sectors_written: 100000,
+                write_time: 10000,
+                io_in_progress: 0,
+                io_time: 15000,
+                io_time_weighted: 15000,
+            },
+            DiskStats {
+                device: "sdb".to_string(),
+                reads: 500,
+                reads_merged: 50,
+                sectors_read: 25000,
+                read_time: 2500,
+                writes: 1000,
+                writes_merged: 100,
+                sectors_written: 50000,
+                write_time: 5000,
+                io_in_progress: 1,
+                io_time: 7500,
+                io_time_weighted: 7500,
+            },
+        ];
+
+        let output = formatter.format_disk_summary(&stats);
+
+        // 验证汇总包含正确的总数
+        assert!(output.contains("2 disks"));
+        assert!(output.contains("1500 total reads")); // 1000 + 500
+        assert!(output.contains("3000 writes")); // 2000 + 1000
+    }
+
+    #[test]
+    fn test_format_partition_stats() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::PartitionStats,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
+        let stats = DiskStats {
+            device: "sda1".to_string(),
+            reads: 1000,
+            reads_merged: 100,
+            sectors_read: 50000,
+            read_time: 5000,
+            writes: 2000,
+            writes_merged: 200,
+            sectors_written: 100000,
+            write_time: 10000,
+            io_in_progress: 0,
+            io_time: 15000,
+            io_time_weighted: 15000,
+        };
+
+        let output = formatter.format_partition_stats(&stats);
+
+        assert!(output.contains("sda1"));
+        assert!(output.contains("1000"));
+        assert!(output.contains("50000"));
+        assert!(output.contains("2000"));
+        assert!(output.contains("100000"));
+    }
+
+    #[test]
+    fn test_format_forks() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::Forks,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
+        let output = formatter.format_forks(123456);
+
+        assert!(output.contains("123456"));
+        assert!(output.contains("forks"));
+    }
+
+    #[test]
+    fn test_format_slab_info() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::SlabInfo,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
+        let slabs = vec![
+            SlabInfo {
+                name: "kmalloc-8".to_string(),
+                num_objs: 1000,
+                total_objs: 2000,
+                obj_size: 8,
+                objs_per_slab: 512,
+            },
+            SlabInfo {
+                name: "kmalloc-16".to_string(),
+                num_objs: 500,
+                total_objs: 1000,
+                obj_size: 16,
+                objs_per_slab: 256,
+            },
+        ];
+
+        let output = formatter.format_slab_info(&slabs);
+
+        assert!(output.contains("kmalloc-8"));
+        assert!(output.contains("kmalloc-16"));
+        assert!(output.contains("1000"));
+        assert!(output.contains("500"));
+    }
+
+    #[test]
+    fn test_format_system_stats() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::MemoryStats,
+            false,
+            false,
+            false,
+            DisplayUnit::default(),
+        );
+        let stats = crate::types::SystemStatsInfo {
+            mem_total: 16000000,
+            mem_used: 8000000,
+            mem_active: 4000000,
+            mem_inactive: 2000000,
+            mem_free: 8000000,
+            mem_buffer: 500000,
+            swap_cache: 100000,
+            swap_total: 4000000,
+            swap_used: 1000000,
+            swap_free: 3000000,
+            cpu_user: 1000000,
+            cpu_nice: 10000,
+            cpu_system: 500000,
+            cpu_idle: 8000000,
+            cpu_iowait: 100000,
+            cpu_irq: 10000,
+            cpu_softirq: 20000,
+            cpu_steal: 5000,
+            cpu_guest: 0,
+            cpu_guest_nice: 0,
+            pages_paged_in: 1000000,
+            pages_paged_out: 2000000,
+            pages_swapped_in: 10000,
+            pages_swapped_out: 20000,
+            interrupts: 5000000,
+            context_switches: 10000000,
+            boot_time: 1234567890,
+            forks: 123456,
+        };
+
+        let output = formatter.format_system_stats(&stats);
+
+        assert!(output.contains("16000000 K total memory"));
+        assert!(output.contains("8000000 K used memory"));
+        assert!(output.contains("123456 forks"));
+    }
+
+    #[test]
+    fn test_convert_memory() {
+        let formatter = VmstatFormatter::new(
+            OutputMode::Default,
+            false,
+            false,
+            false,
+            DisplayUnit::Kibibyte,
+        );
+        let kb = 1024;
+        let converted = formatter.convert_memory(kb);
+        assert_eq!(converted, 1000); // 1024 KB = 1000 KiB
     }
 }
