@@ -1,16 +1,16 @@
 [package]
 name = "compat-test"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["gongnan"]
-description = "Compatibility testing framework for procps-ng tools"
+description = "Compatibility testing framework for procps-ng tools with dynamic command support"
 license = "GPL-2.0-or-later"
 
 [dependencies]
 regex = "1.10"
 thiserror = "1.0"
 chrono = "0.4"
-libc = "0.2"
+libc = "0.2"  # 用于 PTY 支持（动态命令测试）
 
 [dev-dependencies]
-proptest = "1.4"
+proptest = "1.4"  # 用于属性测试
