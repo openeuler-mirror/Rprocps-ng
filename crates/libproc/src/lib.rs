@@ -215,6 +215,7 @@
 //! ```
 
 mod cache;
+mod diskstats;
 mod error;
 mod item;
 mod loadavg;
@@ -229,7 +230,6 @@ mod sysinfo;
 mod uptime;
 mod utmp;
 mod vmstat;
-mod diskstats;
 // 公开 sysctl 模块
 pub mod sysctl;
 
@@ -282,9 +282,7 @@ pub use stat::{read_boot_time, read_stat, CpuTime, StatData};
 pub use vmstat::{read_vmstat, VmstatData};
 
 // 公开 diskstats 模块的核心类型和函数
-pub use diskstats::{
-    read_disk_only_stats, read_diskstats, read_diskstats_for_device, DiskStats,
-};
+pub use diskstats::{read_disk_only_stats, read_diskstats, read_diskstats_for_device, DiskStats};
 
 // 公开 utmp 模块的核心类型和函数
 pub use utmp::read_user_count;

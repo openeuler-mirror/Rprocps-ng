@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive", "cargo"] }
-anyhow = "1.0"
 thiserror = "2.0.0"
 libproc = { path = "../libproc" }
 chrono = "0.4"
