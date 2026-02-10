@@ -3,7 +3,7 @@
 //! 为每个工具创建单独的日志文件，记录兼容性测试的详细信息。
 //! 同一个日志文件中可以保存多个测试的结果，每个测试只保留最新一次的结果。
 
-use crate::{CommandResult, CompareResult};
+use crate::{CommandResult, CompareResult, DynamicCommandResult, DynamicCompareResult};
 use chrono::Local;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -356,6 +356,225 @@ impl TestLogger {
         self.current_content.push('\n');
         Ok(())
     }
+
+    /// 记录动态命令对比结果
+    ///
+    /// 记录动态命令测试的详细信息，包括每次迭代的输出和比较结果。
+    ///
+    /// # 参数
+    ///
+    /// * `test_name` - 测试名称
+    /// * `args` - 命令参数
+    /// * `our_result` - 重构版本的执行结果
+    /// * `system_result` - 原生版本的执行结果
+    /// * `compare_result` - 对比结果
+    pub fn log_dynamic_comparison(
+        &mut self,
+        test_name: &str,
+        args: &[&str],
+        our_result: &DynamicCommandResult,
+        system_result: &DynamicCommandResult,
+        compare_result: &DynamicCompareResult,
+    ) -> io::Result<()> {
+        let timestamp = Local::now().format("%Y-%m-%d %H:%M:%S");
+
+        // 构建测试日志内容
+        let mut content = String::new();
+        content.push_str(&format!("{}{}\n", TEST_START_MARKER, test_name));
+        content.push_str(&format!("{}\n", TEST_SEPARATOR));
+        content.push_str(&format!("动态命令测试: {}\n", test_name));
+        content.push_str(&format!("参数: {:?}\n", args));
+        content.push_str(&format!("时间: {}\n", timestamp));
+        content.push_str(&format!("{}\n", TEST_SEPARATOR));
+        content.push('\n');
+
+        // 记录重构版本输出
+        content.push_str("--- 重构版本输出 ---\n");
+        content.push_str(&format!("迭代次数: {}\n", our_result.iteration_count()));
+        content.push_str(&format!("退出码: {:?}\n", our_result.exit_code));
+        content.push_str(&format!("超时终止: {}\n", our_result.timed_out));
+        content.push_str(&format!(
+            "达到最大迭代: {}\n",
+            our_result.max_iterations_reached
+        ));
+        content.push_str(&format!(
+            "总时长: {:.2}秒\n",
+            our_result.total_duration.as_secs_f64()
+        ));
+        content.push('\n');
+
+        // 记录每次迭代的输出
+        for iteration in &our_result.iterations {
+            content.push_str(&format!("  迭代 {}:\n", iteration.index));
+            content.push_str("  解析后输出:\n");
+            for line in iteration.parsed_output.lines() {
+                content.push_str(&format!("    {}\n", line));
+            }
+            content.push('\n');
+        }
+
+        // 记录原生版本输出
+        content.push_str("--- 原生版本输出 ---\n");
+        content.push_str(&format!(
+            "迭代次数: {}\n",
+            system_result.iteration_count()
+        ));
+        content.push_str(&format!("退出码: {:?}\n", system_result.exit_code));
+        content.push_str(&format!("超时终止: {}\n", system_result.timed_out));
+        content.push_str(&format!(
+            "达到最大迭代: {}\n",
+            system_result.max_iterations_reached
+        ));
+        content.push_str(&format!(
+            "总时长: {:.2}秒\n",
+            system_result.total_duration.as_secs_f64()
+        ));
+        content.push('\n');
+
+        // 记录每次迭代的输出
+        for iteration in &system_result.iterations {
+            content.push_str(&format!("  迭代 {}:\n", iteration.index));
+            content.push_str("  解析后输出:\n");
+            for line in iteration.parsed_output.lines() {
+                content.push_str(&format!("    {}\n", line));
+            }
+            content.push('\n');
+        }
+
+        // 记录对比结果
+        content.push_str("--- 对比结果 ---\n");
+
+        // 迭代次数
+        let iteration_status = if compare_result.iteration_count_match {
+            "✓ 匹配"
+        } else {
+            "✗ 不匹配"
+        };
+        content.push_str(&format!(
+            "迭代次数: {} (我们={}, 系统={})\n",
+            iteration_status,
+            compare_result.our_iteration_count,
+            compare_result.system_iteration_count
+        ));
+
+        // 退出码
+        let exit_status = if compare_result.exit_code_match {
+            "✓ 匹配"
+        } else {
+            "✗ 不匹配"
+        };
+        content.push_str(&format!(
+            "退出码: {} (我们={:?}, 系统={:?})\n",
+            exit_status, compare_result.our_exit_code, compare_result.system_exit_code
+        ));
+
+        // 迭代比较统计
+        let matching = compare_result.matching_iterations();
+        let total = compare_result.iteration_comparisons.len();
+        content.push_str(&format!("匹配的迭代: {}/{}\n", matching, total));
+        content.push('\n');
+
+        // 记录每次迭代的差异
+        self.log_iteration_differences(&mut content, compare_result)?;
+
+        // 设置当前测试
+        self.current_test = Some(test_name.to_string());
+        self.current_content = content;
+
+        Ok(())
+    }
+
+    /// 记录迭代级别的差异
+    ///
+    /// 详细记录每次不匹配迭代的输出差异。
+    ///
+    /// # 参数
+    ///
+    /// * `content` - 日志内容缓冲区
+    /// * `compare_result` - 对比结果
+    fn log_iteration_differences(
+        &self,
+        content: &mut String,
+        compare_result: &DynamicCompareResult,
+    ) -> io::Result<()> {
+        let mismatched: Vec<_> = compare_result
+            .iteration_comparisons
+            .iter()
+            .filter(|c| !c.matches)
+            .collect();
+
+        if mismatched.is_empty() {
+            content.push_str("所有迭代输出匹配 ✓\n");
+            return Ok(());
+        }
+
+        content.push_str(&format!("--- 不匹配的迭代 ({} 个) ---\n", mismatched.len()));
+        content.push('\n');
+
+        for comp in &mismatched {
+            content.push_str(&format!("迭代 {} 不匹配:\n", comp.index));
+            content.push('\n');
+
+            content.push_str("  重构版本输出:\n");
+            for line in comp.our_output.lines() {
+                content.push_str(&format!("    {}\n", line));
+            }
+            content.push('\n');
+
+            content.push_str("  原生版本输出:\n");
+            for line in comp.system_output.lines() {
+                content.push_str(&format!("    {}\n", line));
+            }
+            content.push('\n');
+
+            // 生成差异报告
+            self.log_iteration_diff(content, &comp.our_output, &comp.system_output)?;
+            content.push('\n');
+        }
+
+        Ok(())
+    }
+
+    /// 生成迭代级别的 diff 格式差异报告
+    ///
+    /// # 参数
+    ///
+    /// * `content` - 日志内容缓冲区
+    /// * `our_output` - 重构版本的输出
+    /// * `system_output` - 原生版本的输出
+    fn log_iteration_diff(
+        &self,
+        content: &mut String,
+        our_output: &str,
+        system_output: &str,
+    ) -> io::Result<()> {
+        content.push_str("  差异报告:\n");
+        content.push_str("  --- 重构版本\n");
+        content.push_str("  +++ 原生版本\n");
+
+        let our_lines: Vec<&str> = our_output.lines().collect();
+        let system_lines: Vec<&str> = system_output.lines().collect();
+
+        let max_lines = our_lines.len().max(system_lines.len());
+
+        for i in 0..max_lines {
+            let our_line = our_lines.get(i).copied().unwrap_or("");
+            let system_line = system_lines.get(i).copied().unwrap_or("");
+
+            if our_line != system_line {
+                if i < our_lines.len() {
+                    content.push_str(&format!("  -{}\n", our_line));
+                }
+                if i < system_lines.len() {
+                    content.push_str(&format!("  +{}\n", system_line));
+                }
+            } else {
+                content.push_str(&format!("   {}\n", our_line));
+            }
+        }
+
+        Ok(())
+    }
 }
 
 impl Drop for TestLogger {
@@ -646,6 +865,167 @@ mod tests {
             content.contains("drop test stdout"),
             "Drop 应该自动保存测试输出"
         );
+
+        cleanup_test_log(tool_name);
+    }
+
+    #[test]
+    fn test_log_dynamic_comparison() {
+        use crate::{DynamicCommandResult, DynamicCompareResult, IterationComparison};
+        use std::time::Duration;
+
+        let tool_name = "test_log_dynamic";
+        cleanup_test_log(tool_name);
+
+        let mut logger = TestLogger::new(tool_name).unwrap();
+
+        // 创建动态命令结果
+        let mut our_result = DynamicCommandResult::new();
+        our_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        our_result.add_iteration("raw2".to_string(), "parsed2".to_string());
+        our_result.exit_code = Some(0);
+        our_result.total_duration = Duration::from_secs(2);
+
+        let mut system_result = DynamicCommandResult::new();
+        system_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        system_result.add_iteration("raw2".to_string(), "parsed2".to_string());
+        system_result.exit_code = Some(0);
+        system_result.total_duration = Duration::from_secs(2);
+
+        // 创建比较结果
+        let comparisons = vec![
+            IterationComparison::new(0, true, "parsed1".to_string(), "parsed1".to_string()),
+            IterationComparison::new(1, true, "parsed2".to_string(), "parsed2".to_string()),
+        ];
+        let compare_result = DynamicCompareResult::new(&our_result, &system_result, comparisons);
+
+        logger
+            .log_dynamic_comparison(
+                "test_dynamic",
+                &["-n", "2"],
+                &our_result,
+                &system_result,
+                &compare_result,
+            )
+            .unwrap();
+        logger.finish().unwrap();
+
+        let content = fs::read_to_string(logger.path()).unwrap();
+        assert!(content.contains("动态命令测试: test_dynamic"));
+        assert!(content.contains("参数:"));
+        assert!(content.contains("重构版本输出"));
+        assert!(content.contains("原生版本输出"));
+        assert!(content.contains("对比结果"));
+        assert!(content.contains("迭代次数:"));
+        assert!(content.contains("退出码:"));
+        assert!(content.contains("匹配的迭代:"));
+
+        cleanup_test_log(tool_name);
+    }
+
+    #[test]
+    fn test_log_dynamic_comparison_with_mismatches() {
+        use crate::{DynamicCommandResult, DynamicCompareResult, IterationComparison};
+        use std::time::Duration;
+
+        let tool_name = "test_log_dynamic_mismatch";
+        cleanup_test_log(tool_name);
+
+        let mut logger = TestLogger::new(tool_name).unwrap();
+
+        // 创建动态命令结果
+        let mut our_result = DynamicCommandResult::new();
+        our_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        our_result.add_iteration("raw2".to_string(), "parsed2_different".to_string());
+        our_result.exit_code = Some(0);
+        our_result.total_duration = Duration::from_secs(2);
+
+        let mut system_result = DynamicCommandResult::new();
+        system_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        system_result.add_iteration("raw2".to_string(), "parsed2".to_string());
+        system_result.exit_code = Some(0);
+        system_result.total_duration = Duration::from_secs(2);
+
+        // 创建比较结果（第二次迭代不匹配）
+        let comparisons = vec![
+            IterationComparison::new(0, true, "parsed1".to_string(), "parsed1".to_string()),
+            IterationComparison::new(
+                1,
+                false,
+                "parsed2_different".to_string(),
+                "parsed2".to_string(),
+            ),
+        ];
+        let compare_result = DynamicCompareResult::new(&our_result, &system_result, comparisons);
+
+        logger
+            .log_dynamic_comparison(
+                "test_dynamic_mismatch",
+                &["-n", "2"],
+                &our_result,
+                &system_result,
+                &compare_result,
+            )
+            .unwrap();
+        logger.finish().unwrap();
+
+        let content = fs::read_to_string(logger.path()).unwrap();
+        assert!(content.contains("不匹配的迭代"));
+        assert!(content.contains("迭代 1 不匹配"));
+        assert!(content.contains("parsed2_different"));
+        assert!(content.contains("parsed2"));
+        assert!(content.contains("差异报告"));
+
+        cleanup_test_log(tool_name);
+    }
+
+    #[test]
+    fn test_log_dynamic_comparison_iteration_count_mismatch() {
+        use crate::{DynamicCommandResult, DynamicCompareResult, IterationComparison};
+        use std::time::Duration;
+
+        let tool_name = "test_log_dynamic_count";
+        cleanup_test_log(tool_name);
+
+        let mut logger = TestLogger::new(tool_name).unwrap();
+
+        // 创建动态命令结果（不同的迭代次数）
+        let mut our_result = DynamicCommandResult::new();
+        our_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        our_result.add_iteration("raw2".to_string(), "parsed2".to_string());
+        our_result.add_iteration("raw3".to_string(), "parsed3".to_string());
+        our_result.exit_code = Some(0);
+        our_result.total_duration = Duration::from_secs(3);
+
+        let mut system_result = DynamicCommandResult::new();
+        system_result.add_iteration("raw1".to_string(), "parsed1".to_string());
+        system_result.add_iteration("raw2".to_string(), "parsed2".to_string());
+        system_result.exit_code = Some(0);
+        system_result.total_duration = Duration::from_secs(2);
+
+        // 创建比较结果
+        let comparisons = vec![
+            IterationComparison::new(0, true, "parsed1".to_string(), "parsed1".to_string()),
+            IterationComparison::new(1, true, "parsed2".to_string(), "parsed2".to_string()),
+        ];
+        let compare_result = DynamicCompareResult::new(&our_result, &system_result, comparisons);
+
+        logger
+            .log_dynamic_comparison(
+                "test_dynamic_count",
+                &["-n", "3"],
+                &our_result,
+                &system_result,
+                &compare_result,
+            )
+            .unwrap();
+        logger.finish().unwrap();
+
+        let content = fs::read_to_string(logger.path()).unwrap();
+        assert!(content.contains("迭代次数:"));
+        assert!(content.contains("我们=3"));
+        assert!(content.contains("系统=2"));
+        assert!(content.contains("✗ 不匹配") || content.contains("不匹配"));
 
         cleanup_test_log(tool_name);
     }

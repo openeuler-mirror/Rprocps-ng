@@ -418,36 +418,7 @@ impl DynamicComparator {
         result: &DynamicCompareResult,
     ) {
         if let Some(ref mut logger) = self.logger {
-            let _ = logger.writeln(&format!("\n=== 动态命令测试: {} ===", test_name));
-            let _ = logger.writeln(&format!("参数: {:?}", args));
-            let _ = logger.writeln(&format!(
-                "我们的迭代次数: {}",
-                our.iteration_count()
-            ));
-            let _ = logger.writeln(&format!(
-                "系统的迭代次数: {}",
-                system.iteration_count()
-            ));
-            let _ = logger.writeln(&format!("迭代次数匹配: {}", result.iteration_count_match));
-            let _ = logger.writeln(&format!("退出码匹配: {}", result.exit_code_match));
-            let _ = logger.writeln(&format!(
-                "匹配的迭代: {}/{}",
-                result.matching_iterations(),
-                result.iteration_comparisons.len()
-            ));
-
-            // 记录不匹配的迭代
-            for comp in &result.iteration_comparisons {
-                if !comp.matches {
-                    let _ = logger.writeln(&format!("\n--- 迭代 {} 不匹配 ---", comp.index));
-                    let _ = logger.writeln("我们的输出:");
-                    let _ = logger.writeln(&comp.our_output);
-                    let _ = logger.writeln("系统的输出:");
-                    let _ = logger.writeln(&comp.system_output);
-                }
-            }
-
-            let _ = logger.finish();
+            let _ = logger.log_dynamic_comparison(test_name, args, our, system, result);
         }
     }
 }
