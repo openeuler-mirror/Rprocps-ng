@@ -19,7 +19,13 @@ pub struct Runner {
 impl Runner {
     /// 创建新的运行器
     pub fn new(config: Config) -> Self {
-        let formatter = WFormatter::new(config.format, config.show_header, config.show_from);
+        let formatter = WFormatter::new(
+            config.format,
+            config.show_header,
+            config.show_from,
+            config.show_ip,
+            config.old_style,
+        );
         let collector = SessionCollector::new();
 
         Self {
