@@ -364,6 +364,11 @@ impl DynamicComparator {
             normalized = self.remove_timestamps(&normalized);
         }
 
+        // 规范化环境特定数据
+        if options.normalize_environment_data {
+            normalized = self.normalize_environment_data(&normalized);
+        }
+
         normalized
     }
 
@@ -401,6 +406,68 @@ impl DynamicComparator {
             .map(|line| {
                 let re = regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}\b").unwrap();
                 re.replace_all(line, "XXXX-XX-XX").to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        result
+    }
+
+    /// 规范化环境特定数据
+    fn normalize_environment_data(&self, output: &str) -> String {
+        let mut result = output.to_string();
+
+        // 规范化主机名（替换为通用占位符）
+        result = result
+            .lines()
+            .map(|line| {
+                // 匹配常见的主机名模式（字母数字和连字符）
+                let re = regex::Regex::new(r"\b[a-zA-Z0-9][-a-zA-Z0-9]{0,62}\.local\b").unwrap();
+                re.replace_all(line, "hostname.local").to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // 规范化用户名（在常见的用户名上下文中）
+        result = result
+            .lines()
+            .map(|line| {
+                // 匹配 "user: username" 或 "USER=username" 模式
+                let re = regex::Regex::new(r"(?i)(user[:=]\s*)[a-zA-Z0-9_-]+").unwrap();
+                re.replace_all(line, "${1}USERNAME").to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // 规范化进程ID（PID）
+        result = result
+            .lines()
+            .map(|line| {
+                // 匹配 "PID: 12345" 或 "pid=12345" 模式
+                let re = regex::Regex::new(r"(?i)(pid[:=]\s*)\d+").unwrap();
+                re.replace_all(line, "${1}XXXXX").to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // 规范化内存地址（十六进制地址）
+        result = result
+            .lines()
+            .map(|line| {
+                // 匹配 0x 开头的十六进制地址
+                let re = regex::Regex::new(r"\b0x[0-9a-fA-F]+\b").unwrap();
+                re.replace_all(line, "0xADDRESS").to_string()
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        // 规范化临时文件路径
+        result = result
+            .lines()
+            .map(|line| {
+                // 匹配 /tmp/ 路径
+                let re = regex::Regex::new(r"/tmp/[a-zA-Z0-9_.-]+").unwrap();
+                re.replace_all(line, "/tmp/TEMPFILE").to_string()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -633,5 +700,81 @@ mod tests {
         assert!(!result.is_success());
         assert!(!result.iteration_count_match);
         assert_eq!(result.iteration_comparisons.len(), 2); // 只比较最小数量
+    }
+
+    #[test]
+    fn test_normalize_environment_data_hostname() {
+        let comparator = DynamicComparator::new("test");
+        let output = "Connected to myserver.local\nHost: testhost.local";
+        let result = comparator.normalize_environment_data(output);
+        
+        assert!(result.contains("hostname.local"));
+        assert!(!result.contains("myserver.local"));
+        assert!(!result.contains("testhost.local"));
+    }
+
+    #[test]
+    fn test_normalize_environment_data_username() {
+        let comparator = DynamicComparator::new("test");
+        let output = "user: john_doe\nUSER=alice123";
+        let result = comparator.normalize_environment_data(output);
+        
+        assert!(result.contains("user: USERNAME"));
+        assert!(result.contains("USER=USERNAME"));
+        assert!(!result.contains("john_doe"));
+        assert!(!result.contains("alice123"));
+    }
+
+    #[test]
+    fn test_normalize_environment_data_pid() {
+        let comparator = DynamicComparator::new("test");
+        let output = "PID: 12345\npid=67890";
+        let result = comparator.normalize_environment_data(output);
+        
+        assert!(result.contains("PID: XXXXX"));
+        assert!(result.contains("pid=XXXXX"));
+        assert!(!result.contains("12345"));
+        assert!(!result.contains("67890"));
+    }
+
+    #[test]
+    fn test_normalize_environment_data_memory_address() {
+        let comparator = DynamicComparator::new("test");
+        let output = "Address: 0x7fff5fbff8a0\nPointer: 0xdeadbeef";
+        let result = comparator.normalize_environment_data(output);
+        
+        assert!(result.contains("0xADDRESS"));
+        assert!(!result.contains("0x7fff5fbff8a0"));
+        assert!(!result.contains("0xdeadbeef"));
+    }
+
+    #[test]
+    fn test_normalize_environment_data_temp_paths() {
+        let comparator = DynamicComparator::new("test");
+        let output = "File: /tmp/test123.txt\nPath: /tmp/temp_file.log";
+        let result = comparator.normalize_environment_data(output);
+        
+        assert!(result.contains("/tmp/TEMPFILE"));
+        assert!(!result.contains("/tmp/test123.txt"));
+        assert!(!result.contains("/tmp/temp_file.log"));
+    }
+
+    #[test]
+    fn test_do_compare_with_environment_normalization() {
+        let comparator = DynamicComparator::new("test");
+        let our = make_result(vec!["user: alice\nPID: 12345"], Some(0));
+        let system = make_result(vec!["user: bob\nPID: 67890"], Some(0));
+        let options = ComparisonOptions::default().with_normalize_environment_data(true);
+
+        let result = comparator.do_compare(&our, &system, &options);
+        assert!(result.is_success());
+    }
+
+    #[test]
+    fn test_comparison_options_with_environment_normalization() {
+        let options = ComparisonOptions::new()
+            .with_normalize_environment_data(true);
+        
+        assert!(options.normalize_environment_data);
     }
 }

@@ -178,6 +178,8 @@ pub struct ComparisonOptions {
     pub ignore_timestamps: bool,
     /// 是否规范化空白字符
     pub normalize_whitespace: bool,
+    /// 是否规范化环境特定数据（主机名、用户名、PID等）
+    pub normalize_environment_data: bool,
     /// 自定义规范化函数
     pub custom_normalizer: Option<fn(&str) -> String>,
 }
@@ -200,6 +202,12 @@ impl ComparisonOptions {
         self
     }
 
+    /// 设置是否规范化环境特定数据
+    pub fn with_normalize_environment_data(mut self, normalize: bool) -> Self {
+        self.normalize_environment_data = normalize;
+        self
+    }
+
     /// 设置自定义规范化函数
     pub fn with_custom_normalizer(mut self, normalizer: fn(&str) -> String) -> Self {
         self.custom_normalizer = Some(normalizer);
@@ -212,6 +220,7 @@ impl Default for ComparisonOptions {
         Self {
             ignore_timestamps: true,
             normalize_whitespace: false,
+            normalize_environment_data: false,
             custom_normalizer: None,
         }
     }
@@ -358,6 +367,7 @@ mod tests {
         let options = ComparisonOptions::default();
         assert!(options.ignore_timestamps);
         assert!(!options.normalize_whitespace);
+        assert!(!options.normalize_environment_data);
         assert!(options.custom_normalizer.is_none());
     }
 
@@ -370,10 +380,12 @@ mod tests {
         let options = ComparisonOptions::new()
             .with_ignore_timestamps(false)
             .with_normalize_whitespace(true)
+            .with_normalize_environment_data(true)
             .with_custom_normalizer(custom_norm);
 
         assert!(!options.ignore_timestamps);
         assert!(options.normalize_whitespace);
+        assert!(options.normalize_environment_data);
         assert!(options.custom_normalizer.is_some());
     }
 

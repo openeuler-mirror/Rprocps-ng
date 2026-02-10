@@ -429,6 +429,9 @@ pub struct ComparisonOptions {
     /// 是否规范化空白字符
     pub normalize_whitespace: bool,
     
+    /// 是否规范化环境特定数据（主机名、用户名、PID等）
+    pub normalize_environment_data: bool,
+    
     /// 自定义规范化函数
     pub custom_normalizer: Option<Box<dyn Fn(&str) -> String>>,
 }
@@ -437,6 +440,7 @@ pub struct ComparisonOptions {
 默认值：
 - `ignore_timestamps`: true
 - `normalize_whitespace`: false
+- `normalize_environment_data`: false
 - `custom_normalizer`: None
 
 ## 常见问题解答
@@ -1515,11 +1519,122 @@ let config = CaptureConfig {
 let options = ComparisonOptions {
     ignore_timestamps: true,
     normalize_whitespace: false,
+    normalize_environment_data: false,
     custom_normalizer: Some(Box::new(|s| s.to_uppercase())),
 };
 
 // 或使用默认值
 let options = ComparisonOptions::default();
+```
+
+### 输出规范化功能
+
+框架提供多种输出规范化选项，用于处理环境特定和时间相关的数据差异：
+
+#### 1. 时间戳规范化
+
+自动识别和规范化常见的时间戳格式：
+
+```rust
+let options = ComparisonOptions {
+    ignore_timestamps: true,  // 默认启用
+    ..Default::default()
+};
+```
+
+支持的时间戳格式：
+- `HH:MM:SS` → `XX:XX:XX`
+- `HH:MM` → `XX:XX`
+- `YYYY-MM-DD` → `XXXX-XX-XX`
+
+#### 2. 环境数据规范化
+
+规范化环境特定的数据，确保测试在不同环境下的可重复性：
+
+```rust
+let options = ComparisonOptions {
+    normalize_environment_data: true,
+    ..Default::default()
+};
+```
+
+支持的环境数据类型：
+- **主机名**：`myserver.local` → `hostname.local`
+- **用户名**：`user: john_doe` → `user: USERNAME`
+- **进程ID**：`PID: 12345` → `PID: XXXXX`
+- **内存地址**：`0x7fff5fbff8a0` → `0xADDRESS`
+- **临时文件路径**：`/tmp/test123.txt` → `/tmp/TEMPFILE`
+
+#### 3. 空白字符规范化
+
+规范化行首和行尾的空白字符：
+
+```rust
+let options = ComparisonOptions {
+    normalize_whitespace: true,
+    ..Default::default()
+};
+```
+
+#### 4. 自定义规范化函数
+
+对于特殊需求，可以提供自定义规范化函数：
+
+```rust
+fn custom_normalizer(output: &str) -> String {
+    // 移除所有数字
+    output.chars()
+        .map(|c| if c.is_numeric() { 'X' } else { c })
+        .collect()
+}
+
+let options = ComparisonOptions {
+    custom_normalizer: Some(custom_normalizer),
+    ..Default::default()
+};
+```
+
+#### 5. 组合使用多种规范化
+
+可以同时启用多种规范化选项：
+
+```rust
+let options = ComparisonOptions {
+    ignore_timestamps: true,
+    normalize_whitespace: true,
+    normalize_environment_data: true,
+    custom_normalizer: Some(my_normalizer),
+};
+```
+
+规范化顺序：
+1. 自定义规范化函数（如果提供）
+2. 空白字符规范化（如果启用）
+3. 时间戳规范化（如果启用）
+4. 环境数据规范化（如果启用）
+
+#### 使用示例
+
+```rust
+#[test]
+fn test_with_full_normalization() {
+    let mut comparator = DynamicComparator::new("watch");
+    
+    let config = CaptureConfig::default();
+    let options = ComparisonOptions {
+        ignore_timestamps: true,
+        normalize_environment_data: true,
+        ..Default::default()
+    };
+    
+    // 即使输出包含不同的时间戳、主机名、PID等，测试也能通过
+    comparator.compare_dynamic(
+        "test_normalized",
+        &["-n", "1", "ps", "aux"],
+        &config,
+        &options,
+    );
+}
 ```
 
 ## 许可证
