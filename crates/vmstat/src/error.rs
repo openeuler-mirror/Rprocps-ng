@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn test_all_exit_codes() {
         let errors = vec![
-            VmstatError::Io(io::Error::new(io::ErrorKind::Other, "test")),
+            VmstatError::Io(io::Error::other("test")),
             VmstatError::Parse("test".to_string()),
             VmstatError::InvalidArgument("test".to_string()),
             VmstatError::Libproc("test".to_string()),

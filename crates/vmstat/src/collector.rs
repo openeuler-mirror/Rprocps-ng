@@ -163,41 +163,42 @@ impl VmStatCollector {
     /// 返回 /proc/meminfo 中的所有字段
     pub fn collect_memory_stats(&self) -> Result<Vec<(String, u64)>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
-            VmstatError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            VmstatError::Io(std::io::Error::other(
                 format!("读取 meminfo 失败: {}", e),
             ))
         })?;
 
         // 将 MemInfoData 转换为键值对列表
-        let mut stats = Vec::new();
-        stats.push(("MemTotal".to_string(), meminfo.mem_total));
-        stats.push(("MemFree".to_string(), meminfo.mem_free));
-        stats.push(("MemAvailable".to_string(), meminfo.mem_available));
-        stats.push(("Buffers".to_string(), meminfo.buffers));
-        stats.push(("Cached".to_string(), meminfo.cached));
-        stats.push(("SwapCached".to_string(), meminfo.swap_cached));
-        stats.push(("Active".to_string(), meminfo.active));
-        stats.push(("Inactive".to_string(), meminfo.inactive));
-        stats.push(("Active(anon)".to_string(), meminfo.active_anon));
-        stats.push(("Inactive(anon)".to_string(), meminfo.inactive_anon));
-        stats.push(("Active(file)".to_string(), meminfo.active_file));
-        stats.push(("Inactive(file)".to_string(), meminfo.inactive_file));
-        stats.push(("SwapTotal".to_string(), meminfo.swap_total));
-        stats.push(("SwapFree".to_string(), meminfo.swap_free));
-        stats.push(("Dirty".to_string(), meminfo.dirty));
-        stats.push(("Writeback".to_string(), meminfo.writeback));
-        stats.push(("AnonPages".to_string(), meminfo.anon_pages));
-        stats.push(("Mapped".to_string(), meminfo.mapped));
-        stats.push(("Shmem".to_string(), meminfo.shmem));
-        stats.push(("Slab".to_string(), meminfo.slab));
-        stats.push(("SReclaimable".to_string(), meminfo.sreclaimable));
-        stats.push(("SUnreclaim".to_string(), meminfo.sunreclaim));
-        stats.push(("KernelStack".to_string(), meminfo.kernel_stack));
-        stats.push(("PageTables".to_string(), meminfo.page_tables));
-        stats.push(("CommitLimit".to_string(), meminfo.commit_limit));
-        stats.push(("Committed_AS".to_string(), meminfo.committed_as));
+        let stats = vec![
+            ("MemTotal".to_string(), meminfo.mem_total),
+            ("MemFree".to_string(), meminfo.mem_free),
+            ("MemAvailable".to_string(), meminfo.mem_available),
+            ("Buffers".to_string(), meminfo.buffers),
+            ("Cached".to_string(), meminfo.cached),
+            ("SwapCached".to_string(), meminfo.swap_cached),
+            ("Active".to_string(), meminfo.active),
+            ("Inactive".to_string(), meminfo.inactive),
+            ("Active(anon)".to_string(), meminfo.active_anon),
+            ("Inactive(anon)".to_string(), meminfo.inactive_anon),
+            ("Active(file)".to_string(), meminfo.active_file),
+            ("Inactive(file)".to_string(), meminfo.inactive_file),
+            ("SwapTotal".to_string(), meminfo.swap_total),
+            ("SwapFree".to_string(), meminfo.swap_free),
+            ("Dirty".to_string(), meminfo.dirty),
+            ("Writeback".to_string(), meminfo.writeback),
+            ("AnonPages".to_string(), meminfo.anon_pages),
+            ("Mapped".to_string(), meminfo.mapped),
+            ("Shmem".to_string(), meminfo.shmem),
+            ("Slab".to_string(), meminfo.slab),
+            ("SReclaimable".to_string(), meminfo.sreclaimable),
+            ("SUnreclaim".to_string(), meminfo.sunreclaim),
+            ("KernelStack".to_string(), meminfo.kernel_stack),
+            ("PageTables".to_string(), meminfo.page_tables),
+            ("CommitLimit".to_string(), meminfo.commit_limit),
+            ("Committed_AS".to_string(), meminfo.committed_as),
+        ];
 
+        let mut stats = stats;
         if meminfo.high_total > 0 {
             stats.push(("HighTotal".to_string(), meminfo.high_total));
             stats.push(("HighFree".to_string(), meminfo.high_free));
@@ -226,7 +227,7 @@ impl VmStatCollector {
                     true
                 } else {
                     // 其他以数字结尾的是分区，过滤掉
-                    !device.chars().last().map_or(false, |c| c.is_ascii_digit())
+                    !device.chars().last().is_some_and(|c| c.is_ascii_digit())
                 }
             })
             .collect();
@@ -442,8 +443,7 @@ impl VmStatCollector {
     /// 读取 /proc/meminfo
     fn read_meminfo(&self) -> Result<HashMap<String, u64>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
-            VmstatError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
+            VmstatError::Io(std::io::Error::other(
                 format!("读取 meminfo 失败: {}", e),
             ))
         })?;
@@ -683,7 +683,7 @@ mod tests {
         let vmstat = collector.read_vmstat().unwrap();
 
         // 应该包含页面统计
-        assert!(vmstat.contains_key("pgpgin") || vmstat.len() > 0);
+        assert!(vmstat.contains_key("pgpgin") || !vmstat.is_empty());
     }
 
     #[test]
@@ -702,7 +702,7 @@ mod tests {
         let stats = collector.collect().unwrap();
 
         // 第一次采集应该返回有效数据
-        assert!(stats.memory.free > 0 || stats.memory.free == 0);
+        assert!(stats.memory.free >= 0);
     }
 
     #[test]

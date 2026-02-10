@@ -1,11 +1,12 @@
 //! vmstat 核心类型定义
 
 /// 显示单位
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DisplayUnit {
     /// 1000 字节 (KB)
     Kilobyte,
     /// 1024 字节 (KiB)
+    #[default]
     Kibibyte,
     /// 1000000 字节 (MB)
     Megabyte,
@@ -51,16 +52,11 @@ impl DisplayUnit {
     }
 }
 
-impl Default for DisplayUnit {
-    fn default() -> Self {
-        Self::Kibibyte // 默认使用 KiB (与原生 vmstat 一致)
-    }
-}
-
 /// 输出模式
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OutputMode {
     /// 默认 VM 统计
+    #[default]
     Default,
     /// Fork 统计
     Forks,
@@ -74,12 +70,6 @@ pub enum OutputMode {
     PartitionStats,
     /// Slab 信息
     SlabInfo,
-}
-
-impl Default for OutputMode {
-    fn default() -> Self {
-        Self::Default
-    }
 }
 
 /// VM 统计数据

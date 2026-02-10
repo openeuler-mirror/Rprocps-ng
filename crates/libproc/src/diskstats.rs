@@ -86,7 +86,7 @@ fn is_disk_device(device: &str) -> bool {
 
     // 传统设备：sda, hda, vda 等是磁盘，sda1, hda1, vda1 等是分区
     // 磁盘名称不以数字结尾
-    !device.chars().last().map_or(false, |c| c.is_ascii_digit())
+    !device.chars().last().is_some_and(|c| c.is_ascii_digit())
 }
 
 /// 读取所有磁盘统计信息
