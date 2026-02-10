@@ -15,8 +15,14 @@ pub struct Config {
     pub show_header: bool,
     /// 是否显示 FROM 字段
     pub show_from: bool,
-    /// 过滤的用户名
-    pub user_filter: Option<String>,
+    /// 是否显示 IP 地址而不是主机名
+    pub show_ip: bool,
+    /// 是否使用旧格式输出
+    pub old_style: bool,
+    /// 是否忽略当前进程用户名
+    pub no_current: bool,
+    /// 过滤的用户名列表
+    pub user_filter: Vec<String>,
 }
 
 impl Config {
@@ -31,9 +37,23 @@ impl Config {
         Ok(Self {
             format,
             show_header: !cli.no_header,
-            show_from: cli.from,
-            user_filter: cli.user.clone(),
+            show_from: !cli.from, // -f 切换 FROM 字段，默认显示
+            show_ip: cli.ip_addr,
+            old_style: cli.old_style,
+            no_current: cli.no_current,
+            user_filter: cli.users.clone(),
         })
+    }
+
+    /// 验证配置
+    pub fn validate(&self) -> Result<(), WError> {
+        // 验证用户名格式（如果需要）
+        for user in &self.user_filter {
+            if user.is_empty() {
+                return Err(WError::InvalidArgument("empty username".to_string()));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -43,7 +63,10 @@ impl Default for Config {
             format: OutputFormat::Standard,
             show_header: true,
             show_from: true,
-            user_filter: None,
+            show_ip: false,
+            old_style: false,
+            no_current: false,
+            user_filter: Vec::new(),
         }
     }
 }
