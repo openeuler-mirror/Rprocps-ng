@@ -400,4 +400,62 @@ mod tests {
         assert_eq!(stats.mem_total, 0);
         assert_eq!(stats.forks, 0);
     }
+
+    // DisplayUnit tests
+    #[test]
+    fn test_display_unit_from_char_valid() {
+        assert_eq!(DisplayUnit::from_char('k'), Some(DisplayUnit::Kilobyte));
+        assert_eq!(DisplayUnit::from_char('K'), Some(DisplayUnit::Kibibyte));
+        assert_eq!(DisplayUnit::from_char('m'), Some(DisplayUnit::Megabyte));
+        assert_eq!(DisplayUnit::from_char('M'), Some(DisplayUnit::Mebibyte));
+    }
+
+    #[test]
+    fn test_display_unit_from_char_invalid() {
+        assert_eq!(DisplayUnit::from_char('x'), None);
+        assert_eq!(DisplayUnit::from_char('g'), None);
+        assert_eq!(DisplayUnit::from_char('G'), None);
+        assert_eq!(DisplayUnit::from_char('1'), None);
+        assert_eq!(DisplayUnit::from_char(' '), None);
+    }
+
+    #[test]
+    fn test_display_unit_convert_from_kb_kilobyte() {
+        let unit = DisplayUnit::Kilobyte;
+        assert_eq!(unit.convert_from_kb(0), 0);
+        assert_eq!(unit.convert_from_kb(1), 1);
+        assert_eq!(unit.convert_from_kb(1000), 1000);
+        assert_eq!(unit.convert_from_kb(1024), 1024);
+    }
+
+    #[test]
+    fn test_display_unit_convert_from_kb_kibibyte() {
+        let unit = DisplayUnit::Kibibyte;
+        assert_eq!(unit.convert_from_kb(0), 0);
+        assert_eq!(unit.convert_from_kb(1024), 1000);
+        assert_eq!(unit.convert_from_kb(2048), 2000);
+        assert_eq!(unit.convert_from_kb(10240), 10000);
+    }
+
+    #[test]
+    fn test_display_unit_convert_from_kb_megabyte() {
+        let unit = DisplayUnit::Megabyte;
+        assert_eq!(unit.convert_from_kb(0), 0);
+        assert_eq!(unit.convert_from_kb(1000), 1);
+        assert_eq!(unit.convert_from_kb(2000), 2);
+        assert_eq!(unit.convert_from_kb(1000000), 1000);
+    }
+
+    #[test]
+    fn test_display_unit_convert_from_kb_mebibyte() {
+        let unit = DisplayUnit::Mebibyte;
+        assert_eq!(unit.convert_from_kb(0), 0);
+        assert_eq!(unit.convert_from_kb(1048576), 1000);
+        assert_eq!(unit.convert_from_kb(2097152), 2000);
+    }
+
+    #[test]
+    fn test_display_unit_default() {
+        assert_eq!(DisplayUnit::default(), DisplayUnit::Kibibyte);
+    }
 }
