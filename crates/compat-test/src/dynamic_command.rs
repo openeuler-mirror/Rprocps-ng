@@ -32,6 +32,18 @@ impl DynamicCommandRunner {
         }
     }
 
+    /// 检查系统命令是否可用
+    pub fn has_system_command(&self) -> bool {
+        for path in &self.system_paths {
+            if std::path::Path::new(path).exists()
+                || Command::new(path).arg("--version").output().is_ok()
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     /// 运行我们的实现
     pub fn run_our_dynamic(
         &self,
