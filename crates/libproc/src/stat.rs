@@ -62,6 +62,8 @@ impl CpuTime {
 pub struct StatData {
     /// 总 CPU 时间统计
     pub cpu: CpuTime,
+    /// 自系统启动以来创建的进程数（fork 次数）
+    pub processes: Option<u64>,
 }
 
 /// 读取系统统计信息
@@ -134,17 +136,26 @@ fn read_boot_time_from(path: &str) -> Result<i64> {
 
 /// 解析 /proc/stat 文件内容
 fn parse_stat(content: &str) -> Result<StatData> {
+    let mut cpu = None;
+    let mut processes = None;
+
     for line in content.lines() {
         if line.starts_with("cpu ") {
-            let cpu = parse_cpu_line(line)?;
-            return Ok(StatData { cpu });
+            cpu = Some(parse_cpu_line(line)?);
+        } else if line.starts_with("processes ") {
+            let parts: Vec<&str> = line.split_whitespace().collect();
+            if parts.len() >= 2 {
+                processes = parts[1].parse::<u64>().ok();
+            }
         }
     }
 
-    Err(Error::ParseError {
+    let cpu = cpu.ok_or_else(|| Error::ParseError {
         field: "cpu".to_string(),
         message: "未找到 cpu 行".to_string(),
-    })
+    })?;
+
+    Ok(StatData { cpu, processes })
 }
 
 /// 解析 /proc/stat 文件内容获取启动时间
@@ -264,13 +275,25 @@ mod tests {
 
     #[test]
     fn test_parse_stat_valid() {
-        let content = "cpu  100 10 50 800 20 5 10 5 0 0\ncpu0 50 5 25 400 10 2 5 2 0 0\n";
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\ncpu0 50 5 25 400 10 2 5 2 0 0\nprocesses 12345\n";
         let result = parse_stat(content);
         assert!(result.is_ok());
 
         let stat_data = result.unwrap();
         assert_eq!(stat_data.cpu.user, 100);
         assert_eq!(stat_data.cpu.idle, 800);
+        assert_eq!(stat_data.processes, Some(12345));
+    }
+
+    #[test]
+    fn test_parse_stat_without_processes() {
+        let content = "cpu  100 10 50 800 20 5 10 5 0 0\ncpu0 50 5 25 400 10 2 5 2 0 0\n";
+        let result = parse_stat(content);
+        assert!(result.is_ok());
+
+        let stat_data = result.unwrap();
+        assert_eq!(stat_data.cpu.user, 100);
+        assert_eq!(stat_data.processes, None);
     }
 
     #[test]
@@ -352,6 +375,7 @@ mod tests {
     fn test_stat_data_clone() {
         let stat_data = StatData {
             cpu: CpuTime::default(),
+            processes: Some(12345),
         };
         let cloned = stat_data.clone();
         assert_eq!(stat_data, cloned);
