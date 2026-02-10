@@ -85,7 +85,7 @@ pub fn parse() -> Result<Config, WError> {
 /// 提取 clap 错误信息
 fn extract_error_message(error: &clap::Error) -> String {
     let error_str = error.to_string();
-    
+
     // 提取实际的错误信息，去掉 clap 的格式化
     if let Some(line) = error_str.lines().next() {
         // 移除 "error: " 前缀
@@ -94,7 +94,7 @@ fn extract_error_message(error: &clap::Error) -> String {
         }
         return line.to_string();
     }
-    
+
     error_str
 }
 
