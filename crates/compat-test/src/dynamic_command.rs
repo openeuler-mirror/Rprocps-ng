@@ -370,7 +370,7 @@ impl PtyMaster {
         unsafe {
             // 打开 /dev/ptmx
             let master_fd = libc::open(
-                b"/dev/ptmx\0".as_ptr() as *const libc::c_char,
+                c"/dev/ptmx".as_ptr(),
                 libc::O_RDWR | libc::O_NOCTTY,
             );
 
