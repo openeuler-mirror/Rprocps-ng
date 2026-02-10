@@ -269,6 +269,8 @@ mod tests {
             wide: false,
             no_first: false,
             unit: None,
+            help: false,
+            version: false,
             delay: None,
             count: Some(5),
         };
