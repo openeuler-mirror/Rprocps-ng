@@ -215,7 +215,7 @@ impl Runner {
             let device = &stat.device;
             if device.starts_with("dm-") || device.starts_with("sr") {
                 disks += 1;
-            } else if device.chars().last().map_or(false, |c| c.is_ascii_digit()) {
+            } else if device.chars().last().is_some_and(|c| c.is_ascii_digit()) {
                 partitions += 1;
             } else {
                 disks += 1;

@@ -105,7 +105,7 @@ fn extract_error_message(err_msg: &str) -> String {
     }
     
     // 如果找不到特定格式，返回通用错误
-    format!("vmstat: invalid argument")
+    "vmstat: invalid argument".to_string()
 }
 
 /// 打印帮助信息
