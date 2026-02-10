@@ -50,8 +50,11 @@ impl Runner {
         };
 
         // 过滤用户
-        let filtered_sessions: Vec<_> = if let Some(ref user) = self.config.user_filter {
-            sessions.into_iter().filter(|s| s.user == *user).collect()
+        let filtered_sessions: Vec<_> = if !self.config.user_filter.is_empty() {
+            sessions
+                .into_iter()
+                .filter(|s| self.config.user_filter.contains(&s.user))
+                .collect()
         } else {
             sessions
         };
