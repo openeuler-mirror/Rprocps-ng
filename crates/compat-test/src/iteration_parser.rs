@@ -336,7 +336,7 @@ impl IterationParser {
                     self.cursor_pos.1 -= 1;
                 }
             }
-            _ if byte >= 0x20 && byte < 0x7f => {
+            _ if (0x20..0x7f).contains(&byte) => {
                 // 可打印ASCII字符
                 let (row, col) = self.cursor_pos;
                 self.ensure_line_exists(row);
