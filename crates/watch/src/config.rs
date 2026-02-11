@@ -30,12 +30,12 @@ impl Config {
     /// ```
     pub fn from_matches(matches: &clap::ArgMatches) -> Result<Self, String> {
         let mut config = Config::new();
-        
+
         // 提取 interval
         if let Some(&interval) = matches.get_one::<f64>("interval") {
             config.interval = interval;
         }
-        
+
         // 提取布尔标志
         config.precise = matches.get_flag("precise");
         config.show_title = !matches.get_flag("no-title");
@@ -43,25 +43,30 @@ impl Config {
         config.use_exec = matches.get_flag("exec");
         config.beep_on_error = matches.get_flag("beep");
         config.rerun_on_resize = !matches.get_flag("no-rerun");
-        
+
         // 提取颜色模式
         if matches.get_flag("color") {
             config.color_mode = ColorMode::Always;
         } else if matches.get_flag("no-color") {
             config.color_mode = ColorMode::Never;
         }
-        
+
         // 提取差异模式
         if let Some(diff_value) = matches.get_one::<String>("differences") {
             config.diff_mode = Some(match diff_value.as_str() {
                 "permanent" | "cumulative" => DiffMode::Permanent,
-                _ => return Err(format!("Invalid differences mode '{}'. Valid values: permanent, cumulative", diff_value)),
+                _ => {
+                    return Err(format!(
+                        "Invalid differences mode '{}'. Valid values: permanent, cumulative",
+                        diff_value
+                    ))
+                }
             });
         } else if matches.contains_id("differences") {
             // 如果 differences 标志存在但没有值，使用默认值
             config.diff_mode = Some(DiffMode::Permanent);
         }
-        
+
         // 提取退出条件
         if matches.get_flag("errexit") {
             config.exit_condition = ExitCondition::OnError;
@@ -73,15 +78,15 @@ impl Config {
             }
             config.exit_condition = ExitCondition::OnNoChange(cycles);
         }
-        
+
         // 提取命令
         if let Some(cmd) = matches.get_many::<String>("command") {
             config.command = cmd.map(|s| s.to_string()).collect();
         }
-        
+
         // 验证配置
         config.validate()?;
-        
+
         Ok(config)
     }
 }
@@ -674,136 +679,135 @@ mod tests {
     }
 }
 
+// Config::from_matches 测试
+#[test]
+fn test_from_matches_simple() {
+    use crate::cli::build_cli;
 
-    // Config::from_matches 测试
-    #[test]
-    fn test_from_matches_simple() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        
-        assert_eq!(config.command, vec!["date".to_string()]);
-        assert_eq!(config.interval, 2.0);
-    }
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
 
-    #[test]
-    fn test_from_matches_with_interval() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "-n", "1.5", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        
-        assert_eq!(config.interval, 1.5);
-    }
+    assert_eq!(config.command, vec!["date".to_string()]);
+    assert_eq!(config.interval, 2.0);
+}
 
-    #[test]
-    fn test_from_matches_with_flags() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "-p", "-t", "-w", "-x", "-b", "-r", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        
-        assert!(config.precise);
-        assert!(!config.show_title);
-        assert!(!config.wrap);
-        assert!(config.use_exec);
-        assert!(config.beep_on_error);
-        assert!(!config.rerun_on_resize);
-    }
+#[test]
+fn test_from_matches_with_interval() {
+    use crate::cli::build_cli;
 
-    #[test]
-    fn test_from_matches_color_modes() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        
-        // Test -c
-        let matches = cli.clone().get_matches_from(vec!["watch", "-c", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        assert_eq!(config.color_mode, ColorMode::Always);
-        
-        // Test -C
-        let matches = cli.get_matches_from(vec!["watch", "-C", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        assert_eq!(config.color_mode, ColorMode::Never);
-    }
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "-n", "1.5", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
 
-    #[test]
-    fn test_from_matches_diff_mode() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "-d", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        
-        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
-    }
+    assert_eq!(config.interval, 1.5);
+}
 
-    #[test]
-    fn test_from_matches_exit_conditions() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        
-        // Test -e
-        let matches = cli.clone().get_matches_from(vec!["watch", "-e", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        assert_eq!(config.exit_condition, ExitCondition::OnError);
-        
-        // Test -g
-        let matches = cli.clone().get_matches_from(vec!["watch", "-g", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        assert_eq!(config.exit_condition, ExitCondition::OnChange);
-        
-        // Test -q
-        let matches = cli.get_matches_from(vec!["watch", "-q", "5", "date"]);
-        let config = Config::from_matches(&matches).unwrap();
-        assert_eq!(config.exit_condition, ExitCondition::OnNoChange(5));
-    }
+#[test]
+fn test_from_matches_with_flags() {
+    use crate::cli::build_cli;
 
-    #[test]
-    fn test_from_matches_equexit_zero() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "-q", "0", "date"]);
-        let result = Config::from_matches(&matches);
-        
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("positive"));
-    }
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "-p", "-t", "-w", "-x", "-b", "-r", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
 
-    #[test]
-    fn test_from_matches_invalid_interval() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec!["watch", "-n", "0", "date"]);
-        let result = Config::from_matches(&matches);
-        
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("greater than 0"));
-    }
+    assert!(config.precise);
+    assert!(!config.show_title);
+    assert!(!config.wrap);
+    assert!(config.use_exec);
+    assert!(config.beep_on_error);
+    assert!(!config.rerun_on_resize);
+}
 
-    #[test]
-    fn test_from_matches_complex() {
-        use crate::cli::build_cli;
-        
-        let cli = build_cli();
-        let matches = cli.get_matches_from(vec![
-            "watch", "-n", "0.5", "-p", "-t", "-d", "-c", "-e", "ls", "-la"
-        ]);
-        let config = Config::from_matches(&matches).unwrap();
-        
-        assert_eq!(config.interval, 0.5);
-        assert!(config.precise);
-        assert!(!config.show_title);
-        assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
-        assert_eq!(config.color_mode, ColorMode::Always);
-        assert_eq!(config.exit_condition, ExitCondition::OnError);
-        assert_eq!(config.command, vec!["ls".to_string(), "-la".to_string()]);
-    }
+#[test]
+fn test_from_matches_color_modes() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+
+    // Test -c
+    let matches = cli.clone().get_matches_from(vec!["watch", "-c", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+    assert_eq!(config.color_mode, ColorMode::Always);
+
+    // Test -C
+    let matches = cli.get_matches_from(vec!["watch", "-C", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+    assert_eq!(config.color_mode, ColorMode::Never);
+}
+
+#[test]
+fn test_from_matches_diff_mode() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "-d", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+
+    assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+}
+
+#[test]
+fn test_from_matches_exit_conditions() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+
+    // Test -e
+    let matches = cli.clone().get_matches_from(vec!["watch", "-e", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+    assert_eq!(config.exit_condition, ExitCondition::OnError);
+
+    // Test -g
+    let matches = cli.clone().get_matches_from(vec!["watch", "-g", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+    assert_eq!(config.exit_condition, ExitCondition::OnChange);
+
+    // Test -q
+    let matches = cli.get_matches_from(vec!["watch", "-q", "5", "date"]);
+    let config = Config::from_matches(&matches).unwrap();
+    assert_eq!(config.exit_condition, ExitCondition::OnNoChange(5));
+}
+
+#[test]
+fn test_from_matches_equexit_zero() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "-q", "0", "date"]);
+    let result = Config::from_matches(&matches);
+
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("positive"));
+}
+
+#[test]
+fn test_from_matches_invalid_interval() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec!["watch", "-n", "0", "date"]);
+    let result = Config::from_matches(&matches);
+
+    assert!(result.is_err());
+    assert!(result.unwrap_err().contains("greater than 0"));
+}
+
+#[test]
+fn test_from_matches_complex() {
+    use crate::cli::build_cli;
+
+    let cli = build_cli();
+    let matches = cli.get_matches_from(vec![
+        "watch", "-n", "0.5", "-p", "-t", "-d", "-c", "-e", "ls", "-la",
+    ]);
+    let config = Config::from_matches(&matches).unwrap();
+
+    assert_eq!(config.interval, 0.5);
+    assert!(config.precise);
+    assert!(!config.show_title);
+    assert_eq!(config.diff_mode, Some(DiffMode::Permanent));
+    assert_eq!(config.color_mode, ColorMode::Always);
+    assert_eq!(config.exit_condition, ExitCondition::OnError);
+    assert_eq!(config.command, vec!["ls".to_string(), "-la".to_string()]);
+}
