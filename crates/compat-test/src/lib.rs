@@ -32,6 +32,7 @@ mod logger;
 mod result;
 mod dynamic_result;
 mod iteration_parser;
+mod dynamic_command;
 
 // 重新导出核心类型
 pub use command::{CommandResult, CommandRunner};
@@ -43,6 +44,7 @@ pub use dynamic_result::{
     defaults,
 };
 pub use iteration_parser::{IterationBoundary, IterationParser};
+pub use dynamic_command::DynamicCommandRunner;
 
 #[cfg(test)]
 mod tests {
