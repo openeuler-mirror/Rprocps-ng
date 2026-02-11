@@ -327,7 +327,10 @@ impl VmstatFormatter {
         output.push_str(&format!("{:>7} milli writing\n", total_write_time));
         output.push_str(&format!("{:>7} inprogress IO\n", total_io_in_progress));
         output.push_str(&format!("{:>7} milli spent IO\n", total_io_time));
-        output.push_str(&format!("{:>7} milli weighted IO\n", total_io_time_weighted));
+        output.push_str(&format!(
+            "{:>7} milli weighted IO\n",
+            total_io_time_weighted
+        ));
 
         output
     }
