@@ -30,12 +30,17 @@ mod command;
 mod comparator;
 mod logger;
 mod result;
+mod dynamic_result;
 
 // 重新导出核心类型
 pub use command::{CommandResult, CommandRunner};
 pub use comparator::Comparator;
 pub use logger::TestLogger;
 pub use result::CompareResult;
+pub use dynamic_result::{
+    CaptureConfig, ComparisonOptions, DynamicCommandError, DynamicCommandResult, OutputIteration,
+    defaults,
+};
 
 #[cfg(test)]
 mod tests {
