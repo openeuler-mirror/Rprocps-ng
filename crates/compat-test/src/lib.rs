@@ -33,6 +33,7 @@ mod result;
 mod dynamic_result;
 mod iteration_parser;
 mod dynamic_command;
+mod dynamic_comparator;
 
 // 重新导出核心类型
 pub use command::{CommandResult, CommandRunner};
@@ -45,6 +46,7 @@ pub use dynamic_result::{
 };
 pub use iteration_parser::{IterationBoundary, IterationParser};
 pub use dynamic_command::DynamicCommandRunner;
+pub use dynamic_comparator::{DynamicComparator, DynamicCompareResult, IterationComparison};
 
 #[cfg(test)]
 mod tests {
