@@ -139,11 +139,31 @@ impl Config {
                 self.interval
             ));
         }
+        
+        // 验证 interval 不是 NaN
+        if self.interval.is_nan() {
+            return Err(
+                "Interval cannot be NaN (Not a Number). Please provide a valid number.".to_string(),
+            );
+        }
+        
+        // 验证 interval 不是无穷大
+        if self.interval.is_infinite() {
+            return Err("Interval cannot be infinite. Please provide a finite number.".to_string());
+        }
 
         // 验证 command 不为空
         if self.command.is_empty() {
             return Err(
                 "Command cannot be empty. Please specify a command to execute.".to_string(),
+            );
+        }
+        
+        // 验证 command 名称不为空
+        if !self.command.is_empty() && self.command[0].is_empty() {
+            return Err(
+                "Command name cannot be empty. The first argument must be a valid command."
+                    .to_string(),
             );
         }
 
@@ -403,6 +423,26 @@ mod tests {
         assert!(result.is_err());
         assert!(result.unwrap_err().to_lowercase().contains("interval"));
     }
+    
+    #[test]
+    fn test_config_validate_invalid_interval_nan() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.interval = f64::NAN;
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("NaN"));
+    }
+    
+    #[test]
+    fn test_config_validate_invalid_interval_infinite() {
+        let mut config = Config::new();
+        config.command = vec!["echo".to_string()];
+        config.interval = f64::INFINITY;
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("infinite"));
+    }
 
     #[test]
     fn test_config_validate_empty_command() {
@@ -410,6 +450,15 @@ mod tests {
         let result = config.validate();
         assert!(result.is_err());
         assert!(result.unwrap_err().contains("command"));
+    }
+    
+    #[test]
+    fn test_config_validate_empty_command_name() {
+        let mut config = Config::new();
+        config.command = vec!["".to_string()];
+        let result = config.validate();
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("name cannot be empty"));
     }
 
     #[test]
