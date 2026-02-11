@@ -5,7 +5,7 @@
 //! - 创建并运行 WatchRunner
 //! - 处理错误和退出码
 
-use watch::cli::{print_help, print_version, ArgParser};
+use watch::cli::{parse_args, print_help, print_version};
 use watch::runner::WatchRunner;
 use watch::types::WatchError;
 
@@ -64,7 +64,7 @@ fn handle_error(error: WatchError) -> i32 {
 ///
 /// 执行流程：
 /// 1. 收集命令行参数
-/// 2. 解析参数并构建配置
+/// 2. 使用 clap 解析参数并构建配置
 /// 3. 处理帮助和版本选项
 /// 4. 创建 WatchRunner
 /// 5. 运行主循环
@@ -82,11 +82,8 @@ async fn main() {
     // 收集命令行参数
     let args: Vec<String> = std::env::args().collect();
 
-    // 创建参数解析器
-    let mut parser = ArgParser::new(args);
-
-    // 解析参数
-    let config = match parser.parse() {
+    // 使用新的 parse_args 函数解析参数
+    let config = match parse_args(args) {
         Ok(config) => config,
         Err(e) => {
             // 处理特殊情况：帮助和版本
@@ -97,7 +94,7 @@ async fn main() {
                 print_version();
                 std::process::exit(0);
             } else {
-                // 其他错误
+                // 其他解析错误
                 eprintln!("watch: {}", e);
                 eprintln!("Try 'watch --help' for more information.");
                 std::process::exit(1);
