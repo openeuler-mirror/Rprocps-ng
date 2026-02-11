@@ -106,8 +106,16 @@ impl WatchRunner {
         // 创建命令执行器
         let executor = CommandExecutor::new(config.use_exec);
 
-        // 创建差异检测器（如果启用了差异模式）
-        let differ = config.diff_mode.map(OutputDiffer::new);
+        // 创建差异检测器（如果启用了差异模式，或者退出条件需要检测变化）
+        let differ = if config.diff_mode.is_some() {
+            config.diff_mode.map(OutputDiffer::new)
+        } else if matches!(config.exit_condition, ExitCondition::OnChange) {
+            // 如果退出条件是 OnChange，需要创建 differ 来检测变化
+            // 使用 Temporary 模式，因为我们只需要检测变化，不需要高亮显示
+            Some(OutputDiffer::new(DiffMode::Temporary))
+        } else {
+            None
+        };
 
         // 创建显示配置
         let display_config = DisplayConfig::new(
