@@ -32,12 +32,20 @@ pub struct IterationParser {
 impl IterationParser {
     /// 创建新的解析器
     pub fn new() -> Self {
+        Self::with_capacity(1024)
+    }
+    
+    /// 创建新的解析器，指定初始容量
+    pub fn with_capacity(capacity: usize) -> Self {
+        let mut raw_buffer = Vec::new();
+        raw_buffer.reserve(capacity);
+        
         Self {
             screen_buffer: vec![String::new()],
             cursor_pos: (0, 0),
-            raw_buffer: Vec::new(),
+            raw_buffer,
             in_escape_sequence: false,
-            escape_buffer: Vec::new(),
+            escape_buffer: Vec::with_capacity(32), // Most escape sequences are < 32 bytes
         }
     }
 
@@ -46,6 +54,11 @@ impl IterationParser {
     /// 当检测到迭代边界时，返回完成的迭代内容（原始输出和解析后的屏幕状态）
     pub fn process_output(&mut self, data: &[u8]) -> Vec<(Vec<u8>, String)> {
         let mut completed_iterations = Vec::new();
+        
+        // Reserve space if needed
+        if self.raw_buffer.capacity() - self.raw_buffer.len() < data.len() {
+            self.raw_buffer.reserve(data.len());
+        }
 
         for &byte in data {
             self.raw_buffer.push(byte);
@@ -64,17 +77,17 @@ impl IterationParser {
 
                 // 检查是否是完整的转义序列
                 if self.is_complete_escape_sequence() {
-                    let escape_seq = self.escape_buffer.clone();
+                    // 检测迭代边界 - check before parsing
+                    let boundary = self.detect_boundary_fast(&self.escape_buffer);
                     
-                    // 检测迭代边界
-                    if let Some(boundary) = self.detect_boundary(&escape_seq) {
+                    if let Some(boundary) = boundary {
                         // 保存当前迭代
-                        let raw_output = self.raw_buffer.clone();
+                        let raw_output = std::mem::take(&mut self.raw_buffer);
                         let screen_state = self.get_screen_state();
                         completed_iterations.push((raw_output, screen_state));
 
-                        // 重置状态
-                        self.raw_buffer.clear();
+                        // Reserve capacity for next iteration
+                        self.raw_buffer.reserve(1024);
                         
                         match boundary {
                             IterationBoundary::ClearScreen => {
@@ -91,7 +104,8 @@ impl IterationParser {
                             }
                         }
                     } else {
-                        // 处理其他ANSI序列
+                        // 处理其他ANSI序列 - clone to avoid borrow issues
+                        let escape_seq = self.escape_buffer.clone();
                         self.parse_ansi_sequence(&escape_seq);
                     }
 
@@ -106,6 +120,23 @@ impl IterationParser {
         }
 
         completed_iterations
+    }
+    
+    /// 快速检测迭代边界（优化版本）
+    #[inline]
+    fn detect_boundary_fast(&self, escape_seq: &[u8]) -> Option<IterationBoundary> {
+        if escape_seq.len() < 2 {
+            return None;
+        }
+
+        // Fast path for common sequences
+        match escape_seq.len() {
+            4 if escape_seq == b"\x1b[2J" => Some(IterationBoundary::ClearScreen),
+            3 if escape_seq == b"\x1b[H" => Some(IterationBoundary::CursorHome),
+            6 if escape_seq == b"\x1b[1;1H" => Some(IterationBoundary::CursorHome),
+            4 if escape_seq == b"\x1b[;H" => Some(IterationBoundary::CursorHome),
+            _ => None,
+        }
     }
 
     /// 检查转义序列是否完整
@@ -128,35 +159,6 @@ impl IterationParser {
         }
 
         false
-    }
-
-    /// 检测迭代边界
-    fn detect_boundary(&self, escape_seq: &[u8]) -> Option<IterationBoundary> {
-        if escape_seq.len() < 2 {
-            return None;
-        }
-
-        // ESC[2J - 清屏
-        if escape_seq == b"\x1b[2J" {
-            return Some(IterationBoundary::ClearScreen);
-        }
-
-        // ESC[H - 光标移动到home (1,1)
-        if escape_seq == b"\x1b[H" {
-            return Some(IterationBoundary::CursorHome);
-        }
-
-        // ESC[1;1H - 光标移动到 (1,1)
-        if escape_seq == b"\x1b[1;1H" {
-            return Some(IterationBoundary::CursorHome);
-        }
-
-        // ESC[;H - 光标移动到home
-        if escape_seq == b"\x1b[;H" {
-            return Some(IterationBoundary::CursorHome);
-        }
-
-        None
     }
 
     /// 解析ANSI转义序列
@@ -341,22 +343,22 @@ impl IterationParser {
                 let (row, col) = self.cursor_pos;
                 self.ensure_line_exists(row);
 
-                let ch = byte as char;
                 let line = &mut self.screen_buffer[row];
 
-                // 扩展行以容纳新字符
+                // 扩展行以容纳新字符 - optimized
                 if col >= line.len() {
-                    line.push_str(&" ".repeat(col - line.len() + 1));
+                    let spaces_needed = col - line.len() + 1;
+                    line.reserve(spaces_needed);
+                    for _ in 0..spaces_needed {
+                        line.push(' ');
+                    }
                 }
 
-                // 替换字符
-                let mut chars: Vec<char> = line.chars().collect();
-                if col < chars.len() {
-                    chars[col] = ch;
-                } else {
-                    chars.push(ch);
+                // 替换字符 - use unsafe for better performance
+                unsafe {
+                    let bytes = line.as_bytes_mut();
+                    bytes[col] = byte;
                 }
-                *line = chars.into_iter().collect();
 
                 self.cursor_pos.1 += 1;
             }
@@ -375,11 +377,21 @@ impl IterationParser {
 
     /// 获取当前屏幕状态
     pub fn get_screen_state(&self) -> String {
-        self.screen_buffer
-            .iter()
-            .map(|line| line.trim_end())
-            .collect::<Vec<_>>()
-            .join("\n")
+        // Pre-calculate approximate size to reduce allocations
+        let approx_size: usize = self.screen_buffer.iter()
+            .map(|line| line.len() + 1) // +1 for newline
+            .sum();
+        
+        let mut result = String::with_capacity(approx_size);
+        
+        for (i, line) in self.screen_buffer.iter().enumerate() {
+            if i > 0 {
+                result.push('\n');
+            }
+            result.push_str(line.trim_end());
+        }
+        
+        result
     }
 
     /// 重置解析器状态
@@ -398,9 +410,11 @@ impl IterationParser {
             return None;
         }
 
-        let raw_output = self.raw_buffer.clone();
+        let raw_output = std::mem::take(&mut self.raw_buffer);
         let screen_state = self.get_screen_state();
-        self.raw_buffer.clear();
+        
+        // Reserve capacity for next iteration
+        self.raw_buffer.reserve(1024);
 
         Some((raw_output, screen_state))
     }
@@ -454,7 +468,7 @@ mod tests {
     #[test]
     fn test_detect_clear_screen_sequence() {
         let parser = IterationParser::new();
-        let boundary = parser.detect_boundary(b"\x1b[2J");
+        let boundary = parser.detect_boundary_fast(b"\x1b[2J");
         assert_eq!(boundary, Some(IterationBoundary::ClearScreen));
     }
 
@@ -462,13 +476,13 @@ mod tests {
     fn test_detect_cursor_home_sequence() {
         let parser = IterationParser::new();
         
-        let boundary = parser.detect_boundary(b"\x1b[H");
+        let boundary = parser.detect_boundary_fast(b"\x1b[H");
         assert_eq!(boundary, Some(IterationBoundary::CursorHome));
         
-        let boundary = parser.detect_boundary(b"\x1b[1;1H");
+        let boundary = parser.detect_boundary_fast(b"\x1b[1;1H");
         assert_eq!(boundary, Some(IterationBoundary::CursorHome));
         
-        let boundary = parser.detect_boundary(b"\x1b[;H");
+        let boundary = parser.detect_boundary_fast(b"\x1b[;H");
         assert_eq!(boundary, Some(IterationBoundary::CursorHome));
     }
 
