@@ -31,6 +31,7 @@ mod comparator;
 mod logger;
 mod result;
 mod dynamic_result;
+mod iteration_parser;
 
 // 重新导出核心类型
 pub use command::{CommandResult, CommandRunner};
@@ -41,6 +42,7 @@ pub use dynamic_result::{
     CaptureConfig, ComparisonOptions, DynamicCommandError, DynamicCommandResult, OutputIteration,
     defaults,
 };
+pub use iteration_parser::{IterationBoundary, IterationParser};
 
 #[cfg(test)]
 mod tests {
