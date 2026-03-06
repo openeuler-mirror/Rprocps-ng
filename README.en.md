@@ -98,10 +98,9 @@ Rprocps-ng/
 
 ## Platform and Limitations
 - Linux only; relies on `/proc` and some `sysfs` entries.
-- In containers/minimal systems, degrade gracefully based on available `/proc` fields while keeping the output structure consistent.
 
-## Roadmap
-1. Implement `free` core features and compatibility tests
+## Iteration Roadmap
+1. Complete core features and compatibility tests for `free`
 2. Implement `uptime` and establish shared library `libproc`
 3. Advance `ps` (column definitions, sorting, filtering, output layouts)
 4. Implement `top` sampling, rendering, and interactive loop
