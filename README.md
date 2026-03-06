@@ -100,7 +100,7 @@ firefox test-results/*.html
 - ✅ 预定义的测试套件（free、uptime、ps、pidof、pwdx）
 
 详细文档请参考：
-- [测试框架详细文档](tests/framework/README.md) - 框架API说明
+- [测试框架详细文档](crates/compat-test/README.md) - 框架API说明
 
 ### 传统验证方法
 
@@ -114,9 +114,9 @@ firefox test-results/*.html
 
 ## 📚 文档
 
-- **[文档中心](docs/README.md)** - 文档导航入口
-- **[架构文档](docs/ARCHITECTURE.md)** - 项目整体架构和各工具设计
-- **[各工具架构设计](docs/architecture/)** - 详细的架构文档
+- **[文档中心](.doc/md/)** - 文档导航入口
+- **[架构文档](.doc/md/ARCHITECTURE.md)** - 项目整体架构和各工具设计
+- **[各工具架构设计](.doc/md/)** - 详细的架构文档
 
 ## 开发指南
 
