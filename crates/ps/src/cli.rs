@@ -303,6 +303,23 @@ pub struct Cli {
     /// BSD 风格 T: 当前终端（用于区分 -T 和 T）
     #[arg(skip)]
     pub bsd_current_terminal: bool,
+
+    // ==================== AI-Ready结构化输出选项 ====================
+    /// 输出JSON格式 (--json)
+    #[arg(long = "json", conflicts_with = "yaml")]
+    pub json: bool,
+
+    /// 输出YAML格式 (--yaml)
+    #[arg(long = "yaml", conflicts_with = "json")]
+    pub yaml: bool,
+
+    /// 美化JSON输出 (--pretty, 仅与--json一起使用)
+    #[arg(long = "pretty", requires = "json")]
+    pub pretty: bool,
+
+    /// 显示Schema版本和定义 (--schema-version)
+    #[arg(long = "schema-version")]
+    pub schema_version: bool,
 }
 
 /// 解析命令行参数

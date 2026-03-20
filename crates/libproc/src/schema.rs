@@ -219,6 +219,39 @@ fn get_architecture() -> String {
     std::env::consts::ARCH.to_string()
 }
 
+/// 进程列表包装器
+///
+/// 用于为Vec<ProcessInfo>实现DataSchema trait,使其可以作为Output<T>的数据类型。
+#[derive(Serialize)]
+pub struct ProcessList {
+    /// 进程列表
+    pub processes: Vec<crate::process::ProcessInfo>,
+}
+
+impl DataSchema for ProcessList {
+    fn schema_name() -> &'static str {
+        "process_list"
+    }
+    
+    fn schema_version() -> &'static str {
+        "1.0.0"
+    }
+    
+    fn schema_definition() -> serde_json::Value {
+        serde_json::json!({
+            "name": "process_list",
+            "version": "1.0.0",
+            "description": "List of processes in AI-Ready format",
+            "fields": {
+                "processes": {
+                    "type": "array",
+                    "items": crate::process::ProcessInfo::schema_definition()
+                }
+            }
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
