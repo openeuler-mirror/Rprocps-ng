@@ -242,6 +242,9 @@ pub mod items;
 // 公开 maps 模块
 pub mod maps;
 
+// 公开 schema 模块 (AI-Ready数据标准化)
+pub mod schema;
+
 // 公开进程树模块
 pub mod tree {
     //! 进程树构建和遍历功能

@@ -100,7 +100,7 @@ firefox test-results/*.html
 - ✅ 预定义的测试套件（free、uptime、ps、pidof、pwdx）
 
 详细文档请参考：
-- [测试框架详细文档](tests/framework/README.md) - 框架API说明
+- [测试框架详细文档](crates/compat-test/README.md) - 框架API说明
 
 ### 传统验证方法
 
@@ -111,12 +111,6 @@ firefox test-results/*.html
 - Golden 测试：对标准输入参数组合生成上游输出快照，作为回归基准。
 - 区域设置验证：在不同 `LC_ALL`/`LANG` 下验证格式与单位一致性。
 - 退出码验证：构造错误场景（无权限/无进程/非法参数）比对退出码与错误文案。
-
-## 📚 文档
-
-- **[文档中心](docs/README.md)** - 文档导航入口
-- **[架构文档](docs/ARCHITECTURE.md)** - 项目整体架构和各工具设计
-- **[各工具架构设计](docs/architecture/)** - 详细的架构文档
 
 ## 开发指南
 
