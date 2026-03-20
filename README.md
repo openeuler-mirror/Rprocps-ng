@@ -7,6 +7,295 @@ Rprocps-ng 是对原生 procps-ng 工具集的 Rust 语言重构项目，目标�
 - 代码忠实重构：遵循原生 C 代码的数据结构、算法逻辑与系统调用，不改变既有行为。
 - 命名规范：各子工具以原生命令命名：`free`、`uptime`、`ps`、`top`。
 - 渐进式重构：先完成核心工具，再扩展到完整工具集。
+- **AI-Ready 输出**：提供原生的结构化数据输出(JSON/YAML),为 AI 和自动化系统提供高精度、低熵的数据格式。
+
+## ✨ AI-Ready 数据标准化
+
+Rprocps-ng 不仅是传统系统监控工具的替代品,更是面向未来 AI 运维的数据采集节点。通过 AI-Ready 功能,工具可以输出机器可读的结构化数据,使 AI 模型能够直接理解并分析系统状态。
+
+### 核心特性
+
+- **🎯 降熵设计**: 剔除文本对齐、装饰符和本地化差异,降低数据不确定性
+- **📊 原始精度**: 保留未经单位转换的原始字节数和 ticks 值,支持精确计算
+- **🏷️ 元数据自描述**: 强制嵌入 Schema 版本、时间戳和系统标识,确保数据可追溯
+- **🔄 零破坏兼容**: 默认文本模式完全兼容 procps-ng,结构化输出通过显式参数开启
+- **⚡ 高性能**: CPU 开销 < 10%, 内存开销 < 5MB
+
+### 快速上手
+
+```bash
+# 获取 JSON 格式的进程列表
+ps -aux --json
+
+# 美化输出便于阅读
+ps -aux --json --pretty
+
+# 导出为 YAML 格式
+top -b -n 1 --yaml
+
+# 查询 Schema 定义
+ps --schema-version
+```
+
+### 典型应用场景
+
+#### 1. 系统监控
+```bash
+# 定期采集进程数据
+ps -aux --json > /var/log/processes/$(date +%Y%m%d-%H%M).json
+
+# 使用 jq 分析内存使用
+ps -aux --json | jq '.data | sort_by(.rss_bytes) | reverse | .[0:10]'
+```
+
+#### 2. 日志采集
+```bash
+# 发送到 Elasticsearch
+ps -aux --json | curl -X POST "localhost:9200/processes/_doc" \
+  -H 'Content-Type: application/json' -d @-
+
+# 发送到 Kafka
+ps -aux --json | kafka-console-producer --broker-list localhost:9092 \
+  --topic processes
+```
+
+#### 3. AI 分析
+```bash
+# 使用 Python 分析进程行为
+python3 examples/analyze_processes.py
+
+# AI 驱动的实时监控
+python3 examples/ai_process_monitor.py
+```
+
+### 数据格式
+
+所有结构化输出遵循统一的顶层结构:
+
+```json
+{
+  "schema": {
+    "name": "process_list",
+    "version": "1.0.0"
+  },
+  "timestamp": "2024-01-15T10:30:45.123Z",
+  "metadata": {
+    "hostname": "server01",
+    "kernel_version": "5.15.0-91-generic",
+    "architecture": "x86_64",
+    "collection_metadata": {
+      "command_args": ["ps", "-aux", "--json"],
+      "collection_duration_ms": 15
+    }
+  },
+  "data": [
+    {
+      "pid": 1,
+      "ppid": 0,
+      "comm": "systemd",
+      "state": "sleeping",
+      "vsize_bytes": 169345024,
+      "rss_bytes": 13828096,
+      "cpu_ticks": 1234,
+      "username": "root"
+    }
+  ]
+}
+```
+
+### 字段命名规范
+
+- 使用 `snake_case` 命名风格
+- 字节量字段使用 `*_bytes` 后缀
+- CPU 时间字段使用 `*_ticks` 后缀
+- 进程状态使用完整英文单词 (running, sleeping, zombie 等)
+
+### 更多信息
+
+- **Schema 文档**: [.doc/md/process_list.md](.doc/md/process_list.md)
+- **示例脚本**: [examples/](examples/)
+- **设计文档**: [.kiro/specs/ai-ready-output/](.kiro/specs/ai-ready-output/)
+
+## 核心工具使用指南
+
+### ps - 报告进程状态
+
+`ps` 是用于报告当前进程状态的命令行工具。
+
+#### 基本用法
+
+```bash
+# 显示所有进程
+ps -aux
+
+# 显示完整格式
+ps -ef
+
+# 显示进程树
+ps --forest
+
+# 自定义输出格式
+ps -o pid,comm,%cpu,%mem
+```
+
+#### AI-Ready 结构化输出
+
+```bash
+# JSON 格式输出
+ps -aux --json
+
+# 美化 JSON 输出
+ps -aux --json --pretty
+
+# YAML 格式输出
+ps -ef --yaml
+
+# 查询 Schema 定义
+ps --schema-version
+
+# 使用 jq 过滤高内存进程
+ps -aux --json | jq '.data[] | select(.rss_bytes > 100000000) | {pid, comm, rss_mb: (.rss_bytes / 1048576)}'
+```
+
+#### 错误处理
+
+- 退出码 1: 参数冲突 (如同时指定 `--json` 和 `--yaml`)
+- 退出码 2: 序列化失败
+
+#### 更多帮助
+
+```bash
+# 查看完整帮助
+ps --help all
+
+# 查看特定主题帮助
+ps --help simple
+ps --help list
+ps --help output
+```
+
+### top - 实时显示进程
+
+`top` 是用于实时显示 Linux 进程的交互式命令行工具。
+
+#### 基本用法
+
+```bash
+# 启动交互式 top
+top
+
+# 批处理模式运行一次
+top -b -n 1
+
+# 监控特定进程
+top -p 1234,5678
+
+# 按内存排序
+top -M
+```
+
+#### AI-Ready 结构化输出
+
+```bash
+# JSON 格式输出进程快照
+top -b -n 1 --json > snapshot.json
+
+# 持续监控并输出 JSON (每 2 秒采集一次,共 5 次)
+top -b -d 2 -n 5 --json > monitoring.jsonl
+
+# 美化 JSON 输出
+top -b -n 1 --json --pretty | less
+
+# YAML 格式输出
+top -b -n 1 --yaml > snapshot.yaml
+
+# 使用 jq 分析 CPU 使用率
+top -b -n 1 --json | jq '.data | sort_by(.cpu_ticks) | reverse | .[0:10] | .[] | {pid, comm, cpu_ticks}'
+
+# 查询 Schema 定义
+top --schema-version
+```
+
+#### 交互式命令
+
+在交互模式下,`top` 支持以下命令:
+
+- `h` 或 `?`: 显示帮助
+- `q`: 退出
+- `k`: 终止进程
+- `r`: 重新设置进程优先级
+- `M`: 按内存使用排序
+- `P`: 按 CPU 使用排序
+- `1`: 切换单/多 CPU 显示
+
+#### 批处理模式与结构化输出
+
+结构化输出通常与批处理模式 (`-b`) 一起使用:
+
+```bash
+# 推荐: 批处理模式 + JSON 输出
+top -b -n 1 --json
+
+# 注意: 交互模式不支持结构化输出
+# top --json  # 这将自动切换到批处理模式
+```
+
+#### 更多帮助
+
+```bash
+# 查看帮助
+top -h
+
+# 查看所有可用字段
+top -O
+```
+
+### 结构化输出通用说明
+
+#### 支持的参数
+
+所有支持 AI-Ready 输出的工具 (ps, top) 都支持以下参数:
+
+- `--json`: 以 JSON 格式输出
+- `--yaml`: 以 YAML 格式输出
+- `--pretty`: 美化 JSON 输出 (仅与 `--json` 一起使用)
+- `--schema-version`: 显示 Schema 定义
+
+#### 数据格式
+
+所有结构化输出遵循统一的顶层结构:
+
+- **schema**: Schema 元数据 (name, version)
+- **timestamp**: 数据采集时间 (RFC3339 UTC)
+- **metadata**: 系统元数据 (hostname, kernel_version, architecture, collection_metadata)
+- **data**: 进程信息数组
+
+详细的字段说明请参考 [Schema 文档](.doc/md/process_list.md)。
+
+#### 字段命名规范
+
+- 使用 `snake_case` 命名风格
+- 字节量字段使用 `*_bytes` 后缀
+- CPU 时间字段使用 `*_ticks` 后缀
+- 时间戳字段使用 `*_time` 后缀
+- 进程状态使用完整英文单词 (running, sleeping, zombie 等)
+
+#### 性能影响
+
+结构化输出模式的性能开销:
+- CPU 开销: < 10%
+- 内存开销: < 5MB
+- 默认文本模式: 零性能影响
+
+#### 与传统输出的区别
+
+| 特性 | 传统文本输出 | AI-Ready 结构化输出 |
+|------|-------------|-------------------|
+| 格式 | 人类可读的表格 | JSON/YAML 机器可读格式 |
+| 精度 | 单位转换后的值 | 原始字节数和 ticks 值 |
+| 元数据 | 无 | 包含时间戳、主机名、内核版本 |
+| 解析 | 需要文本解析 | 标准 JSON/YAML 解析器 |
+| 兼容性 | 默认模式 | 显式开启 |
 
 ## 工具优先级
 - 核心工具：`free`、`uptime`、`ps`、`top`
