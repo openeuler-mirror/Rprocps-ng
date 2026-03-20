@@ -91,6 +91,12 @@ pub struct SelectionConfig {
     pub cumulative: bool,
     /// BSD 默认选择：显示当前用户的所有有 TTY 的进程
     pub bsd_default: bool,
+    /// 按容器 ID 选择
+    pub containers: Vec<String>,
+    /// 按 Pod 名称选择
+    pub pods: Vec<String>,
+    /// 按 Namespace 选择
+    pub namespaces: Vec<String>,
 }
 
 /// 格式配置
@@ -401,6 +407,9 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         || !ttys.is_empty()
         || !cli.command.is_empty()
         || !sids.is_empty()
+        || !cli.container.is_empty()
+        || !cli.pod.is_empty()
+        || !cli.namespace_filter.is_empty()
         || quick_mode;
 
     let personality = FormatPersonality::from_cli(cli);
@@ -427,6 +436,9 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         quick_mode,
         cumulative: cli.show_all_tty,
         bsd_default,
+        containers: cli.container.clone(),
+        pods: cli.pod.clone(),
+        namespaces: cli.namespace_filter.clone(),
     })
 }
 
