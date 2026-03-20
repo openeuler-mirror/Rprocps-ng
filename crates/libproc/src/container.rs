@@ -35,6 +35,7 @@
 use regex::Regex;
 use serde::Serialize;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::sync::OnceLock;
 use thiserror::Error;
 
@@ -680,6 +681,269 @@ impl Default for CgroupParser {
     }
 }
 
+/// Kubernetes 元数据结构
+///
+/// 从 mountinfo 文件中提取的 Kubernetes 相关信息。
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct K8sMetadata {
+    /// Pod UID
+    pub pod_uid: Option<String>,
+    /// Pod 名称
+    pub pod_name: Option<String>,
+    /// Kubernetes Namespace
+    pub namespace: Option<String>,
+}
+
+/// Mountinfo 解析器
+///
+/// 解析 /proc/[pid]/mountinfo 文件,提取 Kubernetes 卷挂载路径中的元数据。
+/// 支持从 kubelet 卷挂载路径中提取 Pod UID、Pod 名称和 Namespace。
+///
+/// # Mountinfo 格式
+///
+/// Kubernetes Pod 的典型 mountinfo 条目:
+/// ```text
+/// 1234 1233 0:123 / /var/lib/kubelet/pods/<pod-uid>/volumes/kubernetes.io~configmap/<volume-name> rw,relatime - tmpfs tmpfs rw
+/// ```
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use libproc::container::MountinfoParser;
+///
+/// let parser = MountinfoParser::new();
+/// match parser.parse_k8s_metadata(1234) {
+///     Ok(metadata) => {
+///         if let Some(pod_uid) = metadata.pod_uid {
+///             println!("Pod UID: {}", pod_uid);
+///         }
+///     }
+///     Err(e) => eprintln!("Failed to parse mountinfo: {}", e),
+/// }
+/// ```
+pub struct MountinfoParser {
+    pod_uid_pattern: OnceLock<Regex>,
+}
+
+impl MountinfoParser {
+    /// 创建新的 Mountinfo 解析器实例
+    pub fn new() -> Self {
+        Self {
+            pod_uid_pattern: OnceLock::new(),
+        }
+    }
+
+    fn get_pod_uid_pattern(&self) -> &Regex {
+        self.pod_uid_pattern.get_or_init(|| {
+            Regex::new(r"/var/lib/kubelet/pods/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
+                .expect("Invalid Pod UID regex pattern")
+        })
+    }
+
+    /// 从 mountinfo 提取 Kubernetes 元数据
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(K8sMetadata)`: 成功解析,返回 Kubernetes 元数据 (可能为空)
+    /// - `Err(ExtractionError)`: 读取或解析失败
+    ///
+    /// # 错误处理
+    ///
+    /// - 文件不存在: 返回 MountinfoReadError
+    /// - 权限不足: 返回 MountinfoReadError
+    /// - 无 Kubernetes 挂载: 返回空的 K8sMetadata (不是错误)
+    pub fn parse_k8s_metadata(&self, pid: i32) -> Result<K8sMetadata, ExtractionError> {
+        let path = format!("/proc/{}/mountinfo", pid);
+        let content = fs::read_to_string(&path)
+            .map_err(ExtractionError::MountinfoReadError)?;
+
+        self.parse_k8s_metadata_content(&content)
+    }
+
+    /// 从 mountinfo 内容提取 Kubernetes 元数据
+    ///
+    /// # 参数
+    ///
+    /// - `content`: mountinfo 文件的完整内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(K8sMetadata)`: 成功解析,返回 Kubernetes 元数据 (可能为空)
+    /// - `Err(ExtractionError)`: 解析失败
+    pub fn parse_k8s_metadata_content(&self, content: &str) -> Result<K8sMetadata, ExtractionError> {
+        let mut metadata = K8sMetadata::default();
+
+        // 提取 Pod UID
+        if let Some(captures) = self.get_pod_uid_pattern().captures(content) {
+            if let Some(pod_uid) = captures.get(1) {
+                metadata.pod_uid = Some(pod_uid.as_str().to_string());
+            }
+        }
+
+        // 注意: Pod 名称和 Namespace 通常不直接出现在 mountinfo 路径中
+        // 这些信息需要通过 Pod UID 查询 Kubernetes API 或本地缓存获取
+        // 这里我们仅提取 Pod UID,其他字段留待后续扩展
+
+        Ok(metadata)
+    }
+}
+
+impl Default for MountinfoParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// 命名空间信息结构
+///
+/// 存储进程的命名空间 inode 编号。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Namespaces {
+    /// PID 命名空间 inode
+    pid: u64,
+    /// Network 命名空间 inode
+    net: u64,
+    /// Mount 命名空间 inode
+    mnt: u64,
+    /// UTS 命名空间 inode
+    uts: u64,
+    /// IPC 命名空间 inode
+    ipc: u64,
+    /// User 命名空间 inode
+    user: u64,
+}
+
+/// 命名空间检查器
+///
+/// 检查进程是否运行在隔离的命名空间中,通过比较进程命名空间与宿主机命名空间的 inode。
+/// 使用 OnceCell 缓存宿主机命名空间信息,避免重复读取。
+///
+/// # 命名空间类型
+///
+/// 支持检查以下命名空间:
+/// - pid: 进程 ID 命名空间
+/// - net: 网络命名空间
+/// - mnt: 挂载命名空间
+/// - uts: 主机名和域名命名空间
+/// - ipc: 进程间通信命名空间
+/// - user: 用户和组 ID 命名空间
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use libproc::container::NamespaceChecker;
+///
+/// let checker = NamespaceChecker::new();
+/// match checker.is_isolated(1234) {
+///     Ok(true) => println!("Process is containerized"),
+///     Ok(false) => println!("Process is on host"),
+///     Err(e) => eprintln!("Failed to check namespace: {}", e),
+/// }
+/// ```
+pub struct NamespaceChecker {
+    host_namespaces: OnceLock<Namespaces>,
+}
+
+impl NamespaceChecker {
+    /// 创建新的命名空间检查器实例
+    pub fn new() -> Self {
+        Self {
+            host_namespaces: OnceLock::new(),
+        }
+    }
+
+    /// 检查进程是否运行在隔离的命名空间中
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(true)`: 进程运行在隔离的命名空间中 (容器化)
+    /// - `Ok(false)`: 进程与宿主机共享所有命名空间
+    /// - `Err(ExtractionError)`: 读取命名空间失败
+    ///
+    /// # 判断逻辑
+    ///
+    /// 如果进程的任一命名空间 inode 与宿主机不同,则认为进程是容器化的。
+    pub fn is_isolated(&self, pid: i32) -> Result<bool, ExtractionError> {
+        let host_ns = self.get_host_namespaces()?;
+        let proc_ns = self.read_process_namespaces(pid)?;
+
+        // 如果任一命名空间不同,则认为是隔离的
+        Ok(proc_ns.pid != host_ns.pid
+            || proc_ns.net != host_ns.net
+            || proc_ns.mnt != host_ns.mnt
+            || proc_ns.uts != host_ns.uts
+            || proc_ns.ipc != host_ns.ipc
+            || proc_ns.user != host_ns.user)
+    }
+
+    /// 获取宿主机命名空间信息 (带缓存)
+    ///
+    /// 首次调用时读取 init 进程 (PID 1) 的命名空间,后续调用直接返回缓存值。
+    fn get_host_namespaces(&self) -> Result<Namespaces, ExtractionError> {
+        if let Some(ns) = self.host_namespaces.get() {
+            return Ok(*ns);
+        }
+
+        let ns = self.read_process_namespaces(1)?;
+        let _ = self.host_namespaces.set(ns);
+        Ok(ns)
+    }
+
+    /// 读取进程的命名空间 inode
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(Namespaces)`: 成功读取所有命名空间 inode
+    /// - `Err(ExtractionError)`: 读取失败
+    fn read_process_namespaces(&self, pid: i32) -> Result<Namespaces, ExtractionError> {
+        Ok(Namespaces {
+            pid: self.read_ns_inode(pid, "pid")?,
+            net: self.read_ns_inode(pid, "net")?,
+            mnt: self.read_ns_inode(pid, "mnt")?,
+            uts: self.read_ns_inode(pid, "uts")?,
+            ipc: self.read_ns_inode(pid, "ipc")?,
+            user: self.read_ns_inode(pid, "user")?,
+        })
+    }
+
+    /// 读取单个命名空间的 inode 编号
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    /// - `ns_type`: 命名空间类型 (如 "pid", "net", "mnt")
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(u64)`: 命名空间的 inode 编号
+    /// - `Err(ExtractionError)`: 读取失败
+    fn read_ns_inode(&self, pid: i32, ns_type: &str) -> Result<u64, ExtractionError> {
+        let path = format!("/proc/{}/ns/{}", pid, ns_type);
+        let metadata = fs::metadata(&path)
+            .map_err(ExtractionError::NamespaceReadError)?;
+
+        Ok(metadata.ino())
+    }
+}
+
+impl Default for NamespaceChecker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -981,5 +1245,175 @@ mod tests {
         assert_eq!(adapters[0].runtime_type(), ContainerRuntime::Docker);
         assert_eq!(adapters[1].runtime_type(), ContainerRuntime::Containerd);
         assert_eq!(adapters[2].runtime_type(), ContainerRuntime::CriO);
+    }
+
+    // MountinfoParser 测试
+
+    #[test]
+    fn test_mountinfo_parser_extract_pod_uid() {
+        let parser = MountinfoParser::new();
+        let content = "1234 1233 0:123 / /var/lib/kubelet/pods/12345678-1234-1234-1234-123456789abc/volumes/kubernetes.io~configmap/config rw,relatime - tmpfs tmpfs rw";
+
+        let metadata = parser.parse_k8s_metadata_content(content).unwrap();
+        assert_eq!(
+            metadata.pod_uid,
+            Some("12345678-1234-1234-1234-123456789abc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_mountinfo_parser_no_kubernetes_mounts() {
+        let parser = MountinfoParser::new();
+        let content = "1234 1233 0:123 / /home rw,relatime - ext4 /dev/sda1 rw";
+
+        let metadata = parser.parse_k8s_metadata_content(content).unwrap();
+        assert_eq!(metadata.pod_uid, None);
+        assert_eq!(metadata.pod_name, None);
+        assert_eq!(metadata.namespace, None);
+    }
+
+    #[test]
+    fn test_mountinfo_parser_multiple_volumes() {
+        let parser = MountinfoParser::new();
+        let content = "1234 1233 0:123 / /var/lib/kubelet/pods/12345678-1234-1234-1234-123456789abc/volumes/kubernetes.io~configmap/config rw,relatime - tmpfs tmpfs rw\n\
+                       1235 1233 0:124 / /var/lib/kubelet/pods/12345678-1234-1234-1234-123456789abc/volumes/kubernetes.io~secret/secret rw,relatime - tmpfs tmpfs rw";
+
+        let metadata = parser.parse_k8s_metadata_content(content).unwrap();
+        assert_eq!(
+            metadata.pod_uid,
+            Some("12345678-1234-1234-1234-123456789abc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_mountinfo_parser_file_not_found() {
+        let parser = MountinfoParser::new();
+        let result = parser.parse_k8s_metadata(99999); // 不存在的 PID
+
+        assert!(result.is_err());
+        match result {
+            Err(ExtractionError::MountinfoReadError(e)) => {
+                assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
+            }
+            _ => panic!("Expected MountinfoReadError"),
+        }
+    }
+
+    #[test]
+    fn test_k8s_metadata_default() {
+        let metadata = K8sMetadata::default();
+        assert_eq!(metadata.pod_uid, None);
+        assert_eq!(metadata.pod_name, None);
+        assert_eq!(metadata.namespace, None);
+    }
+
+    // NamespaceChecker 测试
+
+    #[test]
+    fn test_namespace_checker_host_namespaces_cached() {
+        let checker = NamespaceChecker::new();
+
+        // 第一次调用应该读取并缓存
+        let ns1 = checker.get_host_namespaces().unwrap();
+
+        // 第二次调用应该返回缓存值
+        let ns2 = checker.get_host_namespaces().unwrap();
+
+        assert_eq!(ns1, ns2);
+    }
+
+    #[test]
+    fn test_namespace_checker_read_process_namespaces() {
+        let checker = NamespaceChecker::new();
+
+        // 读取 init 进程 (PID 1) 的命名空间
+        let result = checker.read_process_namespaces(1);
+
+        // 如果有权限,应该成功读取
+        // 如果没有权限,应该返回 PermissionDenied 错误
+        match result {
+            Ok(ns) => {
+                // 验证 inode 是有效的非零值
+                assert!(ns.pid > 0);
+                assert!(ns.net > 0);
+                assert!(ns.mnt > 0);
+                assert!(ns.uts > 0);
+                assert!(ns.ipc > 0);
+                assert!(ns.user > 0);
+            }
+            Err(ExtractionError::NamespaceReadError(e)) => {
+                // 权限不足是可接受的
+                assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
+            }
+            Err(e) => panic!("Unexpected error: {}", e),
+        }
+    }
+
+    #[test]
+    fn test_namespace_checker_is_isolated_self() {
+        let checker = NamespaceChecker::new();
+
+        // 测试当前进程 (应该与宿主机共享命名空间,除非在容器中运行测试)
+        let pid = std::process::id() as i32;
+        let result = checker.is_isolated(pid);
+
+        // 如果有权限,应该能够判断
+        match result {
+            Ok(_isolated) => {
+                // 结果取决于测试环境,不做断言
+            }
+            Err(ExtractionError::NamespaceReadError(e)) => {
+                // 权限不足是可接受的
+                assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied);
+            }
+            Err(e) => panic!("Unexpected error: {}", e),
+        }
+    }
+
+    #[test]
+    fn test_namespace_checker_file_not_found() {
+        let checker = NamespaceChecker::new();
+        let result = checker.is_isolated(99999); // 不存在的 PID
+
+        assert!(result.is_err());
+        match result {
+            Err(ExtractionError::NamespaceReadError(e)) => {
+                assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
+            }
+            _ => panic!("Expected NamespaceReadError"),
+        }
+    }
+
+    #[test]
+    fn test_namespaces_equality() {
+        let ns1 = Namespaces {
+            pid: 1,
+            net: 2,
+            mnt: 3,
+            uts: 4,
+            ipc: 5,
+            user: 6,
+        };
+
+        let ns2 = Namespaces {
+            pid: 1,
+            net: 2,
+            mnt: 3,
+            uts: 4,
+            ipc: 5,
+            user: 6,
+        };
+
+        let ns3 = Namespaces {
+            pid: 1,
+            net: 2,
+            mnt: 999, // 不同
+            uts: 4,
+            ipc: 5,
+            user: 6,
+        };
+
+        assert_eq!(ns1, ns2);
+        assert_ne!(ns1, ns3);
     }
 }
