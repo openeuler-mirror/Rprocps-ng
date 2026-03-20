@@ -245,6 +245,9 @@ pub mod maps;
 // 公开 schema 模块 (AI-Ready数据标准化)
 pub mod schema;
 
+// 公开 container 模块 (容器感知)
+pub mod container;
+
 // 公开 ProcessInfo 和 ProcessList 用于AI-Ready输出
 pub use process::ProcessInfo;
 pub use schema::ProcessList;
