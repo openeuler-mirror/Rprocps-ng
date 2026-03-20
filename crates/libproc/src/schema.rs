@@ -43,6 +43,49 @@
 
 use serde::Serialize;
 
+/// Schema版本管理常量
+///
+/// 定义所有AI-Ready输出的统一Schema版本号。
+/// 版本变更规则遵循语义化版本(SemVer):
+/// - Major版本: 不兼容的变更(删除字段、改变字段含义、改变字段类型)
+/// - Minor版本: 向后兼容的新增(新增可选字段)
+/// - Patch版本: 向后兼容的修复(文档更新、内部优化)
+pub mod version {
+    /// 进程信息Schema版本
+    pub const PROCESS_INFO_VERSION: &str = "1.0.0";
+    
+    /// 进程列表Schema版本
+    pub const PROCESS_LIST_VERSION: &str = "1.0.0";
+    
+    /// 获取所有Schema版本信息
+    ///
+    /// 返回包含所有Schema名称和版本的映射表,用于版本查询和兼容性检查。
+    pub fn all_versions() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("process_info", PROCESS_INFO_VERSION),
+            ("process_list", PROCESS_LIST_VERSION),
+        ]
+    }
+    
+    /// 验证版本号格式是否符合SemVer规范
+    ///
+    /// # 参数
+    ///
+    /// - `version`: 待验证的版本号字符串
+    ///
+    /// # 返回值
+    ///
+    /// 如果版本号符合SemVer格式(如"1.0.0"),返回true;否则返回false。
+    pub fn is_valid_semver(version: &str) -> bool {
+        let parts: Vec<&str> = version.split('.').collect();
+        if parts.len() != 3 {
+            return false;
+        }
+        
+        parts.iter().all(|part| part.parse::<u32>().is_ok())
+    }
+}
+
 /// 统一数据Schema Trait
 ///
 /// 所有可序列化的数据结构必须实现此Trait,以提供Schema元数据和定义。
@@ -234,13 +277,13 @@ impl DataSchema for ProcessList {
     }
     
     fn schema_version() -> &'static str {
-        "1.0.0"
+        version::PROCESS_LIST_VERSION
     }
     
     fn schema_definition() -> serde_json::Value {
         serde_json::json!({
             "name": "process_list",
-            "version": "1.0.0",
+            "version": version::PROCESS_LIST_VERSION,
             "description": "List of processes in AI-Ready format",
             "fields": {
                 "processes": {
@@ -392,5 +435,60 @@ mod tests {
         let anomalies_array = parsed["anomalies"].as_array().unwrap();
         assert_eq!(anomalies_array.len(), 1);
         assert!(anomalies_array[0].as_str().unwrap().contains("hostname"));
+    }
+    
+    #[test]
+    fn test_version_constants() {
+        // 验证版本常量存在且格式正确
+        assert_eq!(version::PROCESS_INFO_VERSION, "1.0.0");
+        assert_eq!(version::PROCESS_LIST_VERSION, "1.0.0");
+        
+        // 验证版本号符合SemVer格式
+        assert!(version::is_valid_semver(version::PROCESS_INFO_VERSION));
+        assert!(version::is_valid_semver(version::PROCESS_LIST_VERSION));
+    }
+    
+    #[test]
+    fn test_all_versions() {
+        // 验证all_versions返回所有Schema版本
+        let versions = version::all_versions();
+        assert!(versions.len() >= 2);
+        
+        // 验证包含process_info和process_list
+        assert!(versions.iter().any(|(name, _)| *name == "process_info"));
+        assert!(versions.iter().any(|(name, _)| *name == "process_list"));
+        
+        // 验证所有版本号都符合SemVer格式
+        for (_, ver) in versions {
+            assert!(version::is_valid_semver(ver));
+        }
+    }
+    
+    #[test]
+    fn test_semver_validation() {
+        // 测试有效的SemVer版本号
+        assert!(version::is_valid_semver("1.0.0"));
+        assert!(version::is_valid_semver("2.1.3"));
+        assert!(version::is_valid_semver("10.20.30"));
+        
+        // 测试无效的版本号
+        assert!(!version::is_valid_semver("1.0"));
+        assert!(!version::is_valid_semver("1.0.0.0"));
+        assert!(!version::is_valid_semver("v1.0.0"));
+        assert!(!version::is_valid_semver("1.0.a"));
+        assert!(!version::is_valid_semver(""));
+    }
+    
+    #[test]
+    fn test_process_list_uses_version_constant() {
+        // 验证ProcessList使用统一的版本常量
+        assert_eq!(ProcessList::schema_version(), version::PROCESS_LIST_VERSION);
+        
+        // 验证schema_definition中的版本号与常量一致
+        let definition = ProcessList::schema_definition();
+        assert_eq!(
+            definition["version"].as_str().unwrap(),
+            version::PROCESS_LIST_VERSION
+        );
     }
 }
