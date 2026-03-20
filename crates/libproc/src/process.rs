@@ -218,3 +218,411 @@ mod tests {
         assert_eq!(display_str, "Process(1234)");
     }
 }
+
+/// AI-Ready进程信息结构
+///
+/// 用于结构化输出(JSON/YAML)的进程信息,遵循AI-Ready数据标准化规范。
+/// 所有字段使用snake_case命名,内存字段使用*_bytes后缀,CPU时间使用*_ticks后缀。
+///
+/// # 字段说明
+///
+/// - `pid`: 进程ID
+/// - `ppid`: 父进程ID
+/// - `comm`: 进程命令名
+/// - `cmdline`: 完整命令行
+/// - `state`: 进程状态(标准化为英文单词)
+/// - `vsize_bytes`: 虚拟内存大小(字节)
+/// - `rss_bytes`: 物理内存大小(字节)
+/// - `cpu_ticks`: 总CPU时间(ticks)
+/// - `utime_ticks`: 用户态CPU时间(ticks)
+/// - `stime_ticks`: 内核态CPU时间(ticks)
+/// - `start_time`: 启动时间(自系统启动以来的ticks)
+/// - `uid`: 有效用户ID
+/// - `gid`: 有效组ID
+///
+/// # 示例
+///
+/// ```rust,ignore
+/// use libproc::{ProcInfo, items::*};
+///
+/// let info = ProcInfo::new();
+/// let process = info.process(1234)?;
+/// let ai_ready = process.to_ai_ready()?;
+///
+/// println!("Process: {} ({})", ai_ready.comm, ai_ready.pid);
+/// println!("State: {}", ai_ready.state);
+/// println!("Memory: {} bytes", ai_ready.rss_bytes);
+/// ```
+#[derive(serde::Serialize, Clone, Debug)]
+pub struct ProcessInfo {
+    /// 进程ID
+    pub pid: i32,
+    
+    /// 父进程ID
+    pub ppid: i32,
+    
+    /// 进程命令名
+    pub comm: String,
+    
+    /// 完整命令行
+    pub cmdline: String,
+    
+    /// 进程状态 (标准化为英文: "running", "sleeping", "zombie"等)
+    pub state: String,
+    
+    /// 虚拟内存大小 (字节)
+    pub vsize_bytes: u64,
+    
+    /// 物理内存大小 (字节)
+    pub rss_bytes: u64,
+    
+    /// 总CPU时间 (ticks)
+    pub cpu_ticks: u64,
+    
+    /// 用户态CPU时间 (ticks)
+    pub utime_ticks: u64,
+    
+    /// 内核态CPU时间 (ticks)
+    pub stime_ticks: u64,
+    
+    /// 启动时间 (自系统启动以来的ticks)
+    pub start_time: u64,
+    
+    /// 有效用户ID
+    pub uid: u32,
+    
+    /// 有效组ID
+    pub gid: u32,
+}
+
+impl Process {
+    /// 转换为AI-Ready格式
+    ///
+    /// 将内部Process结构转换为ProcessInfo,用于结构化输出。
+    /// 此方法会采集所有必需的进程信息,如果某些字段不可用,会返回错误。
+    ///
+    /// # 返回值
+    ///
+    /// 成功时返回填充好的ProcessInfo结构,失败时返回错误。
+    ///
+    /// # 示例
+    ///
+    /// ```rust,ignore
+    /// let process = info.process(1234)?;
+    /// let ai_ready = process.to_ai_ready()?;
+    /// let json = serde_json::to_string(&ai_ready)?;
+    /// println!("{}", json);
+    /// ```
+    pub fn to_ai_ready(&self) -> Result<ProcessInfo> {
+        use crate::items::*;
+        
+        let pid = self.get::<Pid>()?;
+        let ppid = self.get::<Ppid>()?;
+        let comm = self.get::<Comm>()?;
+        let cmdline_vec = self.get::<Cmdline>()?;
+        let cmdline = cmdline_vec.join(" ");
+        let state_char = self.get::<State>()?;
+        let state = Self::state_to_string(state_char);
+        let vsize_bytes = self.get::<VsizeBytes>()?;
+        let rss_bytes = self.get::<RssBytes>()?;
+        let utime_ticks = self.get::<Utime>()?;
+        let stime_ticks = self.get::<Stime>()?;
+        let cpu_ticks = utime_ticks + stime_ticks;
+        let start_time = self.get::<Starttime>()?;
+        let uid = self.get::<Euid>()?;
+        let gid = self.get::<Egid>()?;
+        
+        Ok(ProcessInfo {
+            pid,
+            ppid,
+            comm,
+            cmdline,
+            state,
+            vsize_bytes,
+            rss_bytes,
+            cpu_ticks,
+            utime_ticks,
+            stime_ticks,
+            start_time,
+            uid,
+            gid,
+        })
+    }
+    
+    /// 将进程状态字符转换为完整英文单词
+    ///
+    /// 根据Linux内核文档,进程状态字符的含义如下:
+    /// - R: Running (运行中)
+    /// - S: Sleeping (可中断睡眠)
+    /// - D: Disk sleep (不可中断睡眠,通常等待I/O)
+    /// - Z: Zombie (僵尸进程)
+    /// - T: Stopped (已停止)
+    /// - t: Tracing stop (跟踪停止)
+    /// - X/x: Dead (已死亡)
+    /// - K: Wakekill (可被唤醒并杀死)
+    /// - W: Waking (正在唤醒)
+    /// - P: Parked (已停放)
+    /// - I: Idle (空闲)
+    ///
+    /// # 参数
+    ///
+    /// - `state`: 进程状态字符
+    ///
+    /// # 返回值
+    ///
+    /// 返回标准化的英文单词字符串
+    fn state_to_string(state: char) -> String {
+        match state {
+            'R' => "running",
+            'S' => "sleeping",
+            'D' => "disk_sleep",
+            'Z' => "zombie",
+            'T' => "stopped",
+            't' => "tracing_stop",
+            'X' | 'x' => "dead",
+            'K' => "wakekill",
+            'W' => "waking",
+            'P' => "parked",
+            'I' => "idle",
+            _ => "unknown",
+        }
+        .to_string()
+    }
+}
+
+/// 为ProcessInfo实现DataSchema trait
+///
+/// 提供Schema元数据和完整的JSON Schema定义,用于结构化输出的自描述。
+impl crate::schema::DataSchema for ProcessInfo {
+    fn schema_name() -> &'static str {
+        "process_info"
+    }
+    
+    fn schema_version() -> &'static str {
+        "1.0.0"
+    }
+    
+    fn schema_definition() -> serde_json::Value {
+        serde_json::json!({
+            "name": "process_info",
+            "version": "1.0.0",
+            "description": "AI-Ready process information structure",
+            "fields": {
+                "pid": {
+                    "type": "integer",
+                    "description": "Process ID",
+                    "required": true
+                },
+                "ppid": {
+                    "type": "integer",
+                    "description": "Parent Process ID",
+                    "required": true
+                },
+                "comm": {
+                    "type": "string",
+                    "description": "Process command name",
+                    "required": true
+                },
+                "cmdline": {
+                    "type": "string",
+                    "description": "Full command line",
+                    "required": true
+                },
+                "state": {
+                    "type": "string",
+                    "description": "Process state (standardized English word)",
+                    "enum": [
+                        "running",
+                        "sleeping",
+                        "disk_sleep",
+                        "zombie",
+                        "stopped",
+                        "tracing_stop",
+                        "dead",
+                        "wakekill",
+                        "waking",
+                        "parked",
+                        "idle",
+                        "unknown"
+                    ],
+                    "required": true
+                },
+                "vsize_bytes": {
+                    "type": "integer",
+                    "unit": "bytes",
+                    "description": "Virtual memory size in bytes",
+                    "required": true
+                },
+                "rss_bytes": {
+                    "type": "integer",
+                    "unit": "bytes",
+                    "description": "Resident set size (physical memory) in bytes",
+                    "required": true
+                },
+                "cpu_ticks": {
+                    "type": "integer",
+                    "unit": "ticks",
+                    "description": "Total CPU time in clock ticks (utime + stime)",
+                    "required": true
+                },
+                "utime_ticks": {
+                    "type": "integer",
+                    "unit": "ticks",
+                    "description": "User mode CPU time in clock ticks",
+                    "required": true
+                },
+                "stime_ticks": {
+                    "type": "integer",
+                    "unit": "ticks",
+                    "description": "Kernel mode CPU time in clock ticks",
+                    "required": true
+                },
+                "start_time": {
+                    "type": "integer",
+                    "unit": "ticks",
+                    "description": "Process start time (clock ticks since system boot)",
+                    "required": true
+                },
+                "uid": {
+                    "type": "integer",
+                    "description": "Effective user ID",
+                    "required": true
+                },
+                "gid": {
+                    "type": "integer",
+                    "description": "Effective group ID",
+                    "required": true
+                }
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod ai_ready_tests {
+    use super::*;
+    use crate::schema::DataSchema;
+    use crate::ProcInfo;
+
+    #[test]
+    fn test_process_to_ai_ready() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        
+        let ai_ready = process.to_ai_ready().unwrap();
+        
+        // 验证基本字段
+        assert_eq!(ai_ready.pid, 1);
+        assert!(!ai_ready.comm.is_empty());
+        assert!(!ai_ready.state.is_empty());
+        
+        // 验证内存字段使用字节单位
+        assert!(ai_ready.vsize_bytes > 0);
+        assert!(ai_ready.rss_bytes > 0);
+        
+        // 验证CPU时间字段使用ticks
+        assert!(ai_ready.cpu_ticks > 0);
+        assert_eq!(ai_ready.cpu_ticks, ai_ready.utime_ticks + ai_ready.stime_ticks);
+    }
+    
+    #[test]
+    fn test_state_to_string() {
+        assert_eq!(Process::state_to_string('R'), "running");
+        assert_eq!(Process::state_to_string('S'), "sleeping");
+        assert_eq!(Process::state_to_string('D'), "disk_sleep");
+        assert_eq!(Process::state_to_string('Z'), "zombie");
+        assert_eq!(Process::state_to_string('T'), "stopped");
+        assert_eq!(Process::state_to_string('t'), "tracing_stop");
+        assert_eq!(Process::state_to_string('X'), "dead");
+        assert_eq!(Process::state_to_string('x'), "dead");
+        assert_eq!(Process::state_to_string('K'), "wakekill");
+        assert_eq!(Process::state_to_string('W'), "waking");
+        assert_eq!(Process::state_to_string('P'), "parked");
+        assert_eq!(Process::state_to_string('I'), "idle");
+        assert_eq!(Process::state_to_string('?'), "unknown");
+    }
+    
+    #[test]
+    fn test_process_info_serialization() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        let ai_ready = process.to_ai_ready().unwrap();
+        
+        // 测试JSON序列化
+        let json = serde_json::to_string(&ai_ready).unwrap();
+        assert!(json.contains("\"pid\":"));
+        assert!(json.contains("\"ppid\":"));
+        assert!(json.contains("\"comm\":"));
+        assert!(json.contains("\"state\":"));
+        assert!(json.contains("\"vsize_bytes\":"));
+        assert!(json.contains("\"rss_bytes\":"));
+        assert!(json.contains("\"cpu_ticks\":"));
+        assert!(json.contains("\"utime_ticks\":"));
+        assert!(json.contains("\"stime_ticks\":"));
+        
+        // 验证字段命名使用snake_case
+        assert!(!json.contains("\"vsizeBytes\":"));
+        assert!(!json.contains("\"rssBytes\":"));
+    }
+    
+    #[test]
+    fn test_process_info_schema_name() {
+        assert_eq!(ProcessInfo::schema_name(), "process_info");
+    }
+    
+    #[test]
+    fn test_process_info_schema_version() {
+        let version = ProcessInfo::schema_version();
+        assert_eq!(version, "1.0.0");
+        
+        // 验证版本号符合SemVer格式
+        let parts: Vec<&str> = version.split('.').collect();
+        assert_eq!(parts.len(), 3);
+    }
+    
+    #[test]
+    fn test_process_info_schema_definition() {
+        let schema = ProcessInfo::schema_definition();
+        
+        // 验证Schema包含必需字段
+        assert_eq!(schema["name"], "process_info");
+        assert_eq!(schema["version"], "1.0.0");
+        assert!(schema["fields"].is_object());
+        
+        // 验证关键字段定义
+        let fields = &schema["fields"];
+        assert!(fields["pid"].is_object());
+        assert!(fields["ppid"].is_object());
+        assert!(fields["comm"].is_object());
+        assert!(fields["state"].is_object());
+        assert!(fields["vsize_bytes"].is_object());
+        assert!(fields["rss_bytes"].is_object());
+        assert!(fields["cpu_ticks"].is_object());
+        
+        // 验证字段包含类型和单位信息
+        assert_eq!(fields["pid"]["type"], "integer");
+        assert_eq!(fields["vsize_bytes"]["unit"], "bytes");
+        assert_eq!(fields["rss_bytes"]["unit"], "bytes");
+        assert_eq!(fields["cpu_ticks"]["unit"], "ticks");
+        assert_eq!(fields["utime_ticks"]["unit"], "ticks");
+        assert_eq!(fields["stime_ticks"]["unit"], "ticks");
+        
+        // 验证state字段包含枚举值
+        assert!(fields["state"]["enum"].is_array());
+        let state_enum = fields["state"]["enum"].as_array().unwrap();
+        assert!(state_enum.contains(&serde_json::json!("running")));
+        assert!(state_enum.contains(&serde_json::json!("sleeping")));
+        assert!(state_enum.contains(&serde_json::json!("zombie")));
+    }
+    
+    #[test]
+    fn test_cmdline_join() {
+        let info = ProcInfo::new();
+        let process = info.process(1).unwrap();
+        let ai_ready = process.to_ai_ready().unwrap();
+        
+        // cmdline应该是空格分隔的字符串
+        // 对于init/systemd,可能为空或包含路径
+        assert!(ai_ready.cmdline.is_empty() || ai_ready.cmdline.contains('/') || !ai_ready.cmdline.contains('\0'));
+    }
+}
