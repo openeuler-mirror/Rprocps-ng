@@ -32,7 +32,10 @@
 //! # }
 //! ```
 
+use regex::Regex;
 use serde::Serialize;
+use std::fs;
+use std::sync::OnceLock;
 use thiserror::Error;
 
 /// 容器元数据结构
@@ -298,6 +301,385 @@ impl ExtractionError {
     }
 }
 
+/// Cgroup 信息结构
+///
+/// 从 cgroup 路径中提取的容器相关信息。
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct CgroupInfo {
+    /// 容器 ID
+    pub container_id: Option<String>,
+    /// 容器运行时类型
+    pub runtime: Option<ContainerRuntime>,
+    /// Kubernetes Pod UID
+    pub pod_uid: Option<String>,
+}
+
+/// 容器运行时适配器接口
+///
+/// 定义统一的容器元数据提取接口,支持不同容器运行时的 cgroup 路径格式。
+/// 通过 Adapter 模式实现可扩展的运行时支持。
+///
+/// # 实现要求
+///
+/// - 必须实现 Send + Sync 以支持并发访问
+/// - try_parse 方法应该是无副作用的纯函数
+/// - 解析失败时返回 None,而不是 panic
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use libproc::container::{RuntimeAdapter, CgroupInfo, ContainerRuntime};
+///
+/// struct MyRuntimeAdapter;
+///
+/// impl RuntimeAdapter for MyRuntimeAdapter {
+///     fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
+///         // 解析逻辑
+///         None
+///     }
+///
+///     fn runtime_type(&self) -> ContainerRuntime {
+///         ContainerRuntime::Unknown
+///     }
+/// }
+/// ```
+pub trait RuntimeAdapter: Send + Sync {
+    /// 尝试解析 cgroup 路径
+    ///
+    /// # 参数
+    ///
+    /// - `cgroup_content`: /proc/[pid]/cgroup 文件的完整内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(CgroupInfo)`: 成功解析,返回提取的容器信息
+    /// - `None`: 无法识别此格式,应尝试其他适配器
+    fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo>;
+
+    /// 获取运行时类型
+    ///
+    /// 返回此适配器对应的容器运行时类型。
+    fn runtime_type(&self) -> ContainerRuntime;
+}
+
+/// Docker 运行时适配器
+///
+/// 支持解析 Docker 容器的 cgroup 路径格式:
+/// - cgroup v1: `/docker/[container-id]`
+/// - cgroup v2: `/system.slice/docker-[container-id].scope`
+pub struct DockerAdapter {
+    pattern_v1: OnceLock<Regex>,
+    pattern_v2: OnceLock<Regex>,
+}
+
+impl DockerAdapter {
+    /// 创建新的 Docker 适配器实例
+    pub fn new() -> Self {
+        Self {
+            pattern_v1: OnceLock::new(),
+            pattern_v2: OnceLock::new(),
+        }
+    }
+
+    fn get_pattern_v1(&self) -> &Regex {
+        self.pattern_v1.get_or_init(|| {
+            Regex::new(r"/docker/([0-9a-f]{64})").expect("Invalid Docker v1 regex pattern")
+        })
+    }
+
+    fn get_pattern_v2(&self) -> &Regex {
+        self.pattern_v2.get_or_init(|| {
+            Regex::new(r"docker-([0-9a-f]{64})\.scope").expect("Invalid Docker v2 regex pattern")
+        })
+    }
+}
+
+impl Default for DockerAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RuntimeAdapter for DockerAdapter {
+    fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
+        // 尝试 cgroup v1 格式
+        if let Some(captures) = self.get_pattern_v1().captures(cgroup_content) {
+            if let Some(container_id) = captures.get(1) {
+                return Some(CgroupInfo {
+                    container_id: Some(container_id.as_str().to_string()),
+                    runtime: Some(ContainerRuntime::Docker),
+                    pod_uid: None,
+                });
+            }
+        }
+
+        // 尝试 cgroup v2 格式
+        if let Some(captures) = self.get_pattern_v2().captures(cgroup_content) {
+            if let Some(container_id) = captures.get(1) {
+                return Some(CgroupInfo {
+                    container_id: Some(container_id.as_str().to_string()),
+                    runtime: Some(ContainerRuntime::Docker),
+                    pod_uid: None,
+                });
+            }
+        }
+
+        None
+    }
+
+    fn runtime_type(&self) -> ContainerRuntime {
+        ContainerRuntime::Docker
+    }
+}
+
+/// Containerd 运行时适配器
+///
+/// 支持解析 containerd 容器的 cgroup 路径格式,包括 Kubernetes CRI 格式:
+/// - `/system.slice/containerd.service/kubepods/...cri-containerd:[container-id]`
+/// - `/containerd/[container-id]`
+pub struct ContainerdAdapter {
+    pattern_cri: OnceLock<Regex>,
+    pattern_simple: OnceLock<Regex>,
+    pod_uid_pattern: OnceLock<Regex>,
+}
+
+impl ContainerdAdapter {
+    /// 创建新的 Containerd 适配器实例
+    pub fn new() -> Self {
+        Self {
+            pattern_cri: OnceLock::new(),
+            pattern_simple: OnceLock::new(),
+            pod_uid_pattern: OnceLock::new(),
+        }
+    }
+
+    fn get_pattern_cri(&self) -> &Regex {
+        self.pattern_cri.get_or_init(|| {
+            Regex::new(r"cri-containerd[:-]([0-9a-f]{64})")
+                .expect("Invalid Containerd CRI regex pattern")
+        })
+    }
+
+    fn get_pattern_simple(&self) -> &Regex {
+        self.pattern_simple.get_or_init(|| {
+            Regex::new(r"/containerd/([0-9a-f]{64})")
+                .expect("Invalid Containerd simple regex pattern")
+        })
+    }
+
+    fn get_pod_uid_pattern(&self) -> &Regex {
+        self.pod_uid_pattern.get_or_init(|| {
+            Regex::new(r"pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
+                .expect("Invalid Pod UID regex pattern")
+        })
+    }
+}
+
+impl Default for ContainerdAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RuntimeAdapter for ContainerdAdapter {
+    fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
+        let mut info = CgroupInfo {
+            container_id: None,
+            runtime: Some(ContainerRuntime::Containerd),
+            pod_uid: None,
+        };
+
+        // 尝试 CRI 格式
+        if let Some(captures) = self.get_pattern_cri().captures(cgroup_content) {
+            if let Some(container_id) = captures.get(1) {
+                info.container_id = Some(container_id.as_str().to_string());
+            }
+        }
+
+        // 尝试简单格式
+        if info.container_id.is_none() {
+            if let Some(captures) = self.get_pattern_simple().captures(cgroup_content) {
+                if let Some(container_id) = captures.get(1) {
+                    info.container_id = Some(container_id.as_str().to_string());
+                }
+            }
+        }
+
+        // 提取 Pod UID (如果存在)
+        if let Some(captures) = self.get_pod_uid_pattern().captures(cgroup_content) {
+            if let Some(pod_uid) = captures.get(1) {
+                info.pod_uid = Some(pod_uid.as_str().to_string());
+            }
+        }
+
+        // 如果找到容器 ID,返回信息
+        if info.container_id.is_some() {
+            Some(info)
+        } else {
+            None
+        }
+    }
+
+    fn runtime_type(&self) -> ContainerRuntime {
+        ContainerRuntime::Containerd
+    }
+}
+
+/// CRI-O 运行时适配器
+///
+/// 支持解析 CRI-O 容器的 cgroup 路径格式:
+/// - `/kubepods.slice/...crio-[container-id].scope`
+pub struct CriOAdapter {
+    pattern: OnceLock<Regex>,
+    pod_uid_pattern: OnceLock<Regex>,
+}
+
+impl CriOAdapter {
+    /// 创建新的 CRI-O 适配器实例
+    pub fn new() -> Self {
+        Self {
+            pattern: OnceLock::new(),
+            pod_uid_pattern: OnceLock::new(),
+        }
+    }
+
+    fn get_pattern(&self) -> &Regex {
+        self.pattern.get_or_init(|| {
+            Regex::new(r"crio-([0-9a-f]{64})\.scope").expect("Invalid CRI-O regex pattern")
+        })
+    }
+
+    fn get_pod_uid_pattern(&self) -> &Regex {
+        self.pod_uid_pattern.get_or_init(|| {
+            Regex::new(r"pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
+                .expect("Invalid Pod UID regex pattern")
+        })
+    }
+}
+
+impl Default for CriOAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RuntimeAdapter for CriOAdapter {
+    fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
+        if let Some(captures) = self.get_pattern().captures(cgroup_content) {
+            let container_id = captures.get(1).map(|m| m.as_str().to_string());
+
+            // 提取 Pod UID (如果存在)
+            let pod_uid = self
+                .get_pod_uid_pattern()
+                .captures(cgroup_content)
+                .and_then(|c| c.get(1))
+                .map(|m| m.as_str().to_string());
+
+            return Some(CgroupInfo {
+                container_id,
+                runtime: Some(ContainerRuntime::CriO),
+                pod_uid,
+            });
+        }
+
+        None
+    }
+
+    fn runtime_type(&self) -> ContainerRuntime {
+        ContainerRuntime::CriO
+    }
+}
+
+/// Cgroup 路径解析器
+///
+/// 协调多个 RuntimeAdapter 尝试解析 cgroup 路径,提取容器元数据。
+/// 按顺序尝试所有适配器,返回第一个成功解析的结果。
+///
+/// # 示例
+///
+/// ```rust,no_run
+/// use libproc::container::CgroupParser;
+///
+/// let parser = CgroupParser::new();
+/// match parser.parse(1234) {
+///     Ok(info) => {
+///         if let Some(container_id) = info.container_id {
+///             println!("Container ID: {}", container_id);
+///         }
+///     }
+///     Err(e) => eprintln!("Failed to parse cgroup: {}", e),
+/// }
+/// ```
+pub struct CgroupParser {
+    adapters: Vec<Box<dyn RuntimeAdapter>>,
+}
+
+impl CgroupParser {
+    /// 创建新的 Cgroup 解析器实例
+    ///
+    /// 默认注册 Docker、Containerd、CRI-O 三种运行时适配器。
+    pub fn new() -> Self {
+        let adapters: Vec<Box<dyn RuntimeAdapter>> = vec![
+            Box::new(DockerAdapter::new()),
+            Box::new(ContainerdAdapter::new()),
+            Box::new(CriOAdapter::new()),
+        ];
+
+        Self { adapters }
+    }
+
+    /// 解析指定进程的 cgroup 文件
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(CgroupInfo)`: 成功解析,返回容器信息 (可能为空)
+    /// - `Err(ExtractionError)`: 读取或解析失败
+    ///
+    /// # 错误处理
+    ///
+    /// - 文件不存在: 返回 CgroupReadError
+    /// - 权限不足: 返回 CgroupReadError
+    /// - 无法识别格式: 返回空的 CgroupInfo (不是错误)
+    pub fn parse(&self, pid: i32) -> Result<CgroupInfo, ExtractionError> {
+        let path = format!("/proc/{}/cgroup", pid);
+        let content = fs::read_to_string(&path)?;
+
+        self.parse_content(&content)
+    }
+
+    /// 解析 cgroup 文件内容
+    ///
+    /// # 参数
+    ///
+    /// - `content`: cgroup 文件的完整内容
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(CgroupInfo)`: 成功解析,返回容器信息 (可能为空)
+    /// - `Err(ExtractionError)`: 解析失败
+    pub fn parse_content(&self, content: &str) -> Result<CgroupInfo, ExtractionError> {
+        // 遍历所有适配器尝试解析
+        for adapter in &self.adapters {
+            if let Some(info) = adapter.try_parse(content) {
+                return Ok(info);
+            }
+        }
+
+        // 所有适配器都无法识别,返回空信息 (宿主机进程)
+        Ok(CgroupInfo::default())
+    }
+}
+
+impl Default for CgroupParser {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,5 +792,194 @@ mod tests {
         metadata = ContainerMetadata::empty();
         metadata.pod_name = Some("my-pod".to_string());
         assert!(metadata.has_container_info());
+    }
+
+    // RuntimeAdapter 和 CgroupParser 测试
+
+    #[test]
+    fn test_docker_adapter_v1_format() {
+        let adapter = DockerAdapter::new();
+        let cgroup_content = "12:memory:/docker/a1b2c3d4e5f67890123456789012345678901234567890123456789012345678";
+
+        let info = adapter.try_parse(cgroup_content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Docker));
+        assert_eq!(info.pod_uid, None);
+    }
+
+    #[test]
+    fn test_docker_adapter_v2_format() {
+        let adapter = DockerAdapter::new();
+        let cgroup_content = "0::/system.slice/docker-a1b2c3d4e5f67890123456789012345678901234567890123456789012345678.scope";
+
+        let info = adapter.try_parse(cgroup_content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Docker));
+    }
+
+    #[test]
+    fn test_docker_adapter_no_match() {
+        let adapter = DockerAdapter::new();
+        let cgroup_content = "12:memory:/user.slice";
+
+        let info = adapter.try_parse(cgroup_content);
+        assert!(info.is_none());
+    }
+
+    #[test]
+    fn test_containerd_adapter_cri_format() {
+        let adapter = ContainerdAdapter::new();
+        let cgroup_content = "12:memory:/system.slice/containerd.service/kubepods-besteffort-pod12345678-1234-1234-1234-123456789abc.slice/cri-containerd:a1b2c3d4e5f67890123456789012345678901234567890123456789012345678";
+
+        let info = adapter.try_parse(cgroup_content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Containerd));
+        assert_eq!(
+            info.pod_uid,
+            Some("12345678-1234-1234-1234-123456789abc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_containerd_adapter_simple_format() {
+        let adapter = ContainerdAdapter::new();
+        let cgroup_content = "12:memory:/containerd/a1b2c3d4e5f67890123456789012345678901234567890123456789012345678";
+
+        let info = adapter.try_parse(cgroup_content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Containerd));
+        assert_eq!(info.pod_uid, None);
+    }
+
+    #[test]
+    fn test_containerd_adapter_no_match() {
+        let adapter = ContainerdAdapter::new();
+        let cgroup_content = "12:memory:/user.slice";
+
+        let info = adapter.try_parse(cgroup_content);
+        assert!(info.is_none());
+    }
+
+    #[test]
+    fn test_crio_adapter_format() {
+        let adapter = CriOAdapter::new();
+        let cgroup_content = "12:memory:/kubepods.slice/kubepods-besteffort.slice/kubepods-besteffort-pod12345678-1234-1234-1234-123456789abc.slice/crio-a1b2c3d4e5f67890123456789012345678901234567890123456789012345678.scope";
+
+        let info = adapter.try_parse(cgroup_content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::CriO));
+        assert_eq!(
+            info.pod_uid,
+            Some("12345678-1234-1234-1234-123456789abc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_crio_adapter_no_match() {
+        let adapter = CriOAdapter::new();
+        let cgroup_content = "12:memory:/user.slice";
+
+        let info = adapter.try_parse(cgroup_content);
+        assert!(info.is_none());
+    }
+
+    #[test]
+    fn test_cgroup_parser_docker() {
+        let parser = CgroupParser::new();
+        let content = "12:memory:/docker/a1b2c3d4e5f67890123456789012345678901234567890123456789012345678\n11:cpuset:/docker/a1b2c3d4e5f67890123456789012345678901234567890123456789012345678";
+
+        let info = parser.parse_content(content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Docker));
+    }
+
+    #[test]
+    fn test_cgroup_parser_containerd() {
+        let parser = CgroupParser::new();
+        let content = "12:memory:/system.slice/containerd.service/kubepods/cri-containerd:a1b2c3d4e5f67890123456789012345678901234567890123456789012345678";
+
+        let info = parser.parse_content(content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::Containerd));
+    }
+
+    #[test]
+    fn test_cgroup_parser_crio() {
+        let parser = CgroupParser::new();
+        let content = "12:memory:/kubepods.slice/crio-a1b2c3d4e5f67890123456789012345678901234567890123456789012345678.scope";
+
+        let info = parser.parse_content(content).unwrap();
+        assert_eq!(
+            info.container_id,
+            Some("a1b2c3d4e5f67890123456789012345678901234567890123456789012345678".to_string())
+        );
+        assert_eq!(info.runtime, Some(ContainerRuntime::CriO));
+    }
+
+    #[test]
+    fn test_cgroup_parser_host_process() {
+        let parser = CgroupParser::new();
+        let content = "12:memory:/user.slice\n11:cpuset:/";
+
+        let info = parser.parse_content(content).unwrap();
+        assert_eq!(info.container_id, None);
+        assert_eq!(info.runtime, None);
+        assert_eq!(info.pod_uid, None);
+    }
+
+    #[test]
+    fn test_cgroup_parser_file_not_found() {
+        let parser = CgroupParser::new();
+        let result = parser.parse(99999); // 不存在的 PID
+
+        assert!(result.is_err());
+        match result {
+            Err(ExtractionError::CgroupReadError(e)) => {
+                assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
+            }
+            _ => panic!("Expected CgroupReadError"),
+        }
+    }
+
+    #[test]
+    fn test_cgroup_info_default() {
+        let info = CgroupInfo::default();
+        assert_eq!(info.container_id, None);
+        assert_eq!(info.runtime, None);
+        assert_eq!(info.pod_uid, None);
+    }
+
+    #[test]
+    fn test_runtime_adapter_trait_object() {
+        let adapters: Vec<Box<dyn RuntimeAdapter>> = vec![
+            Box::new(DockerAdapter::new()),
+            Box::new(ContainerdAdapter::new()),
+            Box::new(CriOAdapter::new()),
+        ];
+
+        assert_eq!(adapters[0].runtime_type(), ContainerRuntime::Docker);
+        assert_eq!(adapters[1].runtime_type(), ContainerRuntime::Containerd);
+        assert_eq!(adapters[2].runtime_type(), ContainerRuntime::CriO);
     }
 }
