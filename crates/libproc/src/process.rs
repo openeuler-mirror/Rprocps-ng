@@ -399,13 +399,13 @@ impl crate::schema::DataSchema for ProcessInfo {
     }
     
     fn schema_version() -> &'static str {
-        "1.0.0"
+        crate::schema::version::PROCESS_INFO_VERSION
     }
     
     fn schema_definition() -> serde_json::Value {
         serde_json::json!({
             "name": "process_info",
-            "version": "1.0.0",
+            "version": crate::schema::version::PROCESS_INFO_VERSION,
             "description": "AI-Ready process information structure",
             "fields": {
                 "pid": {
@@ -573,7 +573,7 @@ mod ai_ready_tests {
     #[test]
     fn test_process_info_schema_version() {
         let version = ProcessInfo::schema_version();
-        assert_eq!(version, "1.0.0");
+        assert_eq!(version, crate::schema::version::PROCESS_INFO_VERSION);
         
         // 验证版本号符合SemVer格式
         let parts: Vec<&str> = version.split('.').collect();
@@ -586,7 +586,7 @@ mod ai_ready_tests {
         
         // 验证Schema包含必需字段
         assert_eq!(schema["name"], "process_info");
-        assert_eq!(schema["version"], "1.0.0");
+        assert_eq!(schema["version"], crate::schema::version::PROCESS_INFO_VERSION);
         assert!(schema["fields"].is_object());
         
         // 验证关键字段定义
