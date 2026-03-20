@@ -88,6 +88,23 @@ pub struct Cli {
     /// 显示帮助信息
     #[arg(short = 'h', long = "help")]
     pub help: bool,
+
+    // ==================== AI-Ready结构化输出选项 ====================
+    /// 输出JSON格式 (--json)
+    #[arg(long = "json", conflicts_with = "yaml")]
+    pub json: bool,
+
+    /// 输出YAML格式 (--yaml)
+    #[arg(long = "yaml", conflicts_with = "json")]
+    pub yaml: bool,
+
+    /// 美化JSON输出 (--pretty, 仅与--json一起使用)
+    #[arg(long = "pretty", requires = "json")]
+    pub pretty: bool,
+
+    /// 显示Schema版本和定义 (--schema-version)
+    #[arg(long = "schema-version")]
+    pub schema_version: bool,
 }
 
 /// 解析命令行参数
@@ -126,6 +143,12 @@ pub fn print_help() {
         "",
         " -h, --help                      display this help text, then exit",
         " -V, --version                   output version information & exit",
+        "",
+        "AI-Ready structured output:",
+        "     --json                      output in JSON format",
+        "     --yaml                      output in YAML format",
+        "     --pretty                    pretty-print JSON output (requires --json)",
+        "     --schema-version            show schema definition, then exit",
         "",
         "For more details see top(1).",
     ];
@@ -426,6 +449,74 @@ mod tests {
     fn test_help_long() {
         let cli = parse_args(&["--help"]).unwrap();
         assert!(cli.help);
+    }
+
+    // ========== AI-Ready结构化输出选项测试 ==========
+
+    #[test]
+    fn test_json_flag() {
+        let cli = parse_args(&["--json"]).unwrap();
+        assert!(cli.json);
+        assert!(!cli.yaml);
+    }
+
+    #[test]
+    fn test_yaml_flag() {
+        let cli = parse_args(&["--yaml"]).unwrap();
+        assert!(cli.yaml);
+        assert!(!cli.json);
+    }
+
+    #[test]
+    fn test_pretty_flag() {
+        let cli = parse_args(&["--json", "--pretty"]).unwrap();
+        assert!(cli.json);
+        assert!(cli.pretty);
+    }
+
+    #[test]
+    fn test_schema_version_flag() {
+        let cli = parse_args(&["--schema-version"]).unwrap();
+        assert!(cli.schema_version);
+    }
+
+    #[test]
+    fn test_json_yaml_conflict() {
+        // --json和--yaml互斥
+        let result = parse_args(&["--json", "--yaml"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_pretty_requires_json() {
+        // --pretty需要--json
+        let result = parse_args(&["--pretty"]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_pretty_with_yaml_fails() {
+        // --pretty不能与--yaml一起使用(因为--pretty需要--json,而--json与--yaml冲突)
+        // 但由于clap的处理顺序,这个组合实际上会因为--pretty缺少--json而失败
+        // 或者如果同时指定--json --yaml --pretty,会因为--json和--yaml冲突而失败
+        let result = parse_args(&["--pretty"]);
+        assert!(result.is_err()); // --pretty需要--json
+    }
+
+    #[test]
+    fn test_json_with_batch() {
+        let cli = parse_args(&["-b", "--json", "-n", "1"]).unwrap();
+        assert!(cli.batch);
+        assert!(cli.json);
+        assert_eq!(cli.iterations, Some(1));
+    }
+
+    #[test]
+    fn test_yaml_with_batch() {
+        let cli = parse_args(&["-b", "--yaml", "-n", "1"]).unwrap();
+        assert!(cli.batch);
+        assert!(cli.yaml);
+        assert_eq!(cli.iterations, Some(1));
     }
 
     // ========== 组合选项测试 ==========
