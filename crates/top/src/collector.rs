@@ -23,6 +23,7 @@ use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use libproc::{
+    container::ContainerExtractor,
     read_loadavg, read_stat, read_uptime, Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority,
     ProcInfo, RssBytes, ShrBytes, State, Stime, SysInfo, Utime, VsizeBytes,
 };
@@ -392,6 +393,13 @@ impl SystemCollector {
             // 计算 CPU 时间
             let time = Duration::from_secs(total_time / self.hz);
 
+            // 提取容器元数据 (如果启用)
+            let (container_id, pod_name, namespace) = if config.show_container_id || config.show_pod_name || config.show_namespace {
+                self.extract_container_metadata(pid)
+            } else {
+                (None, None, None)
+            };
+
             result.push(ProcessInfo {
                 pid,
                 user,
@@ -406,6 +414,9 @@ impl SystemCollector {
                 time,
                 command: comm,
                 cmdline,
+                container_id,
+                pod_name,
+                namespace,
             });
         }
 
@@ -480,6 +491,32 @@ impl SystemCollector {
         self.previous_processes.clear();
         self.previous_uptime = None;
         self.sys_info.clear_cache();
+    }
+
+    /// 提取容器元数据
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// 返回 (container_id_short, pod_name, namespace) 元组
+    fn extract_container_metadata(&self, pid: i32) -> (Option<String>, Option<String>, Option<String>) {
+        // 使用 libproc 的全局容器提取器
+        let extractor = libproc::container::get_container_extractor();
+        
+        match extractor.extract(pid) {
+            Ok(metadata) => (
+                metadata.container_id_short,
+                metadata.pod_name,
+                metadata.namespace,
+            ),
+            Err(_) => {
+                // 提取失败,返回空值 (优雅降级)
+                (None, None, None)
+            }
+        }
     }
 }
 

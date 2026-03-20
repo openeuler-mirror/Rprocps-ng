@@ -194,7 +194,11 @@ impl TopUI {
         self.write_line("")?;
 
         // 渲染进程列表标题（高亮显示）
-        let header = self.formatter.format_header();
+        let header = self.formatter.format_header(
+            config.show_container_id,
+            config.show_pod_name,
+            config.show_namespace
+        );
         execute!(self.stdout, SetAttribute(Attribute::Reverse))
             .map_err(|e| TopError::Terminal(format!("设置属性失败: {}", e)))?;
         self.write_line(&header)?;
@@ -212,7 +216,13 @@ impl TopUI {
 
         // 渲染进程列表
         for process in processes.iter().take(available_lines) {
-            let line = self.formatter.format_process(process, config.show_cmdline);
+            let line = self.formatter.format_process(
+                process,
+                config.show_cmdline,
+                config.show_container_id,
+                config.show_pod_name,
+                config.show_namespace
+            );
             self.write_line(&line)?;
         }
 
@@ -505,6 +515,9 @@ mod tests {
             time: StdDuration::from_secs(102) + StdDuration::from_millis(630),
             command: "node".to_string(),
             cmdline: vec!["node".to_string(), "server.js".to_string()],
+            container_id: None,
+            pod_name: None,
+            namespace: None,
         }
     }
 
@@ -645,7 +658,7 @@ mod tests {
         let formatter = create_test_formatter();
         let ui = TopUI::new(formatter).unwrap();
         let process = create_test_process();
-        let line = ui.formatter().format_process(&process, false);
+        let line = ui.formatter().format_process(&process, false, false, false, false);
         assert!(line.contains("19339"));
         assert!(line.contains("dev"));
     }
@@ -654,7 +667,7 @@ mod tests {
     fn test_header_can_be_formatted() {
         let formatter = create_test_formatter();
         let ui = TopUI::new(formatter).unwrap();
-        let header = ui.formatter().format_header();
+        let header = ui.formatter().format_header(false, false, false);
         assert!(header.contains("PID"));
         assert!(header.contains("USER"));
         assert!(header.contains("COMMAND"));
@@ -691,7 +704,7 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let mut process = create_test_process();
         process.command = "a".repeat(200);
-        let line = ui.formatter().format_process(&process, false);
+        let line = ui.formatter().format_process(&process, false, false, false, false);
         // 长命令应该被截断
         assert!(line.len() <= 200);
     }
@@ -702,7 +715,7 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let mut process = create_test_process();
         process.user = "verylongusername".to_string();
-        let line = ui.formatter().format_process(&process, false);
+        let line = ui.formatter().format_process(&process, false, false, false, false);
         // 用户名应该被截断到 9 字符
         assert!(line.contains("verylongu"));
     }
@@ -716,8 +729,8 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let process = create_test_process();
 
-        let line_without_cmdline = ui.formatter().format_process(&process, false);
-        let line_with_cmdline = ui.formatter().format_process(&process, true);
+        let line_without_cmdline = ui.formatter().format_process(&process, false, false, false, false);
+        let line_with_cmdline = ui.formatter().format_process(&process, true, false, false, false);
 
         // 不显示命令行时只显示命令名
         assert!(line_without_cmdline.contains("node"));

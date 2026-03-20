@@ -105,6 +105,19 @@ pub struct Cli {
     /// 显示Schema版本和定义 (--schema-version)
     #[arg(long = "schema-version")]
     pub schema_version: bool,
+
+    // ==================== 容器感知选项 ====================
+    /// 显示容器 ID 列 (--show-container-id)
+    #[arg(long = "show-container-id")]
+    pub show_container_id: bool,
+
+    /// 显示 Pod 名称列 (--show-pod-name)
+    #[arg(long = "show-pod-name")]
+    pub show_pod_name: bool,
+
+    /// 显示 Namespace 列 (--show-namespace)
+    #[arg(long = "show-namespace")]
+    pub show_namespace: bool,
 }
 
 /// 解析命令行参数
@@ -149,6 +162,11 @@ pub fn print_help() {
         "     --yaml                      output in YAML format",
         "     --pretty                    pretty-print JSON output (requires --json)",
         "     --schema-version            show schema definition, then exit",
+        "",
+        "Container awareness:",
+        "     --show-container-id         display container ID column",
+        "     --show-pod-name             display Pod name column",
+        "     --show-namespace            display Namespace column",
         "",
         "For more details see top(1).",
     ];
