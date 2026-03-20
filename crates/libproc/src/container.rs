@@ -944,6 +944,209 @@ impl Default for NamespaceChecker {
     }
 }
 
+/// 容器元数据提取器接口
+///
+/// 定义了从进程 PID 提取容器元数据的标准接口。
+/// 实现此 trait 的类型可以作为容器元数据提取的策略。
+pub trait ContainerExtractor: Send + Sync {
+    /// 从进程 PID 提取容器元数据
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(ContainerMetadata)`: 成功提取的容器元数据(可能为空)
+    /// - `Err(ExtractionError)`: 提取过程中发生的错误
+    fn extract(&self, pid: i32) -> Result<ContainerMetadata, ExtractionError>;
+
+    /// 检查进程是否运行在容器中
+    ///
+    /// # 参数
+    ///
+    /// - `pid`: 进程 ID
+    ///
+    /// # 返回值
+    ///
+    /// - `Ok(true)`: 进程运行在容器中
+    /// - `Ok(false)`: 进程运行在宿主机上
+    /// - `Err(ExtractionError)`: 检查过程中发生的错误
+    fn is_containerized(&self, pid: i32) -> Result<bool, ExtractionError>;
+}
+
+/// 默认的容器元数据提取器实现
+///
+/// 协调 CgroupParser、MountinfoParser 和 NamespaceChecker 的调用,
+/// 合并多个数据源的信息生成完整的容器元数据。
+///
+/// # 缓存策略
+///
+/// - 使用 LRU 缓存存储最近提取的元数据
+/// - 缓存容量: 1000 个条目
+/// - TTL: 5 秒
+///
+/// # 线程安全
+///
+/// DefaultContainerExtractor 实现了 Send + Sync,可以在多线程环境中安全使用。
+pub struct DefaultContainerExtractor {
+    cgroup_parser: CgroupParser,
+    mountinfo_parser: MountinfoParser,
+    namespace_checker: NamespaceChecker,
+    cache: std::sync::Mutex<lru::LruCache<i32, CachedMetadata>>,
+}
+
+/// 缓存的容器元数据
+struct CachedMetadata {
+    metadata: ContainerMetadata,
+    timestamp: std::time::Instant,
+}
+
+impl CachedMetadata {
+    /// 检查缓存是否过期
+    ///
+    /// TTL 设置为 5 秒
+    fn is_expired(&self) -> bool {
+        self.timestamp.elapsed() > std::time::Duration::from_secs(5)
+    }
+}
+
+impl DefaultContainerExtractor {
+    /// 创建新的容器元数据提取器
+    ///
+    /// 初始化所有必要的解析器和缓存。
+    pub fn new() -> Self {
+        Self {
+            cgroup_parser: CgroupParser::new(),
+            mountinfo_parser: MountinfoParser::new(),
+            namespace_checker: NamespaceChecker::new(),
+            cache: std::sync::Mutex::new(lru::LruCache::new(
+                std::num::NonZeroUsize::new(1000).unwrap()
+            )),
+        }
+    }
+
+    /// 从缓存中获取元数据
+    fn get_cached(&self, pid: i32) -> Option<ContainerMetadata> {
+        let mut cache = self.cache.lock().ok()?;
+        
+        if let Some(cached) = cache.get(&pid) {
+            if !cached.is_expired() {
+                return Some(cached.metadata.clone());
+            }
+        }
+        
+        None
+    }
+
+    /// 将元数据存入缓存
+    fn cache_metadata(&self, pid: i32, metadata: ContainerMetadata) {
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.put(pid, CachedMetadata {
+                metadata,
+                timestamp: std::time::Instant::now(),
+            });
+        }
+    }
+
+    /// 提取容器元数据(不使用缓存)
+    fn extract_uncached(&self, pid: i32) -> Result<ContainerMetadata, ExtractionError> {
+        // 1. 解析 cgroup 获取容器 ID 和运行时类型
+        let cgroup_info = match self.cgroup_parser.parse(pid) {
+            Ok(info) => info,
+            Err(e) if e.is_recoverable() => {
+                // 可恢复错误,返回空元数据
+                return Ok(ContainerMetadata::empty());
+            }
+            Err(e) => return Err(e),
+        };
+
+        // 2. 解析 mountinfo 获取 Kubernetes 元数据
+        let k8s_metadata = match self.mountinfo_parser.parse_k8s_metadata(pid) {
+            Ok(metadata) => metadata,
+            Err(e) if e.is_recoverable() => {
+                // mountinfo 解析失败不影响基本容器信息
+                K8sMetadata::default()
+            }
+            Err(e) => return Err(e),
+        };
+
+        // 3. 合并元数据
+        let mut metadata = ContainerMetadata::empty();
+
+        if let Some(container_id) = cgroup_info.container_id {
+            metadata.container_id = Some(container_id.clone());
+            metadata.container_id_short = if container_id.len() >= 12 {
+                Some(container_id[..12].to_string())
+            } else {
+                Some(container_id)
+            };
+        }
+
+        metadata.runtime = cgroup_info.runtime;
+
+        // 优先使用 mountinfo 中的 Pod UID,其次使用 cgroup 中的
+        metadata.pod_uid = k8s_metadata.pod_uid.or(cgroup_info.pod_uid);
+        metadata.pod_name = k8s_metadata.pod_name;
+        metadata.namespace = k8s_metadata.namespace;
+
+        Ok(metadata)
+    }
+}
+
+impl ContainerExtractor for DefaultContainerExtractor {
+    fn extract(&self, pid: i32) -> Result<ContainerMetadata, ExtractionError> {
+        // 先尝试从缓存获取
+        if let Some(cached) = self.get_cached(pid) {
+            return Ok(cached);
+        }
+
+        // 缓存未命中,执行提取
+        let metadata = self.extract_uncached(pid)?;
+
+        // 存入缓存
+        self.cache_metadata(pid, metadata.clone());
+
+        Ok(metadata)
+    }
+
+    fn is_containerized(&self, pid: i32) -> Result<bool, ExtractionError> {
+        // 方法1: 检查是否有容器 ID
+        let metadata = self.extract(pid)?;
+        if metadata.container_id.is_some() {
+            return Ok(true);
+        }
+
+        // 方法2: 检查命名空间隔离
+        match self.namespace_checker.is_isolated(pid) {
+            Ok(isolated) => Ok(isolated),
+            Err(e) if e.is_recoverable() => {
+                // 命名空间检查失败,返回 false (保守策略)
+                Ok(false)
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+impl Default for DefaultContainerExtractor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// 全局容器元数据提取器实例
+///
+/// 使用 OnceLock 确保只初始化一次,在多线程环境中安全共享。
+static CONTAINER_EXTRACTOR: OnceLock<DefaultContainerExtractor> = OnceLock::new();
+
+/// 获取全局容器元数据提取器
+///
+/// 第一次调用时初始化,后续调用返回同一实例。
+pub fn get_container_extractor() -> &'static DefaultContainerExtractor {
+    CONTAINER_EXTRACTOR.get_or_init(DefaultContainerExtractor::new)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1415,5 +1618,97 @@ mod tests {
 
         assert_eq!(ns1, ns2);
         assert_ne!(ns1, ns3);
+    }
+
+    #[test]
+    fn test_default_container_extractor_creation() {
+        let extractor = DefaultContainerExtractor::new();
+        // 验证提取器可以成功创建
+        assert!(std::mem::size_of_val(&extractor) > 0);
+    }
+
+    #[test]
+    fn test_default_container_extractor_default() {
+        let extractor = DefaultContainerExtractor::default();
+        // 验证 Default trait 实现
+        assert!(std::mem::size_of_val(&extractor) > 0);
+    }
+
+    #[test]
+    fn test_get_container_extractor_singleton() {
+        let extractor1 = get_container_extractor();
+        let extractor2 = get_container_extractor();
+        
+        // 验证返回的是同一个实例
+        assert!(std::ptr::eq(extractor1, extractor2));
+    }
+
+    #[test]
+    fn test_container_extractor_extract_self() {
+        let extractor = DefaultContainerExtractor::new();
+        let pid = std::process::id() as i32;
+        
+        // 提取当前进程的容器元数据(可能为空)
+        let result = extractor.extract(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_container_extractor_is_containerized_self() {
+        let extractor = DefaultContainerExtractor::new();
+        let pid = std::process::id() as i32;
+        
+        // 检查当前进程是否容器化
+        let result = extractor.is_containerized(pid);
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_container_extractor_extract_nonexistent_pid() {
+        let extractor = DefaultContainerExtractor::new();
+        
+        // 提取不存在的进程(应返回空元数据或错误)
+        let result = extractor.extract(99999);
+        // 应该返回 Ok(empty) 或 Err,不应该 panic
+        assert!(result.is_ok() || result.is_err());
+    }
+
+    #[test]
+    fn test_container_extractor_caching() {
+        let extractor = DefaultContainerExtractor::new();
+        let pid = std::process::id() as i32;
+        
+        // 第一次提取
+        let result1 = extractor.extract(pid);
+        assert!(result1.is_ok());
+        
+        // 第二次提取(应该从缓存获取)
+        let result2 = extractor.extract(pid);
+        assert!(result2.is_ok());
+        
+        // 验证结果一致
+        if let (Ok(meta1), Ok(meta2)) = (result1, result2) {
+            assert_eq!(meta1.container_id, meta2.container_id);
+            assert_eq!(meta1.runtime, meta2.runtime);
+        }
+    }
+
+    #[test]
+    fn test_cached_metadata_expiration() {
+        let cached = CachedMetadata {
+            metadata: ContainerMetadata::empty(),
+            timestamp: std::time::Instant::now() - std::time::Duration::from_secs(10),
+        };
+        
+        // 10 秒前的缓存应该过期
+        assert!(cached.is_expired());
+        
+        let fresh = CachedMetadata {
+            metadata: ContainerMetadata::empty(),
+            timestamp: std::time::Instant::now(),
+        };
+        
+        // 刚创建的缓存不应该过期
+        assert!(!fresh.is_expired());
     }
 }

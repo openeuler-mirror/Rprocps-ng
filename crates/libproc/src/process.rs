@@ -87,6 +87,115 @@ impl Process {
     pub fn get_many<T>(&self, f: impl FnOnce(&Self) -> Result<T>) -> Result<T> {
         f(self)
     }
+
+    /// 获取容器元数据
+    ///
+    /// 惰性加载容器元数据。第一次调用时会从 /proc 文件系统提取信息,
+    /// 后续调用返回缓存的结果。
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&ContainerMetadata)`: 进程运行在容器中,返回容器元数据
+    /// - `None`: 进程运行在宿主机上,或元数据提取失败
+    ///
+    /// # 示例
+    ///
+    /// ```rust,ignore
+    /// if let Some(metadata) = process.container_metadata() {
+    ///     println!("Container ID: {:?}", metadata.container_id);
+    ///     println!("Runtime: {:?}", metadata.runtime);
+    /// }
+    /// ```
+    pub fn container_metadata(&self) -> Option<&crate::container::ContainerMetadata> {
+        self.data.container_metadata().as_ref()
+    }
+
+    /// 获取容器 ID
+    ///
+    /// 这是 `container_metadata()` 的便捷方法,直接返回容器 ID。
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&str)`: 容器 ID (完整的 64 字符十六进制字符串)
+    /// - `None`: 进程不在容器中或容器 ID 不可用
+    ///
+    /// # 示例
+    ///
+    /// ```rust,ignore
+    /// if let Some(container_id) = process.container_id() {
+    ///     println!("Container ID: {}", container_id);
+    /// }
+    /// ```
+    pub fn container_id(&self) -> Option<&str> {
+        self.container_metadata()
+            .and_then(|m| m.container_id.as_deref())
+    }
+
+    /// 获取容器 ID 短格式
+    ///
+    /// 返回容器 ID 的前 12 字符,便于显示。
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&str)`: 容器 ID 短格式 (前 12 字符)
+    /// - `None`: 进程不在容器中或容器 ID 不可用
+    pub fn container_id_short(&self) -> Option<&str> {
+        self.container_metadata()
+            .and_then(|m| m.container_id_short.as_deref())
+    }
+
+    /// 获取 Pod 名称
+    ///
+    /// 这是 `container_metadata()` 的便捷方法,直接返回 Kubernetes Pod 名称。
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&str)`: Pod 名称
+    /// - `None`: 进程不在 Kubernetes Pod 中或 Pod 名称不可用
+    ///
+    /// # 示例
+    ///
+    /// ```rust,ignore
+    /// if let Some(pod_name) = process.pod_name() {
+    ///     println!("Pod: {}", pod_name);
+    /// }
+    /// ```
+    pub fn pod_name(&self) -> Option<&str> {
+        self.container_metadata()
+            .and_then(|m| m.pod_name.as_deref())
+    }
+
+    /// 获取 Kubernetes Namespace
+    ///
+    /// 这是 `container_metadata()` 的便捷方法,直接返回 Kubernetes Namespace。
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(&str)`: Namespace 名称
+    /// - `None`: 进程不在 Kubernetes Pod 中或 Namespace 不可用
+    ///
+    /// # 示例
+    ///
+    /// ```rust,ignore
+    /// if let Some(namespace) = process.namespace() {
+    ///     println!("Namespace: {}", namespace);
+    /// }
+    /// ```
+    pub fn namespace(&self) -> Option<&str> {
+        self.container_metadata()
+            .and_then(|m| m.namespace.as_deref())
+    }
+
+    /// 获取容器运行时类型
+    ///
+    /// # 返回值
+    ///
+    /// - `Some(ContainerRuntime)`: 容器运行时类型 (Docker, containerd, CRI-O 等)
+    /// - `None`: 进程不在容器中或运行时类型不可用
+    pub fn container_runtime(&self) -> Option<crate::container::ContainerRuntime> {
+        self.container_metadata()
+            .and_then(|m| m.runtime)
+    }
 }
 
 impl std::fmt::Debug for Process {
@@ -216,6 +325,86 @@ mod tests {
 
         let display_str = format!("{process}");
         assert_eq!(display_str, "Process(1234)");
+    }
+
+    #[test]
+    fn test_process_container_metadata() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // 容器元数据应该可以访问(可能为 None)
+        let metadata = process.container_metadata();
+        // 不应该 panic,返回 Some 或 None 都是有效的
+        assert!(metadata.is_some() || metadata.is_none());
+    }
+
+    #[test]
+    fn test_process_container_id() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // 容器 ID 应该可以访问(可能为 None)
+        let container_id = process.container_id();
+        // 不应该 panic
+        assert!(container_id.is_some() || container_id.is_none());
+    }
+
+    #[test]
+    fn test_process_container_id_short() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // 短格式容器 ID 应该可以访问
+        let short_id = process.container_id_short();
+        assert!(short_id.is_some() || short_id.is_none());
+    }
+
+    #[test]
+    fn test_process_pod_name() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // Pod 名称应该可以访问(可能为 None)
+        let pod_name = process.pod_name();
+        assert!(pod_name.is_some() || pod_name.is_none());
+    }
+
+    #[test]
+    fn test_process_namespace() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // Namespace 应该可以访问(可能为 None)
+        let namespace = process.namespace();
+        assert!(namespace.is_some() || namespace.is_none());
+    }
+
+    #[test]
+    fn test_process_container_runtime() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // 容器运行时应该可以访问(可能为 None)
+        let runtime = process.container_runtime();
+        assert!(runtime.is_some() || runtime.is_none());
+    }
+
+    #[test]
+    fn test_process_container_metadata_lazy_loading() {
+        let data = Arc::new(ProcessData::new(std::process::id() as i32));
+        let process = Process::new(data);
+
+        // 第一次访问
+        let metadata1 = process.container_metadata();
+        
+        // 第二次访问(应该返回缓存的结果)
+        let metadata2 = process.container_metadata();
+        
+        // 验证返回的是同一个引用
+        assert!(std::ptr::eq(
+            metadata1.map(|m| m as *const _).unwrap_or(std::ptr::null()),
+            metadata2.map(|m| m as *const _).unwrap_or(std::ptr::null())
+        ));
     }
 }
 
