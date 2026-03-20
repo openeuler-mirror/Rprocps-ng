@@ -36,6 +36,9 @@ use std::process::ExitCode;
 
 use ps::{cli, Config, Runner};
 
+/// 最大进程数限制,防止内存耗尽
+const MAX_PROCESSES: usize = 100_000;
+
 /// ps 命令入口函数
 ///
 /// 执行流程：
@@ -184,6 +187,19 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
     // 计算采集耗时
     let duration_ms = start_time.elapsed().as_millis() as u64;
     
+    // 检查进程数是否超过限制
+    let total_processes = processes.len();
+    let mut anomalies = Vec::new();
+    
+    if total_processes > MAX_PROCESSES {
+        // 超过限制,截断进程列表
+        processes.truncate(MAX_PROCESSES);
+        anomalies.push(format!(
+            "Process count ({}) exceeded MAX_PROCESSES limit ({}), output truncated to first {} processes",
+            total_processes, MAX_PROCESSES, MAX_PROCESSES
+        ));
+    }
+    
     // 转换为AI-Ready格式
     let ai_processes: Vec<ProcessInfo> = processes
         .iter()
@@ -204,6 +220,11 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
     // 构建系统元数据
     let mut metadata = collect_system_metadata();
     metadata.collection_metadata.collection_duration_ms = duration_ms;
+    
+    // 如果有异常,添加到元数据中
+    if !anomalies.is_empty() {
+        metadata.collection_metadata.anomalies = Some(anomalies);
+    }
     
     // 构建进程列表包装器
     let process_list = ProcessList {

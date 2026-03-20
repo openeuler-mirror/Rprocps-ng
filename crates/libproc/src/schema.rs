@@ -315,4 +315,82 @@ mod tests {
         assert!(json.contains("anomalies"));
         assert!(json.contains("test error"));
     }
+    
+    #[test]
+    fn test_fault_tolerance_hostname_failure() {
+        // 测试hostname采集失败时的容错机制
+        // 即使无法读取hostname,函数也应该返回有效的SystemMetadata
+        let metadata = collect_system_metadata();
+        
+        // hostname应该有值(要么是真实值,要么是"unknown")
+        assert!(!metadata.hostname.is_empty());
+        
+        // 如果hostname是"unknown",应该在anomalies中有记录
+        if metadata.hostname == "unknown" {
+            assert!(metadata.collection_metadata.anomalies.is_some());
+            let anomalies = metadata.collection_metadata.anomalies.as_ref().unwrap();
+            assert!(anomalies.iter().any(|a| a.contains("hostname")));
+        }
+    }
+    
+    #[test]
+    fn test_fault_tolerance_kernel_version_failure() {
+        // 测试kernel_version采集失败时的容错机制
+        let metadata = collect_system_metadata();
+        
+        // kernel_version应该有值(要么是真实值,要么是"unknown")
+        assert!(!metadata.kernel_version.is_empty());
+        
+        // 如果kernel_version是"unknown",应该在anomalies中有记录
+        if metadata.kernel_version == "unknown" {
+            assert!(metadata.collection_metadata.anomalies.is_some());
+            let anomalies = metadata.collection_metadata.anomalies.as_ref().unwrap();
+            assert!(anomalies.iter().any(|a| a.contains("kernel version")));
+        }
+    }
+    
+    #[test]
+    fn test_partial_field_failure_does_not_prevent_output() {
+        // 验证部分字段失败不会导致整体失败
+        // collect_system_metadata应该总是返回有效的SystemMetadata
+        let metadata = collect_system_metadata();
+        
+        // 所有必需字段都应该有值
+        assert!(!metadata.hostname.is_empty());
+        assert!(!metadata.kernel_version.is_empty());
+        assert!(!metadata.architecture.is_empty());
+        
+        // architecture永远不会失败(来自编译时常量)
+        assert_ne!(metadata.architecture, "unknown");
+        
+        // 验证结构可以被序列化
+        let json = serde_json::to_string(&metadata).unwrap();
+        assert!(json.contains("hostname"));
+        assert!(json.contains("kernel_version"));
+        assert!(json.contains("architecture"));
+    }
+    
+    #[test]
+    fn test_anomalies_format() {
+        // 测试anomalies字段的格式
+        let mut anomalies = Vec::new();
+        anomalies.push("Failed to get hostname: No such file or directory".to_string());
+        
+        let metadata = CollectionMetadata {
+            command_args: vec!["test".to_string()],
+            collection_duration_ms: 10,
+            anomalies: Some(anomalies),
+        };
+        
+        let json = serde_json::to_string(&metadata).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        
+        // 验证anomalies是数组
+        assert!(parsed["anomalies"].is_array());
+        
+        // 验证anomalies包含错误信息
+        let anomalies_array = parsed["anomalies"].as_array().unwrap();
+        assert_eq!(anomalies_array.len(), 1);
+        assert!(anomalies_array[0].as_str().unwrap().contains("hostname"));
+    }
 }
