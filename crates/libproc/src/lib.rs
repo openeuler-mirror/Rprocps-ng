@@ -219,7 +219,7 @@ mod diskstats;
 mod error;
 mod item;
 mod loadavg;
-mod meminfo;
+pub mod meminfo;
 mod monitor;
 mod proc_info;
 mod process;
