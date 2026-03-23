@@ -489,6 +489,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "libc",
+ "log",
  "lru",
  "once_cell",
  "regex",

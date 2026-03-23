@@ -574,6 +574,12 @@ impl FormatSpecifier {
             Self::Trs => 5,
             // DRS 列：原生 ps 默认宽度为 5
             Self::Drs => 5,
+            // 容器 ID 列：默认宽度为 12（短格式容器 ID）
+            Self::Ctid => 12,
+            // Pod 名称列：默认宽度为 20
+            Self::Pod => 20,
+            // Namespace 列：默认宽度为 15
+            Self::Ns => 15,
         }
     }
 

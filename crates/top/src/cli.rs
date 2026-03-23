@@ -168,6 +168,9 @@ pub fn print_help() {
         "     --show-pod-name             display Pod name column",
         "     --show-namespace            display Namespace column",
         "",
+        "Note: Container metadata may require elevated privileges.",
+        "      Run with sudo for complete information.",
+        "",
         "For more details see top(1).",
     ];
     for line in lines {

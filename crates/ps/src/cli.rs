@@ -648,6 +648,14 @@ Output formats:
                       set screen height
      --signames       display signal masks using signal names
 
+Container columns (use with -o):
+ ctid                 container ID (short format)
+ pod                  Kubernetes Pod name
+ ns                   Kubernetes Namespace
+
+Note: Container metadata may require elevated privileges.
+      Run with sudo for complete information.
+
 For more details see ps(1).
 "#
     );
@@ -690,6 +698,15 @@ Miscellaneous options:
 
         --help <simple|list|output|threads|misc|all>
                       display help and exit
+
+Container filtering options:
+     --container <CTID>
+                      select by container ID
+     --pod <POD>      select by Kubernetes Pod name
+     --namespace <NS> select by Kubernetes Namespace
+
+Note: Container metadata may require elevated privileges.
+      Run with sudo for complete information.
 
 For more details see ps(1).
 "#
@@ -779,6 +796,20 @@ Miscellaneous options:
 
         --help <simple|list|output|threads|misc|all>
                       display help and exit
+
+Container options:
+     --container <CTID>
+                      select by container ID
+     --pod <POD>      select by Kubernetes Pod name
+     --namespace <NS> select by Kubernetes Namespace
+
+Container columns (use with -o):
+ ctid                 container ID (short format)
+ pod                  Kubernetes Pod name
+ ns                   Kubernetes Namespace
+
+Note: Container metadata may require elevated privileges.
+      Run with sudo for complete information.
 
 For more details see ps(1).
 "#
