@@ -237,6 +237,10 @@ impl Sorter {
             FormatSpecifier::Majflt => a.majflt.cmp(&b.majflt),
             FormatSpecifier::Trs => a.trs.cmp(&b.trs),
             FormatSpecifier::Drs => a.drs.cmp(&b.drs),
+            // 容器字段
+            FormatSpecifier::Ctid => a.container_id.cmp(&b.container_id),
+            FormatSpecifier::Pod => a.pod_name.cmp(&b.pod_name),
+            FormatSpecifier::Ns => a.namespace.cmp(&b.namespace),
         }
     }
 }

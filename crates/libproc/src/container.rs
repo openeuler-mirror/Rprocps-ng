@@ -685,13 +685,26 @@ impl CgroupParser {
 
         // 缓存未命中,执行解析
         let mut result = CgroupInfo::default();
+        let mut matched = false;
         
         // 遍历所有适配器尝试解析
         for adapter in &self.adapters {
             if let Some(info) = adapter.try_parse(content) {
                 result = info;
+                matched = true;
                 break;
             }
+        }
+
+        // 如果没有适配器匹配,记录警告(仅当 cgroup 内容不是简单的宿主机路径时)
+        if !matched && !content.trim().is_empty() && !Self::is_host_cgroup(content) {
+            log::warn!(
+                "Unknown cgroup path format detected. No container runtime adapter matched. \
+                This may indicate a new or unsupported container runtime. \
+                Cgroup content (first 200 chars): {}",
+                &content.chars().take(200).collect::<String>()
+            );
+            log::debug!("Full cgroup content for debugging: {}", content);
         }
 
         // 将结果存入缓存
@@ -700,6 +713,32 @@ impl CgroupParser {
         }
 
         Ok(result)
+    }
+
+    /// 检查 cgroup 内容是否为典型的宿主机路径
+    ///
+    /// 宿主机进程通常有如下 cgroup 路径:
+    /// - `/user.slice`
+    /// - `/system.slice`
+    /// - `/`
+    /// - 空路径
+    fn is_host_cgroup(content: &str) -> bool {
+        for line in content.lines() {
+            let parts: Vec<&str> = line.split(':').collect();
+            if parts.len() >= 3 {
+                let path = parts[2];
+                // 如果路径包含容器相关关键字,则不是宿主机路径
+                if path.contains("docker")
+                    || path.contains("containerd")
+                    || path.contains("crio")
+                    || path.contains("kubepods")
+                    || path.contains("pod")
+                {
+                    return false;
+                }
+            }
+        }
+        true
     }
 }
 
@@ -1083,17 +1122,49 @@ impl DefaultContainerExtractor {
         let cgroup_info = match self.cgroup_parser.parse(pid) {
             Ok(info) => info,
             Err(e) if e.is_recoverable() => {
-                // 可恢复错误,返回空元数据
+                // 可恢复错误,记录警告并返回空元数据
+                if e.is_permission_error() {
+                    log::warn!(
+                        "Permission denied when reading cgroup for PID {}: {}. \
+                        Container metadata will be unavailable. Try running with sudo for complete information.",
+                        pid, e
+                    );
+                } else {
+                    log::debug!(
+                        "Failed to read cgroup for PID {}: {}. Returning empty container metadata.",
+                        pid, e
+                    );
+                }
                 return Ok(ContainerMetadata::empty());
             }
             Err(e) => return Err(e),
         };
+
+        // 如果 cgroup 解析成功但没有找到容器信息,记录调试信息
+        if cgroup_info.container_id.is_none() && cgroup_info.runtime.is_none() {
+            log::debug!(
+                "No container runtime detected in cgroup for PID {}. Process appears to be running on host.",
+                pid
+            );
+        }
 
         // 2. 解析 mountinfo 获取 Kubernetes 元数据
         let k8s_metadata = match self.mountinfo_parser.parse_k8s_metadata(pid) {
             Ok(metadata) => metadata,
             Err(e) if e.is_recoverable() => {
                 // mountinfo 解析失败不影响基本容器信息
+                if e.is_permission_error() {
+                    log::debug!(
+                        "Permission denied when reading mountinfo for PID {}. \
+                        Kubernetes metadata will be unavailable.",
+                        pid
+                    );
+                } else {
+                    log::debug!(
+                        "Failed to read mountinfo for PID {}: {}. Skipping Kubernetes metadata.",
+                        pid, e
+                    );
+                }
                 K8sMetadata::default()
             }
             Err(e) => return Err(e),

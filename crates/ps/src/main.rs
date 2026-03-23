@@ -292,6 +292,10 @@ fn convert_to_ai_ready(p: &ps::types::ProcessInfo) -> Result<libproc::ProcessInf
         start_time: p.start_time,
         uid: p.euid,
         gid: p.egid,
+        container_id: None,
+        pod_name: None,
+        namespace: None,
+        container_runtime: None,
     })
 }
 

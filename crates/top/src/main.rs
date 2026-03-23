@@ -181,6 +181,10 @@ fn convert_to_ai_ready(p: &top::types::ProcessInfo) -> Result<libproc::ProcessIn
         start_time: 0,  // top不提供start_time
         uid: 0,         // top不提供uid
         gid: 0,         // top不提供gid
+        container_id: None,
+        pod_name: None,
+        namespace: None,
+        container_runtime: None,
     })
 }
 
