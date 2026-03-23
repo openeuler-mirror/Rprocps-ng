@@ -117,6 +117,9 @@ impl Selector {
             || !self.config.ttys.is_empty()
             || !self.config.commands.is_empty()
             || !self.config.sids.is_empty()
+            || !self.config.containers.is_empty()
+            || !self.config.pods.is_empty()
+            || !self.config.namespaces.is_empty()
     }
 
     /// 检查是否匹配列表选择条件
@@ -165,6 +168,43 @@ impl Selector {
 
         if !self.config.sids.is_empty() && !self.config.sids.contains(&process.sid) {
             return false;
+        }
+
+        // 容器过滤
+        if !self.config.containers.is_empty() {
+            match &process.container_id {
+                Some(ctid) => {
+                    if !self.config.containers.iter().any(|c| {
+                        // 支持完整 ID 或短格式 ID 匹配
+                        ctid.starts_with(c) || c.starts_with(ctid)
+                    }) {
+                        return false;
+                    }
+                }
+                None => return false,
+            }
+        }
+
+        if !self.config.pods.is_empty() {
+            match &process.pod_name {
+                Some(pod) => {
+                    if !self.config.pods.contains(pod) {
+                        return false;
+                    }
+                }
+                None => return false,
+            }
+        }
+
+        if !self.config.namespaces.is_empty() {
+            match &process.namespace {
+                Some(ns) => {
+                    if !self.config.namespaces.contains(ns) {
+                        return false;
+                    }
+                }
+                None => return false,
+            }
         }
 
         true

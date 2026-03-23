@@ -1938,6 +1938,16 @@ impl Formatter {
                 let trs_kb = process.trs * 4;
                 vsz_kb.saturating_sub(trs_kb).to_string()
             }
+            // 容器元数据列
+            FormatSpecifier::Ctid => {
+                process.container_id.as_deref().unwrap_or("-").to_string()
+            }
+            FormatSpecifier::Pod => {
+                process.pod_name.as_deref().unwrap_or("-").to_string()
+            }
+            FormatSpecifier::Ns => {
+                process.namespace.as_deref().unwrap_or("-").to_string()
+            }
         }
     }
 

@@ -136,6 +136,14 @@ pub struct ProcessInfo {
     pub sig_ignored: u64,
     /// 捕获信号掩码
     pub sig_caught: u64,
+
+    // 容器元数据
+    /// 容器 ID (短格式,前 12 字符)
+    pub container_id: Option<String>,
+    /// Pod 名称
+    pub pod_name: Option<String>,
+    /// Kubernetes Namespace
+    pub namespace: Option<String>,
 }
 
 impl ProcessInfo {
@@ -433,6 +441,12 @@ pub enum FormatSpecifier {
     Trs,
     /// 数据驻留集大小 (DRS)
     Drs,
+    /// 容器 ID (CTID)
+    Ctid,
+    /// Pod 名称 (POD)
+    Pod,
+    /// Kubernetes Namespace (NS)
+    Ns,
 }
 
 impl FormatSpecifier {
@@ -482,6 +496,9 @@ impl FormatSpecifier {
             Self::Majflt => "MAJFL",
             Self::Trs => "TRS",
             Self::Drs => "DRS",
+            Self::Ctid => "CTID",
+            Self::Pod => "POD",
+            Self::Ns => "NS",
         }
     }
 
@@ -692,6 +709,10 @@ impl FormatSpecifier {
             Self::Majflt => 6,
             // TRS/DRS 列最小宽度为 5
             Self::Trs | Self::Drs => 5,
+            // 容器列最小宽度
+            Self::Ctid => 12, // 容器 ID 短格式为 12 字符
+            Self::Pod => 10,  // Pod 名称最小宽度
+            Self::Ns => 10,   // Namespace 最小宽度
             // 其他列使用表头长度作为最小宽度
             _ => self.header().len(),
         }
@@ -751,6 +772,9 @@ impl FormatSpecifier {
             Self::Majflt,
             Self::Trs,
             Self::Drs,
+            Self::Ctid,
+            Self::Pod,
+            Self::Ns,
         ]
     }
 
@@ -808,6 +832,9 @@ impl FormatSpecifier {
             Self::Majflt => "maj_flt",
             Self::Trs => "trs",
             Self::Drs => "drs",
+            Self::Ctid => "ctid",
+            Self::Pod => "pod",
+            Self::Ns => "ns",
         }
     }
 }
@@ -866,6 +893,9 @@ impl FromStr for FormatSpecifier {
             "maj_flt" | "majflt" => Ok(Self::Majflt),
             "trs" => Ok(Self::Trs),
             "drs" => Ok(Self::Drs),
+            "ctid" | "containerid" | "container_id" => Ok(Self::Ctid),
+            "pod" | "podname" | "pod_name" => Ok(Self::Pod),
+            "ns" | "namespace" => Ok(Self::Ns),
             _ => Err(PsError::InvalidFormat(s.to_string())),
         }
     }

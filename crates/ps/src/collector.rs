@@ -191,6 +191,13 @@ impl Collector {
         info.drs = process.get::<Drs>().unwrap_or(0);
         info.majflt = process.get::<Majflt>().unwrap_or(0);
 
+        // 提取容器元数据
+        if let Some(metadata) = process.container_metadata() {
+            info.container_id = metadata.container_id_short.clone();
+            info.pod_name = metadata.pod_name.clone();
+            info.namespace = metadata.namespace.clone();
+        }
+
         Ok(info)
     }
 

@@ -122,6 +122,19 @@ pub struct Cli {
     #[arg(short = 'U', long = "User", value_name = "UID", value_delimiter = ',')]
     pub real_user: Vec<String>,
 
+    // ==================== 容器过滤选项 ====================
+    /// 按容器 ID 选择 (--container)
+    #[arg(long = "container", value_name = "CTID", value_delimiter = ',')]
+    pub container: Vec<String>,
+
+    /// 按 Pod 名称选择 (--pod)
+    #[arg(long = "pod", value_name = "POD", value_delimiter = ',')]
+    pub pod: Vec<String>,
+
+    /// 按 Namespace 选择 (--namespace)
+    #[arg(long = "namespace", value_name = "NS", value_delimiter = ',')]
+    pub namespace_filter: Vec<String>,
+
     // ==================== 输出格式选项 ====================
     /// 额外完整格式 (-F)
     #[arg(short = 'F')]
