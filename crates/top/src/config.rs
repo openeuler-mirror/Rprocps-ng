@@ -45,6 +45,9 @@ pub struct Config {
     pub task_mem_scale: MemoryScale,
     pub width: Option<u16>,
     pub secure_mode: bool,
+    pub show_container_id: bool,
+    pub show_pod_name: bool,
+    pub show_namespace: bool,
 }
 
 impl Default for Config {
@@ -67,6 +70,9 @@ impl Default for Config {
             task_mem_scale: MemoryScale::Kibibytes,
             width: None,
             secure_mode: false,
+            show_container_id: false,
+            show_pod_name: false,
+            show_namespace: false,
         }
     }
 }
@@ -132,6 +138,11 @@ impl Config {
             config.task_mem_scale = MemoryScale::from_char(c)
                 .ok_or_else(|| TopError::InvalidOption(format!("无效内存单位: {}", c)))?;
         }
+
+        // 容器感知选项
+        config.show_container_id = cli.show_container_id;
+        config.show_pod_name = cli.show_pod_name;
+        config.show_namespace = cli.show_namespace;
 
         Ok(config)
     }

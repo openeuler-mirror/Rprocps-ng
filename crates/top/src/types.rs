@@ -28,6 +28,8 @@ pub enum SortKey {
     Mem,
     Time,
     Command,
+    ContainerId,
+    PodName,
 }
 
 impl SortKey {
@@ -46,6 +48,8 @@ impl SortKey {
             "%MEM" => Some(Self::Mem),
             "TIME+" => Some(Self::Time),
             "COMMAND" => Some(Self::Command),
+            "CTID" => Some(Self::ContainerId),
+            "POD" => Some(Self::PodName),
             _ => None,
         }
     }
@@ -54,7 +58,7 @@ impl SortKey {
     pub fn all_field_names() -> &'static [&'static str] {
         &[
             "PID", "USER", "PR", "NI", "VIRT", "RES", "SHR", "S", "%CPU", "%MEM", "TIME+",
-            "COMMAND",
+            "COMMAND", "CTID", "POD",
         ]
     }
 }
@@ -187,6 +191,12 @@ pub struct ProcessInfo {
     pub time: Duration,
     pub command: String,
     pub cmdline: Vec<String>,
+    /// 容器 ID (短格式, 前 12 字符)
+    pub container_id: Option<String>,
+    /// Pod 名称
+    pub pod_name: Option<String>,
+    /// Kubernetes Namespace
+    pub namespace: Option<String>,
 }
 
 impl Default for ProcessInfo {
@@ -205,6 +215,9 @@ impl Default for ProcessInfo {
             time: Duration::ZERO,
             command: String::new(),
             cmdline: Vec::new(),
+            container_id: None,
+            pod_name: None,
+            namespace: None,
         }
     }
 }
@@ -258,12 +271,14 @@ mod tests {
     #[test]
     fn test_sort_key_all_field_names() {
         let names = SortKey::all_field_names();
-        assert_eq!(names.len(), 12);
+        assert_eq!(names.len(), 14);
         assert!(names.contains(&"PID"));
         assert!(names.contains(&"USER"));
         assert!(names.contains(&"%CPU"));
         assert!(names.contains(&"%MEM"));
         assert!(names.contains(&"COMMAND"));
+        assert!(names.contains(&"CTID"));
+        assert!(names.contains(&"POD"));
     }
 
     // MemoryScale 测试

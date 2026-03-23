@@ -208,6 +208,15 @@ impl Runner {
             InputAction::ToggleIdle => {
                 self.config.show_idle = !self.config.show_idle;
             }
+            InputAction::ToggleContainerId => {
+                self.config.show_container_id = !self.config.show_container_id;
+            }
+            InputAction::TogglePodName => {
+                self.config.show_pod_name = !self.config.show_pod_name;
+            }
+            InputAction::ToggleNamespace => {
+                self.config.show_namespace = !self.config.show_namespace;
+            }
             InputAction::PromptDelay => {
                 if !self.config.secure_mode {
                     let input = ui.prompt("Change delay from 3.0 to: ")?;
@@ -492,7 +501,11 @@ impl Runner {
             writeln!(writer)?;
 
             // 输出进程列表标题
-            writeln!(writer, "{}", self.formatter.format_header())?;
+            writeln!(writer, "{}", self.formatter.format_header(
+                self.config.show_container_id,
+                self.config.show_pod_name,
+                self.config.show_namespace
+            ))?;
 
             // 输出进程列表
             for process in &processes {
@@ -500,7 +513,13 @@ impl Runner {
                     writer,
                     "{}",
                     self.formatter
-                        .format_process(process, self.config.show_cmdline)
+                        .format_process(
+                            process,
+                            self.config.show_cmdline,
+                            self.config.show_container_id,
+                            self.config.show_pod_name,
+                            self.config.show_namespace
+                        )
                 )?;
             }
 
@@ -547,6 +566,8 @@ impl Runner {
                     .unwrap_or(std::cmp::Ordering::Equal),
                 SortKey::Time => a.time.cmp(&b.time),
                 SortKey::Command => a.command.cmp(&b.command),
+                SortKey::ContainerId => a.container_id.cmp(&b.container_id),
+                SortKey::PodName => a.pod_name.cmp(&b.pod_name),
             };
 
             if descending {
@@ -643,6 +664,9 @@ mod tests {
             time: Duration::from_secs(100),
             command: format!("process_{}", pid),
             cmdline: vec![format!("process_{}", pid), "arg1".to_string()],
+            container_id: None,
+            pod_name: None,
+            namespace: None,
         }
     }
 

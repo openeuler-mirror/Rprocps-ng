@@ -137,9 +137,9 @@ impl TopFormatter {
     /// 格式化进程列表标题
     ///
     /// 格式: "    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND"
-    pub fn format_header(&self) -> String {
-        format!(
-            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5} {:>5} {:>9} {}",
+    pub fn format_header(&self, show_container_id: bool, show_pod_name: bool, show_namespace: bool) -> String {
+        let mut header = format!(
+            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5} {:>5} {:>9}",
             "PID",
             "USER",
             "PR",
@@ -150,9 +150,23 @@ impl TopFormatter {
             "S",
             "%CPU",
             "%MEM",
-            "TIME+",
-            "COMMAND"
-        )
+            "TIME+"
+        );
+
+        if show_container_id {
+            header.push_str(&format!(" {:>12}", "CTID"));
+        }
+
+        if show_pod_name {
+            header.push_str(&format!(" {:<20}", "POD"));
+        }
+
+        if show_namespace {
+            header.push_str(&format!(" {:<15}", "NAMESPACE"));
+        }
+
+        header.push_str(&format!(" {}", "COMMAND"));
+        header
     }
 
     /// 格式化进程行
@@ -160,7 +174,10 @@ impl TopFormatter {
     /// # 参数
     /// - `process`: 进程信息
     /// - `show_cmdline`: 是否显示完整命令行
-    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool) -> String {
+    /// - `show_container_id`: 是否显示容器 ID 列
+    /// - `show_pod_name`: 是否显示 Pod 名称列
+    /// - `show_namespace`: 是否显示 Namespace 列
+    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool) -> String {
         let virt = format_memory_value(process.virt, self.task_mem_scale);
         let res = format_memory_value(process.res, self.task_mem_scale);
         let shr = format_memory_value(process.shr, self.task_mem_scale);
@@ -181,8 +198,20 @@ impl TopFormatter {
         };
 
         // 计算命令可用宽度
-        let fixed_width =
+        let mut fixed_width =
             7 + 1 + 9 + 1 + 3 + 1 + 3 + 1 + 7 + 1 + 6 + 1 + 6 + 1 + 1 + 1 + 5 + 1 + 5 + 1 + 9 + 1;
+
+        // 添加容器列宽度
+        if show_container_id {
+            fixed_width += 12 + 1; // CTID 列宽度 + 空格
+        }
+        if show_pod_name {
+            fixed_width += 20 + 1; // POD 列宽度 + 空格
+        }
+        if show_namespace {
+            fixed_width += 15 + 1; // NAMESPACE 列宽度 + 空格
+        }
+
         let cmd_width = if self.width as usize > fixed_width {
             self.width as usize - fixed_width
         } else {
@@ -196,8 +225,8 @@ impl TopFormatter {
             command
         };
 
-        format!(
-            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5.1} {:>5.1} {:>9} {}",
+        let mut line = format!(
+            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5.1} {:>5.1} {:>9}",
             process.pid,
             user,
             format_priority(process.priority),
@@ -208,9 +237,37 @@ impl TopFormatter {
             process.state,
             process.cpu_percent,
             process.mem_percent,
-            time,
-            command
-        )
+            time
+        );
+
+        // 添加容器列
+        if show_container_id {
+            let ctid = process.container_id.as_deref().unwrap_or("-");
+            line.push_str(&format!(" {:>12}", ctid));
+        }
+
+        if show_pod_name {
+            let pod = process.pod_name.as_deref().unwrap_or("-");
+            let pod_display = if pod.len() > 20 {
+                format!("{}+", &pod[..19])
+            } else {
+                pod.to_string()
+            };
+            line.push_str(&format!(" {:<20}", pod_display));
+        }
+
+        if show_namespace {
+            let ns = process.namespace.as_deref().unwrap_or("-");
+            let ns_display = if ns.len() > 15 {
+                format!("{}+", &ns[..14])
+            } else {
+                ns.to_string()
+            };
+            line.push_str(&format!(" {:<15}", ns_display));
+        }
+
+        line.push_str(&format!(" {}", command));
+        line
     }
 
     /// 格式化帮助屏幕
@@ -229,6 +286,9 @@ impl TopFormatter {
             "  N        Sort by PID".to_string(),
             "  c        Toggle command line/name".to_string(),
             "  u        Filter by user".to_string(),
+            "  C        Toggle container ID column".to_string(),
+            "  K        Toggle Pod name column".to_string(),
+            "  L        Toggle Namespace column".to_string(),
             "  h or ?   Show this help".to_string(),
             "".to_string(),
             "Press any key to continue...".to_string(),
@@ -447,6 +507,9 @@ mod tests {
             time: Duration::from_secs(102) + Duration::from_millis(630), // 1:42.63
             command: "node".to_string(),
             cmdline: vec!["node".to_string(), "server.js".to_string()],
+            container_id: None,
+            pod_name: None,
+            namespace: None,
         }
     }
 
@@ -625,7 +688,7 @@ mod tests {
     #[test]
     fn test_format_header_contains_all_columns() {
         let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
-        let header = formatter.format_header();
+        let header = formatter.format_header(false, false, false);
 
         assert!(header.contains("PID"));
         assert!(header.contains("USER"));
@@ -647,7 +710,7 @@ mod tests {
     fn test_format_process_basic() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, false);
+        let line = formatter.format_process(&process, false, false, false, false);
 
         assert!(line.contains("19339"));
         assert!(line.contains("dev"));
@@ -662,7 +725,7 @@ mod tests {
     fn test_format_process_with_cmdline() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, true);
+        let line = formatter.format_process(&process, true, false, false, false);
 
         assert!(line.contains("node server.js"));
     }
@@ -671,7 +734,7 @@ mod tests {
     fn test_format_process_without_cmdline() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, false);
+        let line = formatter.format_process(&process, false, false, false, false);
 
         assert!(line.contains("node"));
         assert!(!line.contains("server.js"));
@@ -682,7 +745,7 @@ mod tests {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let mut process = create_test_process();
         process.user = "verylongusername".to_string();
-        let line = formatter.format_process(&process, false);
+        let line = formatter.format_process(&process, false, false, false, false);
 
         // 用户名应该被截断到 9 字符
         assert!(line.contains("verylongu"));
