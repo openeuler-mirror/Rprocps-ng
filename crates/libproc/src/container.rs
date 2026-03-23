@@ -34,7 +34,9 @@
 
 use regex::Regex;
 use serde::Serialize;
+use std::collections::hash_map::DefaultHasher;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::sync::OnceLock;
 use thiserror::Error;
@@ -613,6 +615,9 @@ impl RuntimeAdapter for CriOAdapter {
 /// ```
 pub struct CgroupParser {
     adapters: Vec<Box<dyn RuntimeAdapter>>,
+    /// 路径模式缓存,避免对相同路径格式重复执行正则匹配
+    /// Key: cgroup 路径的哈希值, Value: 解析结果
+    pattern_cache: std::sync::Mutex<std::collections::HashMap<u64, CgroupInfo>>,
 }
 
 impl CgroupParser {
@@ -626,7 +631,10 @@ impl CgroupParser {
             Box::new(CriOAdapter::new()),
         ];
 
-        Self { adapters }
+        Self {
+            adapters,
+            pattern_cache: std::sync::Mutex::new(std::collections::HashMap::new()),
+        }
     }
 
     /// 解析指定进程的 cgroup 文件
@@ -663,15 +671,35 @@ impl CgroupParser {
     /// - `Ok(CgroupInfo)`: 成功解析,返回容器信息 (可能为空)
     /// - `Err(ExtractionError)`: 解析失败
     pub fn parse_content(&self, content: &str) -> Result<CgroupInfo, ExtractionError> {
-        // 遍历所有适配器尝试解析
-        for adapter in &self.adapters {
-            if let Some(info) = adapter.try_parse(content) {
-                return Ok(info);
+        // 计算内容的哈希值用于缓存查找
+        let mut hasher = DefaultHasher::new();
+        content.hash(&mut hasher);
+        let content_hash = hasher.finish();
+
+        // 尝试从缓存获取
+        if let Ok(cache) = self.pattern_cache.lock() {
+            if let Some(cached_info) = cache.get(&content_hash) {
+                return Ok(cached_info.clone());
             }
         }
 
-        // 所有适配器都无法识别,返回空信息 (宿主机进程)
-        Ok(CgroupInfo::default())
+        // 缓存未命中,执行解析
+        let mut result = CgroupInfo::default();
+        
+        // 遍历所有适配器尝试解析
+        for adapter in &self.adapters {
+            if let Some(info) = adapter.try_parse(content) {
+                result = info;
+                break;
+            }
+        }
+
+        // 将结果存入缓存
+        if let Ok(mut cache) = self.pattern_cache.lock() {
+            cache.insert(content_hash, result.clone());
+        }
+
+        Ok(result)
     }
 }
 
