@@ -482,6 +482,18 @@ pub struct ProcessInfo {
     
     /// 有效组ID
     pub gid: u32,
+    
+    /// 容器ID (完整的64字符十六进制字符串)
+    pub container_id: Option<String>,
+    
+    /// Pod名称 (Kubernetes)
+    pub pod_name: Option<String>,
+    
+    /// Namespace (Kubernetes)
+    pub namespace: Option<String>,
+    
+    /// 容器运行时类型
+    pub container_runtime: Option<String>,
 }
 
 impl Process {
@@ -521,6 +533,19 @@ impl Process {
         let uid = self.get::<Euid>()?;
         let gid = self.get::<Egid>()?;
         
+        // 提取容器元数据 (如果可用)
+        let container_metadata = self.container_metadata();
+        let (container_id, pod_name, namespace, container_runtime) = if let Some(meta) = container_metadata {
+            (
+                meta.container_id.clone(),
+                meta.pod_name.clone(),
+                meta.namespace.clone(),
+                meta.runtime.map(|r| format!("{:?}", r).to_lowercase()),
+            )
+        } else {
+            (None, None, None, None)
+        };
+        
         Ok(ProcessInfo {
             pid,
             ppid,
@@ -535,6 +560,10 @@ impl Process {
             start_time,
             uid,
             gid,
+            container_id,
+            pod_name,
+            namespace,
+            container_runtime,
         })
     }
     
@@ -681,6 +710,27 @@ impl crate::schema::DataSchema for ProcessInfo {
                     "type": "integer",
                     "description": "Effective group ID",
                     "required": true
+                },
+                "container_id": {
+                    "type": "string",
+                    "description": "Container ID (full 64-character hexadecimal string)",
+                    "required": false
+                },
+                "pod_name": {
+                    "type": "string",
+                    "description": "Kubernetes Pod name",
+                    "required": false
+                },
+                "namespace": {
+                    "type": "string",
+                    "description": "Kubernetes Namespace",
+                    "required": false
+                },
+                "container_runtime": {
+                    "type": "string",
+                    "description": "Container runtime type (docker, containerd, crio, unknown)",
+                    "enum": ["docker", "containerd", "crio", "unknown"],
+                    "required": false
                 }
             }
         })
@@ -813,5 +863,151 @@ mod ai_ready_tests {
         // cmdline应该是空格分隔的字符串
         // 对于init/systemd,可能为空或包含路径
         assert!(ai_ready.cmdline.is_empty() || ai_ready.cmdline.contains('/') || !ai_ready.cmdline.contains('\0'));
+    }
+    
+    #[test]
+    fn test_container_metadata_fields_in_schema() {
+        let schema = ProcessInfo::schema_definition();
+        let fields = &schema["fields"];
+        
+        // 验证容器元数据字段存在于Schema中
+        assert!(fields["container_id"].is_object());
+        assert!(fields["pod_name"].is_object());
+        assert!(fields["namespace"].is_object());
+        assert!(fields["container_runtime"].is_object());
+        
+        // 验证字段类型
+        assert_eq!(fields["container_id"]["type"], "string");
+        assert_eq!(fields["pod_name"]["type"], "string");
+        assert_eq!(fields["namespace"]["type"], "string");
+        assert_eq!(fields["container_runtime"]["type"], "string");
+        
+        // 验证字段为可选
+        assert_eq!(fields["container_id"]["required"], false);
+        assert_eq!(fields["pod_name"]["required"], false);
+        assert_eq!(fields["namespace"]["required"], false);
+        assert_eq!(fields["container_runtime"]["required"], false);
+        
+        // 验证container_runtime包含枚举值
+        assert!(fields["container_runtime"]["enum"].is_array());
+        let runtime_enum = fields["container_runtime"]["enum"].as_array().unwrap();
+        assert!(runtime_enum.contains(&serde_json::json!("docker")));
+        assert!(runtime_enum.contains(&serde_json::json!("containerd")));
+        assert!(runtime_enum.contains(&serde_json::json!("crio")));
+        assert!(runtime_enum.contains(&serde_json::json!("unknown")));
+    }
+    
+    #[test]
+    fn test_container_metadata_serialization_with_data() {
+        // 创建一个包含容器元数据的ProcessInfo
+        let process_info = ProcessInfo {
+            pid: 1234,
+            ppid: 1,
+            comm: "test".to_string(),
+            cmdline: "test command".to_string(),
+            state: "running".to_string(),
+            vsize_bytes: 1024,
+            rss_bytes: 512,
+            cpu_ticks: 100,
+            utime_ticks: 60,
+            stime_ticks: 40,
+            start_time: 1000,
+            uid: 1000,
+            gid: 1000,
+            container_id: Some("a1b2c3d4e5f6".to_string()),
+            pod_name: Some("test-pod".to_string()),
+            namespace: Some("default".to_string()),
+            container_runtime: Some("docker".to_string()),
+        };
+        
+        // 测试JSON序列化
+        let json = serde_json::to_string(&process_info).unwrap();
+        
+        // 验证容器元数据字段存在
+        assert!(json.contains("\"container_id\":"));
+        assert!(json.contains("\"a1b2c3d4e5f6\""));
+        assert!(json.contains("\"pod_name\":"));
+        assert!(json.contains("\"test-pod\""));
+        assert!(json.contains("\"namespace\":"));
+        assert!(json.contains("\"default\""));
+        assert!(json.contains("\"container_runtime\":"));
+        assert!(json.contains("\"docker\""));
+        
+        // 验证字段命名使用snake_case
+        assert!(!json.contains("\"containerId\":"));
+        assert!(!json.contains("\"podName\":"));
+        assert!(!json.contains("\"containerRuntime\":"));
+    }
+    
+    #[test]
+    fn test_container_metadata_serialization_without_data() {
+        // 创建一个不包含容器元数据的ProcessInfo (宿主机进程)
+        let process_info = ProcessInfo {
+            pid: 1234,
+            ppid: 1,
+            comm: "test".to_string(),
+            cmdline: "test command".to_string(),
+            state: "running".to_string(),
+            vsize_bytes: 1024,
+            rss_bytes: 512,
+            cpu_ticks: 100,
+            utime_ticks: 60,
+            stime_ticks: 40,
+            start_time: 1000,
+            uid: 1000,
+            gid: 1000,
+            container_id: None,
+            pod_name: None,
+            namespace: None,
+            container_runtime: None,
+        };
+        
+        // 测试JSON序列化
+        let json = serde_json::to_string(&process_info).unwrap();
+        
+        // 验证容器元数据字段存在且为null (Requirements 10.5, 10.6)
+        assert!(json.contains("\"container_id\":null"));
+        assert!(json.contains("\"pod_name\":null"));
+        assert!(json.contains("\"namespace\":null"));
+        assert!(json.contains("\"container_runtime\":null"));
+        
+        // 验证基本字段仍然存在
+        assert!(json.contains("\"pid\":"));
+        assert!(json.contains("\"comm\":"));
+    }
+    
+    #[test]
+    fn test_container_metadata_partial_data() {
+        // 创建一个部分包含容器元数据的ProcessInfo
+        let process_info = ProcessInfo {
+            pid: 1234,
+            ppid: 1,
+            comm: "test".to_string(),
+            cmdline: "test command".to_string(),
+            state: "running".to_string(),
+            vsize_bytes: 1024,
+            rss_bytes: 512,
+            cpu_ticks: 100,
+            utime_ticks: 60,
+            stime_ticks: 40,
+            start_time: 1000,
+            uid: 1000,
+            gid: 1000,
+            container_id: Some("a1b2c3d4e5f6".to_string()),
+            pod_name: None,  // Pod信息不可用
+            namespace: None,
+            container_runtime: Some("docker".to_string()),
+        };
+        
+        // 测试JSON序列化
+        let json = serde_json::to_string(&process_info).unwrap();
+        
+        // 验证有值的字段存在
+        assert!(json.contains("\"container_id\":"));
+        assert!(json.contains("\"container_runtime\":"));
+        
+        // 验证无值的字段存在且为null (Requirements 10.5, 10.6)
+        assert!(json.contains("\"pod_name\":null"));
+        assert!(json.contains("\"namespace\":null"));
     }
 }
