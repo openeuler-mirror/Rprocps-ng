@@ -1,0 +1,96 @@
+#!/bin/bash
+# Docker 环境容器感知功能演示脚本
+
+set -e
+
+echo "=========================================="
+echo "Container Awareness - Docker Demo"
+echo "=========================================="
+echo ""
+
+# 检查 Docker 是否安装
+if ! command -v docker &> /dev/null; then
+    echo "Error: Docker is not installed"
+    exit 1
+fi
+
+# 检查 rprocps 工具是否可用
+if ! command -v ps &> /dev/null; then
+    echo "Error: ps command not found"
+    exit 1
+fi
+
+echo "Step 1: 启动测试容器"
+echo "----------------------------------------"
+
+# 启动 nginx 容器
+NGINX_CONTAINER=$(docker run -d --name rprocps-demo-nginx nginx:alpine)
+echo "✓ 启动 nginx 容器: ${NGINX_CONTAINER:0:12}"
+
+# 启动 redis 容器
+REDIS_CONTAINER=$(docker run -d --name rprocps-demo-redis redis:alpine)
+echo "✓ 启动 redis 容器: ${REDIS_CONTAINER:0:12}"
+
+# 等待容器启动
+sleep 2
+
+echo ""
+echo "Step 2: 使用 ps 显示容器信息"
+echo "----------------------------------------"
+
+# 显示所有进程的容器 ID
+echo "$ ps -eo pid,user,comm,ctid"
+ps -eo pid,user,comm,ctid | head -20
+
+echo ""
+echo "Step 3: 过滤特定容器的进程"
+echo "----------------------------------------"
+
+# 显示 nginx 容器的所有进程
+echo "$ ps --container ${NGINX_CONTAINER:0:12}"
+ps --container "${NGINX_CONTAINER:0:12}"
+
+echo ""
+echo "Step 4: 显示容器进程的详细信息"
+echo "----------------------------------------"
+
+# 显示容器进程的 CPU 和内存使用
+echo "$ ps --container ${NGINX_CONTAINER:0:12} -o pid,pcpu,pmem,comm,ctid"
+ps --container "${NGINX_CONTAINER:0:12}" -o pid,pcpu,pmem,comm,ctid
+
+echo ""
+echo "Step 5: 使用 top 监控容器进程"
+echo "----------------------------------------"
+
+echo "$ top -b -n 1 -o ctid | head -20"
+top -b -n 1 -o ctid 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
+
+echo ""
+echo "Step 6: AI-Ready JSON 输出"
+echo "----------------------------------------"
+
+# 获取 nginx 容器主进程的 PID
+NGINX_PID=$(docker inspect -f '{{.State.Pid}}' rprocps-demo-nginx)
+
+echo "$ ps --ai-ready --format json -p $NGINX_PID"
+ps --ai-ready --format json -p "$NGINX_PID" 2>/dev/null || echo "Note: AI-Ready mode may not be implemented yet"
+
+echo ""
+echo "Step 7: 清理测试容器"
+echo "----------------------------------------"
+
+docker stop rprocps-demo-nginx rprocps-demo-redis > /dev/null
+docker rm rprocps-demo-nginx rprocps-demo-redis > /dev/null
+
+echo "✓ 已清理测试容器"
+
+echo ""
+echo "=========================================="
+echo "Demo 完成!"
+echo "=========================================="
+echo ""
+echo "提示:"
+echo "  - 使用 'ps -eo pid,comm,ctid' 显示容器 ID"
+echo "  - 使用 'ps --container <id>' 过滤特定容器"
+echo "  - 使用 'sudo ps ...' 获取所有进程的容器信息"
+echo ""
