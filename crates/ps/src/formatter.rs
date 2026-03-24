@@ -990,6 +990,16 @@ impl Formatter {
                         FormatSpecifier::Stime => {
                             widths[i] = column.display_header().len();
                         }
+                        // 容器字段
+                        FormatSpecifier::Ctid => {
+                            widths[i] = if is_last { 4 } else { 13 };
+                        }
+                        FormatSpecifier::Pod => {
+                            widths[i] = if is_last { 3 } else { 11 };
+                        }
+                        FormatSpecifier::Ns => {
+                            widths[i] = if is_last { 2 } else { 11 };
+                        }
                         // 其他数字列（右对齐）：宽度 = 表头长度（最后一列不添加填充）
                         _ if column.align == Alignment::Right => {
                             widths[i] = column.display_header().len();

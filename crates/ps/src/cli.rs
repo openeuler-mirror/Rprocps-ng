@@ -135,6 +135,11 @@ pub struct Cli {
     #[arg(long = "namespace", value_name = "NS", value_delimiter = ',')]
     pub namespace_filter: Vec<String>,
 
+    // ==================== 容器控制选项 ====================
+    /// 显式禁用容器感知功能 (--no-container)
+    #[arg(long = "no-container")]
+    pub no_container: bool,
+
     // ==================== 输出格式选项 ====================
     /// 额外完整格式 (-F)
     #[arg(short = 'F')]
@@ -704,6 +709,13 @@ Container filtering options:
                       select by container ID
      --pod <POD>      select by Kubernetes Pod name
      --namespace <NS> select by Kubernetes Namespace
+     --no-container   disable container awareness (reduce overhead)
+
+Container awareness control:
+  The container awareness feature can be enabled via:
+    - Environment variable: RPROCPS_CONTAINER_AWARE=1
+    - Configuration file: container_aware = true
+  Use --no-container to explicitly disable container awareness.
 
 Note: Container metadata may require elevated privileges.
       Run with sudo for complete information.
@@ -802,6 +814,13 @@ Container options:
                       select by container ID
      --pod <POD>      select by Kubernetes Pod name
      --namespace <NS> select by Kubernetes Namespace
+     --no-container   disable container awareness (reduce overhead)
+
+Container awareness control:
+  The container awareness feature can be enabled via:
+    - Environment variable: RPROCPS_CONTAINER_AWARE=1
+    - Configuration file: container_aware = true
+  Use --no-container to explicitly disable container awareness.
 
 Container columns (use with -o):
  ctid                 container ID (short format)

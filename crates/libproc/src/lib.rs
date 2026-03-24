@@ -248,11 +248,19 @@ pub mod schema;
 // 公开 container 模块 (容器感知)
 pub mod container;
 
+// 公开 config 模块 (配置文件支持)
+pub mod config;
+
 // 公开容器感知的核心类型
 pub use container::{
     CgroupInfo, CgroupParser, ContainerMetadata, ContainerRuntime, CriOAdapter,
     ContainerdAdapter, DockerAdapter, ExtractionError, RuntimeAdapter,
+    // 新增: 容器感知配置函数
+    init_container_awareness, is_container_aware_enabled, enable_container_aware, disable_container_aware,
 };
+
+// 公开配置文件支持
+pub use config::Config;
 
 
 // 公开 ProcessInfo 和 ProcessList 用于AI-Ready输出

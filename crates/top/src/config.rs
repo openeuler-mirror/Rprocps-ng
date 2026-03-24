@@ -48,6 +48,8 @@ pub struct Config {
     pub show_container_id: bool,
     pub show_pod_name: bool,
     pub show_namespace: bool,
+    pub container_aware_enabled: bool,
+    pub container_aware_disabled: bool,
 }
 
 impl Default for Config {
@@ -73,6 +75,8 @@ impl Default for Config {
             show_container_id: false,
             show_pod_name: false,
             show_namespace: false,
+            container_aware_enabled: false,
+            container_aware_disabled: false,
         }
     }
 }
@@ -143,6 +147,8 @@ impl Config {
         config.show_container_id = cli.show_container_id;
         config.show_pod_name = cli.show_pod_name;
         config.show_namespace = cli.show_namespace;
+        config.container_aware_enabled = libproc::is_container_aware_enabled();
+        config.container_aware_disabled = cli.no_container;
 
         Ok(config)
     }

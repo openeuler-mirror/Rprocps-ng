@@ -118,6 +118,10 @@ pub struct Cli {
     /// 显示 Namespace 列 (--show-namespace)
     #[arg(long = "show-namespace")]
     pub show_namespace: bool,
+
+    /// 显式禁用容器感知功能 (--no-container)
+    #[arg(long = "no-container")]
+    pub no_container: bool,
 }
 
 /// 解析命令行参数
@@ -167,6 +171,13 @@ pub fn print_help() {
         "     --show-container-id         display container ID column",
         "     --show-pod-name             display Pod name column",
         "     --show-namespace            display Namespace column",
+        "     --no-container              disable container awareness (reduce overhead)",
+        "",
+        "Container awareness control:",
+        "  The container awareness feature can be enabled via:",
+        "    - Environment variable: RPROCPS_CONTAINER_AWARE=1",
+        "    - Configuration file: container_aware = true",
+        "  Use --no-container to explicitly disable container awareness.",
         "",
         "Note: Container metadata may require elevated privileges.",
         "      Run with sudo for complete information.",

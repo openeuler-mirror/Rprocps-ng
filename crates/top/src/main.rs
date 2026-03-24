@@ -8,10 +8,20 @@
 
 use std::process::ExitCode;
 
+use libproc;
 use top::{cli, Config, Runner};
 
 fn main() -> ExitCode {
     let cli_result = cli::parse();
+
+    // 初始化容器感知功能
+    // 在工具启动时读取环境变量并设置全局标志
+    libproc::init_container_awareness();
+    
+    // 如果用户显式指定了 --no-container,禁用容器感知功能
+    if cli_result.no_container {
+        libproc::disable_container_aware();
+    }
 
     // 处理 -h/--help 选项：显示帮助信息并退出
     if cli_result.help {
