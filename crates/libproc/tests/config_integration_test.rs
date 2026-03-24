@@ -7,10 +7,15 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
 /// 创建临时配置文件
 fn create_temp_config(content: &str) -> PathBuf {
     let temp_dir = env::temp_dir();
-    let config_path = temp_dir.join(format!("rprocps_test_{}.conf", std::process::id()));
+    let count = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let config_path = temp_dir.join(format!("rprocps_test_{}_{}.conf", std::process::id(), count));
     fs::write(&config_path, content).expect("Failed to write temp config");
     config_path
 }
