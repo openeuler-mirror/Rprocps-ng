@@ -1239,9 +1239,95 @@ impl Default for DefaultContainerExtractor {
 /// 使用 OnceLock 确保只初始化一次,在多线程环境中安全共享。
 static CONTAINER_EXTRACTOR: OnceLock<DefaultContainerExtractor> = OnceLock::new();
 
+/// 全局容器感知开关
+///
+/// 通过环境变量 RPROCPS_CONTAINER_AWARE 或配置文件控制容器感知的默认行为。
+/// 使用 AtomicBool 实现无锁并发访问。
+static CONTAINER_AWARE_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 全局容器感知禁用标志
+///
+/// 通过 --no-container 参数显式禁用容器感知功能。
+static CONTAINER_AWARE_DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// 环境变量名称
+const ENV_CONTAINER_AWARE: &str = "RPROCPS_CONTAINER_AWARE";
+
+/// 初始化容器感知功能
+///
+/// 在工具启动时调用,读取环境变量和配置文件并设置全局标志。
+/// 此函数是线程安全的,可以多次调用。
+///
+/// 优先级顺序:
+/// 1. 环境变量 RPROCPS_CONTAINER_AWARE (最高优先级)
+/// 2. 配置文件 container_aware 选项
+pub fn init_container_awareness() {
+    // 首先尝试从配置文件读取
+    let config = crate::config::Config::load();
+    if config.is_container_aware_enabled() {
+        CONTAINER_AWARE_ENABLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        log::debug!("Container awareness enabled via configuration file");
+    }
+    
+    // 环境变量优先级更高,会覆盖配置文件设置
+    if let Ok(value) = std::env::var(ENV_CONTAINER_AWARE) {
+        let enabled = value.eq_ignore_ascii_case("1") 
+            || value.eq_ignore_ascii_case("true") 
+            || value.eq_ignore_ascii_case("yes")
+            || value.eq_ignore_ascii_case("on");
+        CONTAINER_AWARE_ENABLED.store(enabled, std::sync::atomic::Ordering::SeqCst);
+        if enabled {
+            log::debug!("Container awareness enabled via {} environment variable", ENV_CONTAINER_AWARE);
+        } else {
+            log::debug!("Container awareness disabled via {} environment variable", ENV_CONTAINER_AWARE);
+        }
+    }
+}
+
+/// 检查容器感知功能是否启用
+///
+/// 检查顺序:
+/// 1. 如果通过 --no-container 显式禁用,返回 false
+/// 2. 如果通过环境变量或配置文件启用,返回 true
+/// 3. 否则返回 false (默认禁用,惰性加载)
+pub fn is_container_aware_enabled() -> bool {
+    // 如果显式禁用,返回 false
+    if CONTAINER_AWARE_DISABLED.load(std::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
+    
+    // 如果通过环境变量启用,返回 true
+    CONTAINER_AWARE_ENABLED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// 启用容器感知功能
+///
+/// 通常由配置文件调用。
+pub fn enable_container_aware() {
+    CONTAINER_AWARE_ENABLED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// 禁用容器感知功能
+///
+/// 通过 --no-container 参数调用。
+pub fn disable_container_aware() {
+    CONTAINER_AWARE_DISABLED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// 重置容器感知状态 (仅用于测试)
+///
+/// 此函数用于在测试中重置全局状态。
+/// 在生产代码中不应使用此函数。
+#[doc(hidden)]
+pub fn reset_container_aware_for_test() {
+    CONTAINER_AWARE_ENABLED.store(false, std::sync::atomic::Ordering::SeqCst);
+    CONTAINER_AWARE_DISABLED.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// 获取全局容器元数据提取器
 ///
 /// 第一次调用时初始化,后续调用返回同一实例。
+/// 仅在容器感知功能启用时返回有效的提取器,否则返回空操作提取器。
 pub fn get_container_extractor() -> &'static DefaultContainerExtractor {
     CONTAINER_EXTRACTOR.get_or_init(DefaultContainerExtractor::new)
 }

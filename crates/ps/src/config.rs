@@ -46,6 +46,17 @@ pub struct Config {
     pub output: OutputConfig,
     /// 线程配置
     pub threads: ThreadsConfig,
+    /// 容器感知配置
+    pub container_aware: ContainerAwareConfig,
+}
+
+/// 容器感知配置
+#[derive(Debug, Clone, Default)]
+pub struct ContainerAwareConfig {
+    /// 是否启用容器感知功能
+    pub enabled: bool,
+    /// 是否显式禁用容器感知功能
+    pub disabled: bool,
 }
 
 /// 选择配置
@@ -97,6 +108,8 @@ pub struct SelectionConfig {
     pub pods: Vec<String>,
     /// 按 Namespace 选择
     pub namespaces: Vec<String>,
+    /// 显式禁用容器感知功能
+    pub no_container: bool,
 }
 
 /// 格式配置
@@ -349,6 +362,7 @@ impl Config {
             sort: build_sort_config(cli)?,
             output: build_output_config(cli),
             threads: build_threads_config(cli),
+            container_aware: build_container_aware_config(cli),
         })
     }
 }
@@ -439,6 +453,7 @@ fn build_selection_config(cli: &Cli) -> Result<SelectionConfig> {
         containers: cli.container.clone(),
         pods: cli.pod.clone(),
         namespaces: cli.namespace_filter.clone(),
+        no_container: cli.no_container,
     })
 }
 
@@ -613,5 +628,12 @@ fn build_threads_config(cli: &Cli) -> ThreadsConfig {
         threads_as_processes: cli.bsd_threads_as_processes || cli.show_lwp || is_unix_t,
         // T 选项应启用 BSD personality 但不显示 SPID 列
         show_spid: false,
+    }
+}
+
+fn build_container_aware_config(cli: &Cli) -> ContainerAwareConfig {
+    ContainerAwareConfig {
+        enabled: libproc::is_container_aware_enabled(),
+        disabled: cli.no_container,
     }
 }

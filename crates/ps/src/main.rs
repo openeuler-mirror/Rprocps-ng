@@ -55,6 +55,15 @@ fn main() -> ExitCode {
     // 1. 解析命令行参数
     let cli_args = cli::parse();
 
+    // 1.1 初始化容器感知功能
+    // 在工具启动时读取环境变量并设置全局标志
+    libproc::init_container_awareness();
+    
+    // 如果用户显式指定了 --no-container,禁用容器感知功能
+    if cli_args.no_container {
+        libproc::disable_container_aware();
+    }
+
     // 2. 处理 --help 选项
     if let Some(section) = &cli_args.help {
         if section.is_empty() {
