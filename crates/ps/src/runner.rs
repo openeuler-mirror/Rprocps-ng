@@ -234,6 +234,7 @@ mod tests {
             sort: SortConfig::default(),
             output: OutputConfig::default(),
             threads: ThreadsConfig::default(),
+            container_aware: crate::config::ContainerAwareConfig::default(),
         }
     }
 
@@ -255,6 +256,7 @@ mod tests {
             sort: SortConfig::default(),
             output: OutputConfig::default(),
             threads: ThreadsConfig::default(),
+            container_aware: crate::config::ContainerAwareConfig::default(),
         };
         let runner = Runner::new(config);
 
