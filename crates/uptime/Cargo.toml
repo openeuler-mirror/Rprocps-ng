@@ -13,3 +13,6 @@ clap = { version = "4.5", features = ["derive"] }
 chrono = "0.4"
 thiserror = "1.0"
 libc = "0.2"
+
+[dev-dependencies]
+compat-test = { path = "../compat-test" }
