@@ -200,9 +200,9 @@ pub fn print_usage_stderr() {
     eprintln!("Usage: pidof [options] program [program...]");
 }
 
-/// 打印版本信息到标准输出
+/// 打印版本信息
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("pidof from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

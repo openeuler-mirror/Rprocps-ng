@@ -156,7 +156,7 @@ pub fn print_help() {
 
 /// 打印版本信息
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("vmstat from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

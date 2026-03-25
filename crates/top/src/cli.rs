@@ -126,7 +126,22 @@ pub struct Cli {
 
 /// 解析命令行参数
 pub fn parse() -> Cli {
-    Cli::parse()
+    match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(e) => {
+            // 处理版本显示
+            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+                print_version();
+                std::process::exit(0);
+            }
+            e.exit();
+        }
+    }
+}
+
+/// 打印版本信息
+pub fn print_version() {
+    println!("top from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 /// 打印帮助信息到标准输出

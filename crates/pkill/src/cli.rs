@@ -164,6 +164,11 @@ pub struct Cli {
     pub pattern: Option<String>,
 }
 
+/// 打印版本信息
+pub fn print_version() {
+    println!("pkill from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
+}
+
 /// 打印帮助信息
 ///
 /// 输出格式与原生 pkill --help 完全一致。
@@ -463,9 +468,9 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     let cli = match Cli::try_parse_from(processed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            // clap 会自动处理 --version 选项并输出版本信息
+            // 处理版本显示
             if e.kind() == clap::error::ErrorKind::DisplayVersion {
-                e.print().ok();
+                print_version();
                 std::process::exit(0);
             }
             return Err(PkillError::InvalidArgument(e.to_string()));

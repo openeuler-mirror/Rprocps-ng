@@ -129,7 +129,7 @@ pub fn print_help() {
 /// 输出 uptime 命令的版本号。
 /// 版本号从 Cargo.toml 中自动获取。
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("uptime from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

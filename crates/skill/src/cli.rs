@@ -342,6 +342,16 @@ fn user_exists(username: &str) -> bool {
     }
 }
 
+/// 打印版本信息
+pub fn print_version() {
+    println!("skill from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
+}
+
+/// 打印帮助信息
+pub fn print_help() {
+    print!("{}", HELP_MESSAGE);
+}
+
 /// 解析命令行参数
 ///
 /// 从 `std::env::args()` 读取参数并解析为 [`Config`] 结构。
@@ -445,6 +455,16 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
                     std::process::exit(1);
                 }
             }
+            // 检查是否是帮助或版本选项
+            if e.kind() == clap::error::ErrorKind::DisplayHelp {
+                print_help();
+                std::process::exit(0);
+            }
+            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+                print_version();
+                std::process::exit(0);
+            }
+
             // 其他错误，使用默认处理
             e.exit();
         }
@@ -457,13 +477,13 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
 
     // 处理帮助信息
     if cli.help {
-        print!("\n{}\n", HELP_MESSAGE);
+        print_help();
         std::process::exit(0);
     }
 
     // 处理版本信息
     if cli.version_flag {
-        println!("skill from procps-ng {}", env!("CARGO_PKG_VERSION"));
+        print_version();
         std::process::exit(0);
     }
 

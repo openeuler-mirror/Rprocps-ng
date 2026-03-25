@@ -837,7 +837,7 @@ For more details see ps(1).
 
 /// 打印版本信息
 pub fn print_version() {
-    println!("ps from procps-ng {}", env!("CARGO_PKG_VERSION"));
+    println!("ps from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 /// 打印格式说明符列表

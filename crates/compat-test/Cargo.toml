@@ -1,6 +1,6 @@
 [package]
 name = "compat-test"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2021"
 authors = ["gongnan"]
 description = "Compatibility testing framework for procps-ng tools with dynamic command support"

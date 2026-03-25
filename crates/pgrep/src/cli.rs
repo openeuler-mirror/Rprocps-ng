@@ -154,6 +154,11 @@ pub fn parse() -> Result<ParseResult, PgrepError> {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
+            // 处理版本显示
+            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+                print_version();
+                std::process::exit(0);
+            }
             // 将 clap 错误转换为 procps-ng 兼容的错误消息
             let err = convert_clap_error(&e);
             // 输出错误消息
@@ -421,9 +426,9 @@ For more details see pgrep(1).
     );
 }
 
-/// 打印版本信息到标准输出
+/// 打印版本信息
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("pgrep from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

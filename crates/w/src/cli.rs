@@ -118,5 +118,5 @@ Options:
 
 /// 打印版本信息
 pub fn print_version() {
-    println!("w {}", env!("CARGO_PKG_VERSION"));
+    println!("w from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }

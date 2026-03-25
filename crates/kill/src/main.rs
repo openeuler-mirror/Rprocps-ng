@@ -46,8 +46,8 @@ fn main() -> ExitCode {
             let err_str = e.to_string();
             match e.kind() {
                 clap::error::ErrorKind::DisplayVersion => {
-                    // 版本信息由 clap 自动处理
-                    let _ = e.print();
+                    // 版本信息由定制函数处理
+                    cli::print_version();
                     return ExitCode::SUCCESS;
                 }
                 clap::error::ErrorKind::MissingRequiredArgument => {
