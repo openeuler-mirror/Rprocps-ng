@@ -15,10 +15,29 @@ if ! command -v docker &> /dev/null; then
 fi
 
 # 检查 rprocps 工具是否可用
-if ! command -v ps &> /dev/null; then
-    echo "Error: ps command not found"
-    exit 1
+# 优先使用项目内构建的二进制文件
+PROJECT_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+PS_BIN="$PROJECT_ROOT/target/debug/ps"
+
+if [ -f "$PS_BIN" ]; then
+    echo "✓ 使用项目构建的 ps: $PS_BIN"
+    alias ps="$PS_BIN"
+else
+    if ! command -v ps &> /dev/null; then
+        echo "Error: ps command not found"
+        exit 1
+    fi
+    echo "! 警告: 未找到项目构建的 ps，使用系统自带 ps"
 fi
+
+# 定义 ps 调用函数以确保别名生效（或直接使用变量）
+ps_cmd() {
+    if [ -f "$PS_BIN" ]; then
+        "$PS_BIN" "$@"
+    else
+        ps "$@"
+    fi
+}
 
 echo "Step 1: 启动测试容器"
 echo "----------------------------------------"
@@ -40,7 +59,7 @@ echo "----------------------------------------"
 
 # 显示所有进程的容器 ID
 echo "$ ps -eo pid,user,comm,ctid"
-ps -eo pid,user,comm,ctid | head -20
+ps_cmd -eo pid,user,comm,ctid | head -20
 
 echo ""
 echo "Step 3: 过滤特定容器的进程"
@@ -48,22 +67,31 @@ echo "----------------------------------------"
 
 # 显示 nginx 容器的所有进程
 echo "$ ps --container ${NGINX_CONTAINER:0:12}"
-ps --container "${NGINX_CONTAINER:0:12}"
+ps_cmd --container "${NGINX_CONTAINER:0:12}"
 
 echo ""
 echo "Step 4: 显示容器进程的详细信息"
 echo "----------------------------------------"
 
-# 显示容器进程的 CPU 和内存使用
+# 显示 nginx 容器进程的 CPU 和内存使用
 echo "$ ps --container ${NGINX_CONTAINER:0:12} -o pid,pcpu,pmem,comm,ctid"
-ps --container "${NGINX_CONTAINER:0:12}" -o pid,pcpu,pmem,comm,ctid
+ps_cmd --container "${NGINX_CONTAINER:0:12}" -o pid,pcpu,pmem,comm,ctid
 
 echo ""
 echo "Step 5: 使用 top 监控容器进程"
 echo "----------------------------------------"
 
+TOP_BIN="$PROJECT_ROOT/target/debug/top"
+top_cmd() {
+    if [ -f "$TOP_BIN" ]; then
+        "$TOP_BIN" "$@"
+    else
+        top "$@"
+    fi
+}
+
 echo "$ top -b -n 1 -o ctid | head -20"
-top -b -n 1 -o ctid 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
+top_cmd -b -n 1 -o ctid 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
 
 echo ""
 echo "Step 6: AI-Ready JSON 输出"
@@ -73,7 +101,7 @@ echo "----------------------------------------"
 NGINX_PID=$(docker inspect -f '{{.State.Pid}}' rprocps-demo-nginx)
 
 echo "$ ps --ai-ready --format json -p $NGINX_PID"
-ps --ai-ready --format json -p "$NGINX_PID" 2>/dev/null || echo "Note: AI-Ready mode may not be implemented yet"
+ps_cmd --ai-ready --format json -p "$NGINX_PID" 2>/dev/null || echo "Note: AI-Ready mode may not be implemented yet"
 
 echo ""
 echo "Step 7: 清理测试容器"

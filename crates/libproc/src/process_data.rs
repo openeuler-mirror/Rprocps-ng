@@ -787,4 +787,50 @@ cancelled_write_bytes: 4096
         // 第一次访问会触发加载（如果进程存在）
         // 这里我们只测试结构，不测试实际加载
     }
+
+    #[test]
+    fn test_parse_stat_abnormal() {
+        // 空字符串
+        assert!(StatData::parse("").is_none());
+
+        // 缺少字段
+        assert!(StatData::parse("1 (comm) S 0 1 1").is_none());
+
+        // 非法 PID
+        assert!(StatData::parse("abc (comm) S 0 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0").is_none());
+
+        // 括号不匹配
+        assert!(StatData::parse("1 comm) S 0 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0").is_none());
+    }
+
+    #[test]
+    fn test_parse_status_abnormal() {
+        // 非法 Uid 格式
+        let content = "Uid: abc def ghi jkl";
+        let status = StatusData::parse(content);
+        assert!(status.uid.is_none());
+
+        // 缺少字段
+        let content = "Uid: 1000 1000";
+        let status = StatusData::parse(content);
+        assert!(status.uid.is_none());
+
+        // 非法数字
+        let content = "VmSize: abc kB";
+        let status = StatusData::parse(content);
+        assert!(status.vm_size.is_none());
+    }
+
+    #[test]
+    fn test_parse_io_abnormal() {
+        // 非法数字
+        let content = "rchar: abc";
+        let io = IoData::parse(content);
+        assert_eq!(io.rchar, 0);
+
+        // 畸形行
+        let content = "rchar abc";
+        let io = IoData::parse(content);
+        assert_eq!(io.rchar, 0);
+    }
 }

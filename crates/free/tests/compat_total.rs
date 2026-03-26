@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_total_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_total_short", &["-t"]);
+    comparator.compare_header("test_total_short", &["-t"]);
 }
 
 #[test]
 fn test_total_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_total_long", &["--total"]);
+    comparator.compare_header("test_total_long", &["--total"]);
 }

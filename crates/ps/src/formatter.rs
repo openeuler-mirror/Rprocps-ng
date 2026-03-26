@@ -1341,8 +1341,19 @@ impl Formatter {
                 } else if self.format_config.show_class {
                     return "    PID CLS PRI TTY          TIME CMD".to_string();
                 } else {
-                    // UNIX 默认格式使用硬编码表头
-                    return "    PID TTY          TIME CMD".to_string();
+                    // 检查是否包含容器相关列
+                    let has_container = self.columns.iter().any(|c| {
+                        matches!(
+                            c.specifier,
+                            FormatSpecifier::Ctid | FormatSpecifier::Pod | FormatSpecifier::Ns
+                        )
+                    });
+                    if has_container {
+                        // 如果包含容器列，使用动态表头
+                    } else {
+                        // UNIX 默认格式使用硬编码表头
+                        return "    PID TTY          TIME CMD".to_string();
+                    }
                 }
             }
             _ => {}
