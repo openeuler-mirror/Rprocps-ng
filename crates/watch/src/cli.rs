@@ -130,6 +130,7 @@ pub fn build_cli() -> Command {
         .arg(
             Arg::new("version")
                 .short('v')
+                .visible_short_alias('V')
                 .long("version")
                 .help("output version information and exit")
                 .action(ArgAction::SetTrue),
@@ -215,7 +216,7 @@ pub fn print_help() {
 ///
 /// 输出 watch 命令的版本号。
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("watch from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

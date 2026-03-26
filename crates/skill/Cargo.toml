@@ -1,6 +1,6 @@
 [package]
 name = "skill"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 authors = ["Rprocps-ng Contributors"]
 description = "Send signals to processes by user, terminal, or command"

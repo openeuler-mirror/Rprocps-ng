@@ -241,7 +241,7 @@ pub fn print_help() {
 /// 打印版本信息到标准输出
 ///
 /// 显示 kill 命令的版本信息。
-/// 使用 clap 默认格式：`kill {version}`
+/// 使用定制格式：`kill from Rprocps-ng {version}`
 ///
 /// # 示例
 ///
@@ -251,7 +251,7 @@ pub fn print_help() {
 /// cli::print_version();
 /// ```
 pub fn print_version() {
-    println!("kill {}", env!("CARGO_PKG_VERSION"));
+    println!("kill from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

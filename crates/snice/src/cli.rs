@@ -51,6 +51,7 @@ use crate::types::NICE_DEFAULT;
     name = "snice",
     version,
     disable_help_flag = true,
+    disable_version_flag = true,
     about = "Renice processes selected by user, terminal, command, or pid",
     after_help = "The default priority is +4. (snice +4 ...)\n\
                   Priority numbers range from +20 (slowest) to -20 (fastest).\n\
@@ -103,6 +104,10 @@ pub struct Cli {
     /// Print help information
     #[arg(short = 'h', long = "help")]
     pub help: bool,
+
+    /// Print version information
+    #[arg(short = 'V', long = "version")]
+    pub version: bool,
 
     /// Positional arguments (nice value and/or users in legacy syntax)
     ///
@@ -193,12 +198,17 @@ fn print_help_to<W: std::io::Write>(mut writer: W) {
 }
 
 /// 打印帮助信息到 stdout
-fn print_help() {
+pub fn print_help() {
     print_help_to(std::io::stdout());
 }
 
+/// 打印版本信息
+pub fn print_version() {
+    println!("snice from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
+}
+
 /// 打印帮助信息到 stderr（用于错误情况）
-fn print_help_stderr() {
+pub fn print_help_stderr() {
     print_help_to(std::io::stderr());
 }
 
@@ -383,6 +393,12 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     // 处理帮助标志
     if cli.help {
         print_help();
+        std::process::exit(0);
+    }
+
+    // 处理版本标志
+    if cli.version {
+        print_version();
         std::process::exit(0);
     }
 

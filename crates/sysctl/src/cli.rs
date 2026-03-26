@@ -732,8 +732,9 @@ pub fn print_help() {
 /// 打印版本信息
 ///
 /// 输出版本信息，使用 Cargo 包版本。
+/// 打印版本信息
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("sysctl from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

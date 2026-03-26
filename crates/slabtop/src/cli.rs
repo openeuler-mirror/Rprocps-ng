@@ -267,9 +267,9 @@ fn print_help_to_stderr() {
     }
 }
 
-/// 打印版本信息到标准输出
+/// 打印版本信息
 pub fn print_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("slabtop from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

@@ -212,9 +212,9 @@ pub fn print_upstream_help_to_stderr() {
 
 /// 打印版本信息
 ///
-/// 使用 clap 默认格式输出版本信息：`<name> <version>`
+/// 使用定制格式输出版本信息：`<name> from Rprocps-ng <version>`
 pub fn print_upstream_version() {
-    println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+    println!("{} from Rprocps-ng {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

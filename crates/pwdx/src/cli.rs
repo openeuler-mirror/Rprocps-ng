@@ -182,20 +182,9 @@ fn print_help_to<W: std::io::Write>(mut writer: W) {
     }
 }
 
-/// 打印版本信息到标准输出
-///
-/// 显示 pwdx 命令的版本信息。
-/// 使用 clap 的默认格式：`pwdx {version}`
-///
-/// # 示例
-///
-/// ```rust,no_run
-/// use pwdx::cli;
-///
-/// cli::print_version();
-/// ```
+/// 打印版本信息
 pub fn print_version() {
-    println!("pwdx {}", env!("CARGO_PKG_VERSION"));
+    println!("pwdx from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
 
 #[cfg(test)]

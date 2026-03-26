@@ -247,7 +247,7 @@ checksum = "b05b61dc5112cbb17e4b6cd61790d9845d13888356391624cbe7e41efeac1e75"
 
 [[package]]
 name = "compat-test"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "libc",
@@ -352,7 +352,7 @@ checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "free"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -468,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "kill"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -485,7 +485,7 @@ checksum = "2874a2af47a2325c2001a6e6fad9b16a53b802102b528163885171cf92b15976"
 
 [[package]]
 name = "libproc"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "libc",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "pgrep"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "pidof"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -666,7 +666,7 @@ checksum = "3b3cff922bd51709b605d9ead9aa71031d81447142d828eb4a6eba76fe619f9b"
 
 [[package]]
 name = "pkill"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -679,7 +679,7 @@ dependencies = [
 
 [[package]]
 name = "pmap"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -727,7 +727,7 @@ dependencies = [
 
 [[package]]
 name = "ps"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "pwdx"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -998,7 +998,7 @@ dependencies = [
 
 [[package]]
 name = "skill"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "slabtop"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -1028,7 +1028,7 @@ checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
 
 [[package]]
 name = "snice"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "sysctl"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -1153,7 +1153,7 @@ dependencies = [
 
 [[package]]
 name = "tload"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "compat-test",
@@ -1218,7 +1218,7 @@ dependencies = [
 
 [[package]]
 name = "top"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1251,7 +1251,7 @@ checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 
 [[package]]
 name = "uptime"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1269,7 +1269,7 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
 name = "vmstat"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "w"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "clap",
@@ -1371,7 +1371,7 @@ dependencies = [
 
 [[package]]
 name = "watch"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "atty",
  "chrono",
