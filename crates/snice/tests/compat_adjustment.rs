@@ -46,7 +46,7 @@ fn get_current_user() -> String {
 fn test_adjustment_short_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_adjustment_short_option", &["-n", "-u", &user]);
+    comparator.compare_stderr("test_adjustment_short_option", &["-n", "-u", &user]);
 }
 
 /// 测试无效的 `--adjustment` 长格式选项

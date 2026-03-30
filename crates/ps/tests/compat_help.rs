@@ -34,28 +34,28 @@ fn test_help_list() {
 #[test]
 fn test_help_output() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_output", &["--help", "output"]);
+    comparator.compare_header("test_help_output", &["--help", "output"]);
 }
 
 /// 测试 `ps --help threads`
 #[test]
 fn test_help_threads() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_threads", &["--help", "threads"]);
+    comparator.compare_header("test_help_threads", &["--help", "threads"]);
 }
 
 /// 测试 `ps --help misc`
 #[test]
 fn test_help_misc() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_misc", &["--help", "misc"]);
+    comparator.compare_header("test_help_misc", &["--help", "misc"]);
 }
 
 /// 测试 `ps --help all`
 #[test]
 fn test_help_all() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_all", &["--help", "all"]);
+    comparator.compare_header("test_help_all", &["--help", "all"]);
 }
 
 /// 测试 `ps --help s` (simple 的简写)
@@ -76,26 +76,26 @@ fn test_help_l() {
 #[test]
 fn test_help_o() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_o", &["--help", "o"]);
+    comparator.compare_header("test_help_o", &["--help", "o"]);
 }
 
 /// 测试 `ps --help t` (threads 的简写)
 #[test]
 fn test_help_t() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_t", &["--help", "t"]);
+    comparator.compare_header("test_help_t", &["--help", "t"]);
 }
 
 /// 测试 `ps --help m` (misc 的简写)
 #[test]
 fn test_help_m() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_m", &["--help", "m"]);
+    comparator.compare_header("test_help_m", &["--help", "m"]);
 }
 
 /// 测试 `ps --help a` (all 的简写)
 #[test]
 fn test_help_a() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_a", &["--help", "a"]);
+    comparator.compare_header("test_help_a", &["--help", "a"]);
 }

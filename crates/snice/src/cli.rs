@@ -86,14 +86,14 @@ pub struct Cli {
     /// Select processes by PID
     ///
     /// 按进程 ID 选择进程。
-    #[arg(short = 'p', long = "pid", value_name = "PID")]
+    #[arg(short = 'p', long = "pid", value_name = "PID", allow_hyphen_values = true)]
     pub pid: Vec<i32>,
 
     /// Explain what is being done
     ///
     /// 启用详细输出模式，显示每个被调整优先级的进程的详细信息。
-    #[arg(short = 'v', long = "verbose")]
-    pub verbose: bool,
+    #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count)]
+    pub verbose: u8,
 
     /// Interactive mode - confirm before renicing
     ///
@@ -216,41 +216,19 @@ pub fn print_help_stderr() {
 ///
 /// 处理以 `-` 开头的数字（如 `-5`），避免被 clap 误解析为选项。
 /// 将这些参数用 `--` 分隔符保护起来。
-fn preprocess_args(args: Vec<String>) -> Vec<String> {
+fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>) {
     let mut result = Vec::new();
     let mut found_negative_nice = false;
-    let mut prev_needs_value = false;
+    let mut missing_arg_opt = None;
+    let mut i = 0;
 
-    // 需要值的选项
-    let options_with_value = [
-        "-u",
-        "--user",
-        "-t",
-        "--tty",
-        "-c",
-        "--command",
-        "-p",
-        "--pid",
-    ];
+    while i < args.len() {
+        let arg = &args[i];
 
-    for (i, arg) in args.iter().enumerate() {
         // 跳过程序名
         if i == 0 {
             result.push(arg.clone());
-            continue;
-        }
-
-        // 如果前一个参数是需要值的选项，当前参数是该选项的值
-        if prev_needs_value {
-            result.push(arg.clone());
-            prev_needs_value = false;
-            continue;
-        }
-
-        // 检查当前参数是否是需要值的选项
-        if options_with_value.contains(&arg.as_str()) {
-            result.push(arg.clone());
-            prev_needs_value = true;
+            i += 1;
             continue;
         }
 
@@ -263,13 +241,58 @@ fn preprocess_args(args: Vec<String>) -> Vec<String> {
             }
             result.push(arg.clone());
             found_negative_nice = true;
+            i += 1;
             continue;
         }
 
+        // 检查是否是需要值的选项
+        if arg.starts_with('-') && arg.len() > 1 && !arg.starts_with("--") {
+            let rest = &arg[1..];
+            if matches!(rest, "u" | "t" | "c" | "p") {
+                result.push(arg.clone());
+                i += 1;
+                if i < args.len() {
+                    let next_arg = &args[i];
+                    // 检查下一个参数是否以 - 开头（可能是另一个选项）
+                    if next_arg.starts_with('-') {
+                        // 下一个参数看起来像一个选项，报告缺少参数
+                        missing_arg_opt = Some(rest.to_string());
+                        break;
+                    }
+                    result.push(next_arg.clone());
+                } else {
+                    missing_arg_opt = Some(rest.to_string());
+                    break;
+                }
+                i += 1;
+                continue;
+            }
+        } else if arg.starts_with("--") {
+            let rest = &arg[2..];
+            if matches!(rest, "user" | "tty" | "command" | "pid") {
+                result.push(arg.clone());
+                i += 1;
+                if i < args.len() {
+                    let next_arg = &args[i];
+                    if next_arg.starts_with('-') {
+                        missing_arg_opt = Some(rest.chars().next().unwrap().to_string());
+                        break;
+                    }
+                    result.push(next_arg.clone());
+                } else {
+                    missing_arg_opt = Some(rest.chars().next().unwrap().to_string());
+                    break;
+                }
+                i += 1;
+                continue;
+            }
+        }
+
         result.push(arg.clone());
+        i += 1;
     }
 
-    result
+    (result, missing_arg_opt)
 }
 
 /// 检查字符串是否是传统 nice 值格式
@@ -296,22 +319,63 @@ fn is_nice_format(s: &str) -> bool {
 
 /// 规范化终端名称
 ///
-/// 将终端名称转换为标准格式（如 "0" -> "pts/0"）
-fn normalize_tty(tty: &str) -> String {
+/// 将终端名称转换为标准格式。
+/// 注意：原生 skill/snice 不接受 /dev/ 前缀和纯数字格式，
+/// 这些格式会被视为无效并导致 "no process selection criteria" 错误。
+/// 返回 None 表示无效的终端格式。
+fn normalize_tty(tty: &str) -> Option<String> {
     let tty = tty.trim();
 
-    // 如果已经是完整路径，去掉 /dev/ 前缀
-    if let Some(stripped) = tty.strip_prefix("/dev/") {
-        return stripped.to_string();
+    // 原生 skill 不接受 /dev/ 前缀的路径
+    if tty.starts_with("/dev/") {
+        return None;
     }
 
-    // 如果是纯数字，假设是 pts/N
+    // 原生 skill 不接受纯数字格式
     if tty.chars().all(|c| c.is_ascii_digit()) {
-        return format!("pts/{}", tty);
+        return None;
     }
 
-    // 其他情况，原样返回
-    tty.to_string()
+    // 验证 TTY 名称格式是否有效
+    if let Some(num_part) = tty.strip_prefix("pts/") {
+        if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+    } else if let Some(suffix) = tty.strip_prefix("tty") {
+        if suffix.is_empty() {
+            return None;
+        }
+        if let Some(num_part) = suffix.strip_prefix('S') {
+            if num_part.is_empty() || !num_part.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+        } else if !suffix.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+    } else if tty == "console" {
+        // ok
+    } else {
+        return None;
+    }
+
+    Some(tty.to_string())
+}
+
+/// 检查用户是否存在
+///
+/// 通过尝试获取用户信息来验证用户名是否存在。
+fn user_exists(username: &str) -> bool {
+    use std::ffi::CString;
+
+    let c_username = match CString::new(username) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+
+    unsafe {
+        let pwd = libc::getpwnam(c_username.as_ptr());
+        !pwd.is_null()
+    }
 }
 
 /// 解析命令行参数
@@ -349,8 +413,21 @@ pub fn parse() -> Result<Config, SniceError> {
 /// * `Ok(Config)` - 成功解析配置
 /// * `Err(SniceError)` - 解析失败
 pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
+    // 如果没有提供任何参数，打印帮助信息并退出，退出码为 1
+    if args.len() <= 1 {
+        print_help_stderr();
+        std::process::exit(1);
+    }
+
     // 预处理参数，转换传统 nice 值格式
-    let processed_args = preprocess_args(args);
+    let (processed_args, missing_arg_opt) = preprocess_args(args);
+
+    // 如果发现缺少参数的选项，提前报告错误并退出
+    if let Some(opt) = missing_arg_opt {
+        eprintln!("snice: option requires an argument -- '{}'", opt);
+        print_help_stderr();
+        std::process::exit(1);
+    }
 
     // 使用 clap 解析，捕获错误以自定义错误处理
     let cli = match Cli::try_parse_from(processed_args) {
@@ -358,34 +435,75 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         Err(e) => {
             // 提取错误信息并格式化为原生风格
             let error_msg = e.to_string();
+            let mut show_help = true;
+
             // 查找 "unexpected argument" 或其他错误类型
             if error_msg.contains("unexpected argument") {
                 // 提取选项名称
                 if let Some(start) = error_msg.find('\'') {
                     if let Some(end) = error_msg[start + 1..].find('\'') {
                         let option = &error_msg[start + 1..start + 1 + end];
-                        eprintln!("/usr/bin/snice: unrecognized option '{}'", option);
+                        if option.starts_with("--") {
+                            eprintln!("snice: unrecognized option '{}'", option);
+                        } else if option.starts_with("-") && option.len() == 2 {
+                            eprintln!("snice: invalid option -- '{}'", &option[1..]);
+                        } else {
+                            eprintln!("snice: unrecognized option '{}'", option);
+                        }
                     } else {
                         eprintln!(
-                            "/usr/bin/snice: {}",
+                            "snice: {}",
                             error_msg.lines().next().unwrap_or(&error_msg)
                         );
                     }
                 } else {
                     eprintln!(
-                        "/usr/bin/snice: {}",
+                        "snice: {}",
+                        error_msg.lines().next().unwrap_or(&error_msg)
+                    );
+                }
+            } else if error_msg.contains("invalid value") && (error_msg.contains("invalid digit found in string") || error_msg.contains("cannot parse integer from empty string")) {
+                // 提取无效的值
+                if let Some(start) = error_msg.find('\'') {
+                    if let Some(end) = error_msg[start + 1..].find('\'') {
+                        let invalid_val = &error_msg[start + 1..start + 1 + end];
+                        eprintln!("snice: failed to parse argument: '{}'", invalid_val);
+                    } else {
+                        eprintln!("snice: failed to parse argument");
+                    }
+                } else {
+                    eprintln!("snice: failed to parse argument");
+                }
+                show_help = false;
+            } else if error_msg.contains("invalid value") && error_msg.contains("is not in") {
+                // out of range -> native skill ignores it and exits 0
+                std::process::exit(0);
+            } else if error_msg.contains("a value is required for") {
+                // 提取短选项或长选项
+                if error_msg.contains("'-c'") || error_msg.contains("'--command") {
+                    eprintln!("snice: option requires an argument -- 'c'");
+                } else if error_msg.contains("'-u'") || error_msg.contains("'--user") {
+                    eprintln!("snice: option requires an argument -- 'u'");
+                } else if error_msg.contains("'-p'") || error_msg.contains("'--pid") {
+                    eprintln!("snice: option requires an argument -- 'p'");
+                } else if error_msg.contains("'-t'") || error_msg.contains("'--tty") {
+                    eprintln!("snice: option requires an argument -- 't'");
+                } else {
+                    eprintln!(
+                        "snice: {}",
                         error_msg.lines().next().unwrap_or(&error_msg)
                     );
                 }
             } else {
                 eprintln!(
-                    "/usr/bin/snice: {}",
+                    "snice: {}",
                     error_msg.lines().next().unwrap_or(&error_msg)
                 );
             }
-            // 显示完整帮助信息到 stderr
-            print_help_stderr();
-            // 使用退出码 1（与原生实现一致）
+            
+            if show_help {
+                print_help_stderr();
+            }
             std::process::exit(1);
         }
     };
@@ -402,13 +520,26 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         std::process::exit(0);
     }
 
-    // 收集选择条件
-    // 不在这里验证用户是否存在，让 runner 来处理
-    // 这样可以统一处理"没有匹配进程"的情况
-    let mut users = cli.user.clone();
+    let mut users = Vec::new();
+    for user in &cli.user {
+        if !user_exists(user) {
+            eprintln!("snice: no process selection criteria");
+            std::process::exit(1);
+        }
+        users.push(user.clone());
+    }
 
-    let ttys: Vec<String> = cli.tty.iter().map(|t| normalize_tty(t)).collect();
-    let commands = cli.command;
+    let mut ttys = Vec::new();
+    for tty in &cli.tty {
+        match normalize_tty(tty) {
+            Some(normalized) => ttys.push(normalized),
+            None => {
+                eprintln!("snice: no process selection criteria");
+                std::process::exit(1);
+            }
+        }
+    }
+    let mut commands = cli.command;
     let mut pids = cli.pid;
 
     // 从位置参数中解析 nice 值和选择条件
@@ -435,14 +566,11 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     }
 
     // 处理位置参数（传统语法）
-    // 位置参数被视为用户名或 PID，无论是否已通过选项指定条件
-    // 这与原生 snice 的行为一致
     for arg in &positional_args {
         if let Ok(pid) = arg.parse::<i32>() {
             pids.push(pid);
         } else {
-            // 不在这里验证用户是否存在，让 runner 来处理
-            users.push(arg.clone());
+            commands.push(arg.clone());
         }
     }
 
@@ -456,7 +584,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         ttys,
         commands,
         pids,
-        verbose: cli.verbose,
+        verbose: cli.verbose > 0,
         interactive: cli.interactive,
         no_action: cli.no_action,
     })
@@ -472,7 +600,7 @@ mod tests {
     #[test]
     fn test_preprocess_args_positive_nice() {
         let args = vec!["snice".to_string(), "+10".to_string(), "root".to_string()];
-        let result = preprocess_args(args);
+        let (result, _) = preprocess_args(args);
         // 正数 nice 值不需要特殊处理
         assert_eq!(
             result,
@@ -483,7 +611,7 @@ mod tests {
     #[test]
     fn test_preprocess_args_negative_nice() {
         let args = vec!["snice".to_string(), "-5".to_string(), "root".to_string()];
-        let result = preprocess_args(args);
+        let (result, _) = preprocess_args(args);
         // 负数 nice 值需要用 -- 分隔符保护
         assert_eq!(
             result,
@@ -504,7 +632,7 @@ mod tests {
             "root".to_string(),
             "-v".to_string(),
         ];
-        let result = preprocess_args(args);
+        let (result, _) = preprocess_args(args);
         assert_eq!(
             result,
             vec![
@@ -519,7 +647,7 @@ mod tests {
     #[test]
     fn test_preprocess_args_short_option() {
         let args = vec!["snice".to_string(), "-n".to_string()];
-        let result = preprocess_args(args);
+        let (result, _) = preprocess_args(args);
         // -n 现在是 --no-action 标志
         assert_eq!(result, vec!["snice".to_string(), "-n".to_string(),]);
     }
@@ -528,10 +656,52 @@ mod tests {
     fn test_preprocess_args_only_first_nice() {
         // 只有第一个负数 nice 格式参数被保护
         let args = vec!["snice".to_string(), "+10".to_string(), "+5".to_string()];
-        let result = preprocess_args(args);
+        let (result, _) = preprocess_args(args);
         assert_eq!(
             result,
             vec!["snice".to_string(), "+10".to_string(), "+5".to_string()]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_negative_nice_after_options() {
+        let args = vec![
+            "snice".to_string(),
+            "-u".to_string(),
+            "root".to_string(),
+            "-5".to_string(),
+        ];
+        let (result, _) = preprocess_args(args);
+        // 如果不在第一个位置，就不应该被当做 nice 值处理
+        assert_eq!(
+            result,
+            vec![
+                "snice".to_string(),
+                "-u".to_string(),
+                "root".to_string(),
+                "-5".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn test_preprocess_args_negative_nice_already_protected() {
+        let args = vec![
+            "snice".to_string(),
+            "--".to_string(),
+            "-5".to_string(),
+            "root".to_string(),
+        ];
+        let (result, _) = preprocess_args(args);
+        // 如果已经有 --，就不应该再添加
+        assert_eq!(
+            result,
+            vec![
+                "snice".to_string(),
+                "--".to_string(),
+                "-5".to_string(),
+                "root".to_string()
+            ]
         );
     }
 
@@ -566,27 +736,27 @@ mod tests {
 
     #[test]
     fn test_normalize_tty_number() {
-        assert_eq!(normalize_tty("0"), "pts/0");
-        assert_eq!(normalize_tty("1"), "pts/1");
-        assert_eq!(normalize_tty("10"), "pts/10");
+        assert_eq!(normalize_tty("0"), None);
+        assert_eq!(normalize_tty("1"), None);
+        assert_eq!(normalize_tty("10"), None);
     }
 
     #[test]
     fn test_normalize_tty_pts() {
-        assert_eq!(normalize_tty("pts/0"), "pts/0");
-        assert_eq!(normalize_tty("pts/1"), "pts/1");
+        assert_eq!(normalize_tty("pts/0"), Some("pts/0".to_string()));
+        assert_eq!(normalize_tty("pts/1"), Some("pts/1".to_string()));
     }
 
     #[test]
     fn test_normalize_tty_dev_path() {
-        assert_eq!(normalize_tty("/dev/pts/0"), "pts/0");
-        assert_eq!(normalize_tty("/dev/tty1"), "tty1");
+        assert_eq!(normalize_tty("/dev/pts/0"), None);
+        assert_eq!(normalize_tty("/dev/tty1"), None);
     }
 
     #[test]
     fn test_normalize_tty_tty() {
-        assert_eq!(normalize_tty("tty1"), "tty1");
-        assert_eq!(normalize_tty("tty0"), "tty0");
+        assert_eq!(normalize_tty("tty1"), Some("tty1".to_string()));
+        assert_eq!(normalize_tty("tty0"), Some("tty0".to_string()));
     }
 
     // === parse_from 基本测试 ===
