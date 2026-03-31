@@ -31,7 +31,8 @@ use crate::error::SkillError;
 use crate::types::Signal;
 
 /// 自定义帮助信息
-const HELP_MESSAGE: &str = "Usage:
+const HELP_MESSAGE: &str = "\
+Usage:
  skill [signal] [options] <expression>
 
 Options:
@@ -65,7 +66,8 @@ The default signal is TERM. Use -l or -L to list available signals.
 Particularly useful signals include HUP, INT, KILL, STOP, CONT, and 0.
 Alternate signals may be specified in three ways: -SIGKILL -KILL -9
 
-For more details see skill(1).";
+For more details see skill(1).
+";
 
 /// skill - 按条件向进程发送信号
 ///
@@ -103,8 +105,8 @@ pub struct Cli {
     pub pid: Vec<i32>,
 
     /// Explain what is being done
-    #[arg(short = 'v', long = "verbose", hide = true)]
-    pub verbose: bool,
+    #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count)]
+    pub verbose: u8,
 
     /// Interactive mode - confirm before sending signal
     #[arg(short = 'i', long = "interactive", hide = true)]
@@ -349,7 +351,15 @@ pub fn print_version() {
 
 /// 打印帮助信息
 pub fn print_help() {
+    println!();
     print!("{}", HELP_MESSAGE);
+}
+
+/// 打印错误并显示帮助信息
+pub fn print_error_and_help(err: &str) {
+    eprintln!("{}: {}", env!("CARGO_PKG_NAME"), err);
+    eprintln!();
+    eprint!("{}", HELP_MESSAGE);
 }
 
 /// 解析命令行参数
@@ -532,16 +542,13 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         !users.is_empty() || !ttys.is_empty() || !commands.is_empty() || !pids.is_empty();
 
     // 处理位置参数（传统语法）
-    // 如果没有通过选项指定条件，位置参数被视为命令名称或 PID
-    // 注意：原生 skill 将非数字位置参数视为命令名称，而不是用户名
-    if !used_options {
-        for arg in &cli.args {
-            if let Ok(pid) = arg.parse::<i32>() {
-                pids.push(pid);
-            } else {
-                // 原生 skill 将非数字位置参数视为命令名称
-                commands.push(arg.clone());
-            }
+    // 位置参数被视为命令名称或 PID
+    for arg in &cli.args {
+        if let Ok(pid) = arg.parse::<i32>() {
+            pids.push(pid);
+        } else {
+            // 原生 skill 将非数字位置参数视为命令名称
+            commands.push(arg.clone());
         }
     }
 
@@ -552,7 +559,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         ttys,
         commands,
         pids,
-        cli.verbose,
+        cli.verbose > 0,
         cli.interactive,
         cli.no_action,
         used_options,

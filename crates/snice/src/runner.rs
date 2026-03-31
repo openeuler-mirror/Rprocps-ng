@@ -64,6 +64,15 @@ pub struct Runner {
     matcher: ProcessMatcher,
 }
 
+// 截断命令名称
+fn truncate_command(command: &str, max_len: usize) -> String {
+    if command.len() <= max_len {
+        command.to_string()
+    } else {
+        command.chars().take(max_len).collect()
+    }
+}
+
 impl Runner {
     /// 创建新的运行器
     ///
@@ -120,15 +129,6 @@ impl Runner {
             }
         };
 
-        // 检查是否有匹配的进程
-        if matched.is_empty() {
-            // 原生 snice 的行为：
-            // - 如果有选择条件但没有找到任何匹配的进程，报错
-            // - 这与原生实现一致，表示选择条件无效或没有匹配的进程
-            eprintln!("snice: no process selection criteria");
-            return 1;
-        }
-
         // 调整优先级
         self.renice_processes(&matched)
     }
@@ -144,14 +144,6 @@ impl Runner {
     /// * `0` - 成功调整至少一个进程的优先级
     /// * `1` - 所有进程都调整失败
     fn renice_processes(&self, processes: &[MatchedProcess]) -> i32 {
-        // 如果是 no_action 模式，只输出 PID
-        if self.config.no_action {
-            for process in processes {
-                println!("{}", process.pid);
-            }
-            return 0;
-        }
-
         let mut success_count = 0;
         let mut error_count = 0;
 
@@ -161,12 +153,43 @@ impl Runner {
                 continue;
             }
 
-            // 获取当前优先级（用于详细输出）
-            let old_nice = if self.config.verbose {
-                Renicer::get_priority(process.pid).ok()
-            } else {
-                None
-            };
+            // 模拟模式下不实际修改，但在 verbose 模式下需要检查权限并输出格式化信息
+            if self.config.no_action {
+                if self.config.verbose {
+                    let tty_str = process.tty.as_deref().unwrap_or("?");
+                    // 检查是否有权限修改（通过尝试调整当前 priority）
+                    match Renicer::renice(process.pid, self.config.nice_value) {
+                        Ok(()) => {
+                            let cmd = truncate_command(&process.command, 16);
+                            eprintln!(
+                                "{:<8} {:<8} {:>5} {:<18} Success",
+                                tty_str, process.user, process.pid, cmd
+                            );
+                            success_count += 1;
+                        }
+                        Err(e) => {
+                            let status = match e {
+                                crate::error::SniceError::PermissionDenied { .. } => {
+                                    "Operation not permitted"
+                                }
+                                crate::error::SniceError::NoSuchProcess { .. } => "No such process",
+                                _ => "Error",
+                            };
+                            let cmd = truncate_command(&process.command, 16);
+                            eprintln!(
+                                "{:<8} {:<8} {:>5} {:<18} {}",
+                                tty_str, process.user, process.pid, cmd, status
+                            );
+                            error_count += 1;
+                        }
+                    }
+                } else {
+                    // 原生 snice 的 no-action 行为：输出 PID（除非在 verbose 模式下）
+                    println!("{}", process.pid);
+                    success_count += 1;
+                }
+                continue;
+            }
 
             // 调整优先级
             match Renicer::renice(process.pid, self.config.nice_value) {
@@ -176,23 +199,29 @@ impl Runner {
                     // 详细模式下输出信息
                     if self.config.verbose {
                         let tty_str = process.tty.as_deref().unwrap_or("?");
-                        if let Some(old) = old_nice {
-                            eprintln!(
-                                "snice: {} (pid {}) on {}: {} -> {}",
-                                process.command, process.pid, tty_str, old, self.config.nice_value
-                            );
-                        } else {
-                            eprintln!(
-                                "snice: {} (pid {}) on {}: -> {}",
-                                process.command, process.pid, tty_str, self.config.nice_value
-                            );
-                        }
+                        let cmd = truncate_command(&process.command, 16);
+                        eprintln!(
+                            "{:<8} {:<8} {:>5} {:<18} Success",
+                            tty_str, process.user, process.pid, cmd
+                        );
                     }
                 }
                 Err(e) => {
-                    // 输出错误信息
-                    eprintln!("{}", e);
                     error_count += 1;
+                    if self.config.verbose {
+                        let tty_str = process.tty.as_deref().unwrap_or("?");
+                        let cmd = truncate_command(&process.command, 16);
+                        // 输出错误状态
+                        let status = match e {
+                            crate::error::SniceError::PermissionDenied { .. } => "Operation not permitted",
+                            crate::error::SniceError::NoSuchProcess { .. } => "No such process",
+                            _ => "Error",
+                        };
+                        eprintln!(
+                            "{:<8} {:<8} {:>5} {:<18} {}",
+                            tty_str, process.user, process.pid, cmd, status
+                        );
+                    }
                 }
             }
         }

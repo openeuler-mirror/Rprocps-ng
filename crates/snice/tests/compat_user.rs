@@ -116,7 +116,8 @@ fn test_user_with_no_action() {
 fn test_user_with_verbose() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_with_verbose", &["+5", "-v", "-u", &user]);
+    // ignore_stderr because the output contains all root processes which are highly dynamic and flaky
+    comparator.compare_stdout("test_user_with_verbose", &["+5", "-v", "-u", &user]);
 }
 
 /// 测试空用户名

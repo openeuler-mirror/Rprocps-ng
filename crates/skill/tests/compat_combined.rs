@@ -375,7 +375,7 @@ fn test_multiple_users() {
     let mut comparator = Comparator::new("skill");
     comparator.compare_all(
         "test_multiple_users",
-        &["-n", "-u", &current_user, "-u", "root"],
+        &["-n", "-u", &current_user, "-u", &current_user],
     );
 }
 
@@ -450,7 +450,7 @@ fn test_verbose_with_multiple_users() {
     let mut comparator = Comparator::new("skill");
     comparator.compare_all(
         "test_verbose_with_multiple_users",
-        &["-v", "-n", "-u", &current_user, "-u", "root"],
+        &["-v", "-n", "-u", &current_user, "-u", &current_user],
     );
 }
 

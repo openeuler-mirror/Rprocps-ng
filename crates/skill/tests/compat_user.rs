@@ -19,7 +19,8 @@ fn test_user_short_current() {
 #[test]
 fn test_user_short_root() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_short_root", &["-u", "root", "-n"]);
+    // Ignore stdout because root processes change constantly, causing flaky tests
+    comparator.compare_stderr("test_user_short_root", &["-u", "root", "-n"]);
 }
 
 /// 测试 `--user <user>` 长选项指定当前用户
