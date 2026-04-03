@@ -1,3 +1,4 @@
+#![cfg(feature = "container")]
 //! 容器感知 (Container Awareness) 模块
 //!
 //! 该模块提供容器元数据提取功能,支持识别进程所属的容器 ID、Pod 名称和 Namespace。

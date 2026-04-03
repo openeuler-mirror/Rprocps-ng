@@ -215,43 +215,63 @@
 //! ```
 
 mod cache;
+#[cfg(feature = "diskstats")]
 mod diskstats;
 mod error;
+#[cfg(feature = "procinfo")]
 mod item;
+#[cfg(feature = "loadavg")]
 mod loadavg;
 pub mod meminfo;
+#[cfg(feature = "monitor")]
 mod monitor;
+#[cfg(feature = "procinfo")]
 mod proc_info;
+#[cfg(feature = "procinfo")]
 mod process;
+#[cfg(feature = "procinfo")]
 mod process_data;
+#[cfg(feature = "tree")]
 mod process_tree;
+#[cfg(feature = "stat")]
 mod stat;
+#[cfg(feature = "sysinfo")]
 mod sysinfo;
+#[cfg(feature = "uptime")]
 mod uptime;
+#[cfg(feature = "utmp")]
 mod utmp;
+#[cfg(feature = "vmstat")]
 mod vmstat;
 // 公开 sysctl 模块
+#[cfg(feature = "sysctl")]
 pub mod sysctl;
 
 // 公开 slabinfo 模块
+#[cfg(feature = "slabinfo")]
 pub mod slabinfo;
 
 // 公开 items 模块
+#[cfg(feature = "procinfo")]
 pub mod items;
 
 // 公开 maps 模块
+#[cfg(feature = "maps")]
 pub mod maps;
 
 // 公开 schema 模块 (AI-Ready数据标准化)
+#[cfg(feature = "json")]
 pub mod schema;
 
 // 公开 container 模块 (容器感知)
+#[cfg(feature = "container")]
 pub mod container;
 
 // 公开 config 模块 (配置文件支持)
 pub mod config;
 
 // 公开容器感知的核心类型
+#[cfg(feature = "container")]
 pub use container::{
     CgroupInfo, CgroupParser, ContainerMetadata, ContainerRuntime, CriOAdapter,
     ContainerdAdapter, DockerAdapter, ExtractionError, RuntimeAdapter,
@@ -264,60 +284,78 @@ pub use config::Config;
 
 
 // 公开 ProcessInfo 和 ProcessList 用于AI-Ready输出
+#[cfg(feature = "procinfo")]
 pub use process::ProcessInfo;
+#[cfg(feature = "json")]
 pub use schema::ProcessList;
 
 // 公开进程树模块
+#[cfg(feature = "tree")]
 pub mod tree {
     //! 进程树构建和遍历功能
     pub use super::process_tree::{ProcessNode, ProcessTree, TreeStats};
 }
 
 // 公开进程监控模块
+#[cfg(feature = "monitor")]
 pub use monitor::{MonitorBuilder, MonitorStats, ProcessEvent, ProcessMonitor, ProcessSnapshot};
 
 // 公开缓存模块
 pub use cache::{CacheConfig, CacheStats, LruCache};
 
 // 公开系统信息模块
+#[cfg(feature = "sysinfo")]
 pub use sysinfo::{MemInfoData, SysInfo};
 
 // 公开内存映射模块
+#[cfg(feature = "maps")]
 pub use maps::{read_maps, read_smaps, MapEntry, SmapsEntry};
 
 // 公开 sysctl 模块的核心类型和函数
+#[cfg(feature = "sysctl")]
 pub use sysctl::{
     is_deprecated, is_writable, list_all_sysctls, name_to_path, path_to_name, read_sysctl,
     write_sysctl, SysctlEntry,
 };
 
 // 公开 slabinfo 模块的核心类型和函数
+#[cfg(feature = "slabinfo")]
 pub use slabinfo::{read_slabinfo, read_slabinfo_from, SlabInfo};
 
 // 公开 loadavg 模块的核心类型和函数
+#[cfg(feature = "loadavg")]
 pub use loadavg::{read_loadavg, LoadAvg};
 
 // 公开 uptime 模块的核心类型和函数
+#[cfg(feature = "uptime")]
 pub use uptime::{read_uptime, UptimeData};
 
 // 公开 stat 模块的核心类型和函数
+#[cfg(feature = "stat")]
 pub use stat::{read_boot_time, read_stat, CpuTime, StatData};
 
 // 公开 vmstat 模块的核心类型和函数
+#[cfg(feature = "vmstat")]
 pub use vmstat::{read_vmstat, VmstatData};
 
 // 公开 diskstats 模块的核心类型和函数
+#[cfg(feature = "diskstats")]
 pub use diskstats::{read_disk_only_stats, read_diskstats, read_diskstats_for_device, DiskStats};
 
 // 公开 utmp 模块的核心类型和函数
+#[cfg(feature = "utmp")]
 pub use utmp::read_user_count;
 
 pub use error::{Error, Result};
+#[cfg(feature = "procinfo")]
 pub use item::{Item, ItemId};
+#[cfg(feature = "procinfo")]
 pub use proc_info::ProcInfo;
+#[cfg(feature = "procinfo")]
 pub use process::Process;
 
 // 导出常用的 Item 类型
+#[cfg(feature = "procinfo")]
 pub use items::{
     CancelledWriteBytes,
     Cmdline,

@@ -2,37 +2,59 @@
 //!
 //! 定义 free 命令使用的错误类型和退出码。
 
+use std::fmt;
 use std::io;
-use thiserror::Error;
 
 /// Free 错误类型
 ///
 /// 定义了 free 命令可能遇到的所有错误情况。
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum FreeError {
     /// I/O 错误
     ///
     /// 读取 /proc/meminfo 或其他文件时发生的错误。
-    #[error("I/O 错误: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
 
     /// 解析错误
     ///
     /// 解析内存信息时发生的错误。
-    #[error("解析错误: {0}")]
     Parse(String),
 
     /// 无效参数
     ///
     /// 命令行参数无效时的错误。
-    #[error("无效参数: {0}")]
     InvalidArgument(String),
 
     /// libproc 错误
     ///
     /// 调用 libproc 库时发生的错误。
-    #[error("libproc 错误: {0}")]
     Libproc(String),
+}
+
+impl fmt::Display for FreeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FreeError::Io(e) => write!(f, "I/O 错误: {e}"),
+            FreeError::Parse(s) => write!(f, "解析错误: {s}"),
+            FreeError::InvalidArgument(s) => write!(f, "无效参数: {s}"),
+            FreeError::Libproc(s) => write!(f, "libproc 错误: {s}"),
+        }
+    }
+}
+
+impl std::error::Error for FreeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            FreeError::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for FreeError {
+    fn from(e: io::Error) -> Self {
+        FreeError::Io(e)
+    }
 }
 
 impl FreeError {

@@ -15,117 +15,152 @@
 //! }
 //! ```
 
-use clap::{ArgGroup, Parser};
+use clap::{Arg, ArgAction, ArgGroup, Command};
 
 /// free 命令行参数
 ///
 /// 包含所有 free 命令支持的选项，与 procps-ng 4.0.4 版本完全兼容。
 /// 单位选项（bytes, kibi, mebi 等）通过 ArgGroup 实现互斥。
-#[derive(Clone, Debug, Parser)]
-#[command(name = "free", disable_help_flag = true, disable_version_flag = true)]
-#[command(group(ArgGroup::new("unit").multiple(false)))]
+#[derive(Clone, Debug, Default)]
 pub struct Cli {
     /// 以字节为单位显示输出
-    #[arg(short = 'b', long = "bytes", group = "unit")]
     pub bytes: bool,
 
     /// 以 KiB（1024 字节）为单位显示输出（默认）
-    #[arg(short = 'k', long = "kibi", group = "unit")]
     pub kibi: bool,
 
     /// 以 MiB（1024² 字节）为单位显示输出
-    #[arg(short = 'm', long = "mebi", group = "unit")]
     pub mebi: bool,
 
     /// 以 GiB（1024³ 字节）为单位显示输出
-    #[arg(short = 'g', long = "gibi", group = "unit")]
     pub gibi: bool,
 
     /// 以 TiB（1024⁴ 字节）为单位显示输出
-    #[arg(long = "tebi", group = "unit")]
     pub tebi: bool,
 
     /// 以 PiB（1024⁵ 字节）为单位显示输出
-    #[arg(long = "pebi", group = "unit")]
     pub pebi: bool,
 
     /// 以 KB（1000 字节）为单位显示输出
-    #[arg(long = "kilo", group = "unit")]
     pub kilo: bool,
 
     /// 以 MB（1000² 字节）为单位显示输出
-    #[arg(long = "mega", group = "unit")]
     pub mega: bool,
 
     /// 以 GB（1000³ 字节）为单位显示输出
-    #[arg(long = "giga", group = "unit")]
     pub giga: bool,
 
     /// 以 TB（1000⁴ 字节）为单位显示输出
-    #[arg(long = "tera", group = "unit")]
     pub tera: bool,
 
     /// 以 PB（1000⁵ 字节）为单位显示输出
-    #[arg(long = "peta", group = "unit")]
     pub peta: bool,
 
     /// 使用 SI 单位（1000 进制）而非二进制单位（1024 进制）
-    #[arg(long = "si")]
     pub si: bool,
 
     /// 以人类可读格式显示输出（自动选择合适的单位）
-    #[arg(short = 'h', long = "human")]
     pub human_readable: bool,
 
     /// 宽输出格式（将 buffers 和 cache 分开显示为两列）
-    #[arg(short = 'w', long = "wide")]
     pub wide: bool,
 
     /// 显示内存和交换空间的总计行
-    #[arg(short = 't', long = "total")]
     pub total: bool,
 
     /// 显示详细的 Low 和 High 内存统计
-    #[arg(short = 'l', long = "lohi")]
     pub lohi: bool,
 
     /// 显示提交内存信息（commit limit 和 committed）
-    #[arg(short = 'v', long = "committed")]
     pub committed: bool,
 
     /// 以单行格式输出
-    #[arg(short = 'L', long = "line")]
     pub line: bool,
 
     /// 每 N 秒重复输出一次
-    ///
-    /// 支持负数和零值，这些值会被忽略。
-    #[arg(
-        short = 's',
-        long = "seconds",
-        allow_hyphen_values = true,
-        allow_negative_numbers = true
-    )]
     pub refresh_interval: Option<f64>,
 
     /// 输出 N 次后退出
-    ///
-    /// 支持负数和零值，这些值会被忽略。
-    #[arg(
-        short = 'c',
-        long = "count",
-        allow_hyphen_values = true,
-        allow_negative_numbers = true
-    )]
     pub count: Option<i64>,
 
     /// 显示帮助信息并退出
-    #[arg(long = "help")]
     pub help: bool,
 
     /// 显示版本信息并退出
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
+}
+
+impl Cli {
+    /// 解析命令行参数
+    pub fn try_parse() -> Result<Self, clap::Error> {
+        Self::try_parse_from(std::env::args_os())
+    }
+
+    /// 从指定的迭代器解析命令行参数
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let matches = Command::new("free")
+            .disable_help_flag(true)
+            .disable_version_flag(true)
+            .group(ArgGroup::new("unit").multiple(false))
+            .arg(Arg::new("bytes").short('b').long("bytes").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("kibi").short('k').long("kibi").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("mebi").short('m').long("mebi").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("gibi").short('g').long("gibi").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("tebi").long("tebi").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("pebi").long("pebi").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("kilo").long("kilo").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("mega").long("mega").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("giga").long("giga").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("tera").long("tera").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("peta").long("peta").action(ArgAction::SetTrue).group("unit"))
+            .arg(Arg::new("si").long("si").action(ArgAction::SetTrue))
+            .arg(Arg::new("human").short('h').long("human").action(ArgAction::SetTrue))
+            .arg(Arg::new("wide").short('w').long("wide").action(ArgAction::SetTrue))
+            .arg(Arg::new("total").short('t').long("total").action(ArgAction::SetTrue))
+            .arg(Arg::new("lohi").short('l').long("lohi").action(ArgAction::SetTrue))
+            .arg(Arg::new("committed").short('v').long("committed").action(ArgAction::SetTrue))
+            .arg(Arg::new("line").short('L').long("line").action(ArgAction::SetTrue))
+            .arg(Arg::new("seconds").short('s').long("seconds").allow_hyphen_values(true).num_args(1))
+            .arg(Arg::new("count").short('c').long("count").allow_hyphen_values(true).num_args(1))
+            .arg(Arg::new("help").long("help").action(ArgAction::SetTrue))
+            .arg(Arg::new("version").short('V').long("version").action(ArgAction::SetTrue))
+            .try_get_matches_from(iter)?;
+
+        let mut cli = Cli::default();
+        cli.bytes = matches.get_flag("bytes");
+        cli.kibi = matches.get_flag("kibi");
+        cli.mebi = matches.get_flag("mebi");
+        cli.gibi = matches.get_flag("gibi");
+        cli.tebi = matches.get_flag("tebi");
+        cli.pebi = matches.get_flag("pebi");
+        cli.kilo = matches.get_flag("kilo");
+        cli.mega = matches.get_flag("mega");
+        cli.giga = matches.get_flag("giga");
+        cli.tera = matches.get_flag("tera");
+        cli.peta = matches.get_flag("peta");
+        cli.si = matches.get_flag("si");
+        cli.human_readable = matches.get_flag("human");
+        cli.wide = matches.get_flag("wide");
+        cli.total = matches.get_flag("total");
+        cli.lohi = matches.get_flag("lohi");
+        cli.committed = matches.get_flag("committed");
+        cli.line = matches.get_flag("line");
+        cli.help = matches.get_flag("help");
+        cli.version = matches.get_flag("version");
+
+        if let Some(s) = matches.get_one::<String>("seconds") {
+            cli.refresh_interval = s.parse::<f64>().ok();
+        }
+        if let Some(c) = matches.get_one::<String>("count") {
+            cli.count = c.parse::<i64>().ok();
+        }
+
+        Ok(cli)
+    }
 }
 
 /// 打印与上游 procps-ng 格式一致的帮助信息
@@ -220,7 +255,6 @@ pub fn print_upstream_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     /// 测试默认参数解析
     #[test]

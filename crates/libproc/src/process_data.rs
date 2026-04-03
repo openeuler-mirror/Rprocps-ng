@@ -2,6 +2,7 @@
 
 use once_cell::sync::OnceCell;
 use std::path::PathBuf;
+#[cfg(feature = "container")]
 use crate::container::{ContainerMetadata, ContainerExtractor};
 
 /// 进程数据的内部存储
@@ -47,6 +48,7 @@ pub struct ProcessData {
     threads: OnceCell<ThreadsData>,
 
     /// 容器元数据 (惰性加载)
+    #[cfg(feature = "container")]
     container_metadata: OnceCell<Option<ContainerMetadata>>,
 }
 
@@ -66,6 +68,7 @@ impl ProcessData {
             statm: OnceCell::new(),
             net: OnceCell::new(),
             threads: OnceCell::new(),
+            #[cfg(feature = "container")]
             container_metadata: OnceCell::new(),
         }
     }
@@ -129,6 +132,7 @@ impl ProcessData {
     ///
     /// 使用全局容器提取器惰性加载容器元数据。
     /// 如果提取失败,返回 None 而不是错误,确保容器感知功能的失败不影响其他功能。
+    #[cfg(feature = "container")]
     pub fn container_metadata(&self) -> &Option<ContainerMetadata> {
         self.container_metadata.get_or_init(|| {
             crate::container::get_container_extractor()

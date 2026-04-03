@@ -3,6 +3,7 @@
 use std::fmt;
 use std::io;
 
+#[cfg(feature = "procinfo")]
 use super::ItemId;
 
 /// libproc v2 的结果类型
@@ -21,7 +22,10 @@ pub enum Error {
     ThreadNotFound { pid: i32, tid: i32 },
 
     /// 字段不可用
+    #[cfg(feature = "procinfo")]
     ItemNotAvailable(ItemId),
+    #[cfg(not(feature = "procinfo"))]
+    ItemNotAvailable(u32),
 
     /// 解析错误
     ParseError { field: String, message: String },
@@ -41,8 +45,13 @@ impl fmt::Display for Error {
             Error::ThreadNotFound { pid, tid } => {
                 write!(f, "Thread {pid}/{tid} not found")
             }
+            #[cfg(feature = "procinfo")]
             Error::ItemNotAvailable(item) => {
                 write!(f, "Item {item:?} not available")
+            }
+            #[cfg(not(feature = "procinfo"))]
+            Error::ItemNotAvailable(_) => {
+                write!(f, "Item not available")
             }
             Error::ParseError { field, message } => {
                 write!(f, "Parse error in field '{field}': {message}")

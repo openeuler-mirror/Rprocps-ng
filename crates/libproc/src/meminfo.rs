@@ -2,9 +2,11 @@
 
 use std::fs;
 use std::io;
+#[cfg(feature = "serde")]
 use serde::Serialize;
 
 /// 内存信息结构
+#[cfg_attr(feature = "serde", derive(Serialize))]
 #[derive(Clone, Debug, Default)]
 pub struct MemInfo {
     pub mem_total: u64,
@@ -119,7 +121,8 @@ pub fn read_meminfo() -> io::Result<MemInfo> {
 ///
 /// 用于结构化输出的内存信息,所有字段使用*_bytes后缀,确保原始精度。
 /// 所有内存值以字节为单位,避免单位转换引入的精度损失。
-#[derive(Serialize, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
+#[derive(Clone, Debug)]
 pub struct MemoryInfo {
     /// 总内存 (字节)
     pub total_bytes: u64,
@@ -215,6 +218,7 @@ impl MemInfo {
 /// 为MemoryInfo实现DataSchema trait
 ///
 /// 提供Schema元数据和完整的JSON Schema定义,用于结构化输出的自描述。
+#[cfg(feature = "json")]
 impl crate::schema::DataSchema for MemoryInfo {
     fn schema_name() -> &'static str {
         "memory_info"
