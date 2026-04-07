@@ -164,7 +164,6 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     // ========== Config::default 测试 ==========
 

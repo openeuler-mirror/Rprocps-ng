@@ -4,7 +4,6 @@
 //! 自定义错误处理以匹配上游 procps-ng free 的错误格式和退出码。
 
 use clap::error::ErrorKind;
-use clap::Parser;
 use free::cli::{self, Cli};
 use free::config::Config;
 use free::runner::Runner;

@@ -106,6 +106,7 @@ impl Process {
     ///     println!("Runtime: {:?}", metadata.runtime);
     /// }
     /// ```
+    #[cfg(feature = "container")]
     pub fn container_metadata(&self) -> Option<&crate::container::ContainerMetadata> {
         self.data.container_metadata().as_ref()
     }
@@ -126,6 +127,7 @@ impl Process {
     ///     println!("Container ID: {}", container_id);
     /// }
     /// ```
+    #[cfg(feature = "container")]
     pub fn container_id(&self) -> Option<&str> {
         self.container_metadata()
             .and_then(|m| m.container_id.as_deref())
@@ -139,6 +141,7 @@ impl Process {
     ///
     /// - `Some(&str)`: 容器 ID 短格式 (前 12 字符)
     /// - `None`: 进程不在容器中或容器 ID 不可用
+    #[cfg(feature = "container")]
     pub fn container_id_short(&self) -> Option<&str> {
         self.container_metadata()
             .and_then(|m| m.container_id_short.as_deref())
@@ -160,6 +163,7 @@ impl Process {
     ///     println!("Pod: {}", pod_name);
     /// }
     /// ```
+    #[cfg(feature = "container")]
     pub fn pod_name(&self) -> Option<&str> {
         self.container_metadata()
             .and_then(|m| m.pod_name.as_deref())
@@ -181,6 +185,7 @@ impl Process {
     ///     println!("Namespace: {}", namespace);
     /// }
     /// ```
+    #[cfg(feature = "container")]
     pub fn namespace(&self) -> Option<&str> {
         self.container_metadata()
             .and_then(|m| m.namespace.as_deref())
@@ -192,6 +197,7 @@ impl Process {
     ///
     /// - `Some(ContainerRuntime)`: 容器运行时类型 (Docker, containerd, CRI-O 等)
     /// - `None`: 进程不在容器中或运行时类型不可用
+    #[cfg(feature = "container")]
     pub fn container_runtime(&self) -> Option<crate::container::ContainerRuntime> {
         self.container_metadata()
             .and_then(|m| m.runtime)
@@ -412,37 +418,8 @@ mod tests {
 ///
 /// 用于结构化输出(JSON/YAML)的进程信息,遵循AI-Ready数据标准化规范。
 /// 所有字段使用snake_case命名,内存字段使用*_bytes后缀,CPU时间使用*_ticks后缀。
-///
-/// # 字段说明
-///
-/// - `pid`: 进程ID
-/// - `ppid`: 父进程ID
-/// - `comm`: 进程命令名
-/// - `cmdline`: 完整命令行
-/// - `state`: 进程状态(标准化为英文单词)
-/// - `vsize_bytes`: 虚拟内存大小(字节)
-/// - `rss_bytes`: 物理内存大小(字节)
-/// - `cpu_ticks`: 总CPU时间(ticks)
-/// - `utime_ticks`: 用户态CPU时间(ticks)
-/// - `stime_ticks`: 内核态CPU时间(ticks)
-/// - `start_time`: 启动时间(自系统启动以来的ticks)
-/// - `uid`: 有效用户ID
-/// - `gid`: 有效组ID
-///
-/// # 示例
-///
-/// ```rust,ignore
-/// use libproc::{ProcInfo, items::*};
-///
-/// let info = ProcInfo::new();
-/// let process = info.process(1234)?;
-/// let ai_ready = process.to_ai_ready()?;
-///
-/// println!("Process: {} ({})", ai_ready.comm, ai_ready.pid);
-/// println!("State: {}", ai_ready.state);
-/// println!("Memory: {} bytes", ai_ready.rss_bytes);
-/// ```
-#[derive(serde::Serialize, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[derive(Clone, Debug)]
 pub struct ProcessInfo {
     /// 进程ID
     pub pid: i32,
@@ -484,15 +461,19 @@ pub struct ProcessInfo {
     pub gid: u32,
     
     /// 容器ID (完整的64字符十六进制字符串)
+    #[cfg(feature = "container")]
     pub container_id: Option<String>,
     
     /// Pod名称 (Kubernetes)
+    #[cfg(feature = "container")]
     pub pod_name: Option<String>,
     
     /// Namespace (Kubernetes)
+    #[cfg(feature = "container")]
     pub namespace: Option<String>,
     
-    /// 容器运行时类型
+    /// 容器运行时类型 (如 "docker", "containerd")
+    #[cfg(feature = "container")]
     pub container_runtime: Option<String>,
 }
 
@@ -533,19 +514,6 @@ impl Process {
         let uid = self.get::<Euid>()?;
         let gid = self.get::<Egid>()?;
         
-        // 提取容器元数据 (如果可用)
-        let container_metadata = self.container_metadata();
-        let (container_id, pod_name, namespace, container_runtime) = if let Some(meta) = container_metadata {
-            (
-                meta.container_id.clone(),
-                meta.pod_name.clone(),
-                meta.namespace.clone(),
-                meta.runtime.map(|r| format!("{:?}", r).to_lowercase()),
-            )
-        } else {
-            (None, None, None, None)
-        };
-        
         Ok(ProcessInfo {
             pid,
             ppid,
@@ -560,10 +528,14 @@ impl Process {
             start_time,
             uid,
             gid,
-            container_id,
-            pod_name,
-            namespace,
-            container_runtime,
+            #[cfg(feature = "container")]
+            container_id: self.container_id().map(|s| s.to_string()),
+            #[cfg(feature = "container")]
+            pod_name: self.pod_name().map(|s| s.to_string()),
+            #[cfg(feature = "container")]
+            namespace: self.namespace().map(|s| s.to_string()),
+            #[cfg(feature = "container")]
+            container_runtime: self.container_runtime().map(|r| r.to_string()),
         })
     }
     
@@ -610,7 +582,8 @@ impl Process {
 
 /// 为ProcessInfo实现DataSchema trait
 ///
-/// 提供Schema元数据和完整的JSON Schema定义,用于结构化输出的自描述。
+/// 提供Schema元数据和完整的JSON Schema definition,用于结构化输出的自描述。
+#[cfg(feature = "json")]
 impl crate::schema::DataSchema for ProcessInfo {
     fn schema_name() -> &'static str {
         "process_info"
@@ -737,7 +710,7 @@ impl crate::schema::DataSchema for ProcessInfo {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "json"))]
 mod ai_ready_tests {
     use super::*;
     use crate::schema::DataSchema;
