@@ -10,7 +10,7 @@ path = "src/main.rs"
 [dependencies]
 libproc = { path = "../libproc" }
 clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
-chrono = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 thiserror = "1.0"
 libc = "0.2"
 
