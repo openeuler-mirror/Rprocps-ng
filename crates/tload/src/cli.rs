@@ -10,36 +10,24 @@
 //! - `-h, --help`: 显示帮助信息
 //! - `-V, --version`: 显示版本信息
 
-use clap::Parser;
+use pico_args::Arguments;
 
 /// 图形化显示系统负载平均值
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "tload",
-    version,
-    about = "graphical representation of system load average",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 更新延迟（秒）
-    #[arg(short = 'd', long = "delay", value_name = "secs", default_value = "5")]
     pub delay: u64,
 
     /// 垂直缩放因子
-    #[arg(short = 's', long = "scale", value_name = "num")]
     pub scale: Option<u32>,
 
     /// TTY 设备路径
-    #[arg(value_name = "tty")]
     pub tty: Option<String>,
 
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 }
 
@@ -50,7 +38,59 @@ impl Cli {
     ///
     /// 解析后的 Cli 结构体
     pub fn parse_args() -> Self {
-        Self::parse()
+        match Self::try_parse_from(std::env::args_os()) {
+            Ok(cli) => cli,
+            Err(e) => {
+                eprintln!("{}", e);
+                std::process::exit(1);
+            }
+        }
+    }
+
+    /// 从迭代器解析参数（用于测试）
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let mut args: Vec<std::ffi::OsString> = iter.into_iter().map(Into::into).collect();
+        if !args.is_empty() {
+            args.remove(0);
+        }
+        let mut pico_args = Arguments::from_vec(args);
+
+        let help = pico_args.contains(["-h", "--help"]);
+        let version = pico_args.contains(["-V", "--version"]);
+        
+        let delay = pico_args
+            .opt_value_from_str(["-d", "--delay"])
+            .map_err(|e| format!("tload: invalid delay value: {}", e))?
+            .unwrap_or(5);
+
+        let scale = pico_args
+            .opt_value_from_str(["-s", "--scale"])
+            .map_err(|e| format!("tload: invalid scale value: {}", e))?;
+
+        let mut tty = None;
+        for arg in pico_args.finish() {
+            let arg_str = arg.to_string_lossy();
+            if arg_str.starts_with('-') {
+                return Err(format!("tload: invalid option -- '{}'", arg_str));
+            }
+            if tty.is_none() {
+                tty = Some(arg_str.into_owned());
+            } else {
+                return Err("tload: too many arguments".to_string());
+            }
+        }
+
+        Ok(Self {
+            delay,
+            scale,
+            tty,
+            help,
+            version,
+        })
     }
 
     /// 处理版本选项
@@ -130,7 +170,7 @@ mod tests {
     use super::*;
 
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
         let mut full_args = vec!["tload"];
         full_args.extend(args);
         Cli::try_parse_from(full_args)

@@ -10,32 +10,21 @@
 //! - `-p, --pretty`: 以友好格式显示
 //! - `-s, --since`: 显示系统启动时间
 
-use clap::Parser;
+use pico_args::Arguments;
 
 /// 命令行参数结构
-#[derive(Clone, Debug, Parser)]
-#[command(
-    name = "uptime",
-    version,
-    about = "显示系统运行时间、用户数和负载信息",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Clone, Debug, Default)]
 pub struct Cli {
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 
     /// 以友好格式显示运行时间
-    #[arg(short = 'p', long = "pretty")]
     pub pretty: bool,
 
     /// 显示系统启动时间
-    #[arg(short = 's', long = "since")]
     pub since: bool,
 }
 
@@ -103,7 +92,18 @@ pub fn parse() -> Cli {
         std::process::exit(1);
     }
 
-    Cli::parse()
+    let mut args = Arguments::from_env();
+    let help = args.contains(["-h", "--help"]);
+    let version = args.contains(["-V", "--version"]);
+    let pretty = args.contains(["-p", "--pretty"]);
+    let since = args.contains(["-s", "--since"]);
+
+    Cli {
+        help,
+        version,
+        pretty,
+        since,
+    }
 }
 
 /// 打印帮助信息

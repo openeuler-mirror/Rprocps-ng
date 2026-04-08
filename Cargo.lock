@@ -662,9 +662,9 @@ dependencies = [
 name = "pwdx"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "libproc",
+ "pico-args",
  "thiserror 1.0.69",
 ]
 
@@ -928,10 +928,10 @@ dependencies = [
 name = "slabtop"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "crossterm",
  "libproc",
+ "pico-args",
  "tempfile",
  "terminal_size",
  "thiserror 1.0.69",
@@ -1056,10 +1056,10 @@ dependencies = [
 name = "tload"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "ctrlc",
  "libproc",
+ "pico-args",
  "tempfile",
  "terminal_size",
  "thiserror 1.0.69",
@@ -1153,10 +1153,10 @@ name = "uptime"
 version = "1.0.0"
 dependencies = [
  "chrono",
- "clap",
  "compat-test",
  "libc",
  "libproc",
+ "pico-args",
  "thiserror 1.0.69",
 ]
 

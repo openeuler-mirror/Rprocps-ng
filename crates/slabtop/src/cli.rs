@@ -10,190 +10,120 @@
 //! - `-h, --help`: 显示帮助信息
 //! - `-V, --version`: 显示版本信息
 
-use clap::Parser;
+use pico_args::Arguments;
 
 /// 显示内核 slab 缓存实时信息
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "slabtop",
-    version,
-    about = "display kernel slab cache information in real time",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 刷新间隔（秒）
-    #[arg(
-        short = 'd',
-        long = "delay",
-        value_name = "secs",
-        allow_hyphen_values = true
-    )]
     pub delay: Option<f64>,
 
     /// 排序键
-    ///
-    /// 有效值：
-    /// - a: 活跃对象数
-    /// - b: 每 slab 对象数
-    /// - c: 缓存大小
-    /// - l: slab 数
-    /// - v: 活跃 slab 数
-    /// - n: 名称
-    /// - o: 对象数（默认）
-    /// - p: 每 slab 页数
-    /// - s: 对象大小
-    /// - u: 使用率
-    #[arg(short = 's', long = "sort", value_name = "char")]
     pub sort: Option<char>,
 
     /// 一次性模式，显示后退出
-    #[arg(short = 'o', long = "once")]
     pub once: bool,
 
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 }
 
 impl Cli {
     /// 解析命令行参数
-    ///
-    /// # 返回值
-    ///
-    /// 解析后的 Cli 结构体
     pub fn parse_args() -> Self {
-        Self::parse()
-    }
-}
-
-/// 解析命令行参数
-///
-/// 这是模块级别的便捷函数，等同于 `Cli::parse_args()`。
-///
-/// # 错误处理
-///
-/// 当参数解析失败时，会输出错误信息和帮助文本到标准错误，然后以退出码 1 退出。
-/// 这与原生 procps-ng slabtop 的行为一致。
-pub fn parse() -> Cli {
-    match Cli::try_parse() {
-        Ok(cli) => cli,
-        Err(e) => {
-            use clap::error::ErrorKind;
-
-            // 提取 clap 错误信息中的核心错误描述
-            let error_msg = extract_error_message(&e);
-            eprintln!("slabtop: {}", error_msg);
-
-            // 只在特定错误类型时输出帮助信息
-            // ValueValidation 错误（如非数字延迟值）不输出帮助信息
-            match e.kind() {
-                ErrorKind::ValueValidation => {
-                    // 不输出帮助信息
-                }
-                _ => {
-                    // 其他错误输出帮助信息
+        match Self::try_parse_from(std::env::args_os()) {
+            Ok(cli) => cli,
+            Err(e) => {
+                eprintln!("slabtop: {}", e);
+                // 这里为了简便，如果不是非法延迟值错误就打印帮助信息
+                if !e.starts_with("illegal delay") {
                     eprintln!();
                     print_help_to_stderr();
                 }
+                std::process::exit(1);
             }
-
-            std::process::exit(1);
         }
     }
-}
 
-/// 从 clap 错误中提取核心错误信息
-///
-/// 将 clap 的错误信息转换为与原生 slabtop 一致的格式
-fn extract_error_message(error: &clap::Error) -> String {
-    use clap::error::ErrorKind;
+    /// 内部解析函数（供测试和主函数调用）
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let mut args: Vec<std::ffi::OsString> = iter.into_iter().map(Into::into).collect();
+        if !args.is_empty() {
+            args.remove(0); // 移除程序名
+        }
+        let mut pico_args = Arguments::from_vec(args);
 
-    // 获取错误字符串用于调试和匹配
-    let error_str = error.to_string();
+        let help = pico_args.contains(["-h", "--help"]);
+        let version = pico_args.contains(["-V", "--version"]);
+        let once = pico_args.contains(["-o", "--once"]);
 
-    match error.kind() {
-        ErrorKind::ValueValidation => {
-            // 处理值验证错误（如非数字的延迟值）
-            if error_str.contains("--delay") || error_str.contains("-d") {
-                // 提取无效的值
-                if let Some(value) = extract_invalid_value(&error_str) {
-                    return format!("illegal delay: '{}'", value);
+        // 处理选项参数
+        let mut delay: Option<f64> = None;
+        let delay_opt: Result<Option<String>, _> = pico_args.opt_value_from_str(["-d", "--delay"]);
+        match delay_opt {
+            Ok(Some(s)) => {
+                match s.parse::<f64>() {
+                    Ok(v) => delay = Some(v),
+                    Err(_) => return Err(format!("illegal delay: '{}'", s)),
                 }
             }
-            error_str
-        }
-        ErrorKind::InvalidValue => {
-            // clap 将缺少参数值视为 InvalidValue
-            if error_str.contains("--delay") {
-                return "option requires an argument -- 'd'".to_string();
-            } else if error_str.contains("--sort") {
-                return "option requires an argument -- 's'".to_string();
+            Ok(None) => {}
+            Err(pico_args::Error::OptionWithoutAValue(_)) => {
+                return Err("option requires an argument -- 'd'".to_string());
             }
-            error_str
+            Err(e) => return Err(e.to_string()),
         }
-        ErrorKind::MissingRequiredArgument => {
-            // 从错误信息中提取选项名称
-            if error_str.contains("--delay") {
-                return "option requires an argument -- 'd'".to_string();
-            } else if error_str.contains("--sort") {
-                return "option requires an argument -- 's'".to_string();
+
+        let mut sort: Option<char> = None;
+        let sort_opt: Result<Option<String>, _> = pico_args.opt_value_from_str(["-s", "--sort"]);
+        match sort_opt {
+            Ok(Some(s)) => {
+                sort = s.chars().next();
             }
-            "missing required argument".to_string()
-        }
-        ErrorKind::UnknownArgument => {
-            // 处理未知参数的情况
-            // 提取选项名称并格式化为 GNU 风格错误信息
-            if let Some(arg) = extract_unknown_argument(&error_str) {
-                if arg.starts_with("--") {
-                    // 长选项：unrecognized option '--xxx'
-                    return format!("unrecognized option '{}'", arg);
-                } else if arg.starts_with('-') && arg.len() == 2 {
-                    // 短选项：invalid option -- 'x'
-                    let opt_char = arg.chars().nth(1).unwrap();
-                    return format!("invalid option -- '{}'", opt_char);
-                }
+            Ok(None) => {}
+            Err(pico_args::Error::OptionWithoutAValue(_)) => {
+                return Err("option requires an argument -- 's'".to_string());
             }
-            error_str
+            Err(e) => return Err(e.to_string()),
         }
-        _ => {
-            // 其他错误保持原样
-            error_str
+
+        // 检查是否有未识别的参数
+        let remaining = pico_args.finish();
+        for arg in remaining {
+            let arg_str = arg.to_string_lossy();
+            if arg_str.starts_with("--") {
+                return Err(format!("unrecognized option '{}'", arg_str));
+            } else if arg_str.starts_with('-') && arg_str.len() == 2 {
+                let opt_char = arg_str.chars().nth(1).unwrap();
+                return Err(format!("invalid option -- '{}'", opt_char));
+            } else if arg_str == "-d" || arg_str == "--delay" {
+                return Err("option requires an argument -- 'd'".to_string());
+            } else if arg_str == "-s" || arg_str == "--sort" {
+                return Err("option requires an argument -- 's'".to_string());
+            } else {
+                return Err(format!("unrecognized argument '{}'", arg_str));
+            }
         }
+
+        Ok(Self {
+            delay,
+            sort,
+            once,
+            help,
+            version,
+        })
     }
 }
 
-/// 从 clap 错误信息中提取未知参数
-///
-/// 从类似 "error: unexpected argument '-x' found" 的错误信息中提取 '-x'
-fn extract_unknown_argument(error_str: &str) -> Option<String> {
-    // 查找单引号或双引号包围的参数
-    if let Some(start) = error_str.find('\'') {
-        if let Some(end) = error_str[start + 1..].find('\'') {
-            return Some(error_str[start + 1..start + 1 + end].to_string());
-        }
-    }
-    None
-}
-
-/// 从 clap 错误信息中提取无效的值
-///
-/// 从类似 "invalid value 'abc' for '--delay <secs>'" 的错误信息中提取 'abc'
-fn extract_invalid_value(error_str: &str) -> Option<String> {
-    // 查找 "invalid value" 后的第一个单引号包围的值
-    if let Some(pos) = error_str.find("invalid value") {
-        let remaining = &error_str[pos..];
-        if let Some(start) = remaining.find('\'') {
-            if let Some(end) = remaining[start + 1..].find('\'') {
-                return Some(remaining[start + 1..start + 1 + end].to_string());
-            }
-        }
-    }
-    None
+pub fn parse() -> Cli {
+    Cli::parse_args()
 }
 
 /// 打印帮助信息到标准输出
@@ -275,10 +205,10 @@ pub fn print_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
+
 
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
         let mut full_args = vec!["slabtop"];
         full_args.extend(args);
         Cli::try_parse_from(full_args)

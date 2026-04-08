@@ -161,8 +161,6 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
-
     /// 辅助函数：从参数列表创建 Cli
     fn make_cli(args: &[&str]) -> Cli {
         let mut full_args = vec!["slabtop"];
