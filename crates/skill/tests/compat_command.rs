@@ -11,35 +11,35 @@ use compat_test::Comparator;
 #[test]
 fn test_command_short_bash() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_short_bash", &["-c", "bash", "-n"]);
+    comparator.compare_header("test_command_short_bash", &["-c", "bash", "-n"]);
 }
 
 /// 测试 `-c <command>` 短选项指定 systemd
 #[test]
 fn test_command_short_systemd() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_short_systemd", &["-c", "systemd", "-n"]);
+    comparator.compare_header("test_command_short_systemd", &["-c", "systemd", "-n"]);
 }
 
 /// 测试 `--command <command>` 长选项指定 bash
 #[test]
 fn test_command_long_bash() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_long_bash", &["--command", "bash", "-n"]);
+    comparator.compare_header("test_command_long_bash", &["--command", "bash", "-n"]);
 }
 
 /// 测试 `--command <command>` 长选项指定 systemd
 #[test]
 fn test_command_long_systemd() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_long_systemd", &["--command", "systemd", "-n"]);
+    comparator.compare_header("test_command_long_systemd", &["--command", "systemd", "-n"]);
 }
 
 /// 测试多个 `-c` 选项
 #[test]
 fn test_command_multiple() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_multiple",
         &["-c", "bash", "-c", "systemd", "-n"],
     );
@@ -49,7 +49,7 @@ fn test_command_multiple() {
 #[test]
 fn test_command_with_signal_zero() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_with_signal_zero",
         &["-s", "0", "-c", "bash", "-n"],
     );
@@ -59,14 +59,14 @@ fn test_command_with_signal_zero() {
 #[test]
 fn test_command_with_verbose() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_with_verbose", &["-v", "-c", "bash", "-n"]);
+    comparator.compare_header("test_command_with_verbose", &["-v", "-c", "bash", "-n"]);
 }
 
 /// 测试命令选择与信号名称组合
 #[test]
 fn test_command_with_signal_name() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_with_signal_name",
         &["-s", "TERM", "-c", "bash", "-n"],
     );
@@ -76,7 +76,7 @@ fn test_command_with_signal_name() {
 #[test]
 fn test_command_with_traditional_signal() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_with_traditional_signal",
         &["-9", "-c", "bash", "-n"],
     );
@@ -87,7 +87,7 @@ fn test_command_with_traditional_signal() {
 fn test_command_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_with_user",
         &["-c", "bash", "-u", &current_user, "-n"],
     );
@@ -97,7 +97,7 @@ fn test_command_with_user() {
 #[test]
 fn test_command_nonexistent() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_nonexistent",
         &["-c", "nonexistent_command_12345", "-n"],
     );

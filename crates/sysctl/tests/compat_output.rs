@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_output_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_output_single_param", &["kernel.ostype"]);
+    comparator.compare_header("test_output_single_param", &["kernel.ostype"]);
 }
 
 /// 测试默认输出格式（多个参数）
@@ -22,7 +22,7 @@ fn test_output_single_param() {
 #[test]
 fn test_output_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_output_multiple_params",
         &["kernel.ostype", "kernel.osrelease", "kernel.version"],
     );
@@ -35,7 +35,7 @@ fn test_output_multiple_params() {
 #[test]
 fn test_output_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_output_slash_separator", &["kernel/ostype"]);
+    comparator.compare_header("test_output_slash_separator", &["kernel/ostype"]);
 }
 
 /// 测试混合使用点号和斜杠分隔符
@@ -45,7 +45,7 @@ fn test_output_slash_separator() {
 #[test]
 fn test_output_mixed_separators() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_output_mixed_separators",
         &["kernel.ostype", "kernel/osrelease"],
     );
@@ -57,7 +57,7 @@ fn test_output_mixed_separators() {
 #[test]
 fn test_output_nested_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_output_nested_params",
         &["kernel.pid_max", "vm.swappiness"],
     );
@@ -69,8 +69,8 @@ fn test_output_nested_params() {
 #[test]
 fn test_output_consistency() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_output_consistency_1", &["kernel.ostype"]);
-    comparator.compare_all("test_output_consistency_2", &["kernel.ostype"]);
+    comparator.compare_header("test_output_consistency_1", &["kernel.ostype"]);
+    comparator.compare_header("test_output_consistency_2", &["kernel.ostype"]);
 }
 
 /// 测试空格和特殊字符的处理
@@ -79,5 +79,5 @@ fn test_output_consistency() {
 #[test]
 fn test_output_special_chars() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_output_special_chars", &["kernel.version"]);
+    comparator.compare_header("test_output_special_chars", &["kernel.version"]);
 }

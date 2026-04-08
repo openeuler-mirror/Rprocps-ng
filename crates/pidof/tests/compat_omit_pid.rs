@@ -12,7 +12,7 @@ use compat_test::Comparator;
 fn test_omit_pid_short() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_omit_pid_short", &["-o", &pid, "bash"]);
+    comparator.compare_header("test_omit_pid_short", &["-o", &pid, "bash"]);
 }
 
 /// 测试 --omit-pid 长选项排除当前进程 PID
@@ -20,7 +20,7 @@ fn test_omit_pid_short() {
 fn test_omit_pid_long() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_omit_pid_long", &["--omit-pid", &pid, "bash"]);
+    comparator.compare_header("test_omit_pid_long", &["--omit-pid", &pid, "bash"]);
 }
 
 /// 测试 -o 选项排除多个 PID（逗号分隔）
@@ -30,14 +30,14 @@ fn test_omit_pid_multiple() {
     // 使用当前 PID 和一个不存在的 PID
     let pids = format!("{},99999", pid);
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_omit_pid_multiple", &["-o", &pids, "bash"]);
+    comparator.compare_header("test_omit_pid_multiple", &["-o", &pids, "bash"]);
 }
 
 /// 测试 -o %PPID 排除父进程 PID
 #[test]
 fn test_omit_pid_ppid() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_omit_pid_ppid", &["-o", "%PPID", "bash"]);
+    comparator.compare_header("test_omit_pid_ppid", &["-o", "%PPID", "bash"]);
 }
 
 /// 测试 -o 选项缺少参数

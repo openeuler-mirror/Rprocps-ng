@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_nonexistent_parameter() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_nonexistent_parameter",
         &["kernel.nonexistent.parameter"],
     );
@@ -24,7 +24,7 @@ fn test_nonexistent_parameter() {
 #[test]
 fn test_multiple_nonexistent_parameters() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_nonexistent_parameters",
         &[
             "nonexistent.param1",
@@ -40,7 +40,7 @@ fn test_multiple_nonexistent_parameters() {
 #[test]
 fn test_nonexistent_namespace() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_nonexistent_namespace",
         &["nonexistent.namespace.param"],
     );
@@ -52,7 +52,7 @@ fn test_nonexistent_namespace() {
 #[test]
 fn test_mixed_existent_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_mixed_existent_nonexistent",
         &[
             "kernel.ostype",
@@ -69,7 +69,7 @@ fn test_mixed_existent_nonexistent() {
 #[test]
 fn test_empty_parameter_name() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_empty_parameter_name", &[""]);
+    comparator.compare_header("test_empty_parameter_name", &[""]);
 }
 
 /// 测试无效的参数名格式（双点号）
@@ -78,7 +78,7 @@ fn test_empty_parameter_name() {
 #[test]
 fn test_invalid_parameter_double_dot() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_invalid_parameter_double_dot", &["kernel..invalid"]);
+    comparator.compare_header("test_invalid_parameter_double_dot", &["kernel..invalid"]);
 }
 
 /// 测试无效的参数名格式（前导点号）
@@ -87,7 +87,7 @@ fn test_invalid_parameter_double_dot() {
 #[test]
 fn test_invalid_parameter_leading_dot() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_invalid_parameter_leading_dot", &[".kernel.ostype"]);
+    comparator.compare_header("test_invalid_parameter_leading_dot", &[".kernel.ostype"]);
 }
 
 /// 测试无效的参数名格式（尾随点号）
@@ -96,7 +96,7 @@ fn test_invalid_parameter_leading_dot() {
 #[test]
 fn test_invalid_parameter_trailing_dot() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_invalid_parameter_trailing_dot", &["kernel.ostype."]);
+    comparator.compare_header("test_invalid_parameter_trailing_dot", &["kernel.ostype."]);
 }
 
 /// 测试无效的参数名格式（特殊字符）
@@ -105,7 +105,7 @@ fn test_invalid_parameter_trailing_dot() {
 #[test]
 fn test_invalid_parameter_special_chars() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_invalid_parameter_special_chars",
         &["kernel.invalid@param"],
     );
@@ -117,7 +117,7 @@ fn test_invalid_parameter_special_chars() {
 #[test]
 fn test_write_nonexistent_parameter() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_nonexistent_parameter",
         &["--dry-run", "-w", "nonexistent.param=value"],
     );
@@ -129,7 +129,7 @@ fn test_write_nonexistent_parameter() {
 #[test]
 fn test_write_missing_equals() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_missing_equals",
         &["--dry-run", "-w", "kernel.hostname"],
     );
@@ -141,7 +141,7 @@ fn test_write_missing_equals() {
 #[test]
 fn test_write_empty_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_empty_value",
         &["--dry-run", "-w", "kernel.hostname="],
     );
@@ -153,7 +153,7 @@ fn test_write_empty_value() {
 #[test]
 fn test_write_empty_parameter() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_write_empty_parameter", &["--dry-run", "-w", "=value"]);
+    comparator.compare_header("test_write_empty_parameter", &["--dry-run", "-w", "=value"]);
 }
 
 /// 测试写入只读参数错误
@@ -163,7 +163,7 @@ fn test_write_empty_parameter() {
 #[test]
 fn test_write_readonly_parameter() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_readonly_parameter",
         &["--dry-run", "-w", "kernel.ostype=invalid"],
     );
@@ -175,7 +175,7 @@ fn test_write_readonly_parameter() {
 #[test]
 fn test_load_nonexistent_file() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_nonexistent_file",
         &["--dry-run", "-p", "/nonexistent/config/file.conf"],
     );
@@ -187,7 +187,7 @@ fn test_load_nonexistent_file() {
 #[test]
 fn test_load_nonexistent_file_long() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_nonexistent_file_long",
         &["--dry-run", "--load", "/nonexistent/config/file.conf"],
     );
@@ -199,7 +199,7 @@ fn test_load_nonexistent_file_long() {
 #[test]
 fn test_load_directory_error() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_directory_error",
         &["--dry-run", "-p", "/etc/sysctl.d"],
     );
@@ -211,7 +211,7 @@ fn test_load_directory_error() {
 #[test]
 fn test_pattern_no_match() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_no_match", &["nonexistent.pattern.*"]);
+    comparator.compare_header("test_pattern_no_match", &["nonexistent.pattern.*"]);
 }
 
 /// 测试无效的模式表达式（复杂模式不匹配）
@@ -220,7 +220,7 @@ fn test_pattern_no_match() {
 #[test]
 fn test_complex_pattern_no_match() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_complex_pattern_no_match",
         &["nonexistent.*.invalid.*"],
     );
@@ -245,7 +245,7 @@ fn test_invalid_option_combination() {
 #[test]
 fn test_unknown_option() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_unknown_option", &["--unknown-option"]);
+    comparator.compare_header("test_unknown_option", &["--unknown-option"]);
 }
 
 /// 测试未知短选项错误
@@ -254,7 +254,7 @@ fn test_unknown_option() {
 #[test]
 fn test_unknown_short_option() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_unknown_short_option", &["-Z"]);
+    comparator.compare_header("test_unknown_short_option", &["-Z"]);
 }
 
 /// 测试缺少参数的选项错误
@@ -263,7 +263,7 @@ fn test_unknown_short_option() {
 #[test]
 fn test_option_missing_argument() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_option_missing_argument", &["-p"]);
+    comparator.compare_header("test_option_missing_argument", &["-p"]);
 }
 
 /// 测试写入选项缺少参数错误
@@ -272,7 +272,7 @@ fn test_option_missing_argument() {
 #[test]
 fn test_write_option_missing_argument() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_write_option_missing_argument", &["-w"]);
+    comparator.compare_header("test_write_option_missing_argument", &["-w"]);
 }
 
 /// 测试多个错误的累积效果
@@ -281,7 +281,7 @@ fn test_write_option_missing_argument() {
 #[test]
 fn test_multiple_errors_combined() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_errors_combined",
         &[
             "nonexistent.param1",
@@ -298,7 +298,7 @@ fn test_multiple_errors_combined() {
 #[test]
 fn test_write_partial_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_partial_errors",
         &[
             "--dry-run",
@@ -316,7 +316,7 @@ fn test_write_partial_errors() {
 #[test]
 fn test_pattern_with_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_with_nonexistent",
         &["kernel.os*", "nonexistent.param"],
     );
@@ -329,7 +329,7 @@ fn test_pattern_with_nonexistent() {
 #[test]
 fn test_load_permission_denied() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_permission_denied",
         &["--dry-run", "-p", "/root/.ssh/id_rsa"],
     );

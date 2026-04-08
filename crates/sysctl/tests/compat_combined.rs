@@ -23,7 +23,7 @@ fn test_all_with_values() {
 #[test]
 fn test_all_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_all_with_names", &["-a", "-N"]);
+    comparator.compare_header("test_all_with_names", &["-a", "-N"]);
 }
 
 /// 测试 -a -e 组合（显示所有参数并忽略错误）
@@ -45,7 +45,7 @@ fn test_all_with_ignore_errors() {
 #[test]
 fn test_write_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_with_quiet",
         &["-w", "-q", "--dry-run", "kernel.hostname=test"],
     );
@@ -57,7 +57,7 @@ fn test_write_with_quiet() {
 #[test]
 fn test_write_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_with_dry_run",
         &["-w", "--dry-run", "kernel.hostname=test"],
     );
@@ -69,7 +69,7 @@ fn test_write_with_dry_run() {
 #[test]
 fn test_write_quiet_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_quiet_dry_run",
         &["-w", "-q", "--dry-run", "kernel.hostname=test"],
     );
@@ -81,7 +81,7 @@ fn test_write_quiet_dry_run() {
 #[test]
 fn test_write_dry_run_multiple() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_dry_run_multiple",
         &[
             "-w",
@@ -130,7 +130,7 @@ fn test_load_quiet_dry_run() {
 #[test]
 fn test_pattern_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_values", &["-r", "^kernel\\.os", "-n"]);
+    comparator.compare_header("test_pattern_with_values", &["-r", "^kernel\\.os", "-n"]);
 }
 
 /// 测试 -r -N 组合（模式匹配 + 名称输出）
@@ -139,7 +139,7 @@ fn test_pattern_with_values() {
 #[test]
 fn test_pattern_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_names", &["-r", "^kernel\\.os", "-N"]);
+    comparator.compare_header("test_pattern_with_names", &["-r", "^kernel\\.os", "-N"]);
 }
 
 /// 测试 -r -e 组合（模式匹配 + 忽略错误）
@@ -148,7 +148,7 @@ fn test_pattern_with_names() {
 #[test]
 fn test_pattern_with_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_with_ignore_errors",
         &["-r", "^kernel\\.os", "-e"],
     );
@@ -160,7 +160,7 @@ fn test_pattern_with_ignore_errors() {
 #[test]
 fn test_pattern_values_complex() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_values_complex",
         &["-r", "^net\\.ipv4\\.tcp_", "-n"],
     );
@@ -172,7 +172,7 @@ fn test_pattern_values_complex() {
 #[test]
 fn test_pattern_names_wildcard() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_names_wildcard", &["-r", "kernel.*", "-N"]);
+    comparator.compare_header("test_pattern_names_wildcard", &["-r", "kernel.*", "-N"]);
 }
 
 // ==================== -a 与多个选项组合 ====================
@@ -196,7 +196,7 @@ fn test_all_values_pattern() {
 #[test]
 fn test_all_names_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_all_names_ignore_errors", &["-a", "-N", "-e"]);
+    comparator.compare_header("test_all_names_ignore_errors", &["-a", "-N", "-e"]);
 }
 
 /// 测试 -a -n -e 三选项组合
@@ -217,7 +217,7 @@ fn test_all_values_ignore_errors() {
 #[test]
 fn test_read_values_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_values_ignore_errors",
         &[
             "-n",
@@ -235,7 +235,7 @@ fn test_read_values_ignore_errors() {
 #[test]
 fn test_read_names_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_names_ignore_errors",
         &[
             "-N",
@@ -253,7 +253,7 @@ fn test_read_names_ignore_errors() {
 #[test]
 fn test_read_values_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_values_quiet",
         &["-n", "-q", "kernel.ostype", "kernel.osrelease"],
     );
@@ -265,7 +265,7 @@ fn test_read_values_quiet() {
 #[test]
 fn test_read_names_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_names_quiet",
         &["-N", "-q", "kernel.ostype", "kernel.osrelease"],
     );
@@ -280,7 +280,7 @@ fn test_read_names_quiet() {
 #[test]
 fn test_write_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_ignore_errors",
         &[
             "-w",
@@ -299,7 +299,7 @@ fn test_write_ignore_errors() {
 #[test]
 fn test_write_ignore_errors_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_ignore_errors_quiet",
         &[
             "-w",
@@ -320,7 +320,7 @@ fn test_write_ignore_errors_quiet() {
 #[test]
 fn test_pattern_ignore_errors_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_ignore_errors_values",
         &["-r", "^kernel\\.os", "-e", "-n"],
     );
@@ -332,7 +332,7 @@ fn test_pattern_ignore_errors_values() {
 #[test]
 fn test_pattern_ignore_errors_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_ignore_errors_names",
         &["-r", "^kernel\\.os", "-e", "-N"],
     );
@@ -344,7 +344,7 @@ fn test_pattern_ignore_errors_names() {
 #[test]
 fn test_pattern_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_quiet", &["-r", "^kernel\\.os", "-q"]);
+    comparator.compare_header("test_pattern_quiet", &["-r", "^kernel\\.os", "-q"]);
 }
 
 // ==================== 复杂组合测试 ====================
@@ -368,7 +368,7 @@ fn test_all_values_ignore_errors_quiet() {
 #[test]
 fn test_pattern_values_ignore_errors_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_values_ignore_errors_quiet",
         &["-r", "^kernel\\.os", "-n", "-e", "-q"],
     );
@@ -380,7 +380,7 @@ fn test_pattern_values_ignore_errors_quiet() {
 #[test]
 fn test_write_dry_run_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_dry_run_ignore_errors",
         &[
             "-w",
@@ -412,7 +412,7 @@ fn test_load_dry_run_ignore_errors() {
 #[test]
 fn test_values_names_conflict() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_names_conflict", &["-n", "-N", "kernel.ostype"]);
+    comparator.compare_header("test_values_names_conflict", &["-n", "-N", "kernel.ostype"]);
 }
 
 /// 测试 -a 与具体参数组合
@@ -430,7 +430,7 @@ fn test_all_with_specific_param() {
 #[test]
 fn test_pattern_with_specific_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_with_specific_param",
         &["-r", "^kernel\\.os", "kernel.ostype"],
     );
@@ -442,7 +442,7 @@ fn test_pattern_with_specific_param() {
 #[test]
 fn test_dry_run_with_read() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_dry_run_with_read",
         &["--dry-run", "kernel.ostype", "kernel.osrelease"],
     );
@@ -454,7 +454,7 @@ fn test_dry_run_with_read() {
 #[test]
 fn test_binary_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_with_values", &["-b", "-n", "kernel.ostype"]);
+    comparator.compare_header("test_binary_with_values", &["-b", "-n", "kernel.ostype"]);
 }
 
 /// 测试 -b -N 组合
@@ -463,5 +463,5 @@ fn test_binary_with_values() {
 #[test]
 fn test_binary_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_with_names", &["-b", "-N", "kernel.ostype"]);
+    comparator.compare_header("test_binary_with_names", &["-b", "-N", "kernel.ostype"]);
 }

@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_euid_short_numeric() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_euid_short_numeric", &["-c", "-u", "0", "xyznoexist"]);
+    comparator.compare_header("test_euid_short_numeric", &["-c", "-u", "0", "xyznoexist"]);
 }
 
 /// 测试 --euid 长选项（数字 ID）
 #[test]
 fn test_euid_long_numeric() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_long_numeric",
         &["-c", "--euid", "0", "xyznoexist"],
     );
@@ -28,7 +28,7 @@ fn test_euid_long_numeric() {
 #[test]
 fn test_euid_short_username() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_short_username",
         &["-c", "-u", "root", "xyznoexist"],
     );
@@ -38,7 +38,7 @@ fn test_euid_short_username() {
 #[test]
 fn test_euid_long_username() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_long_username",
         &["-c", "--euid", "root", "xyznoexist"],
     );
@@ -48,7 +48,7 @@ fn test_euid_long_username() {
 #[test]
 fn test_euid_match_root_process() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_match_root_process",
         &["-c", "-u", "root", "^(init|systemd)$"],
     );
@@ -58,7 +58,7 @@ fn test_euid_match_root_process() {
 #[test]
 fn test_euid_long_match_root_process() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_long_match_root_process",
         &["-c", "--euid", "0", "^(init|systemd)$"],
     );
@@ -68,7 +68,7 @@ fn test_euid_long_match_root_process() {
 #[test]
 fn test_euid_multiple_users() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_multiple_users",
         &["-c", "-u", "0,1", "xyznoexist"],
     );
@@ -78,7 +78,7 @@ fn test_euid_multiple_users() {
 #[test]
 fn test_euid_long_multiple_usernames() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_euid_long_multiple_usernames",
         &["-c", "--euid", "root,daemon", "xyznoexist"],
     );

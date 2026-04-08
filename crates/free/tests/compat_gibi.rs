@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_gibi_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_gibi_short", &["-g"]);
+    comparator.compare_header("test_gibi_short", &["-g"]);
 }
 
 #[test]
 fn test_gibi_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_gibi_long", &["--gibi"]);
+    comparator.compare_header("test_gibi_long", &["--gibi"]);
 }

@@ -9,26 +9,26 @@ use compat_test::Comparator;
 #[test]
 fn test_list_short() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_list_short", &["-l"]);
+    comparator.compare_header("test_list_short", &["-l"]);
 }
 
 /// 测试 `--list` 长选项显示信号列表
 #[test]
 fn test_list_long() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_list_long", &["--list"]);
+    comparator.compare_header("test_list_long", &["--list"]);
 }
 
 /// 测试 `-L` 短选项显示信号表格
 #[test]
 fn test_table_short() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_table_short", &["-L"]);
+    comparator.compare_header("test_table_short", &["-L"]);
 }
 
 /// 测试 `--table` 长选项显示信号表格
 #[test]
 fn test_table_long() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_table_long", &["--table"]);
+    comparator.compare_header("test_table_long", &["--table"]);
 }

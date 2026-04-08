@@ -14,48 +14,28 @@
 //! - 使用 `thiserror` 自动实现 `std::error::Error` trait
 //! - 提供 `exit_code()` 方法返回适当的退出码
 
+use std::fmt;
 use std::io;
-use thiserror::Error;
 
 /// Kill 错误类型
 ///
 /// 该枚举定义了 kill 命令可能遇到的所有错误类型，错误消息格式
 /// 与 util-linux kill 保持一致。
-///
-/// # 示例
-///
-/// ```
-/// use kill::error::KillError;
-///
-/// let err = KillError::NoSuchProcess { pid: 12345 };
-/// assert_eq!(format!("{}", err), "No such process");
-/// assert_eq!(err.exit_code(), 1);
-/// ```
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum KillError {
     /// 进程不存在
-    ///
-    /// 当尝试向不存在的进程发送信号时返回此错误。
-    #[error("No such process")]
     NoSuchProcess {
         /// 不存在的进程 ID
         pid: i32,
     },
 
     /// 权限不足
-    ///
-    /// 当没有权限向目标进程发送信号时返回此错误。
-    #[error("Operation not permitted")]
     PermissionDenied {
         /// 目标进程 ID
         pid: i32,
     },
 
     /// 无效信号
-    ///
-    /// 当指定的信号名称或编号无效时返回此错误。
-    /// 错误消息包含有效信号列表。
-    #[error("unknown signal {signal}; valid signals:\n{valid_signals}")]
     InvalidSignal {
         /// 无效的信号名称或编号
         signal: String,
@@ -64,62 +44,39 @@ pub enum KillError {
     },
 
     /// 无效信号名称或编号（简短格式）
-    ///
-    /// 当以 -X 格式指定的信号无效时返回此错误。
-    /// 与 util-linux kill 的错误消息格式一致。
-    #[error("invalid signal name or number: {signal}")]
     InvalidSignalShort {
         /// 无效的信号名称或编号
         signal: String,
     },
 
     /// 未知信号（用于 -l 查询）
-    ///
-    /// 当使用 -l 选项查询未知信号时返回此错误。
-    /// 与 util-linux kill 的错误消息格式一致。
-    #[error("unknown signal: {signal}")]
     UnknownSignal {
         /// 未知的信号名称或编号
         signal: String,
     },
 
     /// 无效 PID 或找不到进程
-    ///
-    /// 当指定的进程名称找不到对应的进程时返回此错误。
-    #[error("cannot find process \"{name}\"")]
     InvalidPid {
         /// 无效的进程名称
         name: String,
     },
 
     /// 参数错误
-    ///
-    /// 当命令行参数格式错误时返回此错误。
-    #[error("argument error: '{argument}'")]
     ArgumentError {
         /// 错误的参数
         argument: String,
     },
 
     /// 参数超出范围
-    ///
-    /// 当数值参数超出有效范围时返回此错误。
-    #[error("argument error: '{argument}': Numerical result out of range")]
     ArgumentOutOfRange {
         /// 超出范围的参数
         argument: String,
     },
 
     /// 缺少参数
-    ///
-    /// 当必需的参数未提供时返回此错误。
-    #[error("not enough arguments")]
     NotEnoughArguments,
 
     /// 选项互斥
-    ///
-    /// 当两个互斥的选项同时使用时返回此错误。
-    #[error("{option1} and {option2} are mutually exclusive")]
     MutuallyExclusive {
         /// 第一个选项
         option1: String,
@@ -128,10 +85,51 @@ pub enum KillError {
     },
 
     /// I/O 错误
-    ///
-    /// 当发生 I/O 操作错误时返回此错误。
-    #[error("I/O error: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
+}
+
+impl fmt::Display for KillError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            KillError::NoSuchProcess { .. } => write!(f, "No such process"),
+            KillError::PermissionDenied { .. } => write!(f, "Operation not permitted"),
+            KillError::InvalidSignal {
+                signal,
+                valid_signals,
+            } => write!(f, "unknown signal {}; valid signals:\n{}", signal, valid_signals),
+            KillError::InvalidSignalShort { signal } => {
+                write!(f, "invalid signal name or number: {}", signal)
+            }
+            KillError::UnknownSignal { signal } => write!(f, "unknown signal: {}", signal),
+            KillError::InvalidPid { name } => write!(f, "cannot find process \"{}\"", name),
+            KillError::ArgumentError { argument } => write!(f, "argument error: '{}'", argument),
+            KillError::ArgumentOutOfRange { argument } => write!(
+                f,
+                "argument error: '{}': Numerical result out of range",
+                argument
+            ),
+            KillError::NotEnoughArguments => write!(f, "not enough arguments"),
+            KillError::MutuallyExclusive { option1, option2 } => {
+                write!(f, "{} and {} are mutually exclusive", option1, option2)
+            }
+            KillError::Io(e) => write!(f, "I/O error: {}", e),
+        }
+    }
+}
+
+impl std::error::Error for KillError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            KillError::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for KillError {
+    fn from(e: io::Error) -> Self {
+        KillError::Io(e)
+    }
 }
 
 impl KillError {

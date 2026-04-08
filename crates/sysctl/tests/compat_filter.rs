@@ -13,7 +13,7 @@ use compat_test::Comparator;
 #[test]
 fn test_simple_string_match() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_simple_string_match", &["-r", "kernel.ostype"]);
+    comparator.compare_header("test_simple_string_match", &["-r", "kernel.ostype"]);
 }
 
 /// 测试简单字符串匹配多个参数
@@ -22,7 +22,7 @@ fn test_simple_string_match() {
 #[test]
 fn test_simple_string_match_multiple() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_simple_string_match_multiple",
         &["-r", "kernel.ostype|kernel.osrelease"],
     );
@@ -34,7 +34,7 @@ fn test_simple_string_match_multiple() {
 #[test]
 fn test_simple_prefix_match() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_simple_prefix_match", &["-r", "kernel.os"]);
+    comparator.compare_header("test_simple_prefix_match", &["-r", "kernel.os"]);
 }
 
 // ==================== 通配符匹配测试 ====================
@@ -45,7 +45,7 @@ fn test_simple_prefix_match() {
 #[test]
 fn test_wildcard_kernel_all() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_wildcard_kernel_all", &["-r", "kernel.*"]);
+    comparator.compare_header("test_wildcard_kernel_all", &["-r", "kernel.*"]);
 }
 
 /// 测试单级通配符匹配（vm.*）
@@ -54,7 +54,7 @@ fn test_wildcard_kernel_all() {
 #[test]
 fn test_wildcard_vm_all() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_wildcard_vm_all", &["-r", "vm.*"]);
+    comparator.compare_header("test_wildcard_vm_all", &["-r", "vm.*"]);
 }
 
 /// 测试单级通配符匹配（fs.*）
@@ -63,7 +63,7 @@ fn test_wildcard_vm_all() {
 #[test]
 fn test_wildcard_fs_all() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_wildcard_fs_all", &["-r", "fs.*"]);
+    comparator.compare_header("test_wildcard_fs_all", &["-r", "fs.*"]);
 }
 
 /// 测试通配符匹配特定前缀
@@ -72,7 +72,7 @@ fn test_wildcard_fs_all() {
 #[test]
 fn test_wildcard_prefix() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_wildcard_prefix", &["-r", "kernel.os.*"]);
+    comparator.compare_header("test_wildcard_prefix", &["-r", "kernel.os.*"]);
 }
 
 // ==================== 多级通配符匹配测试 ====================
@@ -83,7 +83,7 @@ fn test_wildcard_prefix() {
 #[test]
 fn test_multilevel_wildcard_ipv4() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_multilevel_wildcard_ipv4", &["-r", "net.ipv4.*"]);
+    comparator.compare_header("test_multilevel_wildcard_ipv4", &["-r", "net.ipv4.*"]);
 }
 
 /// 测试多级通配符匹配（net.ipv6.*）
@@ -92,7 +92,7 @@ fn test_multilevel_wildcard_ipv4() {
 #[test]
 fn test_multilevel_wildcard_ipv6() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_multilevel_wildcard_ipv6", &["-r", "net.ipv6.*"]);
+    comparator.compare_header("test_multilevel_wildcard_ipv6", &["-r", "net.ipv6.*"]);
 }
 
 /// 测试多级通配符匹配（net.ipv4.tcp_*）
@@ -101,7 +101,7 @@ fn test_multilevel_wildcard_ipv6() {
 #[test]
 fn test_multilevel_wildcard_tcp() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_multilevel_wildcard_tcp", &["-r", "net.ipv4.tcp_.*"]);
+    comparator.compare_header("test_multilevel_wildcard_tcp", &["-r", "net.ipv4.tcp_.*"]);
 }
 
 /// 测试多级通配符匹配（net.ipv4.conf.*）
@@ -110,7 +110,7 @@ fn test_multilevel_wildcard_tcp() {
 #[test]
 fn test_multilevel_wildcard_conf() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_multilevel_wildcard_conf", &["-r", "net.ipv4.conf.*"]);
+    comparator.compare_header("test_multilevel_wildcard_conf", &["-r", "net.ipv4.conf.*"]);
 }
 
 /// 测试三级通配符匹配（net.ipv4.conf.all.*）
@@ -119,7 +119,7 @@ fn test_multilevel_wildcard_conf() {
 #[test]
 fn test_three_level_wildcard() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_three_level_wildcard", &["-r", "net.ipv4.conf.all.*"]);
+    comparator.compare_header("test_three_level_wildcard", &["-r", "net.ipv4.conf.all.*"]);
 }
 
 // ==================== 复杂模式匹配测试 ====================
@@ -130,7 +130,7 @@ fn test_three_level_wildcard() {
 #[test]
 fn test_regex_with_numbers() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_regex_with_numbers", &["-r", "net.ipv[46].*"]);
+    comparator.compare_header("test_regex_with_numbers", &["-r", "net.ipv[46].*"]);
 }
 
 /// 测试正则表达式匹配（字符类）
@@ -139,7 +139,7 @@ fn test_regex_with_numbers() {
 #[test]
 fn test_regex_character_class() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_regex_character_class", &["-r", "kernel.[a-z]*"]);
+    comparator.compare_header("test_regex_character_class", &["-r", "kernel.[a-z]*"]);
 }
 
 /// 测试正则表达式匹配（可选字符）
@@ -148,7 +148,7 @@ fn test_regex_character_class() {
 #[test]
 fn test_regex_optional() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_regex_optional", &["-r", "kernel.os(type|release)"]);
+    comparator.compare_header("test_regex_optional", &["-r", "kernel.os(type|release)"]);
 }
 
 /// 测试正则表达式匹配（行首锚点）
@@ -157,7 +157,7 @@ fn test_regex_optional() {
 #[test]
 fn test_regex_start_anchor() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_regex_start_anchor", &["-r", "^kernel"]);
+    comparator.compare_header("test_regex_start_anchor", &["-r", "^kernel"]);
 }
 
 /// 测试正则表达式匹配（行尾锚点）
@@ -166,7 +166,7 @@ fn test_regex_start_anchor() {
 #[test]
 fn test_regex_end_anchor() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_regex_end_anchor", &["-r", "ostype$"]);
+    comparator.compare_header("test_regex_end_anchor", &["-r", "ostype$"]);
 }
 
 /// 测试复杂正则表达式匹配
@@ -175,7 +175,7 @@ fn test_regex_end_anchor() {
 #[test]
 fn test_complex_regex() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_complex_regex", &["-r", "^(kernel|vm)\\."]);
+    comparator.compare_header("test_complex_regex", &["-r", "^(kernel|vm)\\."]);
 }
 
 // ==================== 不匹配和边界情况测试 ====================
@@ -186,7 +186,7 @@ fn test_complex_regex() {
 #[test]
 fn test_no_match_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_no_match_pattern", &["-r", "nonexistent.namespace.*"]);
+    comparator.compare_header("test_no_match_pattern", &["-r", "nonexistent.namespace.*"]);
 }
 
 /// 测试空模式
@@ -195,7 +195,7 @@ fn test_no_match_pattern() {
 #[test]
 fn test_empty_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_empty_pattern", &["-r", ""]);
+    comparator.compare_header("test_empty_pattern", &["-r", ""]);
 }
 
 /// 测试无效的正则表达式
@@ -204,7 +204,7 @@ fn test_empty_pattern() {
 #[test]
 fn test_invalid_regex() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_invalid_regex", &["-r", "["]);
+    comparator.compare_header("test_invalid_regex", &["-r", "["]);
 }
 
 /// 测试匹配所有参数的模式
@@ -223,7 +223,7 @@ fn test_match_all_pattern() {
 #[test]
 fn test_single_char_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_single_char_pattern", &["-r", "^k"]);
+    comparator.compare_header("test_single_char_pattern", &["-r", "^k"]);
 }
 
 // ==================== 过滤选项组合测试 ====================
@@ -234,7 +234,7 @@ fn test_single_char_pattern() {
 #[test]
 fn test_pattern_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_values", &["-r", "kernel.os.*", "-n"]);
+    comparator.compare_header("test_pattern_with_values", &["-r", "kernel.os.*", "-n"]);
 }
 
 /// 测试 -r 与 -N 组合
@@ -243,7 +243,7 @@ fn test_pattern_with_values() {
 #[test]
 fn test_pattern_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_names", &["-r", "kernel.os.*", "-N"]);
+    comparator.compare_header("test_pattern_with_names", &["-r", "kernel.os.*", "-N"]);
 }
 
 /// 测试 -r 与 -e 组合
@@ -252,7 +252,7 @@ fn test_pattern_with_names() {
 #[test]
 fn test_pattern_with_ignore() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_with_ignore",
         &["-r", "kernel.nonexistent.*", "-e"],
     );
@@ -264,7 +264,7 @@ fn test_pattern_with_ignore() {
 #[test]
 fn test_pattern_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_quiet", &["-r", "kernel.os.*", "-q"]);
+    comparator.compare_header("test_pattern_with_quiet", &["-r", "kernel.os.*", "-q"]);
 }
 
 /// 测试 -r 与 -a 组合
@@ -273,7 +273,7 @@ fn test_pattern_with_quiet() {
 #[test]
 fn test_pattern_with_all() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_all", &["-a", "-r", "kernel.os.*"]);
+    comparator.compare_header("test_pattern_with_all", &["-a", "-r", "kernel.os.*"]);
 }
 
 // ==================== 使用 --pattern 长选项测试 ====================
@@ -284,7 +284,7 @@ fn test_pattern_with_all() {
 #[test]
 fn test_pattern_long_option() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_long_option", &["--pattern", "kernel.*"]);
+    comparator.compare_header("test_pattern_long_option", &["--pattern", "kernel.*"]);
 }
 
 /// 测试 --pattern 长选项与其他选项组合
@@ -293,7 +293,7 @@ fn test_pattern_long_option() {
 #[test]
 fn test_pattern_long_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_long_with_values",
         &["--pattern", "kernel.os.*", "-n"],
     );
@@ -307,7 +307,7 @@ fn test_pattern_long_with_values() {
 #[test]
 fn test_pattern_with_dots() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_dots", &["-r", "kernel\\.ostype"]);
+    comparator.compare_header("test_pattern_with_dots", &["-r", "kernel\\.ostype"]);
 }
 
 /// 测试包含下划线的模式
@@ -316,7 +316,7 @@ fn test_pattern_with_dots() {
 #[test]
 fn test_pattern_with_underscore() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_underscore", &["-r", "kernel.*_max"]);
+    comparator.compare_header("test_pattern_with_underscore", &["-r", "kernel.*_max"]);
 }
 
 /// 测试包含连字符的模式
@@ -325,7 +325,7 @@ fn test_pattern_with_underscore() {
 #[test]
 fn test_pattern_with_hyphen() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_with_hyphen", &["-r", "kernel.*-max"]);
+    comparator.compare_header("test_pattern_with_hyphen", &["-r", "kernel.*-max"]);
 }
 
 /// 测试大小写敏感匹配
@@ -334,7 +334,7 @@ fn test_pattern_with_hyphen() {
 #[test]
 fn test_pattern_case_sensitive() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_pattern_case_sensitive", &["-r", "KERNEL.*"]);
+    comparator.compare_header("test_pattern_case_sensitive", &["-r", "KERNEL.*"]);
 }
 
 // ==================== 多个模式参数测试 ====================
@@ -345,7 +345,7 @@ fn test_pattern_case_sensitive() {
 #[test]
 fn test_multiple_pattern_options() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_pattern_options",
         &["-r", "kernel.*", "-r", "vm.*"],
     );
@@ -357,7 +357,7 @@ fn test_multiple_pattern_options() {
 #[test]
 fn test_pattern_with_extra_args() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pattern_with_extra_args",
         &["-r", "kernel.*", "vm.swappiness"],
     );

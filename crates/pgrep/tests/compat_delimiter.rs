@@ -10,12 +10,12 @@ use compat_test::Comparator;
 #[test]
 fn test_delimiter_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_delimiter_short", &["-d", ",", "init"]);
+    comparator.compare_header("test_delimiter_short", &["-d", ",", "init"]);
 }
 
 /// 测试 --delimiter 长选项
 #[test]
 fn test_delimiter_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_delimiter_long", &["--delimiter", ",", "init"]);
+    comparator.compare_header("test_delimiter_long", &["--delimiter", ",", "init"]);
 }

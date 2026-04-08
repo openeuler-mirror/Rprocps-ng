@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_help_short() {
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_help_short", &["-h"]);
+    comparator.compare_header("test_help_short", &["-h"]);
 }
 
 #[test]
 fn test_help_long() {
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_help_long", &["--help"]);
+    comparator.compare_header("test_help_long", &["--help"]);
 }

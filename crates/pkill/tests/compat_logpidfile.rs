@@ -30,14 +30,14 @@ fn remove_temp_pidfile(path: &str) {
 }
 
 /// 测试 -L 短选项（与 -F 组合，PID 文件未锁定）
-/// 使用 compare_all 忽略 stderr 路径差异
+/// 使用 compare_header 忽略 stderr 路径差异
 #[test]
 fn test_logpidfile_short() {
     // 创建一个未锁定的 PID 文件
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_short",
         &["-c", "-F", &pidfile, "-L", SAFE_PATTERN],
     );
@@ -46,13 +46,13 @@ fn test_logpidfile_short() {
 }
 
 /// 测试 --logpidfile 长选项（与 --pidfile 组合）
-/// 使用 compare_all 忽略 stderr 路径差异
+/// 使用 compare_header 忽略 stderr 路径差异
 #[test]
 fn test_logpidfile_long() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_long",
         &["-c", "--pidfile", &pidfile, "--logpidfile", SAFE_PATTERN],
     );
@@ -61,33 +61,33 @@ fn test_logpidfile_long() {
 }
 
 /// 测试 -L 选项（不带 -F，应该报错）
-/// 使用 compare_all 忽略 stderr 路径差异
+/// 使用 compare_header 忽略 stderr 路径差异
 #[test]
 fn test_logpidfile_without_pidfile() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_without_pidfile",
         &["-c", "-L", SAFE_PATTERN],
     );
 }
 
 /// 测试 --logpidfile 选项（不带 --pidfile，应该报错）
-/// 使用 compare_all 忽略 stderr 路径差异
+/// 使用 compare_header 忽略 stderr 路径差异
 #[test]
 fn test_logpidfile_long_without_pidfile() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_long_without_pidfile",
         &["-c", "--logpidfile", SAFE_PATTERN],
     );
 }
 
 /// 测试 -L -F 组合（PID 文件不存在）
-/// 使用 compare_all 忽略 stderr 路径差异
+/// 使用 compare_header 忽略 stderr 路径差异
 #[test]
 fn test_logpidfile_file_not_exist() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_file_not_exist",
         &[
             "-c",

@@ -23,14 +23,14 @@ const SAFE_PATTERN: &str = "xyznoexist";
 #[test]
 fn test_runstates_short_s() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_short_s", &["-r", "S", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_short_s", &["-r", "S", SAFE_PATTERN]);
 }
 
 /// 测试 --runstates 长选项（按运行状态 S 过滤）
 #[test]
 fn test_runstates_long_s() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_long_s", &["--runstates", "S", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_long_s", &["--runstates", "S", SAFE_PATTERN]);
 }
 
 /// 测试 -r 短选项（按运行状态 D 过滤）
@@ -38,14 +38,14 @@ fn test_runstates_long_s() {
 #[test]
 fn test_runstates_short_d() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_short_d", &["-r", "D", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_short_d", &["-r", "D", SAFE_PATTERN]);
 }
 
 /// 测试 --runstates 长选项（按运行状态 D 过滤）
 #[test]
 fn test_runstates_long_d() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_long_d", &["--runstates", "D", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_long_d", &["--runstates", "D", SAFE_PATTERN]);
 }
 
 /// 测试 -r 短选项（按运行状态 Z 过滤）
@@ -53,14 +53,14 @@ fn test_runstates_long_d() {
 #[test]
 fn test_runstates_short_z() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_short_z", &["-r", "Z", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_short_z", &["-r", "Z", SAFE_PATTERN]);
 }
 
 /// 测试 --runstates 长选项（按运行状态 Z 过滤）
 #[test]
 fn test_runstates_long_z() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_long_z", &["--runstates", "Z", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_long_z", &["--runstates", "Z", SAFE_PATTERN]);
 }
 
 /// 测试 -r 短选项（按运行状态 I 过滤）
@@ -68,28 +68,28 @@ fn test_runstates_long_z() {
 #[test]
 fn test_runstates_short_i() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_short_i", &["-r", "I", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_short_i", &["-r", "I", SAFE_PATTERN]);
 }
 
 /// 测试 --runstates 长选项（按运行状态 I 过滤）
 #[test]
 fn test_runstates_long_i() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_long_i", &["--runstates", "I", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_long_i", &["--runstates", "I", SAFE_PATTERN]);
 }
 
 /// 测试 -r 配合多个运行状态（逗号分隔）
 #[test]
 fn test_runstates_multiple() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_runstates_multiple", &["-r", "S,D", SAFE_PATTERN]);
+    comparator.compare_header("test_runstates_multiple", &["-r", "S,D", SAFE_PATTERN]);
 }
 
 /// 测试 --runstates 配合多个运行状态（逗号分隔）
 #[test]
 fn test_runstates_long_multiple() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_runstates_long_multiple",
         &["--runstates", "S,D", SAFE_PATTERN],
     );

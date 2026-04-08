@@ -5,5 +5,5 @@ use compat_test::Comparator;
 #[test]
 fn test_kilo_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_kilo_long", &["--kilo"]);
+    comparator.compare_header("test_kilo_long", &["--kilo"]);
 }

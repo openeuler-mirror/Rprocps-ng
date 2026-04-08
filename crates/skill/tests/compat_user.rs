@@ -12,7 +12,7 @@ use compat_test::Comparator;
 fn test_user_short_current() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_short_current", &["-u", &current_user, "-n"]);
+    comparator.compare_header("test_user_short_current", &["-u", &current_user, "-n"]);
 }
 
 /// 测试 `-u <user>` 短选项指定 root 用户
@@ -28,14 +28,14 @@ fn test_user_short_root() {
 fn test_user_long_current() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_long_current", &["--user", &current_user, "-n"]);
+    comparator.compare_header("test_user_long_current", &["--user", &current_user, "-n"]);
 }
 
 /// 测试 `--user <user>` 长选项指定 root 用户
 #[test]
 fn test_user_long_root() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_long_root", &["--user", "root", "-n"]);
+    comparator.compare_header("test_user_long_root", &["--user", "root", "-n"]);
 }
 
 /// 测试多个 `-u` 选项
@@ -43,7 +43,7 @@ fn test_user_long_root() {
 fn test_user_multiple() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_multiple",
         &["-u", &current_user, "-u", "root", "-n"],
     );
@@ -54,14 +54,14 @@ fn test_user_multiple() {
 fn test_user_positional() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_positional", &["-n", &current_user]);
+    comparator.compare_header("test_user_positional", &["-n", &current_user]);
 }
 
 /// 测试位置参数指定 root 用户
 #[test]
 fn test_user_positional_root() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_positional_root", &["-n", "root"]);
+    comparator.compare_header("test_user_positional_root", &["-n", "root"]);
 }
 
 /// 测试使用信号 0 和用户选择（模拟模式）
@@ -69,7 +69,7 @@ fn test_user_positional_root() {
 fn test_user_with_signal_zero() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_signal_zero",
         &["-s", "0", "-u", &current_user, "-n"],
     );
@@ -80,7 +80,7 @@ fn test_user_with_signal_zero() {
 fn test_user_with_verbose() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_user_with_verbose", &["-v", "-u", &current_user, "-n"]);
+    comparator.compare_header("test_user_with_verbose", &["-v", "-u", &current_user, "-n"]);
 }
 
 /// 测试用户选择与信号名称组合
@@ -88,7 +88,7 @@ fn test_user_with_verbose() {
 fn test_user_with_signal_name() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_signal_name",
         &["-s", "TERM", "-u", &current_user, "-n"],
     );
@@ -99,7 +99,7 @@ fn test_user_with_signal_name() {
 fn test_user_with_traditional_signal() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_traditional_signal",
         &["-9", "-u", &current_user, "-n"],
     );

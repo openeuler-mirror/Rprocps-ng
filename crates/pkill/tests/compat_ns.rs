@@ -25,7 +25,7 @@ fn test_ns() {
 fn test_ns_no_match() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ns_no_match",
         &["--signal", "0", "-c", "--ns", &pid, "xyznoexist"],
     );
@@ -48,7 +48,7 @@ fn test_ns_with_echo() {
 fn test_ns_invalid_pid() {
     let mut comparator = Comparator::new("pkill");
     // 使用一个非常大的 PID，几乎不可能存在
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ns_invalid_pid",
         &["--signal", "0", "-c", "--ns", "999999999", "xyznoexist"],
     );

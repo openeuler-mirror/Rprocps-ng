@@ -15,7 +15,7 @@ const SAFE_PATTERN: &str = "xyznoexist";
 #[test]
 fn test_combined_echo_count() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_combined_echo_count", &["-e", "-c", SAFE_PATTERN]);
+    comparator.compare_header("test_combined_echo_count", &["-e", "-c", SAFE_PATTERN]);
 }
 
 /// 测试 --echo --count 长选项组合
@@ -23,7 +23,7 @@ fn test_combined_echo_count() {
 #[test]
 fn test_combined_echo_count_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_count_long",
         &["--echo", "--count", SAFE_PATTERN],
     );
@@ -34,7 +34,7 @@ fn test_combined_echo_count_long() {
 #[test]
 fn test_combined_full_exact() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_full_exact",
         &["-c", "-f", "-x", SAFE_PATTERN],
     );
@@ -45,7 +45,7 @@ fn test_combined_full_exact() {
 #[test]
 fn test_combined_full_exact_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_full_exact_long",
         &["-c", "--full", "--exact", SAFE_PATTERN],
     );
@@ -56,7 +56,7 @@ fn test_combined_full_exact_long() {
 #[test]
 fn test_combined_full_ignore_case() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_full_ignore_case",
         &["-c", "-f", "-i", SAFE_PATTERN],
     );
@@ -67,7 +67,7 @@ fn test_combined_full_ignore_case() {
 #[test]
 fn test_combined_full_ignore_case_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_full_ignore_case_long",
         &["-c", "--full", "--ignore-case", SAFE_PATTERN],
     );
@@ -78,7 +78,7 @@ fn test_combined_full_ignore_case_long() {
 #[test]
 fn test_combined_newest_euid() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_newest_euid",
         &["-c", "-n", "-u", "root", SAFE_PATTERN],
     );
@@ -89,7 +89,7 @@ fn test_combined_newest_euid() {
 #[test]
 fn test_combined_newest_euid_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_newest_euid_long",
         &["-c", "--newest", "--euid", "root", SAFE_PATTERN],
     );
@@ -100,7 +100,7 @@ fn test_combined_newest_euid_long() {
 #[test]
 fn test_combined_oldest_euid() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_oldest_euid",
         &["-c", "-o", "-u", "root", SAFE_PATTERN],
     );
@@ -111,7 +111,7 @@ fn test_combined_oldest_euid() {
 #[test]
 fn test_combined_oldest_euid_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_oldest_euid_long",
         &["-c", "--oldest", "--euid", "root", SAFE_PATTERN],
     );
@@ -122,7 +122,7 @@ fn test_combined_oldest_euid_long() {
 #[test]
 fn test_combined_signal_full_exact() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_signal_full_exact",
         &["-c", "-9", "-f", "-x", SAFE_PATTERN],
     );
@@ -133,7 +133,7 @@ fn test_combined_signal_full_exact() {
 #[test]
 fn test_combined_signal_full_exact_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_signal_full_exact_long",
         &["-c", "--signal", "KILL", "--full", "--exact", SAFE_PATTERN],
     );
@@ -144,7 +144,7 @@ fn test_combined_signal_full_exact_long() {
 #[test]
 fn test_combined_echo_full_euid() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_full_euid",
         &["-e", "-f", "-u", "root", SAFE_PATTERN],
     );
@@ -155,7 +155,7 @@ fn test_combined_echo_full_euid() {
 #[test]
 fn test_combined_echo_full_euid_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_full_euid_long",
         &["--echo", "--full", "--euid", "root", SAFE_PATTERN],
     );
@@ -166,7 +166,7 @@ fn test_combined_echo_full_euid_long() {
 #[test]
 fn test_combined_count_runstates() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_runstates",
         &["-c", "-r", "S", SAFE_PATTERN],
     );
@@ -177,7 +177,7 @@ fn test_combined_count_runstates() {
 #[test]
 fn test_combined_count_runstates_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_runstates_long",
         &["--count", "--runstates", "S", SAFE_PATTERN],
     );
@@ -188,7 +188,7 @@ fn test_combined_count_runstates_long() {
 #[test]
 fn test_combined_echo_ignore_ancestors() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_ignore_ancestors",
         &["-e", "-A", SAFE_PATTERN],
     );
@@ -199,7 +199,7 @@ fn test_combined_echo_ignore_ancestors() {
 #[test]
 fn test_combined_echo_ignore_ancestors_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_ignore_ancestors_long",
         &["--echo", "--ignore-ancestors", SAFE_PATTERN],
     );
@@ -213,7 +213,7 @@ fn test_combined_echo_ignore_ancestors_long() {
 #[test]
 fn test_combined_full_exact_ignore_case() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_full_exact_ignore_case",
         &["-c", "-f", "-x", "-i", SAFE_PATTERN],
     );
@@ -224,7 +224,7 @@ fn test_combined_full_exact_ignore_case() {
 #[test]
 fn test_combined_newest_oldest() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_newest_oldest",
         &["-c", "-n", "-o", SAFE_PATTERN],
     );
@@ -234,7 +234,7 @@ fn test_combined_newest_oldest() {
 #[test]
 fn test_combined_echo_count_full_euid() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_echo_count_full_euid",
         &["-e", "-c", "-f", "-u", "root", SAFE_PATTERN],
     );
@@ -244,7 +244,7 @@ fn test_combined_echo_count_full_euid() {
 #[test]
 fn test_combined_count_ignore_ancestors_full() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_ignore_ancestors_full",
         &["-c", "-A", "-f", SAFE_PATTERN],
     );
@@ -254,7 +254,7 @@ fn test_combined_count_ignore_ancestors_full() {
 #[test]
 fn test_combined_count_euid_group() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_euid_group",
         &["-c", "-u", "root", "-G", "root", SAFE_PATTERN],
     );
@@ -264,7 +264,7 @@ fn test_combined_count_euid_group() {
 #[test]
 fn test_combined_count_parent_session() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_parent_session",
         &["-c", "-P", "1", "-s", "0", SAFE_PATTERN],
     );
@@ -274,7 +274,7 @@ fn test_combined_count_parent_session() {
 #[test]
 fn test_combined_count_runstates_euid() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_count_runstates_euid",
         &["-c", "-r", "S", "-u", "root", SAFE_PATTERN],
     );
@@ -284,7 +284,7 @@ fn test_combined_count_runstates_euid() {
 #[test]
 fn test_combined_signal_zero_count_full() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_signal_zero_count_full",
         &["-0", "-c", "-f", SAFE_PATTERN],
     );

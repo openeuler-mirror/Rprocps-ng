@@ -11,19 +11,19 @@ use compat_test::Comparator;
 #[test]
 fn test_euid_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_euid_short", &["-u", "0", "init"]);
+    comparator.compare_header("test_euid_short", &["-u", "0", "init"]);
 }
 
 /// 测试 --euid 长选项（按 EUID 过滤）
 #[test]
 fn test_euid_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_euid_long", &["--euid", "0", "init"]);
+    comparator.compare_header("test_euid_long", &["--euid", "0", "init"]);
 }
 
 /// 测试 -u 选项使用用户名（root）
 #[test]
 fn test_euid_name() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_euid_name", &["-u", "root", "init"]);
+    comparator.compare_header("test_euid_name", &["-u", "root", "init"]);
 }

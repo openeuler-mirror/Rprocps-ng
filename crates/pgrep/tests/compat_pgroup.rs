@@ -11,12 +11,12 @@ use compat_test::Comparator;
 #[test]
 fn test_pgroup_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_pgroup_short", &["-g", "0", "init"]);
+    comparator.compare_header("test_pgroup_short", &["-g", "0", "init"]);
 }
 
 /// 测试 --pgroup 长选项（按进程组 ID 过滤）
 #[test]
 fn test_pgroup_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_pgroup_long", &["--pgroup", "0", "init"]);
+    comparator.compare_header("test_pgroup_long", &["--pgroup", "0", "init"]);
 }

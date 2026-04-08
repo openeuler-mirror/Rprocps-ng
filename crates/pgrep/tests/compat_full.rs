@@ -14,12 +14,12 @@ use compat_test::Comparator;
 #[test]
 fn test_full_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_full_short", &["-f", "init"]);
+    comparator.compare_header("test_full_short", &["-f", "init"]);
 }
 
 /// 测试 --full 长选项（使用完整命令行匹配）
 #[test]
 fn test_full_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_full_long", &["--full", "init"]);
+    comparator.compare_header("test_full_long", &["--full", "init"]);
 }

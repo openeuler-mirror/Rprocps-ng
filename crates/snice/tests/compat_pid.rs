@@ -13,7 +13,7 @@
 //!
 //! ## 接口选择
 //!
-//! 使用 `compare_all` 接口，因为：
+//! 使用 `compare_header` 接口，因为：
 //! - snice 的主要输出在标准错误（详细模式）
 //! - 非详细模式下通常无标准输出
 //! - 进程信息是动态的（PID、nice 值等）
@@ -46,7 +46,7 @@ fn get_current_pid() -> String {
 fn test_pid_short_option() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_short_option", &["+5", "-p", &pid]);
+    comparator.compare_header("test_pid_short_option", &["+5", "-p", &pid]);
 }
 
 /// 测试 `--pid` 长格式 PID 选项
@@ -57,7 +57,7 @@ fn test_pid_short_option() {
 fn test_pid_long_option() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_long_option", &["+5", "--pid", &pid]);
+    comparator.compare_header("test_pid_long_option", &["+5", "--pid", &pid]);
 }
 
 /// 测试位置参数指定 PID
@@ -68,7 +68,7 @@ fn test_pid_long_option() {
 fn test_pid_positional_argument() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_positional_argument", &["+5", &pid]);
+    comparator.compare_header("test_pid_positional_argument", &["+5", &pid]);
 }
 
 /// 测试 PID 选项与详细输出组合
@@ -80,7 +80,7 @@ fn test_pid_positional_argument() {
 fn test_pid_with_verbose() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_with_verbose", &["+5", "-v", "-p", &pid]);
+    comparator.compare_header("test_pid_with_verbose", &["+5", "-v", "-p", &pid]);
 }
 
 /// 测试 PID 选项在 nice 值之前
@@ -91,7 +91,7 @@ fn test_pid_with_verbose() {
 fn test_pid_before_adjustment() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_before_adjustment", &["-p", &pid, "+5"]);
+    comparator.compare_header("test_pid_before_adjustment", &["-p", &pid, "+5"]);
 }
 
 /// 测试仅使用 PID 选项（无 nice 值）
@@ -102,7 +102,7 @@ fn test_pid_before_adjustment() {
 fn test_pid_without_adjustment() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_without_adjustment", &["-p", &pid]);
+    comparator.compare_header("test_pid_without_adjustment", &["-p", &pid]);
 }
 
 /// 测试 PID 选项与 `-n` 选项组合
@@ -114,7 +114,7 @@ fn test_pid_without_adjustment() {
 fn test_pid_with_no_action() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_with_no_action", &["+5", "-n", "-p", &pid]);
+    comparator.compare_header("test_pid_with_no_action", &["+5", "-n", "-p", &pid]);
 }
 
 /// 测试 PID 选项与用户选择器组合
@@ -127,7 +127,7 @@ fn test_pid_with_user() {
     let pid = get_current_pid();
     let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_with_user", &["+5", "-p", &pid, "-u", &user]);
+    comparator.compare_header("test_pid_with_user", &["+5", "-p", &pid, "-u", &user]);
 }
 
 /// 测试不存在的 PID
@@ -138,7 +138,7 @@ fn test_pid_with_user() {
 #[test]
 fn test_pid_nonexistent() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_nonexistent", &["+5", "-p", "999999999"]);
+    comparator.compare_header("test_pid_nonexistent", &["+5", "-p", "999999999"]);
 }
 
 /// 测试无效的 PID（非数字）
@@ -148,7 +148,7 @@ fn test_pid_nonexistent() {
 #[test]
 fn test_pid_invalid_non_numeric() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_invalid_non_numeric", &["+5", "-p", "abc"]);
+    comparator.compare_header("test_pid_invalid_non_numeric", &["+5", "-p", "abc"]);
 }
 
 /// 测试多个 PID（多次使用 `-p` 选项）
@@ -159,7 +159,7 @@ fn test_pid_invalid_non_numeric() {
 fn test_pid_multiple() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_multiple", &["+5", "-p", &pid, "-p", "1"]);
+    comparator.compare_header("test_pid_multiple", &["+5", "-p", &pid, "-p", "1"]);
 }
 
 /// 测试 PID 选项缺少参数
@@ -169,7 +169,7 @@ fn test_pid_multiple() {
 #[test]
 fn test_pid_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_missing_argument", &["+5", "-p"]);
+    comparator.compare_header("test_pid_missing_argument", &["+5", "-p"]);
 }
 
 /// 测试负数 PID
@@ -179,7 +179,7 @@ fn test_pid_missing_argument() {
 #[test]
 fn test_pid_negative() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_negative", &["+5", "-p", "-1"]);
+    comparator.compare_header("test_pid_negative", &["+5", "-p", "-1"]);
 }
 
 /// 测试零 PID
@@ -190,7 +190,7 @@ fn test_pid_negative() {
 #[test]
 fn test_pid_zero() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_zero", &["+5", "-p", "0"]);
+    comparator.compare_header("test_pid_zero", &["+5", "-p", "0"]);
 }
 
 /// 测试空 PID
@@ -200,7 +200,7 @@ fn test_pid_zero() {
 #[test]
 fn test_pid_empty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_empty", &["+5", "-p", ""]);
+    comparator.compare_header("test_pid_empty", &["+5", "-p", ""]);
 }
 
 /// 测试 PID 包含特殊字符
@@ -210,7 +210,7 @@ fn test_pid_empty() {
 #[test]
 fn test_pid_special_characters() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_special_characters", &["+5", "-p", "123abc"]);
+    comparator.compare_header("test_pid_special_characters", &["+5", "-p", "123abc"]);
 }
 
 /// 测试 PID 超出范围
@@ -220,7 +220,7 @@ fn test_pid_special_characters() {
 #[test]
 fn test_pid_out_of_range() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_out_of_range", &["+5", "-p", "9999999999999999"]);
+    comparator.compare_header("test_pid_out_of_range", &["+5", "-p", "9999999999999999"]);
 }
 
 /// 测试多个 PID 包含不存在的 PID
@@ -231,7 +231,7 @@ fn test_pid_out_of_range() {
 fn test_pid_multiple_with_nonexistent() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pid_multiple_with_nonexistent",
         &["+5", "-p", &pid, "-p", "999999999"],
     );
@@ -246,7 +246,7 @@ fn test_pid_multiple_with_nonexistent() {
 fn test_pid_with_tty() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_with_tty", &["+5", "-p", &pid, "-t", "pts/0"]);
+    comparator.compare_header("test_pid_with_tty", &["+5", "-p", &pid, "-t", "pts/0"]);
 }
 
 /// 测试 PID 选项与命令选择器组合
@@ -258,7 +258,7 @@ fn test_pid_with_tty() {
 fn test_pid_with_command() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_with_command", &["+5", "-p", &pid, "-c", "bash"]);
+    comparator.compare_header("test_pid_with_command", &["+5", "-p", &pid, "-c", "bash"]);
 }
 
 /// 测试 PID 1（init/systemd 进程）
@@ -269,7 +269,7 @@ fn test_pid_with_command() {
 #[test]
 fn test_pid_init_process() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_init_process", &["+5", "-p", "1"]);
+    comparator.compare_header("test_pid_init_process", &["+5", "-p", "1"]);
 }
 
 /// 测试位置参数指定多个 PID
@@ -280,7 +280,7 @@ fn test_pid_init_process() {
 fn test_pid_multiple_positional() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_multiple_positional", &["+5", &pid, "1"]);
+    comparator.compare_header("test_pid_multiple_positional", &["+5", &pid, "1"]);
 }
 
 /// 测试混合使用 `-p` 选项和位置参数
@@ -292,7 +292,7 @@ fn test_pid_multiple_positional() {
 fn test_pid_mixed_option_and_positional() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pid_mixed_option_and_positional",
         &["+5", "-p", &pid, "1"],
     );

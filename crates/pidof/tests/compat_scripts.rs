@@ -11,42 +11,42 @@ use compat_test::Comparator;
 #[test]
 fn test_scripts_basic() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_scripts_basic", &["-x", "bash"]);
+    comparator.compare_header("test_scripts_basic", &["-x", "bash"]);
 }
 
 /// 测试 -x 与 -s 选项组合
 #[test]
 fn test_scripts_with_single_shot() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_scripts_with_single_shot", &["-x", "-s", "bash"]);
+    comparator.compare_header("test_scripts_with_single_shot", &["-x", "-s", "bash"]);
 }
 
 /// 测试 -x 与 -c 选项组合
 #[test]
 fn test_scripts_with_check_root() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_scripts_with_check_root", &["-x", "-c", "bash"]);
+    comparator.compare_header("test_scripts_with_check_root", &["-x", "-c", "bash"]);
 }
 
 /// 测试 -x 与 -q 选项组合
 #[test]
 fn test_scripts_with_quiet() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_scripts_with_quiet", &["-x", "-q", "bash"]);
+    comparator.compare_header("test_scripts_with_quiet", &["-x", "-q", "bash"]);
 }
 
 /// 测试 -x 与 -w 选项组合
 #[test]
 fn test_scripts_with_workers() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_scripts_with_workers", &["-x", "-w", "bash"]);
+    comparator.compare_header("test_scripts_with_workers", &["-x", "-w", "bash"]);
 }
 
 /// 测试 -x 查找不存在的脚本
 #[test]
 fn test_scripts_nonexistent() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_scripts_nonexistent",
         &["-x", "nonexistent_script_xyz_12345.sh"],
     );

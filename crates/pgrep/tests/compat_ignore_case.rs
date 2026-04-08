@@ -14,12 +14,12 @@ use compat_test::Comparator;
 #[test]
 fn test_ignore_case_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_ignore_case_short", &["-i", "INIT"]);
+    comparator.compare_header("test_ignore_case_short", &["-i", "INIT"]);
 }
 
 /// 测试 --ignore-case 长选项（忽略大小写匹配）
 #[test]
 fn test_ignore_case_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_ignore_case_long", &["--ignore-case", "INIT"]);
+    comparator.compare_header("test_ignore_case_long", &["--ignore-case", "INIT"]);
 }

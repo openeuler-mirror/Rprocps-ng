@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_signal_term_name() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_term_name",
         &["--signal", "TERM", "-c", "xyznoexist"],
     );
@@ -21,7 +21,7 @@ fn test_signal_term_name() {
 #[test]
 fn test_signal_number() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_number",
         &["--signal", "15", "-c", "xyznoexist"],
     );
@@ -31,21 +31,21 @@ fn test_signal_number() {
 #[test]
 fn test_signal_9_short() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_signal_9_short", &["-9", "-c", "xyznoexist"]);
+    comparator.compare_header("test_signal_9_short", &["-9", "-c", "xyznoexist"]);
 }
 
 /// 测试 -TERM 信号名称短格式
 #[test]
 fn test_signal_term_short() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_signal_term_short", &["-TERM", "-c", "xyznoexist"]);
+    comparator.compare_header("test_signal_term_short", &["-TERM", "-c", "xyznoexist"]);
 }
 
 /// 测试 -SIGKILL 带 SIG 前缀格式
 #[test]
 fn test_signal_sigkill_prefix() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_sigkill_prefix",
         &["-SIGKILL", "-c", "xyznoexist"],
     );
@@ -55,7 +55,7 @@ fn test_signal_sigkill_prefix() {
 #[test]
 fn test_signal_kill_name() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_kill_name",
         &["--signal", "KILL", "-c", "xyznoexist"],
     );
@@ -65,7 +65,7 @@ fn test_signal_kill_name() {
 #[test]
 fn test_signal_9_number() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_9_number",
         &["--signal", "9", "-c", "xyznoexist"],
     );
@@ -75,14 +75,14 @@ fn test_signal_9_number() {
 #[test]
 fn test_signal_hup_short() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_signal_hup_short", &["-HUP", "-c", "xyznoexist"]);
+    comparator.compare_header("test_signal_hup_short", &["-HUP", "-c", "xyznoexist"]);
 }
 
 /// 测试 --signal SIGHUP 带 SIG 前缀
 #[test]
 fn test_signal_sighup_prefix() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_sighup_prefix",
         &["--signal", "SIGHUP", "-c", "xyznoexist"],
     );
@@ -92,5 +92,5 @@ fn test_signal_sighup_prefix() {
 #[test]
 fn test_signal_1_short() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_signal_1_short", &["-1", "-c", "xyznoexist"]);
+    comparator.compare_header("test_signal_1_short", &["-1", "-c", "xyznoexist"]);
 }

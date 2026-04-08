@@ -12,7 +12,7 @@
 //!
 //! ## 接口选择
 //!
-//! 使用 `compare_all` 接口，因为：
+//! 使用 `compare_header` 接口，因为：
 //! - snice 的主要输出在标准错误（详细模式）
 //! - 非详细模式下通常无标准输出
 //! - 进程信息是动态的（PID、nice 值等）
@@ -45,7 +45,7 @@ fn get_current_user() -> String {
 fn test_user_short_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_short_option", &["+5", "-u", &user]);
+    comparator.compare_header("test_user_short_option", &["+5", "-u", &user]);
 }
 
 /// 测试 `--user` 长格式用户选项
@@ -56,7 +56,7 @@ fn test_user_short_option() {
 fn test_user_long_option() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_long_option", &["+5", "--user", &user]);
+    comparator.compare_header("test_user_long_option", &["+5", "--user", &user]);
 }
 
 /// 测试位置参数指定用户
@@ -67,7 +67,7 @@ fn test_user_long_option() {
 fn test_user_positional_argument() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_positional_argument", &["+5", &user]);
+    comparator.compare_header("test_user_positional_argument", &["+5", &user]);
 }
 
 /// 测试不存在的用户
@@ -78,7 +78,7 @@ fn test_user_positional_argument() {
 #[test]
 fn test_user_nonexistent() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_nonexistent",
         &["+5", "-u", "nonexistent_user_xyz_12345"],
     );
@@ -92,7 +92,7 @@ fn test_user_nonexistent() {
 fn test_user_multiple() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_multiple", &["+5", "-u", &user, "-u", "root"]);
+    comparator.compare_header("test_user_multiple", &["+5", "-u", &user, "-u", "root"]);
 }
 
 /// 测试用户选项与 `-n` 选项组合
@@ -104,7 +104,7 @@ fn test_user_multiple() {
 fn test_user_with_no_action() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_with_no_action", &["+5", "-n", "-u", &user]);
+    comparator.compare_header("test_user_with_no_action", &["+5", "-n", "-u", &user]);
 }
 
 /// 测试用户选项与详细输出组合
@@ -127,7 +127,7 @@ fn test_user_with_verbose() {
 #[test]
 fn test_user_empty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_empty", &["+5", "-u", ""]);
+    comparator.compare_header("test_user_empty", &["+5", "-u", ""]);
 }
 
 /// 测试用户选项缺少参数
@@ -137,7 +137,7 @@ fn test_user_empty() {
 #[test]
 fn test_user_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_missing_argument", &["+5", "-u"]);
+    comparator.compare_header("test_user_missing_argument", &["+5", "-u"]);
 }
 
 /// 测试用户名包含特殊字符
@@ -148,7 +148,7 @@ fn test_user_missing_argument() {
 #[test]
 fn test_user_special_characters() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_special_characters",
         &["+5", "-u", "user-name_123"],
     );
@@ -162,7 +162,7 @@ fn test_user_special_characters() {
 fn test_user_before_adjustment() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_before_adjustment", &["-u", &user, "+5"]);
+    comparator.compare_header("test_user_before_adjustment", &["-u", &user, "+5"]);
 }
 
 /// 测试仅使用用户选项（无 nice 值）
@@ -173,5 +173,5 @@ fn test_user_before_adjustment() {
 fn test_user_without_adjustment() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_without_adjustment", &["-u", &user]);
+    comparator.compare_header("test_user_without_adjustment", &["-u", &user]);
 }

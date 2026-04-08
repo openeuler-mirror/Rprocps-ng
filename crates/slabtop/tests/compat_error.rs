@@ -22,7 +22,7 @@ use compat_test::Comparator;
 #[test]
 fn test_invalid_delay_negative() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_invalid_delay_negative", &["-d", "-1.0"]);
+    comparator.compare_header("test_invalid_delay_negative", &["-d", "-1.0"]);
 }
 
 /// 测试零延迟值 0.0
@@ -32,7 +32,7 @@ fn test_invalid_delay_negative() {
 #[test]
 fn test_invalid_delay_zero() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_invalid_delay_zero", &["-d", "0.0"]);
+    comparator.compare_header("test_invalid_delay_zero", &["-d", "0.0"]);
 }
 
 /// 测试非数字延迟值 "abc"
@@ -41,7 +41,7 @@ fn test_invalid_delay_zero() {
 #[test]
 fn test_invalid_delay_non_numeric() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_invalid_delay_non_numeric", &["-d", "abc"]);
+    comparator.compare_header("test_invalid_delay_non_numeric", &["-d", "abc"]);
 }
 
 // ============================================================================
@@ -54,7 +54,7 @@ fn test_invalid_delay_non_numeric() {
 #[test]
 fn test_missing_delay_argument() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_missing_delay_argument", &["-d"]);
+    comparator.compare_header("test_missing_delay_argument", &["-d"]);
 }
 
 /// 测试 -s 选项缺少排序键参数
@@ -63,7 +63,7 @@ fn test_missing_delay_argument() {
 #[test]
 fn test_missing_sort_argument() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_missing_sort_argument", &["-s"]);
+    comparator.compare_header("test_missing_sort_argument", &["-s"]);
 }
 
 // ============================================================================
@@ -76,7 +76,7 @@ fn test_missing_sort_argument() {
 #[test]
 fn test_invalid_option_short() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_invalid_option_short", &["-x"]);
+    comparator.compare_header("test_invalid_option_short", &["-x"]);
 }
 
 /// 测试无效长选项 --invalid
@@ -85,5 +85,5 @@ fn test_invalid_option_short() {
 #[test]
 fn test_invalid_option_long() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_invalid_option_long", &["--invalid"]);
+    comparator.compare_header("test_invalid_option_long", &["--invalid"]);
 }

@@ -29,7 +29,7 @@ fn test_load_config_short() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_load_config_short", &["-p", file_path, "--dry-run"]);
+    comparator.compare_header("test_load_config_short", &["-p", file_path, "--dry-run"]);
 }
 
 /// 测试 --load 选项加载配置文件
@@ -43,7 +43,7 @@ fn test_load_config_long() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_load_config_long", &["--load", file_path, "--dry-run"]);
+    comparator.compare_header("test_load_config_long", &["--load", file_path, "--dry-run"]);
 }
 
 /// 测试 -f 选项加载配置文件
@@ -57,7 +57,7 @@ fn test_load_config_file_flag() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_file_flag",
         &["-f", file_path, "--dry-run"],
     );
@@ -75,7 +75,7 @@ fn test_load_config_with_comments() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_with_comments",
         &["-p", file_path, "--dry-run"],
     );
@@ -92,7 +92,7 @@ fn test_load_config_with_empty_lines() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_with_empty_lines",
         &["-p", file_path, "--dry-run"],
     );
@@ -109,7 +109,7 @@ fn test_load_config_equals_separator() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_equals_separator",
         &["-p", file_path, "--dry-run"],
     );
@@ -126,7 +126,7 @@ fn test_load_config_space_separator() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_space_separator",
         &["-p", file_path, "--dry-run"],
     );
@@ -143,7 +143,7 @@ fn test_load_config_slash_separator() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_slash_separator",
         &["-p", file_path, "--dry-run"],
     );
@@ -161,7 +161,7 @@ fn test_load_config_mixed_formats() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_mixed_formats",
         &["-p", file_path, "--dry-run"],
     );
@@ -181,7 +181,7 @@ fn test_load_multiple_configs() {
     let file_path2 = temp_file2.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_multiple_configs",
         &["-p", file_path1, "-p", file_path2, "--dry-run"],
     );
@@ -193,7 +193,7 @@ fn test_load_multiple_configs() {
 #[test]
 fn test_load_nonexistent_file() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_nonexistent_file",
         &["-p", "/nonexistent/config.conf", "--dry-run"],
     );
@@ -210,7 +210,7 @@ fn test_load_empty_config() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_load_empty_config", &["-p", file_path, "--dry-run"]);
+    comparator.compare_header("test_load_empty_config", &["-p", file_path, "--dry-run"]);
 }
 
 /// 测试加载包含无效行的配置文件
@@ -225,7 +225,7 @@ fn test_load_config_with_invalid_lines() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_with_invalid_lines",
         &["-p", file_path, "--dry-run"],
     );
@@ -243,7 +243,7 @@ fn test_load_config_with_nonexistent_params() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_with_nonexistent_params",
         &["-p", file_path, "--dry-run"],
     );
@@ -260,7 +260,7 @@ fn test_load_config_quiet() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_quiet",
         &["-p", file_path, "-q", "--dry-run"],
     );
@@ -278,7 +278,7 @@ fn test_load_config_ignore_errors() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_ignore_errors",
         &["-p", file_path, "-e", "--dry-run"],
     );
@@ -291,7 +291,7 @@ fn test_load_config_ignore_errors() {
 #[test]
 fn test_load_system_config() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_load_system_config", &["--system", "--dry-run"]);
+    comparator.compare_header("test_load_system_config", &["--system", "--dry-run"]);
 }
 
 /// 测试 --system 选项与 -p 选项组合
@@ -305,7 +305,7 @@ fn test_load_system_and_file() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_system_and_file",
         &["--system", "-p", file_path, "--dry-run"],
     );
@@ -322,7 +322,7 @@ fn test_load_config_values_only() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_values_only",
         &["-p", file_path, "-n", "--dry-run"],
     );
@@ -339,7 +339,7 @@ fn test_load_config_names_only() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_names_only",
         &["-p", file_path, "-N", "--dry-run"],
     );

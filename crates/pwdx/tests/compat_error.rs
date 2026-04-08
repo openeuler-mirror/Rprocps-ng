@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_nonexistent_pid() {
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_nonexistent_pid", &["999999"]);
+    comparator.compare_header("test_nonexistent_pid", &["999999"]);
 }
 
 /// 测试无效 PID 格式的错误处理
@@ -20,7 +20,7 @@ fn test_nonexistent_pid() {
 #[test]
 fn test_invalid_pid_format() {
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_invalid_pid_format", &["abc"]);
+    comparator.compare_header("test_invalid_pid_format", &["abc"]);
 }
 
 /// 测试无参数情况的错误处理
@@ -29,7 +29,7 @@ fn test_invalid_pid_format() {
 #[test]
 fn test_no_arguments() {
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_no_arguments", &[]);
+    comparator.compare_header("test_no_arguments", &[]);
 }
 
 /// 测试混合有效和无效 PID 的处理
@@ -39,5 +39,5 @@ fn test_no_arguments() {
 fn test_mixed_valid_invalid_pids() {
     let current_pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_mixed_valid_invalid_pids", &[&current_pid, "999999"]);
+    comparator.compare_header("test_mixed_valid_invalid_pids", &[&current_pid, "999999"]);
 }

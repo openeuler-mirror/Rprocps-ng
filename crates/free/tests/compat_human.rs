@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_human_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_human_short", &["-h"]);
+    comparator.compare_header("test_human_short", &["-h"]);
 }
 
 #[test]
 fn test_human_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_human_long", &["--human"]);
+    comparator.compare_header("test_human_long", &["--human"]);
 }

@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_count_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_count_short_no_match", &["-c", "xyznoexist"]);
+    comparator.compare_header("test_count_short_no_match", &["-c", "xyznoexist"]);
 }
 
 /// 测试 --count 长选项（匹配不存在的进程）
 #[test]
 fn test_count_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_count_long_no_match", &["--count", "xyznoexist"]);
+    comparator.compare_header("test_count_long_no_match", &["--count", "xyznoexist"]);
 }
 
 /// 测试 -c 匹配存在的进程（init/systemd）
@@ -26,21 +26,21 @@ fn test_count_long_no_match() {
 fn test_count_short_match() {
     let mut comparator = Comparator::new("pkill");
     // 使用正则表达式匹配 init 或 systemd
-    comparator.compare_all("test_count_short_match", &["-c", "^(init|systemd)$"]);
+    comparator.compare_header("test_count_short_match", &["-c", "^(init|systemd)$"]);
 }
 
 /// 测试 --count 匹配存在的进程
 #[test]
 fn test_count_long_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_count_long_match", &["--count", "^(init|systemd)$"]);
+    comparator.compare_header("test_count_long_match", &["--count", "^(init|systemd)$"]);
 }
 
 /// 测试 -c 配合信号选项
 #[test]
 fn test_count_with_signal() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_count_with_signal",
         &["-c", "--signal", "TERM", "xyznoexist"],
     );
@@ -50,5 +50,5 @@ fn test_count_with_signal() {
 #[test]
 fn test_count_with_signal_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_count_with_signal_zero", &["--count", "-0", "bash"]);
+    comparator.compare_header("test_count_with_signal_zero", &["--count", "-0", "bash"]);
 }

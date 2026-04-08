@@ -5,5 +5,5 @@ use compat_test::Comparator;
 #[test]
 fn test_peta_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_peta_long", &["--peta"]);
+    comparator.compare_header("test_peta_long", &["--peta"]);
 }

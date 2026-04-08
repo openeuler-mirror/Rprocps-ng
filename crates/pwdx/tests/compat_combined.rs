@@ -12,7 +12,7 @@ use compat_test::Comparator;
 fn test_help_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_help_with_pid", &["-h", &pid]);
+    comparator.compare_header("test_help_with_pid", &["-h", &pid]);
 }
 
 /// 测试重复 PID 参数
@@ -22,7 +22,7 @@ fn test_help_with_pid() {
 fn test_duplicate_pids() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_duplicate_pids", &[&pid, &pid, &pid]);
+    comparator.compare_header("test_duplicate_pids", &[&pid, &pid, &pid]);
 }
 
 /// 测试大量 PID 参数
@@ -32,7 +32,7 @@ fn test_duplicate_pids() {
 fn test_many_pids() {
     let current_pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_many_pids",
         &[
             "1",

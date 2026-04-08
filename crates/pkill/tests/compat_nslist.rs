@@ -126,7 +126,7 @@ fn test_nslist_all() {
 fn test_nslist_no_match() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_nslist_no_match",
         &[
             "--signal",

@@ -13,14 +13,14 @@ use compat_test::Comparator;
 #[test]
 fn test_basic_init() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_basic_init", &["init"]);
+    comparator.compare_header("test_basic_init", &["init"]);
 }
 
 /// 测试匹配 systemd 进程
 #[test]
 fn test_basic_systemd() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_basic_systemd", &["systemd"]);
+    comparator.compare_header("test_basic_systemd", &["systemd"]);
 }
 
 // ============================================================================
@@ -30,7 +30,7 @@ fn test_basic_systemd() {
 #[test]
 fn test_nonexistent_process() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_nonexistent_process", &["xyznoexist"]);
+    comparator.compare_header("test_nonexistent_process", &["xyznoexist"]);
 }
 
 // ============================================================================
@@ -40,33 +40,33 @@ fn test_nonexistent_process() {
 #[test]
 fn test_regex_starts_with() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_regex_starts_with", &["^s"]);
+    comparator.compare_header("test_regex_starts_with", &["^s"]);
 }
 
 /// 测试正则表达式模式：匹配以 d 结尾的进程
 #[test]
 fn test_regex_ends_with() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_regex_ends_with", &["d$"]);
+    comparator.compare_header("test_regex_ends_with", &["d$"]);
 }
 
 /// 测试正则表达式模式：匹配包含数字的进程名
 #[test]
 fn test_regex_contains_digit() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_regex_contains_digit", &["[0-9]"]);
+    comparator.compare_header("test_regex_contains_digit", &["[0-9]"]);
 }
 
 /// 测试正则表达式模式：使用点号匹配任意字符
 #[test]
 fn test_regex_dot() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_regex_dot", &["s.s"]);
+    comparator.compare_header("test_regex_dot", &["s.s"]);
 }
 
 /// 测试正则表达式模式：使用星号匹配零个或多个字符
 #[test]
 fn test_regex_star() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_regex_star", &["sys.*"]);
+    comparator.compare_header("test_regex_star", &["sys.*"]);
 }

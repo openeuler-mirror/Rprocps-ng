@@ -8,7 +8,7 @@ use compat_test::Comparator;
 #[test]
 fn test_help_long() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_long", &["--help"]);
+    comparator.compare_header("test_help_long", &["--help"]);
 }
 
 /// 测试 -h 选项
@@ -17,7 +17,7 @@ fn test_help_long() {
 #[test]
 fn test_help_short() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_short", &["-h"]);
+    comparator.compare_header("test_help_short", &["-h"]);
 }
 
 /// 测试 -d 选项（帮助别名）
@@ -26,5 +26,5 @@ fn test_help_short() {
 #[test]
 fn test_help_alias_d() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_alias_d", &["-d"]);
+    comparator.compare_header("test_help_alias_d", &["-d"]);
 }

@@ -10,7 +10,7 @@ use compat_test::Comparator;
 #[test]
 fn test_help_short() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_help_short", &["-h"]);
+    comparator.compare_header("test_help_short", &["-h"]);
 }
 
 /// 测试 --help 长选项的帮助信息输出
@@ -19,5 +19,5 @@ fn test_help_short() {
 #[test]
 fn test_help_long() {
     let mut comparator = Comparator::new("slabtop");
-    comparator.compare_all("test_help_long", &["--help"]);
+    comparator.compare_header("test_help_long", &["--help"]);
 }

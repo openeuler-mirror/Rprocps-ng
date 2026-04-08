@@ -11,7 +11,7 @@
 //!
 //! ## 接口选择
 //!
-//! 使用 `compare_all` 接口，因为：
+//! 使用 `compare_header` 接口，因为：
 //! - snice 的主要输出在标准错误（详细模式）
 //! - 非详细模式下通常无标准输出
 //! - 进程信息是动态的（PID、nice 值等）
@@ -35,7 +35,7 @@ use compat_test::Comparator;
 #[test]
 fn test_command_short_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_short_option", &["+5", "-c", "bash"]);
+    comparator.compare_header("test_command_short_option", &["+5", "-c", "bash"]);
 }
 
 /// 测试 `--command` 长格式命令选项
@@ -46,7 +46,7 @@ fn test_command_short_option() {
 #[test]
 fn test_command_long_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_long_option", &["+5", "--command", "bash"]);
+    comparator.compare_header("test_command_long_option", &["+5", "--command", "bash"]);
 }
 
 /// 测试不存在的命令
@@ -57,7 +57,7 @@ fn test_command_long_option() {
 #[test]
 fn test_command_nonexistent() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_nonexistent",
         &["+5", "-c", "nonexistent_command_xyz_12345"],
     );
@@ -70,7 +70,7 @@ fn test_command_nonexistent() {
 #[test]
 fn test_command_multiple() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_multiple", &["+5", "-c", "bash", "-c", "sh"]);
+    comparator.compare_header("test_command_multiple", &["+5", "-c", "bash", "-c", "sh"]);
 }
 
 /// 测试命令选项与详细输出组合
@@ -81,7 +81,7 @@ fn test_command_multiple() {
 #[test]
 fn test_command_with_verbose() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_with_verbose", &["+5", "-v", "-c", "bash"]);
+    comparator.compare_header("test_command_with_verbose", &["+5", "-v", "-c", "bash"]);
 }
 
 /// 测试空命令名
@@ -91,7 +91,7 @@ fn test_command_with_verbose() {
 #[test]
 fn test_command_empty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_empty", &["+5", "-c", ""]);
+    comparator.compare_header("test_command_empty", &["+5", "-c", ""]);
 }
 
 /// 测试命令选项缺少参数
@@ -101,7 +101,7 @@ fn test_command_empty() {
 #[test]
 fn test_command_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_missing_argument", &["+5", "-c"]);
+    comparator.compare_header("test_command_missing_argument", &["+5", "-c"]);
 }
 
 /// 测试命令名包含路径
@@ -111,7 +111,7 @@ fn test_command_missing_argument() {
 #[test]
 fn test_command_with_path() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_with_path", &["+5", "-c", "/bin/bash"]);
+    comparator.compare_header("test_command_with_path", &["+5", "-c", "/bin/bash"]);
 }
 
 /// 测试命令选项在 nice 值之前
@@ -121,7 +121,7 @@ fn test_command_with_path() {
 #[test]
 fn test_command_before_adjustment() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_before_adjustment", &["-c", "bash", "+5"]);
+    comparator.compare_header("test_command_before_adjustment", &["-c", "bash", "+5"]);
 }
 
 /// 测试仅使用命令选项（无 nice 值）
@@ -131,7 +131,7 @@ fn test_command_before_adjustment() {
 #[test]
 fn test_command_without_adjustment() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_without_adjustment", &["-c", "bash"]);
+    comparator.compare_header("test_command_without_adjustment", &["-c", "bash"]);
 }
 
 /// 测试命令名包含特殊字符
@@ -141,7 +141,7 @@ fn test_command_without_adjustment() {
 #[test]
 fn test_command_special_characters() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_special_characters",
         &["+5", "-c", "command-name_123"],
     );
@@ -156,7 +156,7 @@ fn test_command_special_characters() {
 fn test_command_with_user() {
     let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_with_user", &["+5", "-c", "bash", "-u", &user]);
+    comparator.compare_header("test_command_with_user", &["+5", "-c", "bash", "-u", &user]);
 }
 
 /// 测试命令选项与终端选择器组合
@@ -167,7 +167,7 @@ fn test_command_with_user() {
 #[test]
 fn test_command_with_tty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_command_with_tty",
         &["+5", "-c", "bash", "-t", "pts/0"],
     );
@@ -180,7 +180,7 @@ fn test_command_with_tty() {
 #[test]
 fn test_command_common_system_commands() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_systemd", &["+5", "-c", "systemd"]);
+    comparator.compare_header("test_command_systemd", &["+5", "-c", "systemd"]);
 }
 
 /// 测试命令名大小写敏感性
@@ -190,7 +190,7 @@ fn test_command_common_system_commands() {
 #[test]
 fn test_command_case_sensitivity() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_case_sensitivity", &["+5", "-c", "BASH"]);
+    comparator.compare_header("test_command_case_sensitivity", &["+5", "-c", "BASH"]);
 }
 
 /// 测试命令选项与 `-n` 选项组合
@@ -201,5 +201,5 @@ fn test_command_case_sensitivity() {
 #[test]
 fn test_command_with_no_action() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_with_no_action", &["+5", "-n", "-c", "bash"]);
+    comparator.compare_header("test_command_with_no_action", &["+5", "-n", "-c", "bash"]);
 }

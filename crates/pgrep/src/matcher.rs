@@ -3,7 +3,7 @@
 //! 实现进程名和命令行的匹配逻辑，支持正则表达式、精确匹配、
 //! 忽略大小写等多种匹配模式，以及各种过滤条件。
 
-use regex::{Regex, RegexBuilder};
+use regex::bytes::{Regex, RegexBuilder};
 use std::fs;
 
 use crate::config::Config;
@@ -120,6 +120,7 @@ impl ProcessMatcher {
             Some(
                 RegexBuilder::new(&config.pattern)
                     .case_insensitive(config.ignore_case)
+                    .unicode(false)
                     .build()
                     .map_err(|e| {
                         // 将 Rust regex 错误转换为 POSIX 风格的错误消息
@@ -205,7 +206,7 @@ impl ProcessMatcher {
             }
         } else if let Some(ref regex) = self.pattern {
             // 正则表达式匹配（已在构建时设置 case_insensitive）
-            regex.is_match(name)
+            regex.is_match(name.as_bytes())
         } else {
             false
         }
@@ -222,7 +223,7 @@ impl ProcessMatcher {
             }
         } else if let Some(ref regex) = self.pattern {
             // 正则表达式匹配（已在构建时设置 case_insensitive）
-            regex.is_match(cmdline)
+            regex.is_match(cmdline.as_bytes())
         } else {
             false
         }

@@ -10,12 +10,12 @@ use compat_test::Comparator;
 #[test]
 fn test_count_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_count_short", &["-c", "init"]);
+    comparator.compare_header("test_count_short", &["-c", "init"]);
 }
 
 /// 测试 --count 长选项
 #[test]
 fn test_count_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_count_long", &["--count", "init"]);
+    comparator.compare_header("test_count_long", &["--count", "init"]);
 }

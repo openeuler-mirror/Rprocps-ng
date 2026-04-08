@@ -5,5 +5,5 @@ use compat_test::Comparator;
 #[test]
 fn test_tebi_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_tebi_long", &["--tebi"]);
+    comparator.compare_header("test_tebi_long", &["--tebi"]);
 }

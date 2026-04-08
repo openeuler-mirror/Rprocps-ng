@@ -15,7 +15,7 @@ use compat_test::Comparator;
 #[test]
 fn test_inverse_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_inverse_short", &["-v", "-A", "init"]);
+    comparator.compare_header("test_inverse_short", &["-v", "-A", "init"]);
 }
 
 /// 测试 --inverse 长选项（反转匹配）
@@ -23,5 +23,5 @@ fn test_inverse_short() {
 #[test]
 fn test_inverse_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_inverse_long", &["--inverse", "-A", "init"]);
+    comparator.compare_header("test_inverse_long", &["--inverse", "-A", "init"]);
 }

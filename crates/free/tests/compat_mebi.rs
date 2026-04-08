@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_mebi_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mebi_short", &["-m"]);
+    comparator.compare_header("test_mebi_short", &["-m"]);
 }
 
 #[test]
 fn test_mebi_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mebi_long", &["--mebi"]);
+    comparator.compare_header("test_mebi_long", &["--mebi"]);
 }

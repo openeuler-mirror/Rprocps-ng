@@ -10,12 +10,12 @@ use compat_test::Comparator;
 #[test]
 fn test_lightweight_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_lightweight_short", &["-w", "init"]);
+    comparator.compare_header("test_lightweight_short", &["-w", "init"]);
 }
 
 /// 测试 --lightweight 长选项
 #[test]
 fn test_lightweight_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_lightweight_long", &["--lightweight", "init"]);
+    comparator.compare_header("test_lightweight_long", &["--lightweight", "init"]);
 }

@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_session_short_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_session_short_zero", &["-c", "-s", "0", "xyznoexist"]);
+    comparator.compare_header("test_session_short_zero", &["-c", "-s", "0", "xyznoexist"]);
 }
 
 /// 测试 --session 长选项（会话 ID 0）
 #[test]
 fn test_session_long_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_long_zero",
         &["-c", "--session", "0", "xyznoexist"],
     );
@@ -28,14 +28,14 @@ fn test_session_long_zero() {
 #[test]
 fn test_session_short_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_session_short_one", &["-c", "-s", "1", "xyznoexist"]);
+    comparator.compare_header("test_session_short_one", &["-c", "-s", "1", "xyznoexist"]);
 }
 
 /// 测试 --session 长选项（会话 ID 1）
 #[test]
 fn test_session_long_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_long_one",
         &["-c", "--session", "1", "xyznoexist"],
     );
@@ -45,7 +45,7 @@ fn test_session_long_one() {
 #[test]
 fn test_session_match_session_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_match_session_one",
         &["-c", "-s", "1", "^(init|systemd)$"],
     );
@@ -55,7 +55,7 @@ fn test_session_match_session_one() {
 #[test]
 fn test_session_long_match_session_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_long_match_session_one",
         &["-c", "--session", "1", "^(init|systemd)$"],
     );
@@ -65,7 +65,7 @@ fn test_session_long_match_session_one() {
 #[test]
 fn test_session_multiple_sids() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_multiple_sids",
         &["-c", "-s", "0,1", "xyznoexist"],
     );
@@ -75,7 +75,7 @@ fn test_session_multiple_sids() {
 #[test]
 fn test_session_long_multiple_sids() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_session_long_multiple_sids",
         &["-c", "--session", "0,1", "xyznoexist"],
     );

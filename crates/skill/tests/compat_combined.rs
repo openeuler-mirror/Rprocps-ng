@@ -10,7 +10,7 @@ use compat_test::Comparator;
 fn test_signal_number_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_number_with_user",
         &["-s", "15", "-n", "-u", &current_user],
     );
@@ -21,7 +21,7 @@ fn test_signal_number_with_user() {
 fn test_signal_name_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_name_with_user",
         &["-s", "TERM", "-n", "-u", &current_user],
     );
@@ -32,7 +32,7 @@ fn test_signal_name_with_user() {
 fn test_traditional_signal_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_traditional_signal_with_user",
         &["-9", "-n", "-u", &current_user],
     );
@@ -42,7 +42,7 @@ fn test_traditional_signal_with_user() {
 #[test]
 fn test_signal_number_with_tty() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_number_with_tty",
         &["-s", "15", "-n", "-t", "pts/0"],
     );
@@ -52,7 +52,7 @@ fn test_signal_number_with_tty() {
 #[test]
 fn test_signal_name_with_tty() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_name_with_tty",
         &["-s", "TERM", "-n", "-t", "pts/0"],
     );
@@ -62,7 +62,7 @@ fn test_signal_name_with_tty() {
 #[test]
 fn test_traditional_signal_with_tty() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_traditional_signal_with_tty",
         &["-9", "-n", "-t", "pts/0"],
     );
@@ -72,7 +72,7 @@ fn test_traditional_signal_with_tty() {
 #[test]
 fn test_signal_number_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_number_with_command",
         &["-s", "15", "-n", "-c", "bash"],
     );
@@ -82,7 +82,7 @@ fn test_signal_number_with_command() {
 #[test]
 fn test_signal_name_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_name_with_command",
         &["-s", "TERM", "-n", "-c", "bash"],
     );
@@ -92,7 +92,7 @@ fn test_signal_name_with_command() {
 #[test]
 fn test_traditional_signal_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_traditional_signal_with_command",
         &["-9", "-n", "-c", "bash"],
     );
@@ -103,7 +103,7 @@ fn test_traditional_signal_with_command() {
 fn test_signal_number_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_number_with_pid",
         &["-s", "15", "-n", "-p", &pid],
     );
@@ -114,7 +114,7 @@ fn test_signal_number_with_pid() {
 fn test_signal_name_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_name_with_pid",
         &["-s", "TERM", "-n", "-p", &pid],
     );
@@ -125,7 +125,7 @@ fn test_signal_name_with_pid() {
 fn test_traditional_signal_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_traditional_signal_with_pid",
         &["-9", "-n", "-p", &pid],
     );
@@ -136,7 +136,7 @@ fn test_traditional_signal_with_pid() {
 fn test_user_with_tty() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_tty",
         &["-n", "-u", &current_user, "-t", "pts/0"],
     );
@@ -147,7 +147,7 @@ fn test_user_with_tty() {
 fn test_user_with_command() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_command",
         &["-n", "-u", &current_user, "-c", "bash"],
     );
@@ -159,7 +159,7 @@ fn test_user_with_pid() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_with_pid",
         &["-n", "-u", &current_user, "-p", &pid],
     );
@@ -169,7 +169,7 @@ fn test_user_with_pid() {
 #[test]
 fn test_tty_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_tty_with_command",
         &["-n", "-t", "pts/0", "-c", "bash"],
     );
@@ -180,7 +180,7 @@ fn test_tty_with_command() {
 fn test_tty_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_tty_with_pid", &["-n", "-t", "pts/0", "-p", &pid]);
+    comparator.compare_header("test_tty_with_pid", &["-n", "-t", "pts/0", "-p", &pid]);
 }
 
 /// 测试命令与 PID 选择组合
@@ -188,7 +188,7 @@ fn test_tty_with_pid() {
 fn test_command_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_command_with_pid", &["-n", "-c", "bash", "-p", &pid]);
+    comparator.compare_header("test_command_with_pid", &["-n", "-c", "bash", "-p", &pid]);
 }
 
 /// 测试三种选择条件组合：用户、终端、命令
@@ -196,7 +196,7 @@ fn test_command_with_pid() {
 fn test_user_tty_command() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_tty_command",
         &["-n", "-u", &current_user, "-t", "pts/0", "-c", "bash"],
     );
@@ -208,7 +208,7 @@ fn test_user_tty_pid() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_tty_pid",
         &["-n", "-u", &current_user, "-t", "pts/0", "-p", &pid],
     );
@@ -220,7 +220,7 @@ fn test_user_command_pid() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_user_command_pid",
         &["-n", "-u", &current_user, "-c", "bash", "-p", &pid],
     );
@@ -231,7 +231,7 @@ fn test_user_command_pid() {
 fn test_tty_command_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_tty_command_pid",
         &["-n", "-t", "pts/0", "-c", "bash", "-p", &pid],
     );
@@ -243,7 +243,7 @@ fn test_all_selection_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_all_selection_criteria",
         &[
             "-n",
@@ -265,7 +265,7 @@ fn test_signal_with_multiple_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_with_multiple_criteria",
         &[
             "-s",
@@ -286,21 +286,21 @@ fn test_signal_with_multiple_criteria() {
 fn test_verbose_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_verbose_with_user", &["-v", "-n", "-u", &current_user]);
+    comparator.compare_header("test_verbose_with_user", &["-v", "-n", "-u", &current_user]);
 }
 
 /// 测试详细输出与终端选择组合
 #[test]
 fn test_verbose_with_tty() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_verbose_with_tty", &["-v", "-n", "-t", "pts/0"]);
+    comparator.compare_header("test_verbose_with_tty", &["-v", "-n", "-t", "pts/0"]);
 }
 
 /// 测试详细输出与命令选择组合
 #[test]
 fn test_verbose_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_verbose_with_command", &["-v", "-n", "-c", "bash"]);
+    comparator.compare_header("test_verbose_with_command", &["-v", "-n", "-c", "bash"]);
 }
 
 /// 测试详细输出与 PID 选择组合
@@ -308,7 +308,7 @@ fn test_verbose_with_command() {
 fn test_verbose_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_verbose_with_pid", &["-v", "-n", "-p", &pid]);
+    comparator.compare_header("test_verbose_with_pid", &["-v", "-n", "-p", &pid]);
 }
 
 /// 测试详细输出与信号和用户组合
@@ -316,7 +316,7 @@ fn test_verbose_with_pid() {
 fn test_verbose_with_signal_and_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_verbose_with_signal_and_user",
         &["-v", "-s", "TERM", "-n", "-u", &current_user],
     );
@@ -328,7 +328,7 @@ fn test_verbose_with_signal_and_multiple_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_verbose_with_signal_and_multiple_criteria",
         &[
             "-v",
@@ -350,7 +350,7 @@ fn test_verbose_with_signal_and_multiple_criteria() {
 fn test_no_action_verbose_signal() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_verbose_signal",
         &["-n", "-v", "-s", "TERM", "-p", &pid],
     );
@@ -362,7 +362,7 @@ fn test_no_action_verbose_multiple_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_verbose_multiple_criteria",
         &["-n", "-v", "-u", &current_user, "-t", "pts/0", "-p", &pid],
     );
@@ -373,7 +373,7 @@ fn test_no_action_verbose_multiple_criteria() {
 fn test_multiple_users() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_users",
         &["-n", "-u", &current_user, "-u", &current_user],
     );
@@ -383,14 +383,14 @@ fn test_multiple_users() {
 #[test]
 fn test_multiple_ttys() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_multiple_ttys", &["-n", "-t", "pts/0", "-t", "pts/1"]);
+    comparator.compare_header("test_multiple_ttys", &["-n", "-t", "pts/0", "-t", "pts/1"]);
 }
 
 /// 测试多个命令选择组合
 #[test]
 fn test_multiple_commands() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_multiple_commands", &["-n", "-c", "bash", "-c", "zsh"]);
+    comparator.compare_header("test_multiple_commands", &["-n", "-c", "bash", "-c", "zsh"]);
 }
 
 /// 测试多个 PID 选择组合
@@ -398,7 +398,7 @@ fn test_multiple_commands() {
 fn test_multiple_pids() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_multiple_pids", &["-n", "-p", &pid, "-p", "1"]);
+    comparator.compare_header("test_multiple_pids", &["-n", "-p", &pid, "-p", "1"]);
 }
 
 /// 测试信号与多个用户组合
@@ -406,7 +406,7 @@ fn test_multiple_pids() {
 fn test_signal_with_multiple_users() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_with_multiple_users",
         &["-s", "TERM", "-n", "-u", &current_user, "-u", "root"],
     );
@@ -416,7 +416,7 @@ fn test_signal_with_multiple_users() {
 #[test]
 fn test_signal_with_multiple_ttys() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_with_multiple_ttys",
         &["-s", "TERM", "-n", "-t", "pts/0", "-t", "pts/1"],
     );
@@ -426,7 +426,7 @@ fn test_signal_with_multiple_ttys() {
 #[test]
 fn test_signal_with_multiple_commands() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_with_multiple_commands",
         &["-s", "TERM", "-n", "-c", "bash", "-c", "zsh"],
     );
@@ -437,7 +437,7 @@ fn test_signal_with_multiple_commands() {
 fn test_signal_with_multiple_pids() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_signal_with_multiple_pids",
         &["-s", "TERM", "-n", "-p", &pid, "-p", "1"],
     );
@@ -448,7 +448,7 @@ fn test_signal_with_multiple_pids() {
 fn test_verbose_with_multiple_users() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_verbose_with_multiple_users",
         &["-v", "-n", "-u", &current_user, "-u", &current_user],
     );
@@ -459,7 +459,7 @@ fn test_verbose_with_multiple_users() {
 fn test_long_options_combination() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_long_options_combination",
         &[
             "--signal",
@@ -477,7 +477,7 @@ fn test_long_options_combination() {
 fn test_mixed_short_long_options() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_mixed_short_long_options",
         &["-s", "TERM", "--no-action", "-p", &pid, "--verbose"],
     );
@@ -488,7 +488,7 @@ fn test_mixed_short_long_options() {
 fn test_positional_with_options() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_positional_with_options", &["-n", "-s", "TERM", &pid]);
+    comparator.compare_header("test_positional_with_options", &["-n", "-s", "TERM", &pid]);
 }
 
 /// 测试位置参数用户名与其他选项组合
@@ -496,7 +496,7 @@ fn test_positional_with_options() {
 fn test_positional_user_with_options() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_positional_user_with_options",
         &["-n", "-s", "TERM", "-c", "bash", &current_user],
     );

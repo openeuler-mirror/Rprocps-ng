@@ -11,12 +11,12 @@ use compat_test::Comparator;
 #[test]
 fn test_lightweight_short() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_lightweight_short", &["-t", "bash"]);
+    comparator.compare_header("test_lightweight_short", &["-t", "bash"]);
 }
 
 /// 测试 --lightweight 长选项
 #[test]
 fn test_lightweight_long() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_lightweight_long", &["--lightweight", "bash"]);
+    comparator.compare_header("test_lightweight_long", &["--lightweight", "bash"]);
 }

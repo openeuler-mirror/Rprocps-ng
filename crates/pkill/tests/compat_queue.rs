@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_queue_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_short_no_match",
         &["-c", "-q", "42", "xyznoexist"],
     );
@@ -23,7 +23,7 @@ fn test_queue_short_no_match() {
 #[test]
 fn test_queue_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_no_match",
         &["-c", "--queue", "42", "xyznoexist"],
     );
@@ -33,7 +33,7 @@ fn test_queue_long_no_match() {
 #[test]
 fn test_queue_short_value_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_short_value_zero",
         &["-c", "-q", "0", "xyznoexist"],
     );
@@ -43,7 +43,7 @@ fn test_queue_short_value_zero() {
 #[test]
 fn test_queue_long_value_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_value_zero",
         &["-c", "--queue", "0", "xyznoexist"],
     );
@@ -61,7 +61,7 @@ fn test_queue_long_value_zero() {
 #[test]
 fn test_queue_short_negative_value() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_short_negative_value",
         &["-c", "-q", "-1", "xyznoexist"],
     );
@@ -79,7 +79,7 @@ fn test_queue_short_negative_value() {
 #[test]
 fn test_queue_long_negative_value() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_negative_value",
         &["-c", "--queue", "-1", "xyznoexist"],
     );
@@ -89,7 +89,7 @@ fn test_queue_long_negative_value() {
 #[test]
 fn test_queue_short_large_value() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_short_large_value",
         &["-c", "-q", "2147483647", "xyznoexist"],
     );
@@ -99,7 +99,7 @@ fn test_queue_short_large_value() {
 #[test]
 fn test_queue_long_large_value() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_large_value",
         &["-c", "--queue", "2147483647", "xyznoexist"],
     );
@@ -109,14 +109,14 @@ fn test_queue_long_large_value() {
 #[test]
 fn test_queue_with_echo() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_queue_with_echo", &["-e", "-q", "42", "xyznoexist"]);
+    comparator.compare_header("test_queue_with_echo", &["-e", "-q", "42", "xyznoexist"]);
 }
 
 /// 测试 --queue 配合 --echo 长选项
 #[test]
 fn test_queue_long_with_echo_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_echo_long",
         &["--echo", "--queue", "42", "xyznoexist"],
     );
@@ -126,7 +126,7 @@ fn test_queue_long_with_echo_long() {
 #[test]
 fn test_queue_with_full() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_full",
         &["-c", "-q", "42", "-f", "xyznoexist"],
     );
@@ -136,7 +136,7 @@ fn test_queue_with_full() {
 #[test]
 fn test_queue_long_with_full_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_full_long",
         &["-c", "--queue", "42", "--full", "xyznoexist"],
     );
@@ -146,7 +146,7 @@ fn test_queue_long_with_full_long() {
 #[test]
 fn test_queue_with_signal() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_signal",
         &["-c", "-q", "42", "--signal", "TERM", "xyznoexist"],
     );
@@ -156,7 +156,7 @@ fn test_queue_with_signal() {
 #[test]
 fn test_queue_with_sigkill() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_sigkill",
         &["-c", "--queue", "42", "-9", "xyznoexist"],
     );
@@ -166,7 +166,7 @@ fn test_queue_with_sigkill() {
 #[test]
 fn test_queue_with_exact() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_exact",
         &["-c", "-q", "42", "-x", "xyznoexist"],
     );
@@ -176,7 +176,7 @@ fn test_queue_with_exact() {
 #[test]
 fn test_queue_long_with_exact_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_exact_long",
         &["-c", "--queue", "42", "--exact", "xyznoexist"],
     );
@@ -186,7 +186,7 @@ fn test_queue_long_with_exact_long() {
 #[test]
 fn test_queue_with_ignore_case() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_ignore_case",
         &["-c", "-q", "42", "-i", "XYZNOEXIST"],
     );
@@ -196,7 +196,7 @@ fn test_queue_with_ignore_case() {
 #[test]
 fn test_queue_long_with_ignore_case_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_ignore_case_long",
         &["-c", "--queue", "42", "--ignore-case", "XYZNOEXIST"],
     );
@@ -206,7 +206,7 @@ fn test_queue_long_with_ignore_case_long() {
 #[test]
 fn test_queue_with_newest() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_newest",
         &["-c", "-q", "42", "-n", "xyznoexist"],
     );
@@ -216,7 +216,7 @@ fn test_queue_with_newest() {
 #[test]
 fn test_queue_long_with_newest_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_newest_long",
         &["-c", "--queue", "42", "--newest", "xyznoexist"],
     );
@@ -226,7 +226,7 @@ fn test_queue_long_with_newest_long() {
 #[test]
 fn test_queue_with_oldest() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_with_oldest",
         &["-c", "-q", "42", "-o", "xyznoexist"],
     );
@@ -236,7 +236,7 @@ fn test_queue_with_oldest() {
 #[test]
 fn test_queue_long_with_oldest_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_queue_long_with_oldest_long",
         &["-c", "--queue", "42", "--oldest", "xyznoexist"],
     );

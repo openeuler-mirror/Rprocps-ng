@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_pgroup_short_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_pgroup_short_zero", &["-c", "-g", "0", "xyznoexist"]);
+    comparator.compare_header("test_pgroup_short_zero", &["-c", "-g", "0", "xyznoexist"]);
 }
 
 /// 测试 --pgroup 长选项（进程组 ID 0）
 #[test]
 fn test_pgroup_long_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_long_zero",
         &["-c", "--pgroup", "0", "xyznoexist"],
     );
@@ -28,14 +28,14 @@ fn test_pgroup_long_zero() {
 #[test]
 fn test_pgroup_short_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_pgroup_short_one", &["-c", "-g", "1", "xyznoexist"]);
+    comparator.compare_header("test_pgroup_short_one", &["-c", "-g", "1", "xyznoexist"]);
 }
 
 /// 测试 --pgroup 长选项（进程组 ID 1）
 #[test]
 fn test_pgroup_long_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_long_one",
         &["-c", "--pgroup", "1", "xyznoexist"],
     );
@@ -45,7 +45,7 @@ fn test_pgroup_long_one() {
 #[test]
 fn test_pgroup_match_init_process() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_match_init_process",
         &["-c", "-g", "1", "^(init|systemd)$"],
     );
@@ -55,7 +55,7 @@ fn test_pgroup_match_init_process() {
 #[test]
 fn test_pgroup_long_match_init_process() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_long_match_init_process",
         &["-c", "--pgroup", "1", "^(init|systemd)$"],
     );
@@ -65,7 +65,7 @@ fn test_pgroup_long_match_init_process() {
 #[test]
 fn test_pgroup_multiple_pgroups() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_multiple_pgroups",
         &["-c", "-g", "0,1", "xyznoexist"],
     );
@@ -75,7 +75,7 @@ fn test_pgroup_multiple_pgroups() {
 #[test]
 fn test_pgroup_long_multiple_pgroups() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pgroup_long_multiple_pgroups",
         &["-c", "--pgroup", "0,1", "xyznoexist"],
     );

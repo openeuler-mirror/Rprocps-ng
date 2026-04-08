@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_parent_short_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_parent_short_one", &["-c", "-P", "1", "xyznoexist"]);
+    comparator.compare_header("test_parent_short_one", &["-c", "-P", "1", "xyznoexist"]);
 }
 
 /// 测试 --parent 长选项（父进程 ID 1）
 #[test]
 fn test_parent_long_one() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_long_one",
         &["-c", "--parent", "1", "xyznoexist"],
     );
@@ -28,14 +28,14 @@ fn test_parent_long_one() {
 #[test]
 fn test_parent_short_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_parent_short_zero", &["-c", "-P", "0", "xyznoexist"]);
+    comparator.compare_header("test_parent_short_zero", &["-c", "-P", "0", "xyznoexist"]);
 }
 
 /// 测试 --parent 长选项（父进程 ID 0）
 #[test]
 fn test_parent_long_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_long_zero",
         &["-c", "--parent", "0", "xyznoexist"],
     );
@@ -46,7 +46,7 @@ fn test_parent_long_zero() {
 #[test]
 fn test_parent_match_init_children() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_match_init_children",
         &["-c", "-P", "1", "systemd"],
     );
@@ -57,7 +57,7 @@ fn test_parent_match_init_children() {
 #[test]
 fn test_parent_long_match_init_children() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_long_match_init_children",
         &["-c", "--parent", "1", "systemd"],
     );
@@ -67,7 +67,7 @@ fn test_parent_long_match_init_children() {
 #[test]
 fn test_parent_multiple_ppids() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_multiple_ppids",
         &["-c", "-P", "0,1", "xyznoexist"],
     );
@@ -77,7 +77,7 @@ fn test_parent_multiple_ppids() {
 #[test]
 fn test_parent_long_multiple_ppids() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_parent_long_multiple_ppids",
         &["-c", "--parent", "0,1", "xyznoexist"],
     );

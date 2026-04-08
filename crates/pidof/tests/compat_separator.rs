@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_separator_short() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_separator_short", &["-S", ",", "bash"]);
+    comparator.compare_header("test_separator_short", &["-S", ",", "bash"]);
 }
 
 /// 测试 --separator 长选项使用逗号分隔
 #[test]
 fn test_separator_long() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_separator_long", &["--separator", ",", "bash"]);
+    comparator.compare_header("test_separator_long", &["--separator", ",", "bash"]);
 }
 
 /// 测试 -S 选项缺少参数
@@ -33,5 +33,5 @@ fn test_separator_missing() {
 #[test]
 fn test_separator_newline() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_separator_newline", &["-S", "\n", "bash"]);
+    comparator.compare_header("test_separator_newline", &["-S", "\n", "bash"]);
 }

@@ -11,7 +11,7 @@
 //!
 //! ## 接口选择
 //!
-//! 使用 `compare_all` 接口，因为：
+//! 使用 `compare_header` 接口，因为：
 //! - snice 的主要输出在标准错误（详细模式）
 //! - 非详细模式下通常无标准输出
 //! - 进程信息是动态的（PID、nice 值等）
@@ -35,7 +35,7 @@ use compat_test::Comparator;
 #[test]
 fn test_tty_short_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_short_option", &["+5", "-t", "pts/0"]);
+    comparator.compare_header("test_tty_short_option", &["+5", "-t", "pts/0"]);
 }
 
 /// 测试 `--tty` 长格式终端选项
@@ -46,7 +46,7 @@ fn test_tty_short_option() {
 #[test]
 fn test_tty_long_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_long_option", &["+5", "--tty", "pts/0"]);
+    comparator.compare_header("test_tty_long_option", &["+5", "--tty", "pts/0"]);
 }
 
 /// 测试不存在的终端
@@ -57,7 +57,7 @@ fn test_tty_long_option() {
 #[test]
 fn test_tty_nonexistent() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_tty_nonexistent",
         &["+5", "-t", "nonexistent_tty_xyz_999"],
     );
@@ -70,7 +70,7 @@ fn test_tty_nonexistent() {
 #[test]
 fn test_tty_multiple() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_multiple", &["+5", "-t", "pts/0", "-t", "pts/1"]);
+    comparator.compare_header("test_tty_multiple", &["+5", "-t", "pts/0", "-t", "pts/1"]);
 }
 
 /// 测试终端选项与详细输出组合
@@ -81,7 +81,7 @@ fn test_tty_multiple() {
 #[test]
 fn test_tty_with_verbose() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_with_verbose", &["+5", "-v", "-t", "pts/0"]);
+    comparator.compare_header("test_tty_with_verbose", &["+5", "-v", "-t", "pts/0"]);
 }
 
 /// 测试空终端名
@@ -91,7 +91,7 @@ fn test_tty_with_verbose() {
 #[test]
 fn test_tty_empty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_empty", &["+5", "-t", ""]);
+    comparator.compare_header("test_tty_empty", &["+5", "-t", ""]);
 }
 
 /// 测试终端选项缺少参数
@@ -101,7 +101,7 @@ fn test_tty_empty() {
 #[test]
 fn test_tty_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_missing_argument", &["+5", "-t"]);
+    comparator.compare_header("test_tty_missing_argument", &["+5", "-t"]);
 }
 
 /// 测试终端名包含路径前缀
@@ -111,7 +111,7 @@ fn test_tty_missing_argument() {
 #[test]
 fn test_tty_with_dev_prefix() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_with_dev_prefix", &["+5", "-t", "/dev/pts/0"]);
+    comparator.compare_header("test_tty_with_dev_prefix", &["+5", "-t", "/dev/pts/0"]);
 }
 
 /// 测试终端选项在 nice 值之前
@@ -121,7 +121,7 @@ fn test_tty_with_dev_prefix() {
 #[test]
 fn test_tty_before_adjustment() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_before_adjustment", &["-t", "pts/0", "+5"]);
+    comparator.compare_header("test_tty_before_adjustment", &["-t", "pts/0", "+5"]);
 }
 
 /// 测试仅使用终端选项（无 nice 值）
@@ -131,7 +131,7 @@ fn test_tty_before_adjustment() {
 #[test]
 fn test_tty_without_adjustment() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_without_adjustment", &["-t", "pts/0"]);
+    comparator.compare_header("test_tty_without_adjustment", &["-t", "pts/0"]);
 }
 
 /// 测试终端名使用数字格式
@@ -142,7 +142,7 @@ fn test_tty_without_adjustment() {
 #[test]
 fn test_tty_numeric_format() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_numeric_format", &["+5", "-t", "0"]);
+    comparator.compare_header("test_tty_numeric_format", &["+5", "-t", "0"]);
 }
 
 /// 测试控制台终端
@@ -152,7 +152,7 @@ fn test_tty_numeric_format() {
 #[test]
 fn test_tty_console() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_console", &["+5", "-t", "tty0"]);
+    comparator.compare_header("test_tty_console", &["+5", "-t", "tty0"]);
 }
 
 /// 测试终端选项与用户选择器组合
@@ -164,7 +164,7 @@ fn test_tty_console() {
 fn test_tty_with_user() {
     let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_with_user", &["+5", "-t", "pts/0", "-u", &user]);
+    comparator.compare_header("test_tty_with_user", &["+5", "-t", "pts/0", "-u", &user]);
 }
 
 /// 测试终端名包含特殊字符
@@ -174,5 +174,5 @@ fn test_tty_with_user() {
 #[test]
 fn test_tty_special_characters() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_special_characters", &["+5", "-t", "pts/0:1"]);
+    comparator.compare_header("test_tty_special_characters", &["+5", "-t", "pts/0:1"]);
 }

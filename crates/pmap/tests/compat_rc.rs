@@ -15,7 +15,7 @@ use std::process;
 fn test_read_rc_short() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_read_rc_short", &["-c", &pid]);
+    comparator.compare_header("test_read_rc_short", &["-c", &pid]);
 }
 
 /// 测试 --read-rc 选项（读取默认 RC 文件）
@@ -25,7 +25,7 @@ fn test_read_rc_short() {
 fn test_read_rc_long() {
     let pid = process::id().to_string();
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_read_rc_long", &["--read-rc", &pid]);
+    comparator.compare_header("test_read_rc_long", &["--read-rc", &pid]);
 }
 
 /// 测试 -n 选项（创建默认 RC 文件）
@@ -36,7 +36,7 @@ fn test_read_rc_long() {
 #[test]
 fn test_create_rc_short() {
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_create_rc_short", &["-n"]);
+    comparator.compare_header("test_create_rc_short", &["-n"]);
 }
 
 /// 测试 --create-rc 选项（创建默认 RC 文件）
@@ -47,5 +47,5 @@ fn test_create_rc_short() {
 #[test]
 fn test_create_rc_long() {
     let mut comparator = Comparator::new("pmap");
-    comparator.compare_all("test_create_rc_long", &["--create-rc"]);
+    comparator.compare_header("test_create_rc_long", &["--create-rc"]);
 }

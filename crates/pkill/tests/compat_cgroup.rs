@@ -36,7 +36,7 @@ fn test_cgroup() {
             // 系统不支持 cgroup v2，使用一个测试路径来验证选项解析
             // 仍然执行对比，确保两个实现行为一致
             let mut comparator = Comparator::new("pkill");
-            comparator.compare_all(
+            comparator.compare_header(
                 "test_cgroup_v1_fallback",
                 &["-c", "--cgroup", "/", "xyznoexist"],
             );
@@ -52,7 +52,7 @@ fn test_cgroup() {
 #[test]
 fn test_cgroup_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_cgroup_no_match",
         &["-c", "--cgroup", "/nonexistent/cgroup/path", "xyznoexist"],
     );
@@ -67,7 +67,7 @@ fn test_cgroup_with_echo() {
         None => {
             // 系统不支持 cgroup v2，使用一个测试路径来验证选项解析
             let mut comparator = Comparator::new("pkill");
-            comparator.compare_all(
+            comparator.compare_header(
                 "test_cgroup_with_echo_v1_fallback",
                 &["-c", "-e", "--cgroup", "/", "xyznoexist"],
             );

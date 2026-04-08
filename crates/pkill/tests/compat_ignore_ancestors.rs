@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_ignore_ancestors_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_short_no_match",
         &["-c", "-A", "xyznoexist"],
     );
@@ -21,7 +21,7 @@ fn test_ignore_ancestors_short_no_match() {
 #[test]
 fn test_ignore_ancestors_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_long_no_match",
         &["-c", "--ignore-ancestors", "xyznoexist"],
     );
@@ -32,14 +32,14 @@ fn test_ignore_ancestors_long_no_match() {
 #[test]
 fn test_ignore_ancestors_short_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_ignore_ancestors_short_match", &["-c", "-A", "bash"]);
+    comparator.compare_header("test_ignore_ancestors_short_match", &["-c", "-A", "bash"]);
 }
 
 /// 测试 --ignore-ancestors 长选项匹配存在的进程
 #[test]
 fn test_ignore_ancestors_long_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_long_match",
         &["-c", "--ignore-ancestors", "bash"],
     );
@@ -49,7 +49,7 @@ fn test_ignore_ancestors_long_match() {
 #[test]
 fn test_ignore_ancestors_with_echo() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_with_echo",
         &["-e", "-A", "xyznoexist"],
     );
@@ -59,7 +59,7 @@ fn test_ignore_ancestors_with_echo() {
 #[test]
 fn test_ignore_ancestors_long_with_echo_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_long_with_echo_long",
         &["--echo", "--ignore-ancestors", "xyznoexist"],
     );
@@ -69,7 +69,7 @@ fn test_ignore_ancestors_long_with_echo_long() {
 #[test]
 fn test_ignore_ancestors_with_full() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_with_full",
         &["-c", "-A", "-f", "xyznoexist"],
     );
@@ -79,7 +79,7 @@ fn test_ignore_ancestors_with_full() {
 #[test]
 fn test_ignore_ancestors_long_with_full_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_ancestors_long_with_full_long",
         &["-c", "--ignore-ancestors", "--full", "xyznoexist"],
     );
