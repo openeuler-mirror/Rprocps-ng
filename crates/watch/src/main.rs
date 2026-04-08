@@ -77,8 +77,7 @@ fn handle_error(error: WatchError) -> i32 {
 /// - 3: 命令返回非零退出码（--errexit）
 /// - 7: 输出发生变化（--chgexit）
 /// - 8: 输出未发生变化（--equexit）
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
+fn main() {
     // 收集命令行参数
     let args: Vec<String> = std::env::args().collect();
 
@@ -112,7 +111,7 @@ async fn main() {
     };
 
     // 运行主循环
-    let exit_code = match runner.run().await {
+    let exit_code = match runner.run() {
         Ok(code) => code,
         Err(e) => handle_error(e),
     };

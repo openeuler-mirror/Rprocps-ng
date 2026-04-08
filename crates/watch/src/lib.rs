@@ -8,8 +8,7 @@
 //! use watch::types::Config;
 //! use watch::runner::WatchRunner;
 //!
-//! #[tokio::main(flavor = "current_thread")]
-//! async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     // 创建配置
 //!     let mut config = Config::new();
 //!     config.command = vec!["date".to_string()];
@@ -20,7 +19,7 @@
 //!
 //!     // 创建并运行 watch
 //!     let mut runner = WatchRunner::new(config)?;
-//!     let exit_code = runner.run().await?;
+//!     let exit_code = runner.run()?;
 //!
 //!     Ok(())
 //! }
@@ -55,14 +54,13 @@
 //! use watch::types::Config;
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main(flavor = "current_thread")]
-//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["echo".to_string(), "Hello".to_string()];
 //! config.interval = 1.0;
 //!
 //! let mut runner = WatchRunner::new(config)?;
-//! runner.run().await?;
+//! runner.run()?;
 //! # Ok(())
 //! # }
 //! ```
@@ -73,15 +71,14 @@
 //! use watch::types::{Config, DiffMode};
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main(flavor = "current_thread")]
-//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["date".to_string()];
 //! config.interval = 1.0;
 //! config.diff_mode = Some(DiffMode::Permanent);  // 永久高亮变化
 //!
 //! let mut runner = WatchRunner::new(config)?;
-//! runner.run().await?;
+//! runner.run()?;
 //! # Ok(())
 //! # }
 //! ```
@@ -92,15 +89,14 @@
 //! use watch::types::{Config, ExitCondition};
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main(flavor = "current_thread")]
-//! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["echo".to_string(), "test".to_string()];
 //! config.interval = 1.0;
 //! config.exit_condition = ExitCondition::OnNoChange(3);  // 连续 3 次无变化时退出
 //!
 //! let mut runner = WatchRunner::new(config)?;
-//! runner.run().await?;
+//! runner.run()?;
 //! # Ok(())
 //! # }
 //! ```

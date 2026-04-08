@@ -33,14 +33,15 @@
 //! # }
 //! ```
 
-use regex::Regex;
+// 移除了 regex 依赖，使用原生字符串匹配
+#[cfg(feature = "serde")]
 use serde::Serialize;
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::sync::OnceLock;
-use thiserror::Error;
+
 
 /// 容器元数据结构
 ///
@@ -55,7 +56,8 @@ use thiserror::Error;
 /// - `pod_name`: Kubernetes Pod 名称
 /// - `namespace`: Kubernetes Namespace
 /// - `pod_uid`: Kubernetes Pod UID
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContainerMetadata {
     /// 容器 ID (完整的 64 字符十六进制字符串)
     pub container_id: Option<String>,
@@ -144,7 +146,8 @@ impl Default for ContainerMetadata {
 /// - `Containerd`: containerd 容器运行时 (常用于 Kubernetes)
 /// - `CriO`: CRI-O 容器运行时 (Kubernetes 原生)
 /// - `Unknown`: 未知或无法识别的运行时
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContainerRuntime {
     /// Docker 容器运行时
     Docker,
@@ -209,48 +212,53 @@ impl std::fmt::Display for ContainerRuntime {
 ///     Ok(_) => {}
 /// }
 /// ```
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum ExtractionError {
     /// Cgroup 文件读取错误
-    ///
-    /// 当无法读取 /proc/[pid]/cgroup 文件时返回此错误。
-    /// 常见原因:
-    /// - 进程已退出 (文件不存在)
-    /// - 权限不足 (非 root 用户)
-    /// - 文件系统错误
-    #[error("Failed to read cgroup file: {0}")]
-    CgroupReadError(#[from] std::io::Error),
+    CgroupReadError(std::io::Error),
 
     /// Cgroup 内容解析错误
-    ///
-    /// 当 cgroup 文件内容格式异常或无法识别时返回此错误。
-    /// 包含详细的错误描述信息。
-    #[error("Failed to parse cgroup content: {0}")]
     CgroupParseError(String),
 
     /// Mountinfo 文件读取错误
-    ///
-    /// 当无法读取 /proc/[pid]/mountinfo 文件时返回此错误。
-    /// 常见原因与 CgroupReadError 类似。
-    #[error("Failed to read mountinfo file: {0}")]
     MountinfoReadError(std::io::Error),
 
     /// 命名空间读取错误
-    ///
-    /// 当无法读取 /proc/[pid]/ns/* 符号链接时返回此错误。
-    /// 常见原因:
-    /// - 权限不足
-    /// - 进程已退出
-    /// - 内核不支持某些命名空间类型
-    #[error("Failed to read namespace: {0}")]
     NamespaceReadError(std::io::Error),
 
     /// 权限拒绝错误
-    ///
-    /// 当因权限不足无法访问必要的 /proc 文件时返回此错误。
-    /// 建议用户使用 sudo 运行工具以获取完整信息。
-    #[error("Permission denied: insufficient privileges to access container metadata. Try running with sudo.")]
     PermissionDenied,
+}
+
+impl std::fmt::Display for ExtractionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CgroupReadError(e) => write!(f, "Failed to read cgroup file: {}", e),
+            Self::CgroupParseError(e) => write!(f, "Failed to parse cgroup content: {}", e),
+            Self::MountinfoReadError(e) => write!(f, "Failed to read mountinfo file: {}", e),
+            Self::NamespaceReadError(e) => write!(f, "Failed to read namespace: {}", e),
+            Self::PermissionDenied => write!(f, "Permission denied: insufficient privileges to access container metadata. Try running with sudo."),
+        }
+    }
+}
+
+impl std::error::Error for ExtractionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CgroupReadError(e) | Self::MountinfoReadError(e) | Self::NamespaceReadError(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for ExtractionError {
+    fn from(err: std::io::Error) -> Self {
+        if err.kind() == std::io::ErrorKind::PermissionDenied {
+            Self::PermissionDenied
+        } else {
+            Self::CgroupReadError(err)
+        }
+    }
 }
 
 impl ExtractionError {
@@ -318,6 +326,74 @@ pub struct CgroupInfo {
     pub pod_uid: Option<String>,
 }
 
+/// 辅助函数：判断字符串是否只包含 16 进制字符
+fn is_hex(s: &str) -> bool {
+    s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// 辅助函数：提取 64 位 16 进制容器 ID
+/// 尝试从类似 `/docker/xxxx` 的模式中提取 64 位长的 ID
+fn extract_hex_64(line: &str, prefix: &str, suffix: &str) -> Option<String> {
+    if let Some(start) = line.find(prefix) {
+        let id_start = start + prefix.len();
+        if line.len() >= id_start + 64 {
+            let id = &line[id_start..id_start + 64];
+            if is_hex(id) {
+                if suffix.is_empty() || line[id_start + 64..].starts_with(suffix) {
+                    return Some(id.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// 辅助函数：提取 Pod UID (8-4-4-4-12 格式)
+fn extract_pod_uid(line: &str, prefix: &str) -> Option<String> {
+    if let Some(start) = line.find(prefix) {
+        let uid_start = start + prefix.len();
+        
+        // 我们需要搜索可能的 UUID 位置，因为前面可能有一些前缀，比如 kubepods-besteffort-pod
+        // 最简单的方法是直接在整行中搜索有效的 UUID 模式
+        for i in 0..line.len().saturating_sub(35) {
+            let uid = &line[i..i+36];
+            if uid.as_bytes()[8] == b'-' 
+               && uid.as_bytes()[13] == b'-' 
+               && uid.as_bytes()[18] == b'-' 
+               && uid.as_bytes()[23] == b'-' 
+               && is_hex(&uid[0..8]) 
+               && is_hex(&uid[9..13]) 
+               && is_hex(&uid[14..18]) 
+               && is_hex(&uid[19..23]) 
+               && is_hex(&uid[24..36]) {
+                return Some(uid.to_string());
+            }
+        }
+    }
+    
+    // 如果没有找到带连字符的，尝试不带连字符的 32 位格式
+    if let Some(start) = line.find(prefix) {
+        for i in 0..line.len().saturating_sub(31) {
+            let uid = &line[i..i+32];
+            if is_hex(uid) && !uid.contains('-') {
+                // 转换格式 8-4-4-4-12
+                let mut formatted = String::with_capacity(36);
+                formatted.push_str(&uid[0..8]);
+                formatted.push('-');
+                formatted.push_str(&uid[8..12]);
+                formatted.push('-');
+                formatted.push_str(&uid[12..16]);
+                formatted.push('-');
+                formatted.push_str(&uid[16..20]);
+                formatted.push('-');
+                formatted.push_str(&uid[20..32]);
+                return Some(formatted);
+            }
+        }
+    }
+    None
+}
+
 /// 容器运行时适配器接口
 ///
 /// 定义统一的容器元数据提取接口,支持不同容器运行时的 cgroup 路径格式。
@@ -371,30 +447,12 @@ pub trait RuntimeAdapter: Send + Sync {
 /// 支持解析 Docker 容器的 cgroup 路径格式:
 /// - cgroup v1: `/docker/[container-id]`
 /// - cgroup v2: `/system.slice/docker-[container-id].scope`
-pub struct DockerAdapter {
-    pattern_v1: OnceLock<Regex>,
-    pattern_v2: OnceLock<Regex>,
-}
+pub struct DockerAdapter {}
 
 impl DockerAdapter {
     /// 创建新的 Docker 适配器实例
     pub fn new() -> Self {
-        Self {
-            pattern_v1: OnceLock::new(),
-            pattern_v2: OnceLock::new(),
-        }
-    }
-
-    fn get_pattern_v1(&self) -> &Regex {
-        self.pattern_v1.get_or_init(|| {
-            Regex::new(r"/docker/([0-9a-f]{64})").expect("Invalid Docker v1 regex pattern")
-        })
-    }
-
-    fn get_pattern_v2(&self) -> &Regex {
-        self.pattern_v2.get_or_init(|| {
-            Regex::new(r"docker-([0-9a-f]{64})\.scope").expect("Invalid Docker v2 regex pattern")
-        })
+        Self {}
     }
 }
 
@@ -406,26 +464,22 @@ impl Default for DockerAdapter {
 
 impl RuntimeAdapter for DockerAdapter {
     fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
-        // 尝试 cgroup v1 格式
-        if let Some(captures) = self.get_pattern_v1().captures(cgroup_content) {
-            if let Some(container_id) = captures.get(1) {
-                return Some(CgroupInfo {
-                    container_id: Some(container_id.as_str().to_string()),
-                    runtime: Some(ContainerRuntime::Docker),
-                    pod_uid: None,
-                });
-            }
+        // 尝试 cgroup v1 格式: /docker/([0-9a-f]{64})
+        if let Some(container_id) = extract_hex_64(cgroup_content, "/docker/", "") {
+            return Some(CgroupInfo {
+                container_id: Some(container_id),
+                runtime: Some(ContainerRuntime::Docker),
+                pod_uid: None,
+            });
         }
 
-        // 尝试 cgroup v2 格式
-        if let Some(captures) = self.get_pattern_v2().captures(cgroup_content) {
-            if let Some(container_id) = captures.get(1) {
-                return Some(CgroupInfo {
-                    container_id: Some(container_id.as_str().to_string()),
-                    runtime: Some(ContainerRuntime::Docker),
-                    pod_uid: None,
-                });
-            }
+        // 尝试 cgroup v2 格式: docker-([0-9a-f]{64}).scope
+        if let Some(container_id) = extract_hex_64(cgroup_content, "docker-", ".scope") {
+            return Some(CgroupInfo {
+                container_id: Some(container_id),
+                runtime: Some(ContainerRuntime::Docker),
+                pod_uid: None,
+            });
         }
 
         None
@@ -441,41 +495,12 @@ impl RuntimeAdapter for DockerAdapter {
 /// 支持解析 containerd 容器的 cgroup 路径格式,包括 Kubernetes CRI 格式:
 /// - `/system.slice/containerd.service/kubepods/...cri-containerd:[container-id]`
 /// - `/containerd/[container-id]`
-pub struct ContainerdAdapter {
-    pattern_cri: OnceLock<Regex>,
-    pattern_simple: OnceLock<Regex>,
-    pod_uid_pattern: OnceLock<Regex>,
-}
+pub struct ContainerdAdapter {}
 
 impl ContainerdAdapter {
     /// 创建新的 Containerd 适配器实例
     pub fn new() -> Self {
-        Self {
-            pattern_cri: OnceLock::new(),
-            pattern_simple: OnceLock::new(),
-            pod_uid_pattern: OnceLock::new(),
-        }
-    }
-
-    fn get_pattern_cri(&self) -> &Regex {
-        self.pattern_cri.get_or_init(|| {
-            Regex::new(r"cri-containerd[:-]([0-9a-f]{64})")
-                .expect("Invalid Containerd CRI regex pattern")
-        })
-    }
-
-    fn get_pattern_simple(&self) -> &Regex {
-        self.pattern_simple.get_or_init(|| {
-            Regex::new(r"/containerd/([0-9a-f]{64})")
-                .expect("Invalid Containerd simple regex pattern")
-        })
-    }
-
-    fn get_pod_uid_pattern(&self) -> &Regex {
-        self.pod_uid_pattern.get_or_init(|| {
-            Regex::new(r"pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
-                .expect("Invalid Pod UID regex pattern")
-        })
+        Self {}
     }
 }
 
@@ -493,28 +518,22 @@ impl RuntimeAdapter for ContainerdAdapter {
             pod_uid: None,
         };
 
-        // 尝试 CRI 格式
-        if let Some(captures) = self.get_pattern_cri().captures(cgroup_content) {
-            if let Some(container_id) = captures.get(1) {
-                info.container_id = Some(container_id.as_str().to_string());
-            }
+        // 尝试 CRI 格式: cri-containerd[:-]([0-9a-f]{64})
+        if let Some(id) = extract_hex_64(cgroup_content, "cri-containerd-", "") {
+            info.container_id = Some(id);
+        } else if let Some(id) = extract_hex_64(cgroup_content, "cri-containerd:", "") {
+            info.container_id = Some(id);
         }
 
-        // 尝试简单格式
+        // 尝试简单格式: /containerd/([0-9a-f]{64})
         if info.container_id.is_none() {
-            if let Some(captures) = self.get_pattern_simple().captures(cgroup_content) {
-                if let Some(container_id) = captures.get(1) {
-                    info.container_id = Some(container_id.as_str().to_string());
-                }
+            if let Some(id) = extract_hex_64(cgroup_content, "/containerd/", "") {
+                info.container_id = Some(id);
             }
         }
 
-        // 提取 Pod UID (如果存在)
-        if let Some(captures) = self.get_pod_uid_pattern().captures(cgroup_content) {
-            if let Some(pod_uid) = captures.get(1) {
-                info.pod_uid = Some(pod_uid.as_str().to_string());
-            }
-        }
+        // 提取 Pod UID (如果存在): pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})
+        info.pod_uid = extract_pod_uid(cgroup_content, "pod");
 
         // 如果找到容器 ID,返回信息
         if info.container_id.is_some() {
@@ -533,31 +552,12 @@ impl RuntimeAdapter for ContainerdAdapter {
 ///
 /// 支持解析 CRI-O 容器的 cgroup 路径格式:
 /// - `/kubepods.slice/...crio-[container-id].scope`
-pub struct CriOAdapter {
-    pattern: OnceLock<Regex>,
-    pod_uid_pattern: OnceLock<Regex>,
-}
+pub struct CriOAdapter {}
 
 impl CriOAdapter {
     /// 创建新的 CRI-O 适配器实例
     pub fn new() -> Self {
-        Self {
-            pattern: OnceLock::new(),
-            pod_uid_pattern: OnceLock::new(),
-        }
-    }
-
-    fn get_pattern(&self) -> &Regex {
-        self.pattern.get_or_init(|| {
-            Regex::new(r"crio-([0-9a-f]{64})\.scope").expect("Invalid CRI-O regex pattern")
-        })
-    }
-
-    fn get_pod_uid_pattern(&self) -> &Regex {
-        self.pod_uid_pattern.get_or_init(|| {
-            Regex::new(r"pod([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
-                .expect("Invalid Pod UID regex pattern")
-        })
+        Self {}
     }
 }
 
@@ -569,18 +569,13 @@ impl Default for CriOAdapter {
 
 impl RuntimeAdapter for CriOAdapter {
     fn try_parse(&self, cgroup_content: &str) -> Option<CgroupInfo> {
-        if let Some(captures) = self.get_pattern().captures(cgroup_content) {
-            let container_id = captures.get(1).map(|m| m.as_str().to_string());
-
+        // crio-([0-9a-f]{64})\.scope
+        if let Some(container_id) = extract_hex_64(cgroup_content, "crio-", ".scope") {
             // 提取 Pod UID (如果存在)
-            let pod_uid = self
-                .get_pod_uid_pattern()
-                .captures(cgroup_content)
-                .and_then(|c| c.get(1))
-                .map(|m| m.as_str().to_string());
+            let pod_uid = extract_pod_uid(cgroup_content, "pod");
 
             return Some(CgroupInfo {
-                container_id,
+                container_id: Some(container_id),
                 runtime: Some(ContainerRuntime::CriO),
                 pod_uid,
             });
@@ -789,23 +784,12 @@ pub struct K8sMetadata {
 ///     Err(e) => eprintln!("Failed to parse mountinfo: {}", e),
 /// }
 /// ```
-pub struct MountinfoParser {
-    pod_uid_pattern: OnceLock<Regex>,
-}
+pub struct MountinfoParser {}
 
 impl MountinfoParser {
     /// 创建新的 Mountinfo 解析器实例
     pub fn new() -> Self {
-        Self {
-            pod_uid_pattern: OnceLock::new(),
-        }
-    }
-
-    fn get_pod_uid_pattern(&self) -> &Regex {
-        self.pod_uid_pattern.get_or_init(|| {
-            Regex::new(r"/var/lib/kubelet/pods/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
-                .expect("Invalid Pod UID regex pattern")
-        })
+        Self {}
     }
 
     /// 从 mountinfo 提取 Kubernetes 元数据
@@ -846,11 +830,7 @@ impl MountinfoParser {
         let mut metadata = K8sMetadata::default();
 
         // 提取 Pod UID
-        if let Some(captures) = self.get_pod_uid_pattern().captures(content) {
-            if let Some(pod_uid) = captures.get(1) {
-                metadata.pod_uid = Some(pod_uid.as_str().to_string());
-            }
-        }
+        metadata.pod_uid = extract_pod_uid(content, "/var/lib/kubelet/pods/");
 
         // 注意: Pod 名称和 Namespace 通常不直接出现在 mountinfo 路径中
         // 这些信息需要通过 Pod UID 查询 Kubernetes API 或本地缓存获取
@@ -1417,6 +1397,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "serde")]
     fn test_container_metadata_serialization() {
         let metadata = ContainerMetadata {
             container_id: Some("abc123".to_string()),
