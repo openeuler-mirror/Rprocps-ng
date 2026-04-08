@@ -7,7 +7,7 @@ edition = "2021"
 clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context", "cargo"] }
 thiserror = "2.0.0"
 libproc = { path = "../libproc" }
-chrono = "0.4"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [dev-dependencies]
 compat-test = { path = "../compat-test" }

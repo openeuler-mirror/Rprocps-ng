@@ -17,7 +17,7 @@ path = "src/lib.rs"
 [dependencies]
 libproc = { path = "../libproc", default-features = false, features = ["procinfo"] }
 clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
-regex = { version = "1.10", default-features = false, features = ["std", "perf-dfa"] }
+regex = { version = "1.10", default-features = false, features = ["perf-dfa"] }
 thiserror = "1.0"
 libc = "0.2"
 

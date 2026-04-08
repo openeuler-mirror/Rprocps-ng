@@ -25,8 +25,8 @@ resolver = "2"
 
 # Workspace-level dependencies
 [workspace.dependencies]
-regex = { version = "1.10", default-features = false, features = ["std", "perf-dfa"] }
-serde_json = "1.0"
+regex = { version = "1.10", default-features = false, features = ["perf-dfa"] }
+serde_json = { version = "1.0", default-features = false, features = ["alloc"] }
 
 [profile.release]
 opt-level = "z"
