@@ -269,16 +269,16 @@ pub enum ChangeType {
 #[derive(Debug)]
 pub enum WatchError {
     /// 命令执行错误
-    ExecuteError(String),
+    ExecuteError(&'static str, Option<std::io::Error>),
 
     /// 显示相关错误
-    DisplayError(String),
+    DisplayError(&'static str),
 
     /// 终端操作错误
-    TerminalError(String),
+    TerminalError(&'static str, Option<std::io::Error>),
 
     /// 配置错误
-    ConfigError(String),
+    ConfigError(&'static str),
 
     /// I/O 错误
     IoError(std::io::Error),
@@ -287,9 +287,21 @@ pub enum WatchError {
 impl std::fmt::Display for WatchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            WatchError::ExecuteError(msg) => write!(f, "Command execution error: {}", msg),
+            WatchError::ExecuteError(msg, err) => {
+                if let Some(e) = err {
+                    write!(f, "Command execution error: {}: {}", msg, e)
+                } else {
+                    write!(f, "Command execution error: {}", msg)
+                }
+            }
             WatchError::DisplayError(msg) => write!(f, "Display error: {}", msg),
-            WatchError::TerminalError(msg) => write!(f, "Terminal error: {}", msg),
+            WatchError::TerminalError(msg, err) => {
+                if let Some(e) = err {
+                    write!(f, "Terminal error: {}: {}", msg, e)
+                } else {
+                    write!(f, "Terminal error: {}", msg)
+                }
+            }
             WatchError::ConfigError(msg) => write!(f, "Configuration error: {}", msg),
             WatchError::IoError(err) => write!(f, "I/O error: {}", err),
         }
@@ -527,7 +539,7 @@ mod tests {
     // WatchError 测试
     #[test]
     fn test_watch_error_display() {
-        let err = WatchError::ExecuteError("test error".to_string());
+        let err = WatchError::ExecuteError("test error", None);
         let display = format!("{}", err);
         assert!(display.contains("Command execution error"));
         assert!(display.contains("test error"));
@@ -549,7 +561,7 @@ mod tests {
         let watch_err = WatchError::IoError(io_err);
         assert!(watch_err.source().is_some());
 
-        let config_err = WatchError::ConfigError("test".to_string());
+        let config_err = WatchError::ConfigError("test");
         assert!(config_err.source().is_none());
     }
 
