@@ -415,7 +415,7 @@ pub mod exit_code {
 /// }
 ///
 /// fn do_something_else() -> Result<i32> {
-///     Err(PkillError::InvalidSignal)
+///     Err(PkillError::InvalidSignal("HUP".to_string()))
 /// }
 /// ```
 pub type Result<T> = std::result::Result<T, PkillError>;
