@@ -7,7 +7,7 @@ description = "Compatibility testing framework for procps-ng tools with dynamic 
 license = "GPL-2.0-or-later"
 
 [dependencies]
-regex = "1.10"
+regex = { version = "1.10", default-features = false, features = ["std", "perf-dfa", "unicode-perl"] }
 thiserror = "1.0"
 chrono = "0.4"
 libc = "0.2"  # 用于 PTY 支持（动态命令测试）

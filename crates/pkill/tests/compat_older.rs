@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_older_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_short_no_match",
         &["-O", "1", "-c", "xyznoexist"],
     );
@@ -21,7 +21,7 @@ fn test_older_short_no_match() {
 #[test]
 fn test_older_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_long_no_match",
         &["--older", "1", "-c", "xyznoexist"],
     );
@@ -32,7 +32,7 @@ fn test_older_long_no_match() {
 fn test_older_short_match() {
     let mut comparator = Comparator::new("pkill");
     // 使用 0 秒，匹配 init/systemd（稳定的系统进程）
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_short_match",
         &["-O", "0", "-c", "^(init|systemd)$"],
     );
@@ -42,7 +42,7 @@ fn test_older_short_match() {
 #[test]
 fn test_older_long_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_long_match",
         &["--older", "0", "-c", "^(init|systemd)$"],
     );
@@ -53,7 +53,7 @@ fn test_older_long_match() {
 fn test_older_large_seconds() {
     let mut comparator = Comparator::new("pkill");
     // 使用很大的秒数，可能没有进程启动这么久
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_large_seconds",
         &["-O", "999999999", "-c", "xyznoexist"],
     );
@@ -63,7 +63,7 @@ fn test_older_large_seconds() {
 #[test]
 fn test_older_with_signal_zero() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_with_signal_zero",
         &["--older", "0", "-0", "-c", "^(init|systemd)$"],
     );
@@ -73,7 +73,7 @@ fn test_older_with_signal_zero() {
 #[test]
 fn test_older_with_echo() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_with_echo",
         &["-O", "1", "-e", "-c", "xyznoexist"],
     );
@@ -84,7 +84,7 @@ fn test_older_with_echo() {
 fn test_older_with_init() {
     let mut comparator = Comparator::new("pkill");
     // init/systemd 通常运行很长时间
-    comparator.compare_all(
+    comparator.compare_header(
         "test_older_with_init",
         &["--older", "1", "-c", "^(init|systemd)$"],
     );

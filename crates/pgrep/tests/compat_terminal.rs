@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_terminal_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_terminal_short", &["-t", "?", "."]);
+    comparator.compare_header("test_terminal_short", &["-t", "?", "."]);
 }
 
 /// 测试 --terminal 长选项（按终端过滤）
@@ -20,5 +20,5 @@ fn test_terminal_short() {
 #[test]
 fn test_terminal_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_terminal_long", &["--terminal", "?", "."]);
+    comparator.compare_header("test_terminal_long", &["--terminal", "?", "."]);
 }

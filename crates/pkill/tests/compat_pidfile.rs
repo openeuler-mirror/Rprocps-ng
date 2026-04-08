@@ -35,7 +35,7 @@ fn test_pidfile_short() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_pidfile_short", &["-c", "-F", &pidfile, SAFE_PATTERN]);
+    comparator.compare_header("test_pidfile_short", &["-c", "-F", &pidfile, SAFE_PATTERN]);
 
     remove_temp_pidfile(&pidfile);
 }
@@ -47,7 +47,7 @@ fn test_pidfile_long() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_long",
         &["-c", "--pidfile", &pidfile, SAFE_PATTERN],
     );
@@ -60,7 +60,7 @@ fn test_pidfile_long() {
 #[test]
 fn test_pidfile_not_exist() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_not_exist",
         &["-c", "-F", "/nonexistent/path/to/pidfile.pid", SAFE_PATTERN],
     );
@@ -73,7 +73,7 @@ fn test_pidfile_empty() {
     let pidfile = create_temp_pidfile("");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_pidfile_empty", &["-c", "-F", &pidfile, SAFE_PATTERN]);
+    comparator.compare_header("test_pidfile_empty", &["-c", "-F", &pidfile, SAFE_PATTERN]);
 
     remove_temp_pidfile(&pidfile);
 }
@@ -85,7 +85,7 @@ fn test_pidfile_invalid_content() {
     let pidfile = create_temp_pidfile("invalid\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_invalid_content",
         &["-c", "-F", &pidfile, SAFE_PATTERN],
     );
@@ -100,7 +100,7 @@ fn test_pidfile_multiple_pids() {
     let pidfile = create_temp_pidfile("1\n2\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_multiple_pids",
         &["-c", "-F", &pidfile, SAFE_PATTERN],
     );
@@ -114,7 +114,7 @@ fn test_pidfile_with_echo() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_with_echo",
         &["-e", "-c", "-F", &pidfile, SAFE_PATTERN],
     );

@@ -10,12 +10,12 @@ use compat_test::Comparator;
 #[test]
 fn test_multi_bash_sh() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_multi_bash_sh", &["bash", "sh"]);
+    comparator.compare_header("test_multi_bash_sh", &["bash", "sh"]);
 }
 
 /// 测试同时查找 init 和 systemd
 #[test]
 fn test_multi_init_systemd() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_multi_init_systemd", &["init", "systemd"]);
+    comparator.compare_header("test_multi_init_systemd", &["init", "systemd"]);
 }

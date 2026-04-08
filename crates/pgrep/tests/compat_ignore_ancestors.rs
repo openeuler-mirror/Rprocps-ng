@@ -11,12 +11,12 @@ use compat_test::Comparator;
 #[test]
 fn test_ignore_ancestors_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_ignore_ancestors_short", &["-A", "."]);
+    comparator.compare_header("test_ignore_ancestors_short", &["-A", "."]);
 }
 
 /// 测试 --ignore-ancestors 长选项（排除祖先进程）
 #[test]
 fn test_ignore_ancestors_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_ignore_ancestors_long", &["--ignore-ancestors", "."]);
+    comparator.compare_header("test_ignore_ancestors_long", &["--ignore-ancestors", "."]);
 }

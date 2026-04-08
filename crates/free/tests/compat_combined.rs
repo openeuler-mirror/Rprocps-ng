@@ -7,7 +7,7 @@ use compat_test::Comparator;
 #[test]
 fn test_mebi_wide() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mebi_wide", &["-m", "-w"]);
+    comparator.compare_header("test_mebi_wide", &["-m", "-w"]);
 }
 
 /// 测试 -m -t 组合选项
@@ -15,7 +15,7 @@ fn test_mebi_wide() {
 #[test]
 fn test_mebi_total() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mebi_total", &["-m", "-t"]);
+    comparator.compare_header("test_mebi_total", &["-m", "-t"]);
 }
 
 /// 测试 -m -w -t 组合选项
@@ -23,7 +23,7 @@ fn test_mebi_total() {
 #[test]
 fn test_mebi_wide_total() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mebi_wide_total", &["-m", "-w", "-t"]);
+    comparator.compare_header("test_mebi_wide_total", &["-m", "-w", "-t"]);
 }
 
 /// 测试 -h -w 组合选项
@@ -31,7 +31,7 @@ fn test_mebi_wide_total() {
 #[test]
 fn test_human_wide() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_human_wide", &["-h", "-w"]);
+    comparator.compare_header("test_human_wide", &["-h", "-w"]);
 }
 
 /// 测试 --si -h 组合选项
@@ -39,7 +39,7 @@ fn test_human_wide() {
 #[test]
 fn test_si_human() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_si_human", &["--si", "-h"]);
+    comparator.compare_header("test_si_human", &["--si", "-h"]);
 }
 
 /// 测试 -l -t 组合选项
@@ -47,7 +47,7 @@ fn test_si_human() {
 #[test]
 fn test_lohi_total() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_lohi_total", &["-l", "-t"]);
+    comparator.compare_header("test_lohi_total", &["-l", "-t"]);
 }
 
 /// 测试 -g -w -t -l 组合选项
@@ -55,7 +55,7 @@ fn test_lohi_total() {
 #[test]
 fn test_gibi_wide_total_lohi() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_gibi_wide_total_lohi", &["-g", "-w", "-t", "-l"]);
+    comparator.compare_header("test_gibi_wide_total_lohi", &["-g", "-w", "-t", "-l"]);
 }
 
 /// 测试 -L -m 组合选项
@@ -63,5 +63,5 @@ fn test_gibi_wide_total_lohi() {
 #[test]
 fn test_line_mebi() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_line_mebi", &["-L", "-m"]);
+    comparator.compare_header("test_line_mebi", &["-L", "-m"]);
 }

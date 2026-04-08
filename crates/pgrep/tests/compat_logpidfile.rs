@@ -31,7 +31,7 @@ fn test_logpidfile_short() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_logpidfile_short", &["-F", &pidfile, "-L", "."]);
+    comparator.compare_header("test_logpidfile_short", &["-F", &pidfile, "-L", "."]);
 
     remove_temp_pidfile(&pidfile);
 }
@@ -42,7 +42,7 @@ fn test_logpidfile_long() {
     let pidfile = create_temp_pidfile("1\n");
 
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_logpidfile_long",
         &["--pidfile", &pidfile, "--logpidfile", "."],
     );

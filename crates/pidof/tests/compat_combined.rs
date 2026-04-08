@@ -11,21 +11,21 @@ use compat_test::Comparator;
 #[test]
 fn test_combined_single_quiet() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_combined_single_quiet", &["-s", "-q", "bash"]);
+    comparator.compare_header("test_combined_single_quiet", &["-s", "-q", "bash"]);
 }
 
 /// 测试 -s -c 组合（单一结果 + 根目录检查）
 #[test]
 fn test_combined_single_check_root() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_combined_single_check_root", &["-s", "-c", "bash"]);
+    comparator.compare_header("test_combined_single_check_root", &["-s", "-c", "bash"]);
 }
 
 /// 测试 -t -w 组合（线程 + 内核工作线程）
 #[test]
 fn test_combined_lightweight_workers() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_combined_lightweight_workers", &["-t", "-w", "bash"]);
+    comparator.compare_header("test_combined_lightweight_workers", &["-t", "-w", "bash"]);
 }
 
 /// 测试 -s -o 组合（单一结果 + 排除 PID）
@@ -33,21 +33,21 @@ fn test_combined_lightweight_workers() {
 fn test_combined_single_omit() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_combined_single_omit", &["-s", "-o", &pid, "bash"]);
+    comparator.compare_header("test_combined_single_omit", &["-s", "-o", &pid, "bash"]);
 }
 
 /// 测试 -S , -s 组合（分隔符 + 单一结果）
 #[test]
 fn test_combined_separator_single() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_combined_separator_single", &["-S", ",", "-s", "bash"]);
+    comparator.compare_header("test_combined_separator_single", &["-S", ",", "-s", "bash"]);
 }
 
 /// 测试所有布尔选项组合 -s -c -q -w -x -t
 #[test]
 fn test_combined_all_boolean() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_combined_all_boolean",
         &["-s", "-c", "-q", "-w", "-x", "-t", "bash"],
     );

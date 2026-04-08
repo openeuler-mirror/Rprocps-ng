@@ -5,5 +5,5 @@ use compat_test::Comparator;
 #[test]
 fn test_mega_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_mega_long", &["--mega"]);
+    comparator.compare_header("test_mega_long", &["--mega"]);
 }

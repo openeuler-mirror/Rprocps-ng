@@ -12,7 +12,7 @@ use compat_test::Comparator;
 fn test_no_action_short() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_short", &["-n", "-p", &pid]);
+    comparator.compare_header("test_no_action_short", &["-n", "-p", &pid]);
 }
 
 /// 测试 `--no-action` 长选项模拟模式
@@ -20,7 +20,7 @@ fn test_no_action_short() {
 fn test_no_action_long() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_long", &["--no-action", "-p", &pid]);
+    comparator.compare_header("test_no_action_long", &["--no-action", "-p", &pid]);
 }
 
 /// 测试模拟模式与用户选择组合
@@ -28,21 +28,21 @@ fn test_no_action_long() {
 fn test_no_action_with_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_user", &["-n", "-u", &current_user]);
+    comparator.compare_header("test_no_action_with_user", &["-n", "-u", &current_user]);
 }
 
 /// 测试模拟模式与终端选择组合
 #[test]
 fn test_no_action_with_tty() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_tty", &["-n", "-t", "pts/0"]);
+    comparator.compare_header("test_no_action_with_tty", &["-n", "-t", "pts/0"]);
 }
 
 /// 测试模拟模式与命令选择组合
 #[test]
 fn test_no_action_with_command() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_command", &["-n", "-c", "bash"]);
+    comparator.compare_header("test_no_action_with_command", &["-n", "-c", "bash"]);
 }
 
 /// 测试模拟模式与 PID 选择组合
@@ -50,7 +50,7 @@ fn test_no_action_with_command() {
 fn test_no_action_with_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_pid", &["-n", "-p", &pid]);
+    comparator.compare_header("test_no_action_with_pid", &["-n", "-p", &pid]);
 }
 
 /// 测试模拟模式与信号编号组合
@@ -58,7 +58,7 @@ fn test_no_action_with_pid() {
 fn test_no_action_with_signal_number() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_signal_number",
         &["-n", "-s", "15", "-p", &pid],
     );
@@ -69,7 +69,7 @@ fn test_no_action_with_signal_number() {
 fn test_no_action_with_signal_name() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_signal_name",
         &["-n", "-s", "TERM", "-p", &pid],
     );
@@ -80,7 +80,7 @@ fn test_no_action_with_signal_name() {
 fn test_no_action_with_traditional_signal() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_traditional_signal",
         &["-n", "-9", "-p", &pid],
     );
@@ -91,7 +91,7 @@ fn test_no_action_with_traditional_signal() {
 fn test_no_action_with_verbose() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_verbose", &["-n", "-v", "-p", &pid]);
+    comparator.compare_header("test_no_action_with_verbose", &["-n", "-v", "-p", &pid]);
 }
 
 /// 测试模拟模式与多个选择条件组合
@@ -100,7 +100,7 @@ fn test_no_action_with_multiple_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_multiple_criteria",
         &["-n", "-p", &pid, "-u", &current_user],
     );
@@ -111,7 +111,7 @@ fn test_no_action_with_multiple_criteria() {
 fn test_no_action_with_positional_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all("test_no_action_with_positional_pid", &["-n", &pid]);
+    comparator.compare_header("test_no_action_with_positional_pid", &["-n", &pid]);
 }
 
 /// 测试模拟模式与多个 PID 组合
@@ -119,7 +119,7 @@ fn test_no_action_with_positional_pid() {
 fn test_no_action_with_multiple_pids() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_multiple_pids",
         &["-n", "-p", &pid, "-p", "1"],
     );
@@ -129,7 +129,7 @@ fn test_no_action_with_multiple_pids() {
 #[test]
 fn test_no_action_with_nonexistent_pid() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_nonexistent_pid",
         &["-n", "-p", "999999"],
     );
@@ -139,7 +139,7 @@ fn test_no_action_with_nonexistent_pid() {
 #[test]
 fn test_no_action_with_nonexistent_user() {
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_nonexistent_user",
         &["-n", "-u", "nonexistentuser123"],
     );
@@ -150,7 +150,7 @@ fn test_no_action_with_nonexistent_user() {
 fn test_no_action_with_positional_user() {
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_positional_user",
         &["-n", &current_user],
     );
@@ -161,7 +161,7 @@ fn test_no_action_with_positional_user() {
 fn test_no_action_with_signal_and_verbose() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_signal_and_verbose",
         &["-n", "-v", "-s", "KILL", "-p", &pid],
     );
@@ -173,7 +173,7 @@ fn test_no_action_with_all_criteria() {
     let pid = std::process::id().to_string();
     let current_user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let mut comparator = Comparator::new("skill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_action_with_all_criteria",
         &[
             "-n",

@@ -433,7 +433,7 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配 "user: username" 或 "USER=username" 模式
-                let re = regex::Regex::new(r"(?i)(user[:=]\s*)[a-zA-Z0-9_-]+").unwrap();
+                let re = regex::Regex::new(r"([Uu][Ss][Ee][Rr][:=]\s*)[a-zA-Z0-9_-]+").unwrap();
                 re.replace_all(line, "${1}USERNAME").to_string()
             })
             .collect::<Vec<_>>()
@@ -444,7 +444,7 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配 "PID: 12345" 或 "pid=12345" 模式
-                let re = regex::Regex::new(r"(?i)(pid[:=]\s*)\d+").unwrap();
+                let re = regex::Regex::new(r"([Pp][Ii][Dd][:=]\s*)\d+").unwrap();
                 re.replace_all(line, "${1}XXXXX").to_string()
             })
             .collect::<Vec<_>>()

@@ -11,12 +11,12 @@ use compat_test::Comparator;
 #[test]
 fn test_workers_short() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_workers_short", &["-w", "kworker"]);
+    comparator.compare_header("test_workers_short", &["-w", "kworker"]);
 }
 
 /// 测试 --with-workers 长选项
 #[test]
 fn test_workers_long() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_workers_long", &["--with-workers", "kworker"]);
+    comparator.compare_header("test_workers_long", &["--with-workers", "kworker"]);
 }

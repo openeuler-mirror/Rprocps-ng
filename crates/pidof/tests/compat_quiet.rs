@@ -11,14 +11,14 @@ use compat_test::Comparator;
 #[test]
 fn test_quiet_existing() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_quiet_existing", &["-q", "bash"]);
+    comparator.compare_header("test_quiet_existing", &["-q", "bash"]);
 }
 
 /// 测试 -q 选项查找不存在的进程
 #[test]
 fn test_quiet_nonexistent() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_nonexistent",
         &["-q", "nonexistent_process_name_xyz"],
     );

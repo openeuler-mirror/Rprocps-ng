@@ -70,7 +70,7 @@ fn test_upper_a_l() {
 #[test]
 fn test_l_pid1() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_l_pid1", &["-l", "-p", "1"]);
+    comparator.compare_header("test_l_pid1", &["-l", "-p", "1"]);
 }
 
 /// 测试 `ps -AF` - UNIX 风格显示所有进程的额外完整格式

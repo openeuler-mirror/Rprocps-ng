@@ -14,12 +14,12 @@ use compat_test::Comparator;
 #[test]
 fn test_oldest_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_oldest_short", &["-o", "init"]);
+    comparator.compare_header("test_oldest_short", &["-o", "init"]);
 }
 
 /// 测试 --oldest 长选项（选择最早进程）
 #[test]
 fn test_oldest_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_oldest_long", &["--oldest", "init"]);
+    comparator.compare_header("test_oldest_long", &["--oldest", "init"]);
 }

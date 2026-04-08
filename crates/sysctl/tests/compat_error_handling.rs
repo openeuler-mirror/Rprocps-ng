@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_ignore_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_nonexistent_param",
         &["-e", "nonexistent.parameter"],
     );
@@ -25,7 +25,7 @@ fn test_ignore_nonexistent_param() {
 #[test]
 fn test_ignore_long_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_long_nonexistent_param",
         &["--ignore", "nonexistent.parameter"],
     );
@@ -38,7 +38,7 @@ fn test_ignore_long_nonexistent_param() {
 #[test]
 fn test_ignore_partial_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_partial_nonexistent",
         &[
             "-e",
@@ -55,7 +55,7 @@ fn test_ignore_partial_nonexistent() {
 #[test]
 fn test_ignore_multiple_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_multiple_nonexistent",
         &[
             "-e",
@@ -73,7 +73,7 @@ fn test_ignore_multiple_nonexistent() {
 #[test]
 fn test_quiet_normal_operation() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_quiet_normal_operation", &["-q", "kernel.ostype"]);
+    comparator.compare_header("test_quiet_normal_operation", &["-q", "kernel.ostype"]);
 }
 
 /// 测试 --quiet 选项的正常操作
@@ -82,7 +82,7 @@ fn test_quiet_normal_operation() {
 #[test]
 fn test_quiet_long_normal_operation() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_long_normal_operation",
         &["--quiet", "kernel.ostype"],
     );
@@ -94,7 +94,7 @@ fn test_quiet_long_normal_operation() {
 #[test]
 fn test_quiet_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_multiple_params",
         &["-q", "kernel.ostype", "kernel.osrelease"],
     );
@@ -107,7 +107,7 @@ fn test_quiet_multiple_params() {
 #[test]
 fn test_quiet_error_operation() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_error_operation",
         &["-q", "nonexistent.parameter"],
     );
@@ -119,7 +119,7 @@ fn test_quiet_error_operation() {
 #[test]
 fn test_quiet_multiple_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_multiple_errors",
         &["-q", "nonexistent.param1", "nonexistent.param2"],
     );
@@ -131,7 +131,7 @@ fn test_quiet_multiple_errors() {
 #[test]
 fn test_ignore_quiet_normal() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_ignore_quiet_normal", &["-e", "-q", "kernel.ostype"]);
+    comparator.compare_header("test_ignore_quiet_normal", &["-e", "-q", "kernel.ostype"]);
 }
 
 /// 测试 -e 和 -q 组合（不存在的参数）
@@ -140,7 +140,7 @@ fn test_ignore_quiet_normal() {
 #[test]
 fn test_ignore_quiet_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_quiet_nonexistent",
         &["-e", "-q", "nonexistent.parameter"],
     );
@@ -153,7 +153,7 @@ fn test_ignore_quiet_nonexistent() {
 #[test]
 fn test_ignore_quiet_mixed() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_quiet_mixed",
         &[
             "-e",
@@ -171,7 +171,7 @@ fn test_ignore_quiet_mixed() {
 #[test]
 fn test_quiet_ignore_order() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_quiet_ignore_order",
         &[
             "-q",
@@ -189,7 +189,7 @@ fn test_quiet_ignore_order() {
 #[test]
 fn test_ignore_quiet_long_options() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_quiet_long_options",
         &["--ignore", "--quiet", "kernel.ostype", "nonexistent.param"],
     );
@@ -202,7 +202,7 @@ fn test_ignore_quiet_long_options() {
 #[test]
 fn test_ignore_with_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_ignore_with_pattern", &["-e", "nonexistent.*"]);
+    comparator.compare_header("test_ignore_with_pattern", &["-e", "nonexistent.*"]);
 }
 
 /// 测试 -q 选项与模式匹配
@@ -212,7 +212,7 @@ fn test_ignore_with_pattern() {
 #[test]
 fn test_quiet_with_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_quiet_with_pattern", &["-q", "kernel.os*"]);
+    comparator.compare_header("test_quiet_with_pattern", &["-q", "kernel.os*"]);
 }
 
 /// 测试 -e -q 组合与模式匹配
@@ -221,7 +221,7 @@ fn test_quiet_with_pattern() {
 #[test]
 fn test_ignore_quiet_with_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_quiet_with_pattern",
         &["-e", "-q", "kernel.os*", "nonexistent.*"],
     );

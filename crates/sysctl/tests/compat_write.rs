@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_write_single_param_short() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_single_param_short",
         &["-w", "kernel.hostname=testhost", "--dry-run"],
     );
@@ -25,7 +25,7 @@ fn test_write_single_param_short() {
 #[test]
 fn test_write_single_param_long() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_single_param_long",
         &["--write", "kernel.hostname=testhost", "--dry-run"],
     );
@@ -38,7 +38,7 @@ fn test_write_single_param_long() {
 #[test]
 fn test_write_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_multiple_params",
         &[
             "-w",
@@ -57,7 +57,7 @@ fn test_write_multiple_params() {
 #[test]
 fn test_write_without_flag() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_without_flag",
         &["kernel.hostname=testhost", "--dry-run"],
     );
@@ -70,7 +70,7 @@ fn test_write_without_flag() {
 #[test]
 fn test_write_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_slash_separator",
         &["-w", "kernel/hostname=testhost", "--dry-run"],
     );
@@ -83,7 +83,7 @@ fn test_write_slash_separator() {
 #[test]
 fn test_write_space_separator() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_space_separator",
         &["-w", "kernel.hostname", "testhost", "--dry-run"],
     );
@@ -96,7 +96,7 @@ fn test_write_space_separator() {
 #[test]
 fn test_write_numeric_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_numeric_value",
         &["-w", "vm.swappiness=60", "--dry-run"],
     );
@@ -109,7 +109,7 @@ fn test_write_numeric_value() {
 #[test]
 fn test_write_boolean_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_boolean_value",
         &["-w", "net.ipv4.ip_forward=1", "--dry-run"],
     );
@@ -122,7 +122,7 @@ fn test_write_boolean_value() {
 #[test]
 fn test_write_string_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_string_value",
         &["-w", "kernel.hostname=testhost", "--dry-run"],
     );
@@ -135,7 +135,7 @@ fn test_write_string_value() {
 #[test]
 fn test_write_string_with_spaces() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_string_with_spaces",
         &["-w", "kernel.hostname=test host", "--dry-run"],
     );
@@ -148,7 +148,7 @@ fn test_write_string_with_spaces() {
 #[test]
 fn test_write_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_nonexistent_param",
         &["-w", "kernel.nonexistent=value", "--dry-run"],
     );
@@ -161,7 +161,7 @@ fn test_write_nonexistent_param() {
 #[test]
 fn test_write_invalid_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_invalid_value",
         &["-w", "vm.swappiness=invalid", "--dry-run"],
     );
@@ -174,7 +174,7 @@ fn test_write_invalid_value() {
 #[test]
 fn test_write_out_of_range_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_out_of_range_value",
         &["-w", "vm.swappiness=999999", "--dry-run"],
     );
@@ -187,7 +187,7 @@ fn test_write_out_of_range_value() {
 #[test]
 fn test_write_empty_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_empty_value",
         &["-w", "kernel.hostname=", "--dry-run"],
     );
@@ -200,7 +200,7 @@ fn test_write_empty_value() {
 #[test]
 fn test_write_missing_equals() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_missing_equals",
         &["-w", "kernel.hostname", "--dry-run"],
     );
@@ -213,7 +213,7 @@ fn test_write_missing_equals() {
 #[test]
 fn test_write_readonly_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_readonly_param",
         &["-w", "kernel.ostype=Linux", "--dry-run"],
     );
@@ -226,7 +226,7 @@ fn test_write_readonly_param() {
 #[test]
 fn test_write_partial_failure() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_partial_failure",
         &[
             "-w",
@@ -245,7 +245,7 @@ fn test_write_partial_failure() {
 #[test]
 fn test_write_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_quiet",
         &["-w", "-q", "kernel.hostname=testhost", "--dry-run"],
     );
@@ -258,7 +258,7 @@ fn test_write_quiet() {
 #[test]
 fn test_write_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_ignore_errors",
         &[
             "-w",

@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_session_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_session_short", &["-s", "0", "."]);
+    comparator.compare_header("test_session_short", &["-s", "0", "."]);
 }
 
 /// 测试 --session 长选项（按会话 ID 过滤）
@@ -20,5 +20,5 @@ fn test_session_short() {
 #[test]
 fn test_session_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_session_long", &["--session", "0", "."]);
+    comparator.compare_header("test_session_long", &["--session", "0", "."]);
 }

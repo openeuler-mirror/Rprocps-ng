@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_read_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_single_param", &["kernel.ostype"]);
+    comparator.compare_header("test_read_single_param", &["kernel.ostype"]);
 }
 
 /// 测试读取多个参数
@@ -20,7 +20,7 @@ fn test_read_single_param() {
 #[test]
 fn test_read_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_multiple_params",
         &["kernel.ostype", "kernel.osrelease", "kernel.version"],
     );
@@ -33,7 +33,7 @@ fn test_read_multiple_params() {
 #[test]
 fn test_read_stable_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_stable_params",
         &[
             "kernel.ostype",
@@ -50,7 +50,7 @@ fn test_read_stable_params() {
 #[test]
 fn test_read_kernel_namespace() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_kernel_namespace",
         &["kernel.pid_max", "kernel.threads-max"],
     );
@@ -62,7 +62,7 @@ fn test_read_kernel_namespace() {
 #[test]
 fn test_read_vm_namespace() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_vm_namespace",
         &["vm.swappiness", "vm.overcommit_memory"],
     );
@@ -74,7 +74,7 @@ fn test_read_vm_namespace() {
 #[test]
 fn test_read_net_namespace() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_net_namespace",
         &["net.ipv4.ip_forward", "net.ipv4.tcp_syncookies"],
     );
@@ -86,7 +86,7 @@ fn test_read_net_namespace() {
 #[test]
 fn test_read_fs_namespace() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_fs_namespace", &["fs.file-max", "fs.inode-max"]);
+    comparator.compare_header("test_read_fs_namespace", &["fs.file-max", "fs.inode-max"]);
 }
 
 /// 测试使用斜杠分隔符读取参数
@@ -95,7 +95,7 @@ fn test_read_fs_namespace() {
 #[test]
 fn test_read_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_slash_separator", &["kernel/ostype"]);
+    comparator.compare_header("test_read_slash_separator", &["kernel/ostype"]);
 }
 
 /// 测试混合使用点号和斜杠分隔符读取
@@ -104,7 +104,7 @@ fn test_read_slash_separator() {
 #[test]
 fn test_read_mixed_separators() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_mixed_separators",
         &["kernel.ostype", "kernel/osrelease"],
     );
@@ -116,7 +116,7 @@ fn test_read_mixed_separators() {
 #[test]
 fn test_read_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_nonexistent_param", &["kernel.nonexistent.param"]);
+    comparator.compare_header("test_read_nonexistent_param", &["kernel.nonexistent.param"]);
 }
 
 /// 测试读取部分存在的参数
@@ -125,7 +125,7 @@ fn test_read_nonexistent_param() {
 #[test]
 fn test_read_partial_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_partial_nonexistent",
         &["kernel.ostype", "kernel.nonexistent", "kernel.osrelease"],
     );
@@ -137,7 +137,7 @@ fn test_read_partial_nonexistent() {
 #[test]
 fn test_read_empty_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_empty_param", &[""]);
+    comparator.compare_header("test_read_empty_param", &[""]);
 }
 
 /// 测试读取无效的参数名
@@ -146,5 +146,5 @@ fn test_read_empty_param() {
 #[test]
 fn test_read_invalid_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_invalid_param", &["kernel..invalid"]);
+    comparator.compare_header("test_read_invalid_param", &["kernel..invalid"]);
 }

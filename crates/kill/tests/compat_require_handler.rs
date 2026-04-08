@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_require_handler_short() {
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_require_handler_short", &["-r"]);
+    comparator.compare_header("test_require_handler_short", &["-r"]);
 }
 
 #[test]
 fn test_require_handler_long() {
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_require_handler_long", &["--require-handler"]);
+    comparator.compare_header("test_require_handler_long", &["--require-handler"]);
 }

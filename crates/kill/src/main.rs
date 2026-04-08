@@ -53,9 +53,10 @@ fn main() -> ExitCode {
                 clap::error::ErrorKind::MissingRequiredArgument => {
                     // 缺少必需参数
                     // 检查是否是 -q 选项
-                    if err_str.contains("'--queue") {
+                    let args: Vec<String> = std::env::args().collect();
+                    if args.iter().any(|arg| arg == "-q" || arg == "--queue") {
                         eprintln!("kill: option '-q' requires an argument");
-                    } else if err_str.contains("'--timeout") {
+                    } else if args.iter().any(|arg| arg == "--timeout") {
                         eprintln!("kill: option '--timeout' requires an argument");
                     } else {
                         eprintln!("kill: not enough arguments");
@@ -67,9 +68,10 @@ fn main() -> ExitCode {
                 | clap::error::ErrorKind::WrongNumberOfValues => {
                     // 无效值或参数数量错误
                     // 检查是否是 -q 选项
-                    if err_str.contains("'--queue") {
+                    let args: Vec<String> = std::env::args().collect();
+                    if args.iter().any(|arg| arg == "-q" || arg == "--queue") {
                         eprintln!("kill: option '-q' requires an argument");
-                    } else if err_str.contains("'--timeout") {
+                    } else if args.iter().any(|arg| arg == "--timeout") {
                         eprintln!("kill: option '--timeout' requires an argument");
                     } else {
                         eprintln!("kill: not enough arguments");

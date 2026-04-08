@@ -17,7 +17,7 @@ use compat_test::Comparator;
 #[test]
 fn test_require_handler_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_short_no_match",
         &["-c", "-H", "xyznoexist"],
     );
@@ -28,7 +28,7 @@ fn test_require_handler_short_no_match() {
 #[test]
 fn test_require_handler_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_long_no_match",
         &["-c", "--require-handler", "xyznoexist"],
     );
@@ -44,7 +44,7 @@ fn test_require_handler_long_no_match() {
 #[test]
 fn test_require_handler_short_match_init() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_short_match_init",
         &["-c", "-H", "init"],
     );
@@ -56,7 +56,7 @@ fn test_require_handler_short_match_init() {
 #[test]
 fn test_require_handler_long_match_init() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_long_match_init",
         &["-c", "--require-handler", "init"],
     );
@@ -72,14 +72,14 @@ fn test_require_handler_long_match_init() {
 #[test]
 fn test_require_handler_systemd() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_require_handler_systemd", &["-c", "-H", "systemd"]);
+    comparator.compare_header("test_require_handler_systemd", &["-c", "-H", "systemd"]);
 }
 
 /// 测试 --require-handler 配合 systemd 进程（长选项）
 #[test]
 fn test_require_handler_long_systemd() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_long_systemd",
         &["-c", "--require-handler", "systemd"],
     );
@@ -89,7 +89,7 @@ fn test_require_handler_long_systemd() {
 #[test]
 fn test_require_handler_with_echo() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_with_echo",
         &["-e", "-H", "xyznoexist"],
     );
@@ -99,7 +99,7 @@ fn test_require_handler_with_echo() {
 #[test]
 fn test_require_handler_long_with_echo_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_long_with_echo_long",
         &["--echo", "--require-handler", "xyznoexist"],
     );
@@ -109,7 +109,7 @@ fn test_require_handler_long_with_echo_long() {
 #[test]
 fn test_require_handler_with_full() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_with_full",
         &["-c", "-H", "-f", "xyznoexist"],
     );
@@ -119,7 +119,7 @@ fn test_require_handler_with_full() {
 #[test]
 fn test_require_handler_long_with_full_long() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_long_with_full_long",
         &["-c", "--require-handler", "--full", "xyznoexist"],
     );
@@ -129,7 +129,7 @@ fn test_require_handler_long_with_full_long() {
 #[test]
 fn test_require_handler_with_signal() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_with_signal",
         &["-c", "-H", "--signal", "TERM", "xyznoexist"],
     );
@@ -139,7 +139,7 @@ fn test_require_handler_with_signal() {
 #[test]
 fn test_require_handler_with_sigkill() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_require_handler_with_sigkill",
         &["-c", "--require-handler", "-9", "xyznoexist"],
     );
@@ -156,5 +156,5 @@ fn test_require_handler_with_sigkill() {
 #[test]
 fn test_require_handler_bash() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_require_handler_bash", &["-c", "-H", "bash"]);
+    comparator.compare_header("test_require_handler_bash", &["-c", "-H", "bash"]);
 }

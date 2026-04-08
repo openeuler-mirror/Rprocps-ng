@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_parent_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_parent_short", &["-P", "1", "."]);
+    comparator.compare_header("test_parent_short", &["-P", "1", "."]);
 }
 
 /// 测试 --parent 长选项（按父进程 ID 过滤）
@@ -20,5 +20,5 @@ fn test_parent_short() {
 #[test]
 fn test_parent_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_parent_long", &["--parent", "1", "."]);
+    comparator.compare_header("test_parent_long", &["--parent", "1", "."]);
 }

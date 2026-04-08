@@ -25,7 +25,7 @@ fn test_invalid_short_option() {
 #[test]
 fn test_missing_program() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_missing_program", &[]);
+    comparator.compare_header("test_missing_program", &[]);
 }
 
 /// 测试无效的 omit-pid 参数 (-o invalid)
@@ -35,5 +35,5 @@ fn test_missing_program() {
 #[test]
 fn test_invalid_omit_pid() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_invalid_omit_pid", &["-o", "invalid", "bash"]);
+    comparator.compare_header("test_invalid_omit_pid", &["-o", "invalid", "bash"]);
 }

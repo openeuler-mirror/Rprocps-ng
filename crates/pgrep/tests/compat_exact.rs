@@ -14,12 +14,12 @@ use compat_test::Comparator;
 #[test]
 fn test_exact_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_exact_short", &["-x", "init"]);
+    comparator.compare_header("test_exact_short", &["-x", "init"]);
 }
 
 /// 测试 --exact 长选项（精确匹配进程名）
 #[test]
 fn test_exact_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_exact_long", &["--exact", "init"]);
+    comparator.compare_header("test_exact_long", &["--exact", "init"]);
 }

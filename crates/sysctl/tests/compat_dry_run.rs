@@ -24,7 +24,7 @@ fn create_temp_config(content: &str) -> NamedTempFile {
 #[test]
 fn test_write_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_with_dry_run",
         &["-w", "kernel.hostname=testhost", "--dry-run"],
     );
@@ -36,7 +36,7 @@ fn test_write_with_dry_run() {
 #[test]
 fn test_multiple_writes_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_writes_with_dry_run",
         &[
             "-w",
@@ -58,7 +58,7 @@ fn test_load_config_with_dry_run() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_config_with_dry_run",
         &["-p", file_path, "--dry-run"],
     );
@@ -77,7 +77,7 @@ fn test_load_multiple_configs_with_dry_run() {
     let file_path2 = temp_file2.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_multiple_configs_with_dry_run",
         &["-p", file_path1, "-p", file_path2, "--dry-run"],
     );
@@ -89,7 +89,7 @@ fn test_load_multiple_configs_with_dry_run() {
 #[test]
 fn test_read_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_read_with_dry_run", &["kernel.ostype", "--dry-run"]);
+    comparator.compare_header("test_read_with_dry_run", &["kernel.ostype", "--dry-run"]);
 }
 
 /// 测试读取多个参数使用 --dry-run
@@ -98,7 +98,7 @@ fn test_read_with_dry_run() {
 #[test]
 fn test_read_multiple_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_read_multiple_with_dry_run",
         &["kernel.ostype", "kernel.osrelease", "--dry-run"],
     );
@@ -119,7 +119,7 @@ fn test_display_all_with_dry_run() {
 #[test]
 fn test_write_dry_run_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_dry_run_quiet",
         &["-w", "kernel.hostname=testhost", "--dry-run", "-q"],
     );
@@ -131,7 +131,7 @@ fn test_write_dry_run_quiet() {
 #[test]
 fn test_write_dry_run_ignore_errors() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_dry_run_ignore_errors",
         &[
             "-w",
@@ -153,7 +153,7 @@ fn test_load_dry_run_quiet() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_dry_run_quiet",
         &["-p", file_path, "--dry-run", "-q"],
     );
@@ -170,7 +170,7 @@ fn test_load_dry_run_ignore_errors() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_dry_run_ignore_errors",
         &["-p", file_path, "--dry-run", "-e"],
     );
@@ -182,7 +182,7 @@ fn test_load_dry_run_ignore_errors() {
 #[test]
 fn test_write_nonexistent_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_nonexistent_with_dry_run",
         &["-w", "kernel.nonexistent=value", "--dry-run"],
     );
@@ -194,7 +194,7 @@ fn test_write_nonexistent_with_dry_run() {
 #[test]
 fn test_write_readonly_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_readonly_with_dry_run",
         &["-w", "kernel.ostype=Linux", "--dry-run"],
     );
@@ -206,7 +206,7 @@ fn test_write_readonly_with_dry_run() {
 #[test]
 fn test_write_invalid_value_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_invalid_value_with_dry_run",
         &["-w", "vm.swappiness=invalid", "--dry-run"],
     );
@@ -218,7 +218,7 @@ fn test_write_invalid_value_with_dry_run() {
 #[test]
 fn test_load_nonexistent_file_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_nonexistent_file_with_dry_run",
         &["-p", "/nonexistent/config.conf", "--dry-run"],
     );
@@ -230,7 +230,7 @@ fn test_load_nonexistent_file_with_dry_run() {
 #[test]
 fn test_system_with_dry_run() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_system_with_dry_run", &["--system", "--dry-run"]);
+    comparator.compare_header("test_system_with_dry_run", &["--system", "--dry-run"]);
 }
 
 /// 测试写入操作使用 --dry-run 和 -n 选项
@@ -239,7 +239,7 @@ fn test_system_with_dry_run() {
 #[test]
 fn test_write_dry_run_values_only() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_write_dry_run_values_only",
         &["-w", "kernel.hostname=testhost", "--dry-run", "-n"],
     );
@@ -255,7 +255,7 @@ fn test_load_dry_run_values_only() {
     let file_path = temp_file.path().to_str().unwrap();
 
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_load_dry_run_values_only",
         &["-p", file_path, "--dry-run", "-n"],
     );

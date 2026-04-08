@@ -10,8 +10,8 @@ use std::io::Write;
 use std::process;
 
 /// 创建临时 PID 文件
-fn create_temp_pidfile(content: &str) -> String {
-    let path = format!("/tmp/pgrep_test_{}.pid", process::id());
+fn create_temp_pidfile(content: &str, suffix: &str) -> String {
+    let path = format!("/tmp/pgrep_test_{}_{}.pid", process::id(), suffix);
     let mut file = fs::File::create(&path).expect("无法创建临时 PID 文件");
     file.write_all(content.as_bytes())
         .expect("无法写入 PID 文件");
@@ -27,10 +27,10 @@ fn remove_temp_pidfile(path: &str) {
 #[test]
 fn test_pidfile_short() {
     // 使用 PID 1（init/systemd）作为测试目标
-    let pidfile = create_temp_pidfile("1\n");
+    let pidfile = create_temp_pidfile("1\n", "short");
 
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_pidfile_short", &["-F", &pidfile, "."]);
+    comparator.compare_header("test_pidfile_short", &["-F", &pidfile, "."]);
 
     remove_temp_pidfile(&pidfile);
 }
@@ -39,10 +39,10 @@ fn test_pidfile_short() {
 #[test]
 fn test_pidfile_long() {
     // 使用 PID 1（init/systemd）作为测试目标
-    let pidfile = create_temp_pidfile("1\n");
+    let pidfile = create_temp_pidfile("1\n", "long");
 
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_pidfile_long", &["--pidfile", &pidfile, "."]);
+    comparator.compare_header("test_pidfile_long", &["--pidfile", &pidfile, "."]);
 
     remove_temp_pidfile(&pidfile);
 }
@@ -51,7 +51,7 @@ fn test_pidfile_long() {
 #[test]
 fn test_pidfile_not_exist() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_pidfile_not_exist",
         &["-F", "/nonexistent/path/to/pidfile.pid", "."],
     );

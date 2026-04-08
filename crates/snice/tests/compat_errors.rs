@@ -11,8 +11,8 @@
 //!
 //! ## 接口选择
 //!
-//! - 对于静态错误信息（如无效选项），使用 `compare_all` 接口
-//! - 对于动态错误信息（如无匹配进程），使用 `compare_all` 接口
+//! - 对于静态错误信息（如无效选项），使用 `compare_header` 接口
+//! - 对于动态错误信息（如无匹配进程），使用 `compare_header` 接口
 //!
 //!
 
@@ -34,7 +34,7 @@ fn get_current_user() -> String {
 #[test]
 fn test_no_arguments() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_no_arguments", &[]);
+    comparator.compare_header("test_no_arguments", &[]);
 }
 
 /// 测试无效的长选项
@@ -44,7 +44,7 @@ fn test_no_arguments() {
 #[test]
 fn test_invalid_long_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_invalid_long_option", &["--invalid-option"]);
+    comparator.compare_header("test_invalid_long_option", &["--invalid-option"]);
 }
 
 /// 测试无效的短选项
@@ -54,7 +54,7 @@ fn test_invalid_long_option() {
 #[test]
 fn test_invalid_short_option() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_invalid_short_option", &["-x"]);
+    comparator.compare_header("test_invalid_short_option", &["-x"]);
 }
 
 /// 测试 `-u` 选项缺少参数
@@ -64,7 +64,7 @@ fn test_invalid_short_option() {
 #[test]
 fn test_user_option_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_user_option_missing_argument", &["+5", "-u"]);
+    comparator.compare_header("test_user_option_missing_argument", &["+5", "-u"]);
 }
 
 /// 测试 `-t` 选项缺少参数
@@ -74,7 +74,7 @@ fn test_user_option_missing_argument() {
 #[test]
 fn test_tty_option_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_tty_option_missing_argument", &["+5", "-t"]);
+    comparator.compare_header("test_tty_option_missing_argument", &["+5", "-t"]);
 }
 
 /// 测试 `-c` 选项缺少参数
@@ -84,7 +84,7 @@ fn test_tty_option_missing_argument() {
 #[test]
 fn test_command_option_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_command_option_missing_argument", &["+5", "-c"]);
+    comparator.compare_header("test_command_option_missing_argument", &["+5", "-c"]);
 }
 
 /// 测试 `-p` 选项缺少参数
@@ -94,7 +94,7 @@ fn test_command_option_missing_argument() {
 #[test]
 fn test_pid_option_missing_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_pid_option_missing_argument", &["+5", "-p"]);
+    comparator.compare_header("test_pid_option_missing_argument", &["+5", "-p"]);
 }
 
 /// 测试无匹配进程（不存在的命令名）
@@ -104,7 +104,7 @@ fn test_pid_option_missing_argument() {
 #[test]
 fn test_no_matching_processes_command() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_matching_processes_command",
         &["+5", "-c", "nonexistent_command_xyz_12345"],
     );
@@ -117,7 +117,7 @@ fn test_no_matching_processes_command() {
 #[test]
 fn test_no_matching_processes_user() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_matching_processes_user",
         &["+5", "-u", "nonexistent_user_xyz_12345"],
     );
@@ -130,7 +130,7 @@ fn test_no_matching_processes_user() {
 #[test]
 fn test_no_matching_processes_tty() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_no_matching_processes_tty",
         &["+5", "-t", "nonexistent_tty_999"],
     );
@@ -143,7 +143,7 @@ fn test_no_matching_processes_tty() {
 #[test]
 fn test_no_matching_processes_pid() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_no_matching_processes_pid", &["+5", "-p", "999999999"]);
+    comparator.compare_header("test_no_matching_processes_pid", &["+5", "-p", "999999999"]);
 }
 
 /// 测试仅提供选择器但无 nice 值
@@ -154,7 +154,7 @@ fn test_no_matching_processes_pid() {
 fn test_selector_without_adjustment() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_selector_without_adjustment", &["-u", &user]);
+    comparator.compare_header("test_selector_without_adjustment", &["-u", &user]);
 }
 
 /// 测试多个无效选项
@@ -164,7 +164,7 @@ fn test_selector_without_adjustment() {
 #[test]
 fn test_multiple_invalid_options() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_multiple_invalid_options",
         &["--invalid1", "--invalid2"],
     );
@@ -178,7 +178,7 @@ fn test_multiple_invalid_options() {
 fn test_invalid_adjustment_format() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_invalid_adjustment_format", &["abc", "-u", &user]);
+    comparator.compare_header("test_invalid_adjustment_format", &["abc", "-u", &user]);
 }
 
 /// 测试空字符串作为参数
@@ -188,7 +188,7 @@ fn test_invalid_adjustment_format() {
 #[test]
 fn test_empty_string_argument() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_empty_string_argument", &[""]);
+    comparator.compare_header("test_empty_string_argument", &[""]);
 }
 
 /// 测试 nice 值后缺少选择器
@@ -198,7 +198,7 @@ fn test_empty_string_argument() {
 #[test]
 fn test_adjustment_without_selector() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_adjustment_without_selector", &["+5"]);
+    comparator.compare_header("test_adjustment_without_selector", &["+5"]);
 }
 
 /// 测试无效的 PID 格式（非数字）
@@ -208,7 +208,7 @@ fn test_adjustment_without_selector() {
 #[test]
 fn test_invalid_pid_format() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_invalid_pid_format", &["+5", "-p", "not_a_number"]);
+    comparator.compare_header("test_invalid_pid_format", &["+5", "-p", "not_a_number"]);
 }
 
 /// 测试负数 PID
@@ -218,7 +218,7 @@ fn test_invalid_pid_format() {
 #[test]
 fn test_negative_pid() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_negative_pid", &["+5", "-p", "-1"]);
+    comparator.compare_header("test_negative_pid", &["+5", "-p", "-1"]);
 }
 
 /// 测试 PID 为零
@@ -228,5 +228,5 @@ fn test_negative_pid() {
 #[test]
 fn test_zero_pid() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all("test_zero_pid", &["+5", "-p", "0"]);
+    comparator.compare_header("test_zero_pid", &["+5", "-p", "0"]);
 }

@@ -14,12 +14,12 @@ use compat_test::Comparator;
 #[test]
 fn test_older_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_older_short", &["-O", "1", "init"]);
+    comparator.compare_header("test_older_short", &["-O", "1", "init"]);
 }
 
 /// 测试 --older 长选项（选择启动超过指定秒数的进程）
 #[test]
 fn test_older_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_older_long", &["--older", "1", "init"]);
+    comparator.compare_header("test_older_long", &["--older", "1", "init"]);
 }

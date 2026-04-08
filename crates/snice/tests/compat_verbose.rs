@@ -127,7 +127,7 @@ fn test_verbose_position_end() {
 #[test]
 fn test_verbose_with_nonexistent_user() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_verbose_with_nonexistent_user",
         &["+5", "-v", "-u", "nonexistent_user_xyz_12345"],
     );

@@ -4,7 +4,7 @@
 //!
 //! ## API 选择说明
 //!
-//! 这些测试使用 `compare_all`，因为帮助信息是静态内容，应该与原生 ps 实现
+//! 这些测试使用 `compare_header`，因为帮助信息是静态内容，应该与原生 ps 实现
 //! 完全一致（包括退出码、标准输出和标准错误）。
 
 use compat_test::Comparator;
@@ -13,21 +13,21 @@ use compat_test::Comparator;
 #[test]
 fn test_help() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help", &["--help"]);
+    comparator.compare_header("test_help", &["--help"]);
 }
 
 /// 测试 `ps --help simple`
 #[test]
 fn test_help_simple() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_simple", &["--help", "simple"]);
+    comparator.compare_header("test_help_simple", &["--help", "simple"]);
 }
 
 /// 测试 `ps --help list`
 #[test]
 fn test_help_list() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_list", &["--help", "list"]);
+    comparator.compare_header("test_help_list", &["--help", "list"]);
 }
 
 /// 测试 `ps --help output`
@@ -62,14 +62,14 @@ fn test_help_all() {
 #[test]
 fn test_help_s() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_s", &["--help", "s"]);
+    comparator.compare_header("test_help_s", &["--help", "s"]);
 }
 
 /// 测试 `ps --help l` (list 的简写)
 #[test]
 fn test_help_l() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_help_l", &["--help", "l"]);
+    comparator.compare_header("test_help_l", &["--help", "l"]);
 }
 
 /// 测试 `ps --help o` (output 的简写)

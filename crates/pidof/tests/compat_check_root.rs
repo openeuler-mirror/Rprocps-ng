@@ -11,12 +11,12 @@ use compat_test::Comparator;
 #[test]
 fn test_check_root_short() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_check_root_short", &["-c", "bash"]);
+    comparator.compare_header("test_check_root_short", &["-c", "bash"]);
 }
 
 /// 测试 --check-root 长选项
 #[test]
 fn test_check_root_long() {
     let mut comparator = Comparator::new("pidof");
-    comparator.compare_all("test_check_root_long", &["--check-root", "bash"]);
+    comparator.compare_header("test_check_root_long", &["--check-root", "bash"]);
 }

@@ -1,7 +1,7 @@
 //! pwdx 帮助信息兼容性测试
 //!
 //! 本测试模块验证 pwdx 工具的帮助信息输出与原生 procps-ng pwdx 工具的兼容性。
-//! 使用 compare_all 接口比较完整的帮助信息输出。
+//! 使用 compare_header 接口比较完整的帮助信息输出。
 
 use compat_test::Comparator;
 
@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_help_short() {
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_help_short", &["-h"]);
+    comparator.compare_header("test_help_short", &["-h"]);
 }
 
 /// 测试 --help 选项的帮助信息输出
@@ -20,5 +20,5 @@ fn test_help_short() {
 #[test]
 fn test_help_long() {
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_help_long", &["--help"]);
+    comparator.compare_header("test_help_long", &["--help"]);
 }

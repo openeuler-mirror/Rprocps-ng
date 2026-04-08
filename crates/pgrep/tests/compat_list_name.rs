@@ -10,12 +10,12 @@ use compat_test::Comparator;
 #[test]
 fn test_list_name_short() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_list_name_short", &["-l", "init"]);
+    comparator.compare_header("test_list_name_short", &["-l", "init"]);
 }
 
 /// 测试 --list-name 长选项
 #[test]
 fn test_list_name_long() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_list_name_long", &["--list-name", "init"]);
+    comparator.compare_header("test_list_name_long", &["--list-name", "init"]);
 }

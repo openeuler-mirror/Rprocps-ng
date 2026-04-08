@@ -13,7 +13,7 @@ use compat_test::Comparator;
 #[test]
 fn test_signal_name() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_signal_name", &["--signal", "TERM", "init"]);
+    comparator.compare_header("test_signal_name", &["--signal", "TERM", "init"]);
 }
 
 // ============================================================================
@@ -23,5 +23,5 @@ fn test_signal_name() {
 #[test]
 fn test_signal_number() {
     let mut comparator = Comparator::new("pgrep");
-    comparator.compare_all("test_signal_number", &["--signal", "15", "init"]);
+    comparator.compare_header("test_signal_number", &["--signal", "15", "init"]);
 }

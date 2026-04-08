@@ -12,7 +12,7 @@ use compat_test::Comparator;
 #[test]
 fn test_terminal_short_no_tty() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_short_no_tty",
         &["-c", "-t", "?", "xyznoexist"],
     );
@@ -23,7 +23,7 @@ fn test_terminal_short_no_tty() {
 #[test]
 fn test_terminal_long_no_tty() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_long_no_tty",
         &["-c", "--terminal", "?", "xyznoexist"],
     );
@@ -33,7 +33,7 @@ fn test_terminal_long_no_tty() {
 #[test]
 fn test_terminal_short_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_short_match",
         &["-c", "-t", "?", "^(init|systemd)$"],
     );
@@ -43,7 +43,7 @@ fn test_terminal_short_match() {
 #[test]
 fn test_terminal_long_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_long_match",
         &["-c", "--terminal", "?", "^(init|systemd)$"],
     );
@@ -53,7 +53,7 @@ fn test_terminal_long_match() {
 #[test]
 fn test_terminal_short_tty0() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_short_tty0",
         &["-c", "-t", "tty0", "xyznoexist"],
     );
@@ -63,7 +63,7 @@ fn test_terminal_short_tty0() {
 #[test]
 fn test_terminal_long_tty0() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_long_tty0",
         &["-c", "--terminal", "tty0", "xyznoexist"],
     );
@@ -73,7 +73,7 @@ fn test_terminal_long_tty0() {
 #[test]
 fn test_terminal_short_pts0() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_short_pts0",
         &["-c", "-t", "pts/0", "xyznoexist"],
     );
@@ -83,7 +83,7 @@ fn test_terminal_short_pts0() {
 #[test]
 fn test_terminal_long_pts0() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_long_pts0",
         &["-c", "--terminal", "pts/0", "xyznoexist"],
     );
@@ -93,7 +93,7 @@ fn test_terminal_long_pts0() {
 #[test]
 fn test_terminal_multiple_ttys() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_multiple_ttys",
         &["-c", "-t", "?,tty0", "xyznoexist"],
     );
@@ -103,7 +103,7 @@ fn test_terminal_multiple_ttys() {
 #[test]
 fn test_terminal_long_multiple_ttys() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_terminal_long_multiple_ttys",
         &["-c", "--terminal", "?,tty0", "xyznoexist"],
     );

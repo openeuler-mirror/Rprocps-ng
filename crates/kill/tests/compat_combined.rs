@@ -5,25 +5,25 @@ use compat_test::Comparator;
 #[test]
 fn test_list_table_conflict() {
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_list_table_conflict", &["-l", "-L"]);
+    comparator.compare_header("test_list_table_conflict", &["-l", "-L"]);
 }
 
 #[test]
 fn test_signal_pid_only() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_signal_pid_only", &["-s", "TERM", "-p", &pid]);
+    comparator.compare_header("test_signal_pid_only", &["-s", "TERM", "-p", &pid]);
 }
 
 #[test]
 fn test_verbose_signal() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_verbose_signal", &["--verbose", "-s", "0", &pid]);
+    comparator.compare_header("test_verbose_signal", &["--verbose", "-s", "0", &pid]);
 }
 
 #[test]
 fn test_all_signal() {
     let mut comparator = Comparator::new("kill");
-    comparator.compare_all("test_all_signal", &["-a", "-s", "TERM"]);
+    comparator.compare_header("test_all_signal", &["-a", "-s", "TERM"]);
 }

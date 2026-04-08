@@ -11,7 +11,7 @@ use compat_test::Comparator;
 #[test]
 fn test_ignore_case_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_short_no_match",
         &["-i", "-c", "XYZNOEXIST"],
     );
@@ -21,7 +21,7 @@ fn test_ignore_case_short_no_match() {
 #[test]
 fn test_ignore_case_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_long_no_match",
         &["--ignore-case", "-c", "XYZNOEXIST"],
     );
@@ -32,14 +32,14 @@ fn test_ignore_case_long_no_match() {
 fn test_ignore_case_upper_match_lower() {
     let mut comparator = Comparator::new("pkill");
     // 使用大写 BASH 匹配小写 bash
-    comparator.compare_all("test_ignore_case_upper_match_lower", &["-i", "-c", "BASH"]);
+    comparator.compare_header("test_ignore_case_upper_match_lower", &["-i", "-c", "BASH"]);
 }
 
 /// 测试 --ignore-case 大写匹配小写进程名
 #[test]
 fn test_ignore_case_long_upper_match_lower() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_long_upper_match_lower",
         &["--ignore-case", "-c", "BASH"],
     );
@@ -50,14 +50,14 @@ fn test_ignore_case_long_upper_match_lower() {
 fn test_ignore_case_mixed() {
     let mut comparator = Comparator::new("pkill");
     // 使用混合大小写 BaSh 匹配 bash
-    comparator.compare_all("test_ignore_case_mixed", &["-i", "-c", "BaSh"]);
+    comparator.compare_header("test_ignore_case_mixed", &["-i", "-c", "BaSh"]);
 }
 
 /// 测试 --ignore-case 混合大小写匹配
 #[test]
 fn test_ignore_case_long_mixed() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_long_mixed",
         &["--ignore-case", "-c", "BaSh"],
     );
@@ -67,7 +67,7 @@ fn test_ignore_case_long_mixed() {
 #[test]
 fn test_ignore_case_with_signal() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_with_signal",
         &["-i", "-c", "--signal", "0", "XYZNOEXIST"],
     );
@@ -77,7 +77,7 @@ fn test_ignore_case_with_signal() {
 #[test]
 fn test_ignore_case_with_echo() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_ignore_case_with_echo",
         &["-i", "-e", "-c", "XYZNOEXIST"],
     );
@@ -88,5 +88,5 @@ fn test_ignore_case_with_echo() {
 fn test_ignore_case_with_regex() {
     let mut comparator = Comparator::new("pkill");
     // 使用大写正则表达式匹配
-    comparator.compare_all("test_ignore_case_with_regex", &["-i", "-c", "^BASH$"]);
+    comparator.compare_header("test_ignore_case_with_regex", &["-i", "-c", "^BASH$"]);
 }

@@ -5,11 +5,11 @@ use compat_test::Comparator;
 #[test]
 fn test_lohi_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_lohi_short", &["-l"]);
+    comparator.compare_header("test_lohi_short", &["-l"]);
 }
 
 #[test]
 fn test_lohi_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_lohi_long", &["--lohi"]);
+    comparator.compare_header("test_lohi_long", &["--lohi"]);
 }

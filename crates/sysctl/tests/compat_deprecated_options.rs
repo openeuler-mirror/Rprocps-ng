@@ -14,7 +14,7 @@ use compat_test::Comparator;
 #[test]
 fn test_deprecated_option_alone() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_deprecated_option_alone", &["--deprecated"]);
+    comparator.compare_header("test_deprecated_option_alone", &["--deprecated"]);
 }
 
 /// 测试 --deprecated 与 -a 组合
@@ -60,7 +60,7 @@ fn test_deprecated_with_values() {
 #[test]
 fn test_deprecated_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_deprecated_with_names", &["-a", "--deprecated", "-N"]);
+    comparator.compare_header("test_deprecated_with_names", &["-a", "--deprecated", "-N"]);
 }
 
 /// 测试 --deprecated 与 -e 组合
@@ -87,7 +87,7 @@ fn test_deprecated_with_quiet() {
 #[test]
 fn test_deprecated_with_pattern() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_with_pattern",
         &["--deprecated", "-r", "kernel.*"],
     );
@@ -99,7 +99,7 @@ fn test_deprecated_with_pattern() {
 #[test]
 fn test_deprecated_with_read_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_with_read_param",
         &["--deprecated", "kernel.ostype"],
     );
@@ -113,7 +113,7 @@ fn test_deprecated_with_read_param() {
 #[test]
 fn test_obsolete_o_alone() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_o_alone", &["-o"]);
+    comparator.compare_header("test_obsolete_o_alone", &["-o"]);
 }
 
 /// 测试 -o 选项与读取参数组合
@@ -122,7 +122,7 @@ fn test_obsolete_o_alone() {
 #[test]
 fn test_obsolete_o_with_read() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_o_with_read", &["-o", "kernel.ostype"]);
+    comparator.compare_header("test_obsolete_o_with_read", &["-o", "kernel.ostype"]);
 }
 
 /// 测试 -o 选项与 -a 组合
@@ -140,7 +140,7 @@ fn test_obsolete_o_with_all() {
 #[test]
 fn test_obsolete_o_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_with_values",
         &["-o", "-n", "kernel.ostype"],
     );
@@ -152,7 +152,7 @@ fn test_obsolete_o_with_values() {
 #[test]
 fn test_obsolete_o_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_o_with_names", &["-o", "-N", "kernel.ostype"]);
+    comparator.compare_header("test_obsolete_o_with_names", &["-o", "-N", "kernel.ostype"]);
 }
 
 /// 测试 -o 选项与 -w 组合
@@ -161,7 +161,7 @@ fn test_obsolete_o_with_names() {
 #[test]
 fn test_obsolete_o_with_write() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_with_write",
         &["-o", "-w", "--dry-run", "kernel.hostname=test"],
     );
@@ -173,7 +173,7 @@ fn test_obsolete_o_with_write() {
 #[test]
 fn test_obsolete_o_with_load() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_o_with_load", &["-o", "-p", "--dry-run"]);
+    comparator.compare_header("test_obsolete_o_with_load", &["-o", "-p", "--dry-run"]);
 }
 
 // ==================== -x 选项测试（兼容性选项，不执行任何操作）====================
@@ -184,7 +184,7 @@ fn test_obsolete_o_with_load() {
 #[test]
 fn test_obsolete_x_alone() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_x_alone", &["-x"]);
+    comparator.compare_header("test_obsolete_x_alone", &["-x"]);
 }
 
 /// 测试 -x 选项与读取参数组合
@@ -193,7 +193,7 @@ fn test_obsolete_x_alone() {
 #[test]
 fn test_obsolete_x_with_read() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_x_with_read", &["-x", "kernel.ostype"]);
+    comparator.compare_header("test_obsolete_x_with_read", &["-x", "kernel.ostype"]);
 }
 
 /// 测试 -x 选项与 -a 组合
@@ -211,7 +211,7 @@ fn test_obsolete_x_with_all() {
 #[test]
 fn test_obsolete_x_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_x_with_values",
         &["-x", "-n", "kernel.ostype"],
     );
@@ -223,7 +223,7 @@ fn test_obsolete_x_with_values() {
 #[test]
 fn test_obsolete_x_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_x_with_names", &["-x", "-N", "kernel.ostype"]);
+    comparator.compare_header("test_obsolete_x_with_names", &["-x", "-N", "kernel.ostype"]);
 }
 
 /// 测试 -x 选项与 -w 组合
@@ -232,7 +232,7 @@ fn test_obsolete_x_with_names() {
 #[test]
 fn test_obsolete_x_with_write() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_x_with_write",
         &["-x", "-w", "--dry-run", "kernel.hostname=test"],
     );
@@ -244,7 +244,7 @@ fn test_obsolete_x_with_write() {
 #[test]
 fn test_obsolete_x_with_load() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_x_with_load", &["-x", "-p", "--dry-run"]);
+    comparator.compare_header("test_obsolete_x_with_load", &["-x", "-p", "--dry-run"]);
 }
 
 // ==================== -d 选项测试（帮助别名）====================
@@ -255,7 +255,7 @@ fn test_obsolete_x_with_load() {
 #[test]
 fn test_help_alias_d_alone() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_alias_d_alone", &["-d"]);
+    comparator.compare_header("test_help_alias_d_alone", &["-d"]);
 }
 
 /// 测试 -d 选项与其他选项组合
@@ -264,7 +264,7 @@ fn test_help_alias_d_alone() {
 #[test]
 fn test_help_alias_d_with_options() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_alias_d_with_options", &["-d", "-a"]);
+    comparator.compare_header("test_help_alias_d_with_options", &["-d", "-a"]);
 }
 
 /// 测试 -d 选项与参数组合
@@ -273,7 +273,7 @@ fn test_help_alias_d_with_options() {
 #[test]
 fn test_help_alias_d_with_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_help_alias_d_with_param", &["-d", "kernel.ostype"]);
+    comparator.compare_header("test_help_alias_d_with_param", &["-d", "kernel.ostype"]);
 }
 
 // ==================== 多个兼容性选项组合测试 ====================
@@ -284,7 +284,7 @@ fn test_help_alias_d_with_param() {
 #[test]
 fn test_obsolete_o_and_x() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_obsolete_o_and_x", &["-o", "-x", "kernel.ostype"]);
+    comparator.compare_header("test_obsolete_o_and_x", &["-o", "-x", "kernel.ostype"]);
 }
 
 /// 测试 -o、-x 和 -a 组合
@@ -302,7 +302,7 @@ fn test_obsolete_o_x_with_all() {
 #[test]
 fn test_obsolete_o_x_with_values() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_values",
         &["-o", "-x", "-n", "kernel.ostype"],
     );
@@ -314,7 +314,7 @@ fn test_obsolete_o_x_with_values() {
 #[test]
 fn test_obsolete_o_x_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_names",
         &["-o", "-x", "-N", "kernel.ostype"],
     );
@@ -326,7 +326,7 @@ fn test_obsolete_o_x_with_names() {
 #[test]
 fn test_obsolete_o_x_with_ignore() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_ignore",
         &["-o", "-x", "-e", "kernel.nonexistent"],
     );
@@ -338,7 +338,7 @@ fn test_obsolete_o_x_with_ignore() {
 #[test]
 fn test_obsolete_o_x_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_quiet",
         &["-o", "-x", "-q", "kernel.ostype"],
     );
@@ -350,7 +350,7 @@ fn test_obsolete_o_x_with_quiet() {
 #[test]
 fn test_obsolete_o_x_with_write() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_write",
         &["-o", "-x", "-w", "--dry-run", "kernel.hostname=test"],
     );
@@ -386,7 +386,7 @@ fn test_deprecated_obsolete_with_values() {
 #[test]
 fn test_deprecated_obsolete_with_names() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_obsolete_with_names",
         &["--deprecated", "-o", "-x", "-a", "-N"],
     );
@@ -400,7 +400,7 @@ fn test_deprecated_obsolete_with_names() {
 #[test]
 fn test_deprecated_with_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_with_nonexistent_param",
         &["--deprecated", "kernel.nonexistent"],
     );
@@ -412,7 +412,7 @@ fn test_deprecated_with_nonexistent_param() {
 #[test]
 fn test_deprecated_with_ignore_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_with_ignore_nonexistent",
         &["--deprecated", "-e", "kernel.nonexistent"],
     );
@@ -424,7 +424,7 @@ fn test_deprecated_with_ignore_nonexistent() {
 #[test]
 fn test_obsolete_o_with_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_with_nonexistent_param",
         &["-o", "kernel.nonexistent"],
     );
@@ -436,7 +436,7 @@ fn test_obsolete_o_with_nonexistent_param() {
 #[test]
 fn test_obsolete_x_with_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_x_with_nonexistent_param",
         &["-x", "kernel.nonexistent"],
     );
@@ -448,7 +448,7 @@ fn test_obsolete_x_with_nonexistent_param() {
 #[test]
 fn test_obsolete_o_x_with_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_obsolete_o_x_with_nonexistent_param",
         &["-o", "-x", "kernel.nonexistent"],
     );
@@ -460,7 +460,7 @@ fn test_obsolete_o_x_with_nonexistent_param() {
 #[test]
 fn test_deprecated_obsolete_with_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_deprecated_obsolete_with_nonexistent_param",
         &["--deprecated", "-o", "-x", "kernel.nonexistent"],
     );

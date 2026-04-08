@@ -27,166 +27,123 @@
 //! # 示例
 //!
 //! ```rust,no_run
-//! use clap::Parser;
-//! use kill::cli::Cli;
+//! use kill::cli;
 //!
-//! let cli = Cli::parse();
+//! let cli = cli::parse();
 //! if cli.help {
-//!     kill::cli::print_help();
+//!     cli::print_help();
 //! }
 //! ```
 
-use clap::Parser;
+use clap::{Arg, ArgAction, Command};
 
 /// kill 命令行参数
 ///
 /// 向进程发送信号的命令行工具。
-/// 使用 clap derive 宏定义，设置 `disable_help_flag = true` 以对齐上游帮助格式，
-/// 版本输出使用 clap 默认格式。
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "kill",
-    version,
-    about = "send a signal to a process",
-    disable_help_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 不限制 UID 查找进程
-    ///
-    /// 当按进程名称查找时，不限制只查找当前用户的进程。
-    #[arg(short = 'a', long = "all")]
     pub all: bool,
 
     /// 指定要发送的信号
-    ///
-    /// 支持信号名称（如 TERM、SIGTERM）或信号编号（如 15）。
-    #[arg(short = 's', long = "signal", value_name = "signal")]
     pub signal: Option<String>,
 
     /// 使用 sigqueue(2) 发送信号并传递值
-    ///
-    /// 使用 sigqueue 系统调用发送信号，并将指定的整数值作为信号数据传递。
-    #[arg(short = 'q', long = "queue", value_name = "value")]
     pub queue: Option<String>,
 
     /// 仅显示 PID，不发送信号
-    ///
-    /// 打印将要接收信号的进程 PID，但不实际发送信号。
-    #[arg(short = 'p', long = "pid")]
     pub pid_only: bool,
 
     /// 列出信号名称
-    ///
-    /// 不带参数时，以单行格式列出所有信号名称。
-    /// 带参数时，查询特定信号的名称或编号。
-    /// 注意：-l 选项会将后面的参数作为信号查询参数，
-    /// 与 util-linux kill 行为一致。
-    #[arg(short = 'l', long = "list", num_args = 0..=1, value_name = "signal", allow_hyphen_values = true)]
     pub list: Option<Option<String>>,
 
     /// 以表格格式列出信号
-    ///
-    /// 以表格格式显示信号编号和名称。
-    #[arg(short = 'L', long = "table")]
     pub table: bool,
 
     /// 仅在信号处理器存在时发送
-    ///
-    /// 检查目标进程是否有信号处理器，只有存在时才发送信号。
-    #[arg(short = 'r', long = "require-handler")]
     pub require_handler: bool,
 
     /// 超时后发送后续信号
-    ///
-    /// 格式：--timeout <毫秒数> <后续信号>
-    /// 等待指定的毫秒数后，如果进程仍然存在，则发送后续信号。
-    #[arg(long = "timeout", value_names = ["milliseconds", "signal"], num_args = 2)]
     pub timeout: Option<Vec<String>>,
 
     /// 详细输出
-    ///
-    /// 显示将要发送信号的 PID。
-    #[arg(long = "verbose")]
     pub verbose: bool,
 
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// PID 或进程名称参数
-    ///
-    /// 可以是进程 ID（正数或负数表示进程组）或进程名称。
-    /// 支持多个目标。
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     pub args: Vec<String>,
 }
 
+impl Cli {
+    /// 尝试解析命令行参数
+    pub fn try_parse() -> Result<Self, clap::Error> {
+        Self::try_parse_from(std::env::args_os())
+    }
+
+    /// 从参数迭代器解析命令行参数
+    pub fn try_parse_from<I, T>(args: I) -> Result<Self, clap::Error>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let matches = Command::new("kill")
+            .version(env!("CARGO_PKG_VERSION"))
+            .about("send a signal to a process")
+            .disable_help_flag(true)
+            .arg(Arg::new("all").short('a').long("all").action(ArgAction::SetTrue))
+            .arg(Arg::new("signal").short('s').long("signal").value_name("signal").num_args(1))
+            .arg(Arg::new("queue").short('q').long("queue").value_name("value").num_args(1))
+            .arg(Arg::new("pid").short('p').long("pid").action(ArgAction::SetTrue))
+            .arg(Arg::new("list").short('l').long("list").num_args(0..=1).value_name("signal").allow_hyphen_values(true))
+            .arg(Arg::new("table").short('L').long("table").action(ArgAction::SetTrue))
+            .arg(Arg::new("require-handler").short('r').long("require-handler").action(ArgAction::SetTrue))
+            .arg(Arg::new("timeout").long("timeout").value_names(["milliseconds", "signal"]).num_args(2))
+            .arg(Arg::new("verbose").long("verbose").action(ArgAction::SetTrue))
+            .arg(Arg::new("help").short('h').long("help").action(ArgAction::SetTrue))
+            .arg(Arg::new("args").trailing_var_arg(true).allow_hyphen_values(true).num_args(0..))
+            .try_get_matches_from(args)?;
+
+        let mut cli = Cli::default();
+        cli.all = matches.get_flag("all");
+        cli.signal = matches.get_one::<String>("signal").cloned();
+        cli.queue = matches.get_one::<String>("queue").cloned();
+        cli.pid_only = matches.get_flag("pid");
+        
+        if matches.contains_id("list") {
+            cli.list = Some(matches.get_one::<String>("list").cloned());
+        }
+
+        cli.table = matches.get_flag("table");
+        cli.require_handler = matches.get_flag("require-handler");
+        
+        if let Some(values) = matches.get_many::<String>("timeout") {
+            cli.timeout = Some(values.cloned().collect());
+        }
+
+        cli.verbose = matches.get_flag("verbose");
+        cli.help = matches.get_flag("help");
+        
+        if let Some(values) = matches.get_many::<String>("args") {
+            cli.args = values.cloned().collect();
+        }
+
+        Ok(cli)
+    }
+}
+
 /// 解析命令行参数
-///
-/// 从 `std::env::args()` 读取参数并解析为 [`Cli`] 结构。
-///
-/// # 返回值
-///
-/// 返回解析后的 `Cli` 结构
-///
-/// # 示例
-///
-/// ```rust,no_run
-/// use kill::cli;
-///
-/// let cli = cli::parse();
-/// if cli.help {
-///     cli::print_help();
-/// }
-/// ```
 pub fn parse() -> Cli {
-    Cli::parse()
+    Cli::try_parse().unwrap_or_else(|e| e.exit())
 }
 
 /// 尝试解析命令行参数
-///
-/// 与 `parse()` 类似，但返回 `Result` 而不是在错误时 panic。
-///
-/// # 返回值
-///
-/// - `Ok(Cli)`: 成功解析的参数
-/// - `Err(clap::Error)`: 解析错误
-///
-/// # 示例
-///
-/// ```rust,no_run
-/// use kill::cli;
-///
-/// match cli::try_parse() {
-///     Ok(cli) => println!("Parsed successfully"),
-///     Err(e) => eprintln!("Error: {}", e),
-/// }
-/// ```
 pub fn try_parse() -> Result<Cli, clap::Error> {
     Cli::try_parse()
 }
 
 /// 从参数迭代器解析命令行参数
-///
-/// 用于测试或从自定义参数源解析。
-///
-/// # 参数
-///
-/// - `args`: 参数迭代器
-///
-/// # 返回值
-///
-/// - `Ok(Cli)`: 成功解析的参数
-/// - `Err(clap::Error)`: 解析错误
-///
-/// # 示例
-///
-/// ```rust
-/// use kill::cli;
-///
-/// let cli = cli::try_parse_from(["kill", "-l"]).unwrap();
-/// assert!(cli.list.is_some());
-/// ```
 pub fn try_parse_from<I, T>(args: I) -> Result<Cli, clap::Error>
 where
     I: IntoIterator<Item = T>,

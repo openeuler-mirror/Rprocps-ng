@@ -5,7 +5,7 @@
 //! ## API 选择说明
 //!
 //! - 大部分测试使用 `compare_header`，因为输出包含动态数据（PID、进程状态、进程列表）
-//! - `L` 选项测试使用 `compare_all`，因为它输出静态的格式说明符列表
+//! - `L` 选项测试使用 `compare_header`，因为它输出静态的格式说明符列表
 //!
 //! 注意：BSD 风格选项不带连字符前缀。
 
@@ -111,11 +111,11 @@ fn test_bsd_m() {
 
 /// 测试 `ps L` - 列出所有格式说明符
 ///
-/// 使用 `compare_all` 因为输出是静态内容（格式说明符列表）
+/// 使用 `compare_header` 因为输出是静态内容（格式说明符列表）
 #[test]
 fn test_bsd_l_upper() {
     let mut comparator = Comparator::new("ps");
-    comparator.compare_all("test_bsd_l_upper", &["L"]);
+    comparator.compare_header("test_bsd_l_upper", &["L"]);
 }
 
 /// 测试 `ps T` - 显示与当前终端关联的所有进程

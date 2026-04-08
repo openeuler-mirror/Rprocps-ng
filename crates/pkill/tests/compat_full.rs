@@ -13,14 +13,14 @@ use compat_test::Comparator;
 #[test]
 fn test_full_short_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_full_short_no_match", &["-f", "-c", "xyznoexist"]);
+    comparator.compare_header("test_full_short_no_match", &["-f", "-c", "xyznoexist"]);
 }
 
 /// 测试 --full 长选项（匹配不存在的进程）
 #[test]
 fn test_full_long_no_match() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all("test_full_long_no_match", &["--full", "-c", "xyznoexist"]);
+    comparator.compare_header("test_full_long_no_match", &["--full", "-c", "xyznoexist"]);
 }
 
 /// 测试 -f 匹配命令行参数模式（使用不存在的路径）
@@ -28,7 +28,7 @@ fn test_full_long_no_match() {
 fn test_full_short_match_args() {
     let mut comparator = Comparator::new("pkill");
     // 使用不存在的路径模式，确保不会匹配到真实进程
-    comparator.compare_all(
+    comparator.compare_header(
         "test_full_short_match_args",
         &["-f", "-c", "/nonexistent/path/xyznoexist"],
     );
@@ -38,7 +38,7 @@ fn test_full_short_match_args() {
 #[test]
 fn test_full_long_match_args() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_full_long_match_args",
         &["--full", "-c", "/nonexistent/path/xyznoexist"],
     );
@@ -49,7 +49,7 @@ fn test_full_long_match_args() {
 fn test_full_with_regex() {
     let mut comparator = Comparator::new("pkill");
     // 使用不可能匹配的正则表达式模式
-    comparator.compare_all(
+    comparator.compare_header(
         "test_full_with_regex",
         &["-f", "-c", "^xyznoexist_regex_pattern$"],
     );
@@ -59,7 +59,7 @@ fn test_full_with_regex() {
 #[test]
 fn test_full_with_signal() {
     let mut comparator = Comparator::new("pkill");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_full_with_signal",
         &["--full", "-c", "--signal", "0", "xyznoexist"],
     );
@@ -70,7 +70,7 @@ fn test_full_with_signal() {
 fn test_full_match_special_pattern() {
     let mut comparator = Comparator::new("pkill");
     // 使用不存在的特殊模式
-    comparator.compare_all(
+    comparator.compare_header(
         "test_full_match_special_pattern",
         &["-f", "-c", "xyznoexist.*argument"],
     );

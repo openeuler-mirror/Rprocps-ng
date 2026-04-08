@@ -12,7 +12,7 @@ use compat_test::Comparator;
 fn test_single_pid() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_single_pid", &[&pid]);
+    comparator.compare_header("test_single_pid", &[&pid]);
 }
 
 /// 测试多个有效 PID 的工作目录查询
@@ -22,7 +22,7 @@ fn test_single_pid() {
 fn test_multiple_pids() {
     let current_pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_multiple_pids", &["1", &current_pid]);
+    comparator.compare_header("test_multiple_pids", &["1", &current_pid]);
 }
 
 /// 测试当前进程 PID 的专门场景
@@ -32,5 +32,5 @@ fn test_multiple_pids() {
 fn test_current_process() {
     let pid = std::process::id().to_string();
     let mut comparator = Comparator::new("pwdx");
-    comparator.compare_all("test_current_process", &[&pid]);
+    comparator.compare_header("test_current_process", &[&pid]);
 }

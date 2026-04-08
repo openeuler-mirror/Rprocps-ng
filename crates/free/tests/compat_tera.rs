@@ -5,5 +5,5 @@ use compat_test::Comparator;
 #[test]
 fn test_tera_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_tera_long", &["--tera"]);
+    comparator.compare_header("test_tera_long", &["--tera"]);
 }

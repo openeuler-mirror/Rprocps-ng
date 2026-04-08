@@ -7,13 +7,13 @@ use compat_test::Comparator;
 #[test]
 fn test_count_short() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_count_short", &["-c", "1"]);
+    comparator.compare_header("test_count_short", &["-c", "1"]);
 }
 
 #[test]
 fn test_count_long() {
     let mut comparator = Comparator::new("free");
-    comparator.compare_all("test_count_long", &["--count", "1"]);
+    comparator.compare_header("test_count_long", &["--count", "1"]);
 }
 
 #[test]

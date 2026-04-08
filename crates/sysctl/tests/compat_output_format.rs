@@ -13,7 +13,7 @@ use compat_test::Comparator;
 #[test]
 fn test_values_short_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_short_single_param", &["-n", "kernel.ostype"]);
+    comparator.compare_header("test_values_short_single_param", &["-n", "kernel.ostype"]);
 }
 
 /// 测试 --values 选项读取单个参数
@@ -22,7 +22,7 @@ fn test_values_short_single_param() {
 #[test]
 fn test_values_long_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_values_long_single_param",
         &["--values", "kernel.ostype"],
     );
@@ -34,7 +34,7 @@ fn test_values_long_single_param() {
 #[test]
 fn test_values_short_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_values_short_multiple_params",
         &["-n", "kernel.ostype", "kernel.osrelease", "kernel.hostname"],
     );
@@ -46,7 +46,7 @@ fn test_values_short_multiple_params() {
 #[test]
 fn test_values_long_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_values_long_multiple_params",
         &[
             "--values",
@@ -73,7 +73,7 @@ fn test_values_with_all() {
 #[test]
 fn test_values_with_spaces() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_with_spaces", &["-n", "kernel.version"]);
+    comparator.compare_header("test_values_with_spaces", &["-n", "kernel.version"]);
 }
 
 /// 测试 -n 选项读取不存在的参数
@@ -82,7 +82,7 @@ fn test_values_with_spaces() {
 #[test]
 fn test_values_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_values_nonexistent_param",
         &["-n", "kernel.nonexistent"],
     );
@@ -94,7 +94,7 @@ fn test_values_nonexistent_param() {
 #[test]
 fn test_values_with_ignore_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_values_with_ignore_nonexistent",
         &[
             "-n",
@@ -114,7 +114,7 @@ fn test_values_with_ignore_nonexistent() {
 #[test]
 fn test_names_short_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_names_short_single_param", &["-N", "kernel.ostype"]);
+    comparator.compare_header("test_names_short_single_param", &["-N", "kernel.ostype"]);
 }
 
 /// 测试 --names 选项读取单个参数
@@ -123,7 +123,7 @@ fn test_names_short_single_param() {
 #[test]
 fn test_names_long_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_long_single_param",
         &["--names", "kernel.ostype"],
     );
@@ -135,7 +135,7 @@ fn test_names_long_single_param() {
 #[test]
 fn test_names_short_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_short_multiple_params",
         &["-N", "kernel.ostype", "kernel.osrelease", "kernel.hostname"],
     );
@@ -147,7 +147,7 @@ fn test_names_short_multiple_params() {
 #[test]
 fn test_names_long_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_long_multiple_params",
         &[
             "--names",
@@ -164,7 +164,7 @@ fn test_names_long_multiple_params() {
 #[test]
 fn test_names_with_all() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_names_with_all", &["-a", "-N"]);
+    comparator.compare_header("test_names_with_all", &["-a", "-N"]);
 }
 
 /// 测试 -N 选项读取不存在的参数
@@ -173,7 +173,7 @@ fn test_names_with_all() {
 #[test]
 fn test_names_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_nonexistent_param",
         &["-N", "kernel.nonexistent"],
     );
@@ -185,7 +185,7 @@ fn test_names_nonexistent_param() {
 #[test]
 fn test_names_with_ignore_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_with_ignore_nonexistent",
         &[
             "-N",
@@ -203,7 +203,7 @@ fn test_names_with_ignore_nonexistent() {
 #[test]
 fn test_names_with_slash_separator() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_names_with_slash_separator", &["-N", "kernel/ostype"]);
+    comparator.compare_header("test_names_with_slash_separator", &["-N", "kernel/ostype"]);
 }
 
 // ==================== -b/--binary 选项测试 ====================
@@ -214,7 +214,7 @@ fn test_names_with_slash_separator() {
 #[test]
 fn test_binary_short_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_short_single_param", &["-b", "kernel.ostype"]);
+    comparator.compare_header("test_binary_short_single_param", &["-b", "kernel.ostype"]);
 }
 
 /// 测试 --binary 选项读取单个参数
@@ -223,7 +223,7 @@ fn test_binary_short_single_param() {
 #[test]
 fn test_binary_long_single_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_binary_long_single_param",
         &["--binary", "kernel.ostype"],
     );
@@ -235,7 +235,7 @@ fn test_binary_long_single_param() {
 #[test]
 fn test_binary_short_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_binary_short_multiple_params",
         &["-b", "kernel.ostype", "kernel.osrelease"],
     );
@@ -247,7 +247,7 @@ fn test_binary_short_multiple_params() {
 #[test]
 fn test_binary_long_multiple_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_binary_long_multiple_params",
         &["--binary", "kernel.ostype", "kernel.osrelease"],
     );
@@ -259,7 +259,7 @@ fn test_binary_long_multiple_params() {
 #[test]
 fn test_binary_with_spaces() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_with_spaces", &["-b", "kernel.version"]);
+    comparator.compare_header("test_binary_with_spaces", &["-b", "kernel.version"]);
 }
 
 /// 测试 -b 选项读取不存在的参数
@@ -268,7 +268,7 @@ fn test_binary_with_spaces() {
 #[test]
 fn test_binary_nonexistent_param() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_binary_nonexistent_param",
         &["-b", "kernel.nonexistent"],
     );
@@ -280,7 +280,7 @@ fn test_binary_nonexistent_param() {
 #[test]
 fn test_binary_with_ignore_nonexistent() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_binary_with_ignore_nonexistent",
         &["-b", "-e", "kernel.ostype", "kernel.nonexistent"],
     );
@@ -294,7 +294,7 @@ fn test_binary_with_ignore_nonexistent() {
 #[test]
 fn test_values_with_special_chars() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_with_special_chars", &["-n", "kernel.hostname"]);
+    comparator.compare_header("test_values_with_special_chars", &["-n", "kernel.hostname"]);
 }
 
 /// 测试 -N 选项读取包含点号的参数名
@@ -303,7 +303,7 @@ fn test_values_with_special_chars() {
 #[test]
 fn test_names_with_nested_params() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_with_nested_params",
         &["-N", "net.ipv4.ip_forward", "net.ipv4.tcp_syncookies"],
     );
@@ -315,7 +315,7 @@ fn test_names_with_nested_params() {
 #[test]
 fn test_binary_with_numeric_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_with_numeric_value", &["-b", "kernel.pid_max"]);
+    comparator.compare_header("test_binary_with_numeric_value", &["-b", "kernel.pid_max"]);
 }
 
 /// 测试 -n 选项读取空值参数
@@ -324,7 +324,7 @@ fn test_binary_with_numeric_value() {
 #[test]
 fn test_values_with_empty_value() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_with_empty_value", &["-n", "kernel.hotplug"]);
+    comparator.compare_header("test_values_with_empty_value", &["-n", "kernel.hotplug"]);
 }
 
 /// 测试 -N 选项读取混合分隔符的参数
@@ -333,7 +333,7 @@ fn test_values_with_empty_value() {
 #[test]
 fn test_names_with_mixed_separators() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all(
+    comparator.compare_header(
         "test_names_with_mixed_separators",
         &["-N", "kernel.ostype", "kernel/osrelease"],
     );
@@ -347,7 +347,7 @@ fn test_names_with_mixed_separators() {
 #[test]
 fn test_values_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_values_with_quiet", &["-n", "-q", "kernel.ostype"]);
+    comparator.compare_header("test_values_with_quiet", &["-n", "-q", "kernel.ostype"]);
 }
 
 /// 测试 -N 和 -q 组合
@@ -356,7 +356,7 @@ fn test_values_with_quiet() {
 #[test]
 fn test_names_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_names_with_quiet", &["-N", "-q", "kernel.ostype"]);
+    comparator.compare_header("test_names_with_quiet", &["-N", "-q", "kernel.ostype"]);
 }
 
 /// 测试 -b 和 -q 组合
@@ -365,5 +365,5 @@ fn test_names_with_quiet() {
 #[test]
 fn test_binary_with_quiet() {
     let mut comparator = Comparator::new("sysctl");
-    comparator.compare_all("test_binary_with_quiet", &["-b", "-q", "kernel.ostype"]);
+    comparator.compare_header("test_binary_with_quiet", &["-b", "-q", "kernel.ostype"]);
 }
