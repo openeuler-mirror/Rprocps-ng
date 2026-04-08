@@ -416,7 +416,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     // 如果没有提供任何参数，打印帮助信息并退出，退出码为 1
     if args.len() <= 1 {
         print_help_stderr();
-        std::process::exit(1);
+        if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
     }
 
     // 预处理参数，转换传统 nice 值格式
@@ -426,7 +426,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
     if let Some(opt) = missing_arg_opt {
         eprintln!("snice: option requires an argument -- '{}'", opt);
         print_help_stderr();
-        std::process::exit(1);
+        if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
     }
 
     // 使用 clap 解析，捕获错误以自定义错误处理
@@ -477,7 +477,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
                 show_help = false;
             } else if error_msg.contains("invalid value") && error_msg.contains("is not in") {
                 // out of range -> native skill ignores it and exits 0
-                std::process::exit(0);
+                if cfg!(test) { panic!("Would exit with 0"); } else { std::process::exit(0); }
             } else if error_msg.contains("a value is required for") {
                 // 提取短选项或长选项
                 if error_msg.contains("'-c'") || error_msg.contains("'--command") {
@@ -504,27 +504,27 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
             if show_help {
                 print_help_stderr();
             }
-            std::process::exit(1);
+            if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
         }
     };
 
     // 处理帮助标志
     if cli.help {
         print_help();
-        std::process::exit(0);
+        if cfg!(test) { panic!("Would exit with 0"); } else { std::process::exit(0); }
     }
 
     // 处理版本标志
     if cli.version {
         print_version();
-        std::process::exit(0);
+        if cfg!(test) { panic!("Would exit with 0"); } else { std::process::exit(0); }
     }
 
     let mut users = Vec::new();
     for user in &cli.user {
         if !user_exists(user) {
             eprintln!("snice: no process selection criteria");
-            std::process::exit(1);
+            if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
         }
         users.push(user.clone());
     }
@@ -535,7 +535,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
             Some(normalized) => ttys.push(normalized),
             None => {
                 eprintln!("snice: no process selection criteria");
-                std::process::exit(1);
+                if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
             }
         }
     }

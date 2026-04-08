@@ -384,8 +384,9 @@ impl DynamicComparator {
         result = result
             .lines()
             .map(|line| {
-                let re = regex::Regex::new(r"\b\d{2}:\d{2}:\d{2}\b").unwrap();
-                re.replace_all(line, "XX:XX:XX").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b\d{2}:\d{2}:\d{2}\b").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"XX:XX:XX");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -394,8 +395,9 @@ impl DynamicComparator {
         result = result
             .lines()
             .map(|line| {
-                let re = regex::Regex::new(r"\b\d{2}:\d{2}\b").unwrap();
-                re.replace_all(line, "XX:XX").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b\d{2}:\d{2}\b").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"XX:XX");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -404,8 +406,9 @@ impl DynamicComparator {
         result = result
             .lines()
             .map(|line| {
-                let re = regex::Regex::new(r"\b\d{4}-\d{2}-\d{2}\b").unwrap();
-                re.replace_all(line, "XXXX-XX-XX").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b\d{4}-\d{2}-\d{2}\b").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"XXXX-XX-XX");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -422,8 +425,9 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配常见的主机名模式（字母数字和连字符）
-                let re = regex::Regex::new(r"\b[a-zA-Z0-9][-a-zA-Z0-9]{0,62}\.local\b").unwrap();
-                re.replace_all(line, "hostname.local").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b[a-zA-Z0-9][-a-zA-Z0-9]{0,62}\.local\b").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"hostname.local");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -433,8 +437,9 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配 "user: username" 或 "USER=username" 模式
-                let re = regex::Regex::new(r"([Uu][Ss][Ee][Rr][:=]\s*)[a-zA-Z0-9_-]+").unwrap();
-                re.replace_all(line, "${1}USERNAME").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b([Uu][Ss][Ee][Rr][:=]\s*)[a-zA-Z0-9_-]+").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"${1}USERNAME");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -443,9 +448,30 @@ impl DynamicComparator {
         result = result
             .lines()
             .map(|line| {
-                // 匹配 "PID: 12345" 或 "pid=12345" 模式
-                let re = regex::Regex::new(r"([Pp][Ii][Dd][:=]\s*)\d+").unwrap();
-                re.replace_all(line, "${1}XXXXX").to_string()
+                // 匹配 "PID: 12345" 或 "pid=12345" 或 "(pid 12345)" 或 "pid 12345" 模式
+                let re = regex::bytes::RegexBuilder::new(r"([Pp][Ii][Dd][:=]\s*)\d+").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"${1}XXXXX");
+                
+                let re2 = regex::bytes::RegexBuilder::new(r"(?i)\bpid \d+\b").unicode(false).build().unwrap();
+                let result2 = re2.replace_all(&result, b"pid XXXXX");
+                
+                let re3 = regex::bytes::RegexBuilder::new(r"(?i)\(pid \d+\)").unicode(false).build().unwrap();
+                let result3 = re3.replace_all(&result2, b"(pid XXXXX)");
+                
+                // pkill output might contain "pkill killed (pid 12345)"
+                let re4 = regex::bytes::RegexBuilder::new(r"pkill killed \(pid \d+\)").unicode(false).build().unwrap();
+                let result4 = re4.replace_all(&result3, b"pkill killed (pid XXXXX)");
+                
+                let re5 = regex::bytes::RegexBuilder::new(r"killed \(pid \d+\)").unicode(false).build().unwrap();
+                let result5 = re5.replace_all(&result4, b"killed (pid XXXXX)");
+                
+                let re6 = regex::bytes::RegexBuilder::new(r"(?i)pkill killed \(pid \d+\)").unicode(false).build().unwrap();
+                let result6 = re6.replace_all(&result5, b"pkill killed (pid XXXXX)");
+                
+                let re7 = regex::bytes::RegexBuilder::new(r"\(pid \d+\)").unicode(false).build().unwrap();
+                let result7 = re7.replace_all(&result6, b"(pid XXXXX)");
+                
+                String::from_utf8_lossy(&result7).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -455,8 +481,9 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配 0x 开头的十六进制地址
-                let re = regex::Regex::new(r"\b0x[0-9a-fA-F]+\b").unwrap();
-                re.replace_all(line, "0xADDRESS").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"\b0x[0-9a-fA-F]+\b").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"0xADDRESS");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
@@ -466,8 +493,9 @@ impl DynamicComparator {
             .lines()
             .map(|line| {
                 // 匹配 /tmp/ 路径
-                let re = regex::Regex::new(r"/tmp/[a-zA-Z0-9_.-]+").unwrap();
-                re.replace_all(line, "/tmp/TEMPFILE").to_string()
+                let re = regex::bytes::RegexBuilder::new(r"/tmp/[a-zA-Z0-9_.-]+").unicode(false).build().unwrap();
+                let result = re.replace_all(line.as_bytes(), b"/tmp/TEMPFILE");
+                String::from_utf8_lossy(&result).into_owned()
             })
             .collect::<Vec<_>>()
             .join("\n");
