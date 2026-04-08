@@ -8,7 +8,7 @@
 //! use watch::types::Config;
 //! use watch::runner::WatchRunner;
 //!
-//! #[tokio::main]
+//! #[tokio::main(flavor = "current_thread")]
 //! async fn main() -> Result<(), Box<dyn std::error::Error>> {
 //!     // 创建配置
 //!     let mut config = Config::new();
@@ -55,7 +55,7 @@
 //! use watch::types::Config;
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main]
+//! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["echo".to_string(), "Hello".to_string()];
@@ -73,7 +73,7 @@
 //! use watch::types::{Config, DiffMode};
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main]
+//! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["date".to_string()];
@@ -92,7 +92,7 @@
 //! use watch::types::{Config, ExitCondition};
 //! use watch::runner::WatchRunner;
 //!
-//! # #[tokio::main]
+//! # #[tokio::main(flavor = "current_thread")]
 //! # async fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut config = Config::new();
 //! config.command = vec!["echo".to_string(), "test".to_string()];
