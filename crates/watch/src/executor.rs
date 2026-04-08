@@ -35,13 +35,13 @@
 //! ```no_run
 //! use watch::executor::CommandExecutor;
 //!
-//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // 创建 shell 模式执行器
 //! let executor = CommandExecutor::new(false);
 //!
 //! // 执行简单命令
 //! let command = vec!["echo".to_string(), "Hello, World!".to_string()];
-//! let output = executor.execute(&command).await?;
+//! let output = executor.execute(&command)?;
 //!
 //! println!("Output: {}", output.stdout);
 //! println!("Exit code: {}", output.exit_code);
@@ -54,7 +54,7 @@
 //! ```no_run
 //! use watch::executor::CommandExecutor;
 //!
-//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let executor = CommandExecutor::new(false);
 //!
 //! // 使用管道
@@ -65,11 +65,11 @@
 //!     "grep".to_string(),
 //!     "rust".to_string(),
 //! ];
-//! let output = executor.execute(&command).await?;
+//! let output = executor.execute(&command)?;
 //!
 //! // 使用重定向
 //! let command = vec!["echo".to_string(), "test".to_string(), ">".to_string(), "/tmp/test.txt".to_string()];
-//! let output = executor.execute(&command).await?;
+//! let output = executor.execute(&command)?;
 //! # Ok(())
 //! # }
 //! ```
@@ -79,13 +79,13 @@
 //! ```no_run
 //! use watch::executor::CommandExecutor;
 //!
-//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // 创建 direct 模式执行器
 //! let executor = CommandExecutor::new(true);
 //!
 //! // 直接执行命令（不通过 shell）
 //! let command = vec!["ls".to_string(), "-la".to_string(), "/tmp".to_string()];
-//! let output = executor.execute(&command).await?;
+//! let output = executor.execute(&command)?;
 //!
 //! println!("Files: {}", output.stdout);
 //! # Ok(())
@@ -98,11 +98,11 @@
 //! use watch::executor::CommandExecutor;
 //! use watch::types::WatchError;
 //!
-//! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+//! # fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! let executor = CommandExecutor::new(false);
 //! let command = vec!["nonexistent_command".to_string()];
 //!
-//! match executor.execute(&command).await {
+//! match executor.execute(&command) {
 //!     Ok(output) => {
 //!         // 命令执行成功，但可能有非零退出码
 //!         if output.exit_code != 0 {
@@ -179,19 +179,19 @@ impl CommandExecutor {
     /// # 示例
     /// ```no_run
     /// # use watch::executor::CommandExecutor;
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let executor = CommandExecutor::new(false);
     /// let command = vec!["echo".to_string(), "hello".to_string()];
-    /// let output = executor.execute(&command).await?;
+    /// let output = executor.execute(&command)?;
     /// println!("Output: {}", output.stdout);
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn execute(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
+    pub fn execute(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
         if self.use_exec {
-            self.execute_direct(command).await
+            self.execute_direct(command)
         } else {
-            self.execute_with_shell(command).await
+            self.execute_with_shell(command)
         }
     }
 
@@ -239,16 +239,15 @@ impl CommandExecutor {
     /// - 使用 `sh -c` 执行命令字符串
     /// - 捕获 stdout、stderr 和退出码
     /// - 记录执行完成的时间戳
-    async fn execute_with_shell(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
+    fn execute_with_shell(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
         // 将命令数组连接成单个字符串
         let cmd_str = command.join(" ");
 
         // 使用 sh -c 执行命令
-        let output = tokio::process::Command::new("sh")
+        let output = std::process::Command::new("sh")
             .arg("-c")
             .arg(&cmd_str)
             .output()
-            .await
             .map_err(|e| {
                 WatchError::ExecuteError(
                     "Failed to execute command",
@@ -293,17 +292,16 @@ impl CommandExecutor {
     /// - 其余元素作为参数传递
     /// - 捕获 stdout、stderr 和退出码
     /// - 记录执行完成的时间戳
-    async fn execute_direct(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
+    fn execute_direct(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
         // 验证命令不为空
         if command.is_empty() {
             return Err(WatchError::ConfigError("Command cannot be empty"));
         }
 
         // 使用第一个元素作为命令名，其余作为参数
-        let output = tokio::process::Command::new(&command[0])
+        let output = std::process::Command::new(&command[0])
             .args(&command[1..])
             .output()
-            .await
             .map_err(|e| {
                 WatchError::ExecuteError(
                     "Failed to execute command",
@@ -335,12 +333,12 @@ impl CommandExecutor {
 mod tests {
     use super::*;
 
-    #[tokio::test]
-    async fn test_execute_with_shell_simple_command() {
+    #[test]
+    fn test_execute_with_shell_simple_command() {
         let executor = CommandExecutor::new(false);
         let command = vec!["echo".to_string(), "hello".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -349,8 +347,8 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_with_pipe() {
+    #[test]
+    fn test_execute_with_shell_with_pipe() {
         let executor = CommandExecutor::new(false);
         let command = vec![
             "echo".to_string(),
@@ -360,7 +358,7 @@ mod tests {
             "-c".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -369,25 +367,25 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_non_zero_exit() {
+    #[test]
+    fn test_execute_with_shell_non_zero_exit() {
         let executor = CommandExecutor::new(false);
         let command = vec!["false".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
         assert_ne!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_stderr() {
+    #[test]
+    fn test_execute_with_shell_stderr() {
         let executor = CommandExecutor::new(false);
         // 直接使用 echo 重定向到 stderr
         let command = vec!["echo".to_string(), "error".to_string(), ">&2".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -396,25 +394,25 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_invalid_command() {
+    #[test]
+    fn test_execute_with_shell_invalid_command() {
         let executor = CommandExecutor::new(false);
         let command = vec!["nonexistent_command_12345".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok()); // 命令执行成功，但退出码非零
 
         let output = result.unwrap();
         assert_ne!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_timestamp() {
+    #[test]
+    fn test_execute_with_shell_timestamp() {
         let executor = CommandExecutor::new(false);
         let command = vec!["echo".to_string(), "test".to_string()];
 
         let before = Instant::now();
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         let after = Instant::now();
 
         assert!(result.is_ok());
@@ -425,12 +423,12 @@ mod tests {
         assert!(output.timestamp <= after);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_empty_output() {
+    #[test]
+    fn test_execute_with_shell_empty_output() {
         let executor = CommandExecutor::new(false);
         let command = vec!["true".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -439,13 +437,13 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_multiline_output() {
+    #[test]
+    fn test_execute_with_shell_multiline_output() {
         let executor = CommandExecutor::new(false);
         // 使用 printf 命令，通过 shell 执行时会正确解释转义字符
         let command = vec!["printf".to_string(), "'line1\\nline2\\nline3'".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -453,12 +451,12 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_simple_command() {
+    #[test]
+    fn test_execute_direct_simple_command() {
         let executor = CommandExecutor::new(true);
         let command = vec!["echo".to_string(), "hello".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -467,8 +465,8 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_with_args() {
+    #[test]
+    fn test_execute_direct_with_args() {
         let executor = CommandExecutor::new(true);
         let command = vec![
             "printf".to_string(),
@@ -476,7 +474,7 @@ mod tests {
             "123".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -484,12 +482,12 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_empty_command() {
+    #[test]
+    fn test_execute_direct_empty_command() {
         let executor = CommandExecutor::new(true);
         let command: Vec<String> = vec![];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_err());
 
         match result.unwrap_err() {
@@ -500,24 +498,24 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_non_zero_exit() {
+    #[test]
+    fn test_execute_direct_non_zero_exit() {
         let executor = CommandExecutor::new(true);
         let command = vec!["false".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
         assert_ne!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_invalid_command() {
+    #[test]
+    fn test_execute_direct_invalid_command() {
         let executor = CommandExecutor::new(true);
         let command = vec!["nonexistent_command_xyz_12345".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_err());
 
         match result.unwrap_err() {
@@ -528,15 +526,15 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn test_decode_output_valid_utf8() {
+    #[test]
+    fn test_decode_output_valid_utf8() {
         let valid_utf8 = b"Hello, World!";
         let result = CommandExecutor::decode_output(valid_utf8, "test");
         assert_eq!(result, "Hello, World!");
     }
 
-    #[tokio::test]
-    async fn test_decode_output_invalid_utf8() {
+    #[test]
+    fn test_decode_output_invalid_utf8() {
         // 创建包含无效 UTF-8 的字节序列
         let invalid_utf8 = vec![0x48, 0x65, 0x6C, 0x6C, 0x6F, 0xFF, 0xFE, 0x21]; // "Hello" + 无效字节 + "!"
         let result = CommandExecutor::decode_output(&invalid_utf8, "test");
@@ -548,29 +546,29 @@ mod tests {
         assert!(result.contains('�'));
     }
 
-    #[tokio::test]
-    async fn test_decode_output_empty() {
+    #[test]
+    fn test_decode_output_empty() {
         let empty = b"";
         let result = CommandExecutor::decode_output(empty, "test");
         assert_eq!(result, "");
     }
 
-    #[tokio::test]
-    async fn test_decode_output_multibyte_utf8() {
+    #[test]
+    fn test_decode_output_multibyte_utf8() {
         // 测试多字节 UTF-8 字符（中文）
         let chinese = "你好世界".as_bytes();
         let result = CommandExecutor::decode_output(chinese, "test");
         assert_eq!(result, "你好世界");
     }
 
-    #[tokio::test]
-    async fn test_execute_with_shell_invalid_utf8_output() {
+    #[test]
+    fn test_execute_with_shell_invalid_utf8_output() {
         let executor = CommandExecutor::new(false);
         // 使用 printf 生成包含无效 UTF-8 的输出
         // \xFF 是无效的 UTF-8 字节
         let command = vec!["printf".to_string(), "Hello\\xFFWorld".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -579,13 +577,13 @@ mod tests {
         assert!(output.stdout.contains("World"));
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_invalid_utf8_output() {
+    #[test]
+    fn test_execute_direct_invalid_utf8_output() {
         let executor = CommandExecutor::new(true);
         // 使用 printf 生成包含无效 UTF-8 的输出
         let command = vec!["printf".to_string(), "Test\\xFFData".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -594,8 +592,8 @@ mod tests {
         assert!(output.stdout.contains("Data"));
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_no_shell_features() {
+    #[test]
+    fn test_execute_direct_no_shell_features() {
         let executor = CommandExecutor::new(true);
         // 管道在 direct 模式下不会被解释，会被当作参数
         let command = vec![
@@ -605,7 +603,7 @@ mod tests {
             "wc".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -616,13 +614,13 @@ mod tests {
         assert_eq!(output.exit_code, 0);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_timestamp() {
+    #[test]
+    fn test_execute_direct_timestamp() {
         let executor = CommandExecutor::new(true);
         let command = vec!["echo".to_string(), "test".to_string()];
 
         let before = Instant::now();
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         let after = Instant::now();
 
         assert!(result.is_ok());
@@ -633,8 +631,8 @@ mod tests {
         assert!(output.timestamp <= after);
     }
 
-    #[tokio::test]
-    async fn test_execute_direct_stderr() {
+    #[test]
+    fn test_execute_direct_stderr() {
         let executor = CommandExecutor::new(true);
         // 使用 sh -c 来输出到 stderr（因为 direct 模式下需要一个能输出到 stderr 的命令）
         let command = vec![
@@ -643,7 +641,7 @@ mod tests {
             "echo error >&2".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -654,13 +652,13 @@ mod tests {
 
     // ===== 边界情况测试 =====
 
-    #[tokio::test]
-    async fn test_execute_very_large_output() {
+    #[test]
+    fn test_execute_very_large_output() {
         let executor = CommandExecutor::new(false);
         // 生成大约 100KB 的输出
         let command = vec!["seq".to_string(), "1".to_string(), "10000".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -674,20 +672,22 @@ mod tests {
         assert_eq!(lines[9999], "10000");
     }
 
-    #[tokio::test]
-    async fn test_execute_concurrent_commands() {
+    #[test]
+    fn test_execute_concurrent_commands() {
         // 并发执行多个命令
         let mut handles = vec![];
         for i in 0..5 {
-            let exec = CommandExecutor::new(false);
-            let cmd = vec!["echo".to_string(), format!("test{}", i)];
-            let handle = tokio::spawn(async move { exec.execute(&cmd).await });
+            let handle = std::thread::spawn(move || {
+                let exec = CommandExecutor::new(false);
+                let cmd = vec!["echo".to_string(), format!("test{}", i)];
+                exec.execute(&cmd)
+            });
             handles.push(handle);
         }
 
         // 等待所有命令完成
         for handle in handles {
-            let result = handle.await.unwrap();
+            let result = handle.join().unwrap();
             assert!(result.is_ok());
             let output = result.unwrap();
             assert_eq!(output.exit_code, 0);
@@ -695,14 +695,14 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn test_execute_long_running_command() {
+    #[test]
+    fn test_execute_long_running_command() {
         let executor = CommandExecutor::new(false);
         // 执行一个需要一定时间的命令（sleep 1 秒）
         let command = vec!["sleep".to_string(), "1".to_string()];
 
         let start = Instant::now();
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         let duration = start.elapsed();
 
         assert!(result.is_ok());
@@ -712,8 +712,8 @@ mod tests {
         assert!(duration.as_secs() >= 1);
     }
 
-    #[tokio::test]
-    async fn test_execute_command_with_special_characters() {
+    #[test]
+    fn test_execute_command_with_special_characters() {
         let executor = CommandExecutor::new(false);
         // 测试包含特殊字符的输出
         let command = vec![
@@ -724,7 +724,7 @@ mod tests {
             "done".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -734,8 +734,8 @@ mod tests {
         assert!(output.stdout.contains("done"));
     }
 
-    #[tokio::test]
-    async fn test_execute_command_with_newlines_in_output() {
+    #[test]
+    fn test_execute_command_with_newlines_in_output() {
         let executor = CommandExecutor::new(false);
         // 测试包含多行输出的命令
         let command = vec![
@@ -743,7 +743,7 @@ mod tests {
             "'line1\\nline2\\nline3\\n'".to_string(),
         ];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -755,13 +755,13 @@ mod tests {
         assert_eq!(lines[2], "line3");
     }
 
-    #[tokio::test]
-    async fn test_execute_command_with_empty_string_arg() {
+    #[test]
+    fn test_execute_command_with_empty_string_arg() {
         let executor = CommandExecutor::new(true);
         // 测试空字符串参数
         let command = vec!["echo".to_string(), "".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -770,13 +770,13 @@ mod tests {
         assert_eq!(output.stdout, "\n");
     }
 
-    #[tokio::test]
-    async fn test_execute_command_with_unicode_output() {
+    #[test]
+    fn test_execute_command_with_unicode_output() {
         let executor = CommandExecutor::new(false);
         // 测试 Unicode 字符输出
         let command = vec!["echo".to_string(), "Hello 世界 🌍".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_ok());
 
         let output = result.unwrap();
@@ -786,8 +786,8 @@ mod tests {
         assert!(output.stdout.contains("🌍"));
     }
 
-    #[tokio::test]
-    async fn test_execute_shell_vs_direct_mode_difference() {
+    #[test]
+    fn test_execute_shell_vs_direct_mode_difference() {
         // 测试 shell 模式和 direct 模式的区别
         let shell_executor = CommandExecutor::new(false);
         let direct_executor = CommandExecutor::new(true);
@@ -795,8 +795,8 @@ mod tests {
         // 在 shell 模式下，通配符会被展开
         let command = vec!["echo".to_string(), "*.rs".to_string()];
 
-        let shell_result = shell_executor.execute(&command).await;
-        let direct_result = direct_executor.execute(&command).await;
+        let shell_result = shell_executor.execute(&command);
+        let direct_result = direct_executor.execute(&command);
 
         assert!(shell_result.is_ok());
         assert!(direct_result.is_ok());
@@ -813,12 +813,12 @@ mod tests {
 
     // ===== 错误消息测试 =====
 
-    #[tokio::test]
-    async fn test_error_message_format_for_invalid_command() {
+    #[test]
+    fn test_error_message_format_for_invalid_command() {
         let executor = CommandExecutor::new(true);
         let command = vec!["nonexistent_cmd_xyz_123".to_string()];
 
-        let result = executor.execute(&command).await;
+        let result = executor.execute(&command);
         assert!(result.is_err());
 
         let error = result.unwrap_err();
@@ -828,20 +828,20 @@ mod tests {
         assert!(error_msg.contains("Failed to execute"));
     }
 
-    #[tokio::test]
-    async fn test_error_message_consistency() {
+    #[test]
+    fn test_error_message_consistency() {
         // 测试错误消息格式的一致性
         let executor = CommandExecutor::new(true);
 
         // 测试空命令错误
-        let empty_result = executor.execute(&[]).await;
+        let empty_result = executor.execute(&[]);
         assert!(empty_result.is_err());
         let empty_error = format!("{}", empty_result.unwrap_err());
         assert!(empty_error.contains("Command"));
         assert!(empty_error.contains("empty"));
 
         // 测试无效命令错误
-        let invalid_result = executor.execute(&["invalid_cmd_999".to_string()]).await;
+        let invalid_result = executor.execute(&["invalid_cmd_999".to_string()]);
         assert!(invalid_result.is_err());
         let invalid_error = format!("{}", invalid_result.unwrap_err());
         assert!(invalid_error.contains("Failed to execute"));

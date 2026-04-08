@@ -32,13 +32,13 @@ use crate::types::{Change, CommandOutput, Config, DiffMode, ExitCondition, Watch
 /// use watch::runner::WatchRunner;
 /// use watch::types::Config;
 ///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// # fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let mut config = Config::new();
 /// config.command = vec!["date".to_string()];
 /// config.interval = 2.0;
 ///
 /// let runner = WatchRunner::new(config)?;
-/// // runner.run().await?;
+/// // runner.run()?;
 /// # Ok(())
 /// # }
 /// ```
@@ -294,21 +294,21 @@ impl WatchRunner {
     /// use watch::runner::WatchRunner;
     /// use watch::types::Config;
     ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut config = Config::new();
     /// config.command = vec!["date".to_string()];
     ///
     /// let mut runner = WatchRunner::new(config)?;
     ///
     /// // 在主循环中检查用户输入
-    /// if runner.handle_input().await? {
+    /// if runner.handle_input()? {
     ///     println!("User requested exit");
     ///     // 退出循环
     /// }
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn handle_input(&self) -> Result<bool, WatchError> {
+    pub fn handle_input(&self) -> Result<bool, WatchError> {
         use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
         use std::time::Duration;
 
@@ -455,22 +455,22 @@ impl WatchRunner {
     /// use watch::runner::WatchRunner;
     /// use watch::types::Config;
     ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut config = Config::new();
     /// config.command = vec!["date".to_string()];
     /// config.interval = 2.0;
     ///
     /// let mut runner = WatchRunner::new(config)?;
-    /// let exit_code = runner.run().await?;
+    /// let exit_code = runner.run()?;
     /// println!("Exited with code: {}", exit_code);
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn run(&mut self) -> Result<i32, WatchError> {
+    pub fn run(&mut self) -> Result<i32, WatchError> {
         // 主循环
         loop {
             // 1. 执行命令
-            let output = self.executor.execute(&self.config.command).await?;
+            let output = self.executor.execute(&self.config.command)?;
 
             // 2. 检测差异（如果启用）
             let changes = if let Some(differ) = &self.differ {
@@ -514,10 +514,10 @@ impl WatchRunner {
             self.previous_output = Some(output.stdout.clone());
 
             // 5. 等待下一次执行
-            self.timer.wait_next().await;
+            self.timer.wait_next();
 
             // 6. 处理用户输入
-            if self.handle_input().await? {
+            if self.handle_input()? {
                 // 用户请求退出
                 return Ok(0);
             }
@@ -590,12 +590,12 @@ impl WatchRunner {
     /// use watch::runner::WatchRunner;
     /// use watch::types::Config;
     ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// # fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut config = Config::new();
     /// config.command = vec!["date".to_string()];
     ///
     /// let mut runner = WatchRunner::new(config)?;
-    /// let exit_code = runner.run().await?;
+    /// let exit_code = runner.run()?;
     ///
     /// // 显式清理（可选）
     /// runner.cleanup()?;
@@ -1119,8 +1119,8 @@ mod tests {
     // 注意：由于 handle_input 依赖于实际的终端输入事件，
     // 这些测试主要验证方法的基本行为和错误处理
 
-    #[tokio::test]
-    async fn test_handle_input_no_input() {
+    #[test]
+    fn test_handle_input_no_input() {
         let mut config = Config::new();
         config.command = vec!["echo".to_string()];
 
@@ -1128,21 +1128,21 @@ mod tests {
 
         // 在没有输入的情况下，应该返回 Ok(false)
         // 注意：这个测试假设在测试环境中没有待处理的输入事件
-        let result = runner.handle_input().await;
+        let result = runner.handle_input();
         assert!(result.is_ok());
         // 通常情况下应该是 false，但在某些测试环境中可能有输入
         // 所以我们只验证它不会出错
     }
 
-    #[tokio::test]
-    async fn test_handle_input_returns_bool() {
+    #[test]
+    fn test_handle_input_returns_bool() {
         let mut config = Config::new();
         config.command = vec!["echo".to_string()];
 
         let runner = WatchRunner::new(config).unwrap();
 
         // 验证返回值类型正确
-        let result = runner.handle_input().await;
+        let result = runner.handle_input();
         assert!(result.is_ok());
         let should_exit = result.unwrap();
         // should_exit 应该是 bool 类型（这个断言总是为真，因为 bool 只有两个值）
@@ -1150,8 +1150,8 @@ mod tests {
         let _: bool = should_exit;
     }
 
-    #[tokio::test]
-    async fn test_handle_input_multiple_calls() {
+    #[test]
+    fn test_handle_input_multiple_calls() {
         let mut config = Config::new();
         config.command = vec!["echo".to_string()];
 
@@ -1159,13 +1159,13 @@ mod tests {
 
         // 多次调用应该都能正常工作
         for _ in 0..5 {
-            let result = runner.handle_input().await;
+            let result = runner.handle_input();
             assert!(result.is_ok());
         }
     }
 
-    #[tokio::test]
-    async fn test_handle_input_non_blocking() {
+    #[test]
+    fn test_handle_input_non_blocking() {
         let mut config = Config::new();
         config.command = vec!["echo".to_string()];
 
@@ -1173,15 +1173,15 @@ mod tests {
 
         // 测试非阻塞行为 - 应该立即返回
         let start = std::time::Instant::now();
-        let _ = runner.handle_input().await;
+        let _ = runner.handle_input();
         let duration = start.elapsed();
 
         // 应该在很短的时间内返回（小于 100ms）
         assert!(duration.as_millis() < 100);
     }
 
-    #[tokio::test]
-    async fn test_handle_input_concurrent_calls() {
+    #[test]
+    fn test_handle_input_concurrent_calls() {
         let mut config = Config::new();
         config.command = vec!["echo".to_string()];
 
@@ -1189,7 +1189,7 @@ mod tests {
 
         // 测试连续调用
         for _ in 0..3 {
-            let result = runner.handle_input().await;
+            let result = runner.handle_input();
             assert!(result.is_ok());
         }
     }
