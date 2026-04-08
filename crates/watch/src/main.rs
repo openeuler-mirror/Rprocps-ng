@@ -64,7 +64,7 @@ fn handle_error(error: WatchError) -> i32 {
 ///
 /// 执行流程：
 /// 1. 收集命令行参数
-/// 2. 使用 clap 解析参数并构建配置
+/// 2. 使用 pico-args 解析参数并构建配置
 /// 3. 处理帮助和版本选项
 /// 4. 创建 WatchRunner
 /// 5. 运行主循环
