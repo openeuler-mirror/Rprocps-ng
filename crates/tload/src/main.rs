@@ -2,7 +2,6 @@
 //!
 //! 图形化显示系统负载平均值
 
-use clap::Parser;
 use std::process::ExitCode;
 use tload::cli::Cli;
 use tload::config::Config;
@@ -66,11 +65,11 @@ fn extract_missing_value_option(error_msg: &str) -> Option<char> {
 /// - 1: 发生错误
 fn main() -> ExitCode {
     // 解析命令行参数，捕获 clap 错误并自定义输出
-    let cli = match Cli::try_parse() {
+    let cli = match Cli::try_parse_from(std::env::args_os()) {
         Ok(cli) => cli,
         Err(e) => {
             // 提取导致错误的参数值
-            let error_msg = e.to_string();
+            let error_msg = e;
 
             // 检查是否是缺少参数值的错误
             if let Some(option) = extract_missing_value_option(&error_msg) {

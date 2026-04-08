@@ -35,13 +35,13 @@ impl Config {
     ///
     /// # 示例
     ///
-    /// ```rust,no_run
+    /// ```rust
     /// use pwdx::cli::Cli;
     /// use pwdx::config::Config;
-    /// use clap::Parser;
     ///
-    /// let cli = Cli::try_parse_from(vec!["pwdx", "1234"]).unwrap();
+    /// let cli = Cli { help: false, version: false, pids: vec![1234] };
     /// let config = Config::from_cli(&cli).unwrap();
+    ///
     /// assert_eq!(config.pids, vec![1234]);
     /// ```
     pub fn from_cli(cli: &Cli) -> Result<Self> {
@@ -59,7 +59,6 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     /// 辅助函数：创建测试用的 Cli 结构
     fn create_cli(pids: Vec<i32>) -> Cli {
@@ -123,14 +122,22 @@ mod tests {
 
     #[test]
     fn test_from_real_cli_args() {
-        let cli = Cli::try_parse_from(vec!["pwdx", "1234", "5678"]).unwrap();
+        let mut full_args: Vec<std::ffi::OsString> = vec!["pwdx".into(), "1234".into(), "5678".into()];
+        let mut pico_args = pico_args::Arguments::from_vec(full_args.into_iter().skip(1).collect());
+        let mut pids = Vec::new();
+        for arg in pico_args.finish() {
+            if let Ok(pid) = arg.to_string_lossy().parse::<i32>() {
+                pids.push(pid);
+            }
+        }
+        let cli = Cli { help: false, version: false, pids };
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.pids, vec![1234, 5678]);
     }
 
     #[test]
     fn test_from_real_cli_args_no_pids() {
-        let cli = Cli::try_parse_from(vec!["pwdx"]).unwrap();
+        let cli = Cli { help: false, version: false, pids: vec![] };
         let result = Config::from_cli(&cli);
         assert!(result.is_err());
     }

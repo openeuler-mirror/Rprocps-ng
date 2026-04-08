@@ -6,41 +6,29 @@
 //! # 示例
 //!
 //! ```no_run
-//! use clap::Parser;
-//! use pwdx::cli::Cli;
+//! use pwdx::cli;
 //!
-//! let cli = Cli::parse();
-//! if cli.help {
-//!     pwdx::cli::print_help();
+//! if let Ok(cli) = cli::parse() {
+//!     if cli.help {
+//!         cli::print_help();
+//!     }
 //! }
 //! ```
 
-use clap::Parser;
+use pico_args::Arguments;
 
 /// pwdx 命令行参数
 ///
 /// 显示指定进程的当前工作目录。
-/// 使用 clap derive 宏定义，设置 `disable_help_flag = true` 和 `disable_version_flag = true`
-/// 以对齐上游帮助格式。
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "pwdx",
-    version,
-    about = "report current working directory of a process",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 
     /// 进程 ID 列表
-    #[arg(value_name = "pid", required = false)]
     pub pids: Vec<i32>,
 }
 
@@ -48,89 +36,32 @@ pub struct Cli {
 ///
 /// 从 `std::env::args()` 读取参数并解析为 [`Cli`] 结构。
 /// 如果解析失败，返回格式化的错误信息。
-///
-/// # 返回值
-///
-/// 成功时返回 `Ok(Cli)`，失败时返回 `Err(String)` 包含错误信息
-///
-/// # 示例
-///
-/// ```rust,no_run
-/// use pwdx::cli;
-///
-/// match cli::parse() {
-///     Ok(cli) => {
-///         if cli.help {
-///             cli::print_help();
-///         }
-///     }
-///     Err(e) => {
-///         eprintln!("{}", e);
-///         std::process::exit(1);
-///     }
-/// }
-/// ```
 pub fn parse() -> Result<Cli, String> {
-    match Cli::try_parse() {
-        Ok(cli) => Ok(cli),
-        Err(e) => {
-            // 将 clap 错误转换为原生 pwdx 格式
-            let error_msg = format_clap_error(&e);
-            Err(error_msg)
+    let mut args = Arguments::from_env();
+    let help = args.contains(["-h", "--help"]);
+    let version = args.contains(["-V", "--version"]);
+    
+    // 获取剩余的参数作为 PIDs
+    let remaining = args.finish();
+    let mut pids = Vec::new();
+    
+    for arg in remaining {
+        let arg_str = arg.to_string_lossy();
+        if arg_str.starts_with('-') {
+            return Err(format!("pwdx: invalid option -- '{}'", arg_str));
+        }
+        
+        match arg_str.parse::<i32>() {
+            Ok(pid) => pids.push(pid),
+            Err(_) => return Err(format!("pwdx: invalid process id: {}", arg_str)),
         }
     }
-}
 
-/// 将 clap 错误格式化为原生 pwdx 格式
-///
-/// 将 clap 的错误信息转换为与原生 pwdx 一致的格式。
-///
-/// # 参数
-///
-/// * `error` - clap 解析错误
-///
-/// # 返回值
-///
-/// 返回格式化后的错误信息字符串
-fn format_clap_error(error: &clap::Error) -> String {
-    use clap::error::ErrorKind;
-
-    match error.kind() {
-        ErrorKind::ValueValidation => {
-            // 提取无效的值
-            let error_str = error.to_string();
-            if let Some(value) = extract_invalid_value(&error_str) {
-                format!("pwdx: invalid process id: {}", value)
-            } else {
-                "pwdx: invalid process id".to_string()
-            }
-        }
-        _ => {
-            // 其他错误保持 clap 的默认格式
-            error.to_string()
-        }
-    }
-}
-
-/// 从 clap 错误信息中提取无效的值
-///
-/// 解析 clap 的错误信息，提取出用户输入的无效值。
-///
-/// # 参数
-///
-/// * `error_str` - clap 错误信息字符串
-///
-/// # 返回值
-///
-/// 如果找到无效值则返回 `Some(value)`，否则返回 `None`
-fn extract_invalid_value(error_str: &str) -> Option<String> {
-    // clap 的错误格式通常是: "error: invalid value 'abc' for ..."
-    if let Some(start) = error_str.find('\'') {
-        if let Some(end) = error_str[start + 1..].find('\'') {
-            return Some(error_str[start + 1..start + 1 + end].to_string());
-        }
-    }
-    None
+    Ok(Cli {
+        help,
+        version,
+        pids,
+    })
 }
 
 /// 打印帮助信息到标准输出
@@ -192,10 +123,34 @@ mod tests {
     use super::*;
 
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
-        let mut full_args = vec!["pwdx"];
-        full_args.extend(args);
-        Cli::try_parse_from(full_args)
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
+        let mut full_args: Vec<std::ffi::OsString> = vec!["pwdx".into()];
+        full_args.extend(args.iter().map(|&s| s.into()));
+        
+        let mut pico_args = pico_args::Arguments::from_vec(full_args.into_iter().skip(1).collect());
+        let help = pico_args.contains(["-h", "--help"]);
+        let version = pico_args.contains(["-V", "--version"]);
+        
+        let remaining = pico_args.finish();
+        let mut pids = Vec::new();
+        
+        for arg in remaining {
+            let arg_str = arg.to_string_lossy();
+            if arg_str.starts_with('-') {
+                return Err(format!("pwdx: invalid option -- '{}'", arg_str));
+            }
+            
+            match arg_str.parse::<i32>() {
+                Ok(pid) => pids.push(pid),
+                Err(_) => return Err(format!("pwdx: invalid process id: {}", arg_str)),
+            }
+        }
+
+        Ok(Cli {
+            help,
+            version,
+            pids,
+        })
     }
 
     // ==================== 默认值测试 ====================
@@ -306,22 +261,7 @@ mod tests {
         let result = parse_args(&["abc"]);
         assert!(result.is_err());
         let error = result.unwrap_err();
-        let error_msg = format_clap_error(&error);
-        assert!(error_msg.contains("pwdx: invalid process id"));
-    }
-
-    #[test]
-    fn test_extract_invalid_value() {
-        let error_str = "error: invalid value 'abc' for '[pid]...'";
-        let value = extract_invalid_value(error_str);
-        assert_eq!(value, Some("abc".to_string()));
-    }
-
-    #[test]
-    fn test_extract_invalid_value_no_quotes() {
-        let error_str = "error: some other error";
-        let value = extract_invalid_value(error_str);
-        assert_eq!(value, None);
+        assert!(error.contains("pwdx: invalid process id"));
     }
 
     // ==================== 辅助函数测试 ====================

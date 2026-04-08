@@ -42,7 +42,7 @@ pub enum RunnerError {
 ///
 /// let config = Config {
 ///     delay: 5,
-///     scale: 1,
+///     scale: Some(1.0),
 ///     tty_path: None,
 /// };
 /// let mut runner = Runner::new(config).unwrap();
@@ -82,12 +82,12 @@ impl Runner {
     /// use tload::config::Config;
     ///
     /// let config = Config {
-    ///     delay: 5,
-    ///     scale: 1,
-    ///     tty_path: None,
-    /// };
-    /// let runner = Runner::new(config).unwrap();
-    /// ```
+///     delay: 5,
+///     scale: Some(1.0),
+///     tty_path: None,
+/// };
+/// let runner = Runner::new(config).unwrap();
+/// ```
     pub fn new(config: Config) -> Result<Self, RunnerError> {
         let terminal = if let Some(ref tty) = config.tty_path {
             Terminal::with_tty(tty).map_err(|e| RunnerError::TerminalInit(e.to_string()))?
@@ -132,16 +132,16 @@ impl Runner {
     /// use tload::config::Config;
     ///
     /// let config = Config {
-    ///     delay: 5,
-    ///     scale: 1,
-    ///     tty_path: None,
-    /// };
-    /// let mut runner = Runner::new(config).unwrap();
-    ///
-    /// if let Err(e) = runner.run() {
-    ///     eprintln!("错误: {}", e);
-    /// }
-    /// ```
+///     delay: 5,
+///     scale: Some(1.0),
+///     tty_path: None,
+/// };
+/// let mut runner = Runner::new(config).unwrap();
+///
+/// if let Err(e) = runner.run() {
+///     eprintln!("错误: {}", e);
+/// }
+/// ```
     pub fn run(&mut self) -> Result<(), RunnerError> {
         // 获取终端尺寸，如果失败则使用默认值 (80x24)
         let terminal_size = self.terminal.size().unwrap_or((80, 24));
