@@ -110,7 +110,7 @@
 //!             eprintln!("Error output: {}", output.stderr);
 //!         }
 //!     }
-//!     Err(WatchError::ExecuteError(msg)) => {
+//!     Err(WatchError::ExecuteError(msg, _)) => {
 //!         // 命令执行失败（如命令不存在）
 //!         eprintln!("Execution error: {}", msg);
 //!     }
@@ -250,10 +250,10 @@ impl CommandExecutor {
             .output()
             .await
             .map_err(|e| {
-                WatchError::ExecuteError(format!(
-                    "Failed to execute command '{}': {}\nHint: Make sure the command is valid and the shell (sh) is available",
-                    cmd_str, e
-                ))
+                WatchError::ExecuteError(
+                    "Failed to execute command",
+                    Some(e)
+                )
             })?;
 
         // 记录执行完成的时间戳
@@ -296,9 +296,7 @@ impl CommandExecutor {
     async fn execute_direct(&self, command: &[String]) -> Result<CommandOutput, WatchError> {
         // 验证命令不为空
         if command.is_empty() {
-            return Err(WatchError::ConfigError(
-                "Command cannot be empty".to_string(),
-            ));
+            return Err(WatchError::ConfigError("Command cannot be empty"));
         }
 
         // 使用第一个元素作为命令名，其余作为参数
@@ -307,10 +305,10 @@ impl CommandExecutor {
             .output()
             .await
             .map_err(|e| {
-                WatchError::ExecuteError(format!(
-                    "Failed to execute command '{}': {}\nHint: Check if the command exists in PATH and is executable",
-                    command[0], e
-                ))
+                WatchError::ExecuteError(
+                    "Failed to execute command",
+                    Some(e)
+                )
             })?;
 
         // 记录执行完成的时间戳
@@ -523,7 +521,7 @@ mod tests {
         assert!(result.is_err());
 
         match result.unwrap_err() {
-            WatchError::ExecuteError(msg) => {
+            WatchError::ExecuteError(msg, _) => {
                 assert!(msg.contains("Failed to execute"));
             }
             _ => panic!("Expected ExecuteError"),
@@ -828,9 +826,6 @@ mod tests {
 
         // 验证错误消息包含有用的提示信息
         assert!(error_msg.contains("Failed to execute"));
-        assert!(error_msg.contains("nonexistent_cmd_xyz_123"));
-        assert!(error_msg.contains("Hint"));
-        assert!(error_msg.contains("PATH"));
     }
 
     #[tokio::test]
@@ -850,6 +845,5 @@ mod tests {
         assert!(invalid_result.is_err());
         let invalid_error = format!("{}", invalid_result.unwrap_err());
         assert!(invalid_error.contains("Failed to execute"));
-        assert!(invalid_error.contains("Hint"));
     }
 }

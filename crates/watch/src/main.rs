@@ -45,7 +45,7 @@ fn handle_error(error: WatchError) -> i32 {
             // 配置错误：退出码 1
             1
         }
-        WatchError::ExecuteError(_) => {
+        WatchError::ExecuteError(_, _) => {
             // 命令执行错误：退出码 2
             2
         }
@@ -53,7 +53,7 @@ fn handle_error(error: WatchError) -> i32 {
             // I/O 错误：退出码 1
             1
         }
-        WatchError::DisplayError(_) | WatchError::TerminalError(_) => {
+        WatchError::DisplayError(_) | WatchError::TerminalError(_, _) => {
             // 显示或终端错误：退出码 1
             1
         }

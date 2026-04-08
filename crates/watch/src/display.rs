@@ -181,12 +181,18 @@ impl DisplayManager {
         // 截断过长的命令名
         let max_cmd_len = width.saturating_sub(40).max(20) as usize;
         let cmd_display = if command.len() > max_cmd_len {
-            format!("{}...", &command[..max_cmd_len.saturating_sub(3)])
+            let mut s = String::with_capacity(max_cmd_len);
+            s.push_str(&command[..max_cmd_len.saturating_sub(3)]);
+            s.push_str("...");
+            s
         } else {
             command.to_string()
         };
 
-        format!("Every {:.1}s: {}    {}", interval, cmd_display, timestamp)
+        let mut title = String::with_capacity(80 + cmd_display.len());
+        use std::fmt::Write;
+        let _ = write!(&mut title, "Every {:.1}s: {}    {}", interval, cmd_display, timestamp);
+        title
     }
 
     /// 渲染内容
@@ -218,7 +224,11 @@ impl DisplayManager {
             None => content.to_string(),
             Some(DiffMode::Temporary) | Some(DiffMode::Permanent) => {
                 if !self.state.changes.is_empty() {
-                    format!("\x1b[7m{}\x1b[0m", content)
+                    let mut s = String::with_capacity(content.len() + 8);
+                    s.push_str("\x1b[7m");
+                    s.push_str(content);
+                    s.push_str("\x1b[0m");
+                    s
                 } else {
                     content.to_string()
                 }
@@ -235,7 +245,8 @@ impl DisplayManager {
                 String::from_utf8(stripped).unwrap_or_else(|_| content.to_string())
             }
             ColorMode::Auto => {
-                if atty::is(atty::Stream::Stdout) {
+                use std::io::IsTerminal;
+                if std::io::stdout().is_terminal() {
                     content.to_string()
                 } else {
                     let stripped = strip_ansi_escapes::strip(content);

@@ -123,31 +123,33 @@ where
 ///
 /// 输出 watch 命令的使用说明、选项列表和示例。
 pub fn print_help() {
-    println!();
-    println!("Usage:");
-    println!(" watch [options] command");
-    println!();
-    println!("Options:");
-    println!("  -b, --beep             beep if command has a non-zero exit");
-    println!("  -c, --color            interpret ANSI color and style sequences");
-    println!("  -C, --no-color         do not interpret ANSI color and style sequences");
-    println!("  -d, --differences[=<permanent>]");
-    println!("                         highlight changes between updates");
-    println!("  -e, --errexit          exit if command has a non-zero exit");
-    println!("  -g, --chgexit          exit when output from command changes");
-    println!("  -q, --equexit <cycles>");
-    println!("                         exit when output from command does not change");
-    println!("  -n, --interval <secs>  seconds to wait between updates");
-    println!("  -p, --precise          attempt run command in precise intervals");
-    println!("  -r, --no-rerun         do not rerun program on window resize");
-    println!("  -t, --no-title         turn off header");
-    println!("  -w, --no-wrap          turn off line wrapping");
-    println!("  -x, --exec             pass command to exec instead of \"sh -c\"");
-    println!();
-    println!(" -h, --help     display this help and exit");
-    println!(" -v, --version  output version information and exit");
-    println!();
-    println!("For more details see watch(1).");
+    print!(
+        "\n\
+Usage:\n \
+ watch [options] command\n\
+\n\
+Options:\n  \
+ -b, --beep             beep if command has a non-zero exit\n  \
+ -c, --color            interpret ANSI color and style sequences\n  \
+ -C, --no-color         do not interpret ANSI color and style sequences\n  \
+ -d, --differences[=<permanent>]\n                         \
+ highlight changes between updates\n  \
+ -e, --errexit          exit if command has a non-zero exit\n  \
+ -g, --chgexit          exit when output from command changes\n  \
+ -q, --equexit <cycles>\n                         \
+ exit when output from command does not change\n  \
+ -n, --interval <secs>  seconds to wait between updates\n  \
+ -p, --precise          attempt run command in precise intervals\n  \
+ -r, --no-rerun         do not rerun program on window resize\n  \
+ -t, --no-title         turn off header\n  \
+ -w, --no-wrap          turn off line wrapping\n  \
+ -x, --exec             pass command to exec instead of \"sh -c\"\n\
+\n \
+ -h, --help     display this help and exit\n \
+ -v, --version  output version information and exit\n\
+\n\
+For more details see watch(1).\n"
+    );
 }
 
 /// 打印版本信息

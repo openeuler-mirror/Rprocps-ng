@@ -83,7 +83,7 @@ impl Terminal {
     pub fn enter_alternate_screen(&mut self) -> Result<(), WatchError> {
         if !self.in_alternate_screen {
             execute!(self.stdout, EnterAlternateScreen).map_err(|e| {
-                WatchError::TerminalError(format!("Failed to enter alternate screen: {}", e))
+                WatchError::TerminalError("Failed to enter alternate screen", Some(e))
             })?;
             self.in_alternate_screen = true;
         }
@@ -111,7 +111,7 @@ impl Terminal {
     pub fn leave_alternate_screen(&mut self) -> Result<(), WatchError> {
         if self.in_alternate_screen {
             execute!(self.stdout, LeaveAlternateScreen).map_err(|e| {
-                WatchError::TerminalError(format!("Failed to leave alternate screen: {}", e))
+                WatchError::TerminalError("Failed to leave alternate screen", Some(e))
             })?;
             self.in_alternate_screen = false;
         }
@@ -138,7 +138,7 @@ impl Terminal {
     pub fn enable_raw_mode(&mut self) -> Result<(), WatchError> {
         if !self.in_raw_mode {
             terminal::enable_raw_mode().map_err(|e| {
-                WatchError::TerminalError(format!("Failed to enable raw mode: {}", e))
+                WatchError::TerminalError("Failed to enable raw mode", Some(e))
             })?;
             self.in_raw_mode = true;
         }
@@ -166,7 +166,7 @@ impl Terminal {
     pub fn disable_raw_mode(&mut self) -> Result<(), WatchError> {
         if self.in_raw_mode {
             terminal::disable_raw_mode().map_err(|e| {
-                WatchError::TerminalError(format!("Failed to disable raw mode: {}", e))
+                WatchError::TerminalError("Failed to disable raw mode", Some(e))
             })?;
             self.in_raw_mode = false;
         }
@@ -212,7 +212,7 @@ impl Terminal {
     /// ```
     pub fn clear(&mut self) -> Result<(), WatchError> {
         execute!(self.stdout, Clear(ClearType::All))
-            .map_err(|e| WatchError::TerminalError(format!("Failed to clear screen: {}", e)))?;
+            .map_err(|e| WatchError::TerminalError("Failed to clear screen", Some(e)))?;
         Ok(())
     }
 
@@ -238,7 +238,7 @@ impl Terminal {
     /// ```
     pub fn move_cursor(&mut self, x: u16, y: u16) -> Result<(), WatchError> {
         execute!(self.stdout, cursor::MoveTo(x, y)).map_err(|e| {
-            WatchError::TerminalError(format!("Failed to move cursor to ({}, {}): {}", x, y, e))
+            WatchError::TerminalError("Failed to move cursor", Some(e))
         })?;
         Ok(())
     }
@@ -260,7 +260,7 @@ impl Terminal {
     /// ```
     pub fn hide_cursor(&mut self) -> Result<(), WatchError> {
         execute!(self.stdout, cursor::Hide)
-            .map_err(|e| WatchError::TerminalError(format!("Failed to hide cursor: {}", e)))?;
+            .map_err(|e| WatchError::TerminalError("Failed to hide cursor", Some(e)))?;
         Ok(())
     }
 
@@ -281,7 +281,7 @@ impl Terminal {
     /// ```
     pub fn show_cursor(&mut self) -> Result<(), WatchError> {
         execute!(self.stdout, cursor::Show)
-            .map_err(|e| WatchError::TerminalError(format!("Failed to show cursor: {}", e)))?;
+            .map_err(|e| WatchError::TerminalError("Failed to show cursor", Some(e)))?;
         Ok(())
     }
 
@@ -305,7 +305,7 @@ impl Terminal {
     pub fn flush(&mut self) -> Result<(), WatchError> {
         self.stdout
             .flush()
-            .map_err(|e| WatchError::TerminalError(format!("Failed to flush output: {}", e)))?;
+            .map_err(|e| WatchError::TerminalError("Failed to flush output", Some(e)))?;
         Ok(())
     }
 
@@ -329,7 +329,7 @@ impl Terminal {
     /// ```
     pub fn size(&self) -> Result<(u16, u16), WatchError> {
         terminal::size()
-            .map_err(|e| WatchError::TerminalError(format!("Failed to get terminal size: {}", e)))
+            .map_err(|e| WatchError::TerminalError("Failed to get terminal size", Some(e)))
     }
 
     /// 获取终端宽度
@@ -401,7 +401,7 @@ impl Terminal {
     /// ```
     pub fn write(&mut self, content: &str) -> Result<(), WatchError> {
         write!(self.stdout, "{}", content).map_err(|e| {
-            WatchError::TerminalError(format!("Failed to write to terminal: {}", e))
+            WatchError::TerminalError("Failed to write to terminal", Some(e))
         })?;
         Ok(())
     }
@@ -430,7 +430,7 @@ impl Terminal {
     /// ```
     pub fn write_line(&mut self, content: &str) -> Result<(), WatchError> {
         writeln!(self.stdout, "{}", content).map_err(|e| {
-            WatchError::TerminalError(format!("Failed to write line to terminal: {}", e))
+            WatchError::TerminalError("Failed to write line to terminal", Some(e))
         })?;
         Ok(())
     }

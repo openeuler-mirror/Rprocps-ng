@@ -101,7 +101,7 @@ impl WatchRunner {
     /// ```
     pub fn new(config: Config) -> Result<Self, WatchError> {
         // 验证配置
-        config.validate().map_err(WatchError::ConfigError)?;
+        config.validate().map_err(|e| WatchError::ConfigError(Box::leak(e.into_boxed_str())))?;
 
         // 创建命令执行器
         let executor = CommandExecutor::new(config.use_exec);
@@ -653,7 +653,7 @@ impl WatchRunner {
     /// config.command = vec!["date".to_string()];
     ///
     /// let runner = WatchRunner::new(config)?;
-    /// let error = WatchError::ConfigError("测试错误".to_string());
+    /// let error = WatchError::ConfigError("测试错误");
     /// let should_continue = runner.handle_error(&error);
     /// if !should_continue {
     ///     eprintln!("致命错误，退出");
@@ -664,8 +664,11 @@ impl WatchRunner {
     pub fn handle_error(&self, error: &WatchError) -> bool {
         match error {
             // 命令执行错误 - 除非设置了 errexit，否则继续
-            WatchError::ExecuteError(msg) => {
+            WatchError::ExecuteError(msg, err) => {
                 eprintln!("命令执行错误: {}", msg);
+                if let Some(e) = err {
+                    eprintln!("详细信息: {}", e);
+                }
                 // 如果配置了 errexit，应该退出
                 // 否则，继续并重试
                 !matches!(self.config.exit_condition, ExitCondition::OnError)
@@ -680,8 +683,11 @@ impl WatchRunner {
             }
 
             // 终端错误 - 尝试恢复
-            WatchError::TerminalError(msg) => {
+            WatchError::TerminalError(msg, err) => {
                 eprintln!("终端错误: {}", msg);
+                if let Some(e) = err {
+                    eprintln!("详细信息: {}", e);
+                }
                 // 终端错误可能是可恢复的
                 // 例如，如果终端被调整大小
                 true
@@ -1544,7 +1550,7 @@ mod tests {
 
         let runner = WatchRunner::new(config).unwrap();
 
-        let error = WatchError::ExecuteError("命令执行失败".to_string());
+        let error = WatchError::ExecuteError("命令执行失败", None);
         // 配置了 errexit，应该返回 false（退出）
         assert!(!runner.handle_error(&error));
     }
@@ -1557,7 +1563,7 @@ mod tests {
 
         let runner = WatchRunner::new(config).unwrap();
 
-        let error = WatchError::ExecuteError("命令执行失败".to_string());
+        let error = WatchError::ExecuteError("命令执行失败", None);
         // 没有配置 errexit，应该返回 true（继续）
         assert!(runner.handle_error(&error));
     }
@@ -1569,7 +1575,7 @@ mod tests {
 
         let runner = WatchRunner::new(config).unwrap();
 
-        let error = WatchError::DisplayError("显示错误".to_string());
+        let error = WatchError::DisplayError("显示错误");
         // 显示错误是可恢复的，应该返回 true（继续）
         assert!(runner.handle_error(&error));
     }
@@ -1581,7 +1587,7 @@ mod tests {
 
         let runner = WatchRunner::new(config).unwrap();
 
-        let error = WatchError::TerminalError("终端错误".to_string());
+        let error = WatchError::TerminalError("终端错误", None);
         // 终端错误是可恢复的，应该返回 true（继续）
         assert!(runner.handle_error(&error));
     }
@@ -1593,7 +1599,7 @@ mod tests {
 
         let runner = WatchRunner::new(config).unwrap();
 
-        let error = WatchError::ConfigError("配置错误".to_string());
+        let error = WatchError::ConfigError("配置错误");
         // 配置错误是致命的，应该返回 false（退出）
         assert!(!runner.handle_error(&error));
     }
@@ -1654,7 +1660,7 @@ mod tests {
             let runner = WatchRunner::new(config).unwrap();
 
             // 执行错误在非 OnError 条件下应该继续
-            let error = WatchError::ExecuteError("测试错误".to_string());
+            let error = WatchError::ExecuteError("测试错误", None);
             assert!(runner.handle_error(&error));
         }
     }
