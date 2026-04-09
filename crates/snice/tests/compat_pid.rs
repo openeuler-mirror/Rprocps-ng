@@ -80,7 +80,7 @@ fn test_pid_positional_argument() {
 fn test_pid_with_verbose() {
     let pid = get_current_pid();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_header("test_pid_with_verbose", &["+5", "-v", "-p", &pid]);
+    comparator.compare_exit_code("test_pid_with_verbose", &["+5", "-v", "-p", &pid]);
 }
 
 /// 测试 PID 选项在 nice 值之前

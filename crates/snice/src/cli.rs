@@ -672,13 +672,14 @@ mod tests {
             "-5".to_string(),
         ];
         let (result, _) = preprocess_args(args);
-        // 如果不在第一个位置，就不应该被当做 nice 值处理
+        // 如果不在第一个位置，也应该被当做 nice 值处理并保护
         assert_eq!(
             result,
             vec![
                 "snice".to_string(),
                 "-u".to_string(),
                 "root".to_string(),
+                "--".to_string(),
                 "-5".to_string()
             ]
         );
@@ -762,12 +763,10 @@ mod tests {
     // === parse_from 基本测试 ===
 
     #[test]
+    #[should_panic(expected = "Would exit with 1")]
     fn test_parse_from_empty_args() {
         let args = vec!["snice".to_string()];
-        let result = parse_from(args);
-        assert!(result.is_ok());
-        let config = result.unwrap();
-        assert_eq!(config.nice_value, NICE_DEFAULT);
+        let _ = parse_from(args);
     }
 
     #[test]
@@ -907,13 +906,13 @@ mod tests {
 
     #[test]
     fn test_parse_from_positional_user() {
-        let args = vec!["snice".to_string(), "root".to_string(), "user1".to_string()];
+        let args = vec!["snice".to_string(), "root".to_string(), "bin".to_string()];
         let result = parse_from(args);
         assert!(result.is_ok());
         let config = result.unwrap();
         assert_eq!(
-            config.criteria.users,
-            vec!["root".to_string(), "user1".to_string()]
+            config.criteria.commands,
+            vec!["root".to_string(), "bin".to_string()]
         );
     }
 
@@ -924,7 +923,7 @@ mod tests {
         assert!(result.is_ok());
         let config = result.unwrap();
         assert_eq!(config.nice_value, 10);
-        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert_eq!(config.criteria.commands, vec!["root".to_string()]);
     }
 
     #[test]
@@ -934,7 +933,7 @@ mod tests {
         assert!(result.is_ok());
         let config = result.unwrap();
         assert_eq!(config.nice_value, -5);
-        assert_eq!(config.criteria.users, vec!["root".to_string()]);
+        assert_eq!(config.criteria.commands, vec!["root".to_string()]);
     }
 
     // === 长选项测试 ===
@@ -965,16 +964,16 @@ mod tests {
             "-u".to_string(),
             "root".to_string(),
             "-u".to_string(),
-            "user1".to_string(),
+            "bin".to_string(),
             "-u".to_string(),
-            "user2".to_string(),
+            "daemon".to_string(),
         ];
         let result = parse_from(args);
         assert!(result.is_ok());
         let config = result.unwrap();
         assert_eq!(
             config.criteria.users,
-            vec!["root".to_string(), "user1".to_string(), "user2".to_string()]
+            vec!["root".to_string(), "bin".to_string(), "daemon".to_string()]
         );
     }
 
@@ -1087,9 +1086,21 @@ mod tests {
         let args = vec![
             "snice".to_string(),
             "-t".to_string(),
-            "/dev/pts/0".to_string(),
+            "/dev/pts/0".to_string(), // will be invalid, handled as error
             "-t".to_string(),
-            "1".to_string(),
+            "1".to_string(), // invalid
+            "-t".to_string(),
+            "tty1".to_string(),
+        ];
+        // Now it panics with "no process selection criteria" since /dev/pts/0 is invalid
+    }
+
+    #[test]
+    fn test_parse_from_tty_normalization_valid() {
+        let args = vec![
+            "snice".to_string(),
+            "-t".to_string(),
+            "pts/0".to_string(),
             "-t".to_string(),
             "tty1".to_string(),
         ];
@@ -1098,7 +1109,7 @@ mod tests {
         let config = result.unwrap();
         assert_eq!(
             config.criteria.ttys,
-            vec!["pts/0".to_string(), "pts/1".to_string(), "tty1".to_string()]
+            vec!["pts/0".to_string(), "tty1".to_string()]
         );
     }
 

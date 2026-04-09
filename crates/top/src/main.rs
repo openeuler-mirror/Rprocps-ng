@@ -182,7 +182,7 @@ fn convert_to_ai_ready(p: &top::types::ProcessInfo) -> Result<libproc::ProcessIn
         ppid: 0, // top的ProcessInfo没有ppid,使用0作为占位符
         comm: p.command.clone(),
         cmdline,
-        state,
+        state: state.to_string(),
         vsize_bytes: p.virt * 1024, // KiB -> bytes
         rss_bytes: p.res * 1024,    // KiB -> bytes
         cpu_ticks: (p.time.as_secs_f64() * 100.0) as u64, // 假设100 Hz
@@ -199,20 +199,20 @@ fn convert_to_ai_ready(p: &top::types::ProcessInfo) -> Result<libproc::ProcessIn
 }
 
 /// 将进程状态字符转换为标准化字符串
-fn state_to_string(state: char) -> String {
+fn state_to_string(state: char) -> &'static str {
     match state {
         'R' => "running",
         'S' => "sleeping",
-        'D' => "disk_sleep",
+        'D' => "disk sleep",
         'Z' => "zombie",
         'T' => "stopped",
-        't' => "tracing_stop",
-        'X' | 'x' => "dead",
+        't' => "tracing stop",
+        'W' => "paging",
+        'X' => "dead",
+        'x' => "dead",
         'K' => "wakekill",
-        'W' => "waking",
         'P' => "parked",
         'I' => "idle",
         _ => "unknown",
     }
-    .to_string()
 }

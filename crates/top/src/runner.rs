@@ -508,19 +508,18 @@ impl Runner {
             ))?;
 
             // 输出进程列表
+            let mut buffer = String::with_capacity(120);
             for process in &processes {
-                writeln!(
-                    writer,
-                    "{}",
-                    self.formatter
-                        .format_process(
-                            process,
-                            self.config.show_cmdline,
-                            self.config.show_container_id,
-                            self.config.show_pod_name,
-                            self.config.show_namespace
-                        )
-                )?;
+                buffer.clear();
+                self.formatter.format_process(
+                    process,
+                    self.config.show_cmdline,
+                    self.config.show_container_id,
+                    self.config.show_pod_name,
+                    self.config.show_namespace,
+                    &mut buffer,
+                );
+                write!(writer, "{}\n", buffer)?;
             }
 
             // 如果有多次迭代且不是最后一次，等待指定间隔

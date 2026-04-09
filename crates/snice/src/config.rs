@@ -50,10 +50,11 @@ pub struct CliParams {
 /// criteria.users.push("root".to_string());
 ///
 /// let config = Config {
-///     criteria,
+///     criteria: SelectCriteria::new(),
 ///     nice_value: 10,
 ///     verbose: false,
 ///     interactive: false,
+///     no_action: false,
 /// };
 /// ```
 #[derive(Debug, Clone)]

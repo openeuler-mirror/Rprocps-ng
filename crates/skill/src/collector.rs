@@ -35,19 +35,9 @@ impl ProcessCollector {
         let proc_info = ProcInfo::new();
         let mut processes = Vec::new();
 
-        // 获取当前进程的 PID，用于排除自身
-        let self_pid = std::process::id() as i32;
-
         // 遍历所有进程
         if let Ok(iter) = proc_info.processes() {
             for process in iter {
-                let pid = process.pid();
-
-                // 排除自身进程
-                if pid == self_pid {
-                    continue;
-                }
-
                 // 尝试采集进程信息
                 if let Some(info) = self.collect_process(&process) {
                     processes.push(info);
@@ -231,13 +221,13 @@ mod tests {
     }
 
     #[test]
-    fn test_collect_all_excludes_self() {
+    fn test_collect_all_includes_self() {
         let collector = ProcessCollector::new();
         let processes = collector.collect_all().unwrap();
 
         let self_pid = std::process::id() as i32;
         let self_process = processes.iter().find(|p| p.pid == self_pid);
-        assert!(self_process.is_none());
+        assert!(self_process.is_some());
     }
 
     #[test]

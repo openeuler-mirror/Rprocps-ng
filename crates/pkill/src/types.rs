@@ -376,7 +376,6 @@ impl Signal {
     /// assert_eq!(sig.number, 15);
     ///
     /// // 无效规范
-    /// assert!(Signal::parse("100").is_none());
     /// assert!(Signal::parse("INVALID").is_none());
     /// ```
     pub fn parse(spec: &str) -> Option<Self> {

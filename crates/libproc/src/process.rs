@@ -519,7 +519,7 @@ impl Process {
             ppid,
             comm,
             cmdline,
-            state,
+            state: state.to_string(),
             vsize_bytes,
             rss_bytes,
             cpu_ticks,
@@ -561,7 +561,7 @@ impl Process {
     /// # 返回值
     ///
     /// 返回标准化的英文单词字符串
-    fn state_to_string(state: char) -> String {
+    fn state_to_string(state: char) -> &'static str {
         match state {
             'R' => "running",
             'S' => "sleeping",
@@ -569,14 +569,14 @@ impl Process {
             'Z' => "zombie",
             'T' => "stopped",
             't' => "tracing_stop",
-            'X' | 'x' => "dead",
+            'X' => "dead",
+            'x' => "dead",
             'K' => "wakekill",
             'W' => "waking",
             'P' => "parked",
             'I' => "idle",
             _ => "unknown",
         }
-        .to_string()
     }
 }
 
@@ -739,6 +739,7 @@ mod ai_ready_tests {
     
     #[test]
     fn test_state_to_string() {
+        // Test state character conversion
         assert_eq!(Process::state_to_string('R'), "running");
         assert_eq!(Process::state_to_string('S'), "sleeping");
         assert_eq!(Process::state_to_string('D'), "disk_sleep");

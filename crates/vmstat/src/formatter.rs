@@ -258,7 +258,7 @@ impl VmstatFormatter {
     }
 
     /// 格式化内存统计表
-    pub fn format_memory_stats(&self, stats: &[(String, u64)]) -> String {
+    pub fn format_memory_stats(&self, stats: &[(&str, u64)]) -> String {
         let mut output = String::new();
 
         for (name, value) in stats {
@@ -613,9 +613,9 @@ mod tests {
             DisplayUnit::default(),
         );
         let stats = vec![
-            ("MemTotal".to_string(), 16000000),
-            ("MemFree".to_string(), 4000000),
-            ("Buffers".to_string(), 500000),
+            ("MemTotal", 16000000),
+            ("MemFree", 4000000),
+            ("Buffers", 500000),
         ];
 
         let output = formatter.format_memory_stats(&stats);

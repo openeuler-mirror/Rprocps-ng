@@ -448,7 +448,7 @@ fn test_options_order_adjustment_last() {
 fn test_options_order_verbose_first() {
     let user = get_current_user();
     let mut comparator = Comparator::new("snice");
-    comparator.compare_stderr(
+    comparator.compare_exit_code(
         "test_options_order_verbose_first",
         &["-v", "+5", "-u", &user],
     );

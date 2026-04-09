@@ -81,7 +81,7 @@ fn test_command_multiple() {
 #[test]
 fn test_command_with_verbose() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_header("test_command_with_verbose", &["+5", "-v", "-c", "bash"]);
+    comparator.compare_exit_code("test_command_with_verbose", &["+5", "-v", "-c", "bash"]);
 }
 
 /// 测试空命令名

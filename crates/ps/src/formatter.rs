@@ -1014,20 +1014,30 @@ impl Formatter {
         }
 
         // 根据数据调整宽度
-        for process in processes {
-            for (i, column) in self.columns.iter().enumerate() {
-                // 判断是否是固定宽度列
-                let is_fixed = self.is_fixed_width_column(column);
+        let is_user_oriented = self.format_config.style == FormatStyle::UserOriented;
+        
+        for (i, column) in self.columns.iter().enumerate() {
+            // 判断是否是固定宽度列
+            let is_fixed = self.is_fixed_width_column(column);
 
-                if is_fixed {
-                    // 固定宽度列不根据数据扩展
-                    continue;
-                }
+            if is_fixed {
+                // 固定宽度列不根据数据扩展
+                continue;
+            }
 
+            // 性能优化：如果这是最后一列且是命令列，它最终会被设为无限宽(0)
+            // 完全没必要为了算长度而去把成千上万个进程的长命令行格式化一遍
+            if i == self.columns.len() - 1 && column.is_command_column() {
+                continue;
+            }
+
+            for process in processes {
                 // 动态宽度列：取表头和数据最大值
+                // 这里的 format_field 还是会有分配，但我们已经跳过了最重的命令行格式化
                 let value = self.format_field(process, &column.specifier);
+                
                 // 对于用户导向格式的 PID 和 VSZ 列，需要考虑额外的空格
-                if self.format_config.style == FormatStyle::UserOriented {
+                if is_user_oriented {
                     match column.specifier {
                         FormatSpecifier::Pid => {
                             // PID 列：数据长度 + 2 个空格

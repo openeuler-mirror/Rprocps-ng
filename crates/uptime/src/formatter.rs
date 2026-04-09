@@ -149,8 +149,8 @@ impl Formatter {
     /// - "1 user"
     /// - "2 users"
     fn format_users(&self, count: usize) -> String {
-        if count == 1 {
-            "1 user".to_string()
+        if count == 1 || count == 0 {
+            format!("{count} user")
         } else {
             format!("{count} users")
         }
@@ -227,8 +227,9 @@ mod tests {
     #[test]
     fn test_format_users_many() {
         let formatter = Formatter::new(DisplayMode::Standard);
-        let result = formatter.format_users(100);
-        assert_eq!(result, "100 users");
+        assert_eq!(formatter.format_users(2), "2 users");
+        assert_eq!(formatter.format_users(10), "10 users");
+        assert_eq!(formatter.format_users(0), "0 user");
     }
 
     #[test]

@@ -177,7 +177,10 @@ impl TopFormatter {
     /// - `show_container_id`: 是否显示容器 ID 列
     /// - `show_pod_name`: 是否显示 Pod 名称列
     /// - `show_namespace`: 是否显示 Namespace 列
-    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool) -> String {
+    /// - `buffer`: 输出缓冲区
+    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool, buffer: &mut String) {
+        use std::fmt::Write;
+
         let virt = format_memory_value(process.virt, self.task_mem_scale);
         let res = format_memory_value(process.res, self.task_mem_scale);
         let shr = format_memory_value(process.shr, self.task_mem_scale);
@@ -225,7 +228,8 @@ impl TopFormatter {
             command
         };
 
-        let mut line = format!(
+        let _ = write!(
+            buffer,
             "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5.1} {:>5.1} {:>9}",
             process.pid,
             user,
@@ -243,7 +247,7 @@ impl TopFormatter {
         // 添加容器列
         if show_container_id {
             let ctid = process.container_id.as_deref().unwrap_or("-");
-            line.push_str(&format!(" {:>12}", ctid));
+            let _ = write!(buffer, " {:>12}", ctid);
         }
 
         if show_pod_name {
@@ -253,7 +257,7 @@ impl TopFormatter {
             } else {
                 pod.to_string()
             };
-            line.push_str(&format!(" {:<20}", pod_display));
+            let _ = write!(buffer, " {:<20}", pod_display);
         }
 
         if show_namespace {
@@ -263,11 +267,10 @@ impl TopFormatter {
             } else {
                 ns.to_string()
             };
-            line.push_str(&format!(" {:<15}", ns_display));
+            let _ = write!(buffer, " {:<15}", ns_display);
         }
 
-        line.push_str(&format!(" {}", command));
-        line
+        let _ = writeln!(buffer, " {}", command);
     }
 
     /// 格式化帮助屏幕
@@ -710,7 +713,8 @@ mod tests {
     fn test_format_process_basic() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        formatter.format_process(&process, false, false, false, false, &mut line);
 
         assert!(line.contains("19339"));
         assert!(line.contains("dev"));
@@ -725,7 +729,8 @@ mod tests {
     fn test_format_process_with_cmdline() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, true, false, false, false);
+        let mut line = String::new();
+        formatter.format_process(&process, true, false, false, false, &mut line);
 
         assert!(line.contains("node server.js"));
     }
@@ -734,7 +739,8 @@ mod tests {
     fn test_format_process_without_cmdline() {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let process = create_test_process();
-        let line = formatter.format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        formatter.format_process(&process, false, false, false, false, &mut line);
 
         assert!(line.contains("node"));
         assert!(!line.contains("server.js"));
@@ -745,7 +751,8 @@ mod tests {
         let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
         let mut process = create_test_process();
         process.user = "verylongusername".to_string();
-        let line = formatter.format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        formatter.format_process(&process, false, false, false, false, &mut line);
 
         // 用户名应该被截断到 9 字符
         assert!(line.contains("verylongu"));
