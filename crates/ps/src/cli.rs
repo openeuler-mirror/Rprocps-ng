@@ -29,208 +29,139 @@
 //! }
 //! ```
 
-use clap::{error::ErrorKind, Parser};
 
 /// ps 命令行参数
-#[derive(Parser, Debug, Clone, Default)]
-#[command(
-    name = "ps",
-    version,
-    about = "report a snapshot of the current processes",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     // ==================== 基本选项 ====================
     /// 显示所有进程 (-A)
-    #[arg(short = 'A')]
     pub all_a: bool,
 
     /// 显示所有进程 (-e)
-    #[arg(short = 'e')]
     pub all_e: bool,
 
     /// 显示所有有 TTY 的进程（除会话领导者）(-a)
-    #[arg(short = 'a')]
     pub all_with_tty: bool,
 
     /// 显示所有进程（除会话领导者）(-d)
-    #[arg(short = 'd')]
     pub all_no_leaders: bool,
 
     /// 反向选择 (-N, --deselect)
-    #[arg(short = 'N', long = "deselect")]
     pub deselect: bool,
 
     /// 显示当前终端的所有进程 (T)
-    #[arg(short = 'T')]
     pub current_terminal: bool,
 
     // ==================== 列表选择选项 ====================
     /// 按命令名选择 (-C)
-    #[arg(short = 'C', value_name = "command", value_delimiter = ',')]
     pub command: Vec<String>,
 
     /// 按真实组 ID 选择 (-G, --Group)
-    #[arg(short = 'G', long = "Group", value_name = "GID", value_delimiter = ',')]
     pub real_group: Vec<String>,
 
     /// 按会话或有效组名选择 (-g, --group)
-    #[arg(
-        short = 'g',
-        long = "group",
-        value_name = "group",
-        value_delimiter = ','
-    )]
     pub effective_group: Vec<String>,
 
     /// 按进程 ID 选择 (-p, --pid)
-    #[arg(short = 'p', long = "pid", value_name = "PID", value_delimiter = ',')]
     pub pid: Vec<String>,
 
     /// 按父进程 ID 选择 (--ppid)
-    #[arg(long = "ppid", value_name = "PID", value_delimiter = ',')]
     pub ppid: Vec<String>,
 
     /// 快速模式按进程 ID 选择 (-q, --quick-pid)
-    #[arg(
-        short = 'q',
-        long = "quick-pid",
-        value_name = "PID",
-        value_delimiter = ','
-    )]
     pub quick_pid: Vec<String>,
 
     /// 按会话 ID 选择 (-s, --sid)
-    #[arg(
-        short = 's',
-        long = "sid",
-        value_name = "session",
-        value_delimiter = ','
-    )]
     pub sid: Vec<String>,
 
     /// 按终端选择 (-t, --tty)
-    #[arg(short = 't', long = "tty", value_name = "tty", value_delimiter = ',')]
     pub tty: Vec<String>,
 
     /// 按有效用户 ID 选择 (-u, --user)
-    #[arg(short = 'u', long = "user", value_name = "UID", value_delimiter = ',')]
     pub effective_user: Vec<String>,
 
     /// 按真实用户 ID 选择 (-U, --User)
-    #[arg(short = 'U', long = "User", value_name = "UID", value_delimiter = ',')]
     pub real_user: Vec<String>,
 
     // ==================== 容器过滤选项 ====================
     /// 按容器 ID 选择 (--container)
-    #[arg(long = "container", value_name = "CTID", value_delimiter = ',')]
     pub container: Vec<String>,
 
     /// 按 Pod 名称选择 (--pod)
-    #[arg(long = "pod", value_name = "POD", value_delimiter = ',')]
     pub pod: Vec<String>,
 
     /// 按 Namespace 选择 (--namespace)
-    #[arg(long = "namespace", value_name = "NS", value_delimiter = ',')]
     pub namespace_filter: Vec<String>,
 
     // ==================== 容器控制选项 ====================
     /// 显式禁用容器感知功能 (--no-container)
-    #[arg(long = "no-container")]
     pub no_container: bool,
 
     // ==================== 输出格式选项 ====================
     /// 额外完整格式 (-F)
-    #[arg(short = 'F')]
     pub extra_full: bool,
 
     /// 完整格式 (-f)
-    #[arg(short = 'f')]
     pub full: bool,
 
     /// 显示进程树 (--forest)
-    #[arg(long = "forest")]
     pub forest: bool,
 
     /// 显示进程层级 (-H)
-    #[arg(short = 'H')]
     pub hierarchy: bool,
 
     /// 作业格式 (-j)
-    #[arg(short = 'j')]
     pub jobs: bool,
 
     /// 长格式 (-l)
-    #[arg(short = 'l')]
     pub long: bool,
 
     /// 用户自定义格式 (-o, --format)
-    #[arg(short = 'o', long = "format", value_name = "format")]
     pub format: Option<String>,
 
     /// 预加载默认列的自定义格式 (-O)
-    #[arg(short = 'O', value_name = "format")]
     pub format_preload: Option<String>,
 
     // ==================== 线程显示选项 ====================
     /// 显示 LWP 和 NLWP 列 (-L)
-    #[arg(short = 'L')]
     pub show_lwp: bool,
 
     /// 在进程后显示线程 (-m)
-    #[arg(short = 'm')]
     pub show_threads: bool,
 
     // ==================== 杂项选项 ====================
     /// 与 -l 一起使用时显示调度类 (-c)
-    #[arg(short = 'c')]
     pub show_class: bool,
 
     /// 指定排序顺序 (--sort)
-    #[arg(long = "sort", value_name = "spec", allow_hyphen_values = true)]
     pub sort: Option<String>,
 
     /// 显示当前用户所有有 TTY 的进程，并改变输出格式 (-S)
-    #[arg(short = 'S')]
     pub show_all_tty: bool,
 
     /// 包含已终止子进程数据 (--cumulative)
-    #[arg(long = "cumulative")]
     pub cumulative: bool,
 
     /// 不打印表头 (--no-headers)
-    #[arg(long = "no-headers")]
     pub no_headers: bool,
 
     /// 每页重复表头 (--headers)
-    #[arg(long = "headers")]
     pub repeat_headers: bool,
 
     /// 设置屏幕宽度 (--cols, --columns, --width)
-    #[arg(
-        long = "cols",
-        visible_alias = "columns",
-        visible_alias = "width",
-        value_name = "num"
-    )]
     pub width: Option<usize>,
 
     /// 无限输出宽度 (-w)
-    #[arg(short = 'w', action = clap::ArgAction::Count)]
     pub wide: u8,
 
     // ==================== 帮助和版本 ====================
     /// 显示帮助信息 (--help)
-    #[arg(long = "help", value_name = "section", num_args = 0..=1, default_missing_value = "")]
     pub help: Option<String>,
 
     /// 显示版本信息 (-V, --version)
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 
     /// 显示格式说明符 (L)
-    #[arg(skip)]
     pub show_format_specifiers: bool,
 
     // ==================== BSD 风格选项（通过位置参数解析）====================
@@ -239,105 +170,249 @@ pub struct Cli {
 
     // ==================== BSD 风格标志（解析后设置）====================
     /// BSD 风格 a: 显示所有有 TTY 的进程（包括其他用户）
-    #[arg(skip)]
     pub bsd_all_with_tty: bool,
 
     /// BSD 风格 x: 显示没有控制终端的进程
-    #[arg(skip)]
     pub bsd_no_tty: bool,
 
     /// BSD 风格 r: 只显示运行中的进程
-    #[arg(skip)]
     pub bsd_running_only: bool,
 
     /// BSD 风格 u: 用户导向格式
-    #[arg(skip)]
     pub bsd_user_format: bool,
 
     /// BSD 风格 f: ASCII 艺术进程树
-    #[arg(skip)]
     pub bsd_forest: bool,
 
     /// BSD 风格 j: BSD 作业控制格式
-    #[arg(skip)]
     pub bsd_jobs: bool,
 
     /// BSD 风格 l: BSD 长格式
-    #[arg(skip)]
     pub bsd_long: bool,
 
     /// BSD 风格 s: 信号格式
-    #[arg(skip)]
     pub bsd_signal: bool,
 
     /// BSD 风格 v: 虚拟内存格式
-    #[arg(skip)]
     pub bsd_vm: bool,
 
     /// BSD 风格 H: 将线程显示为进程
-    #[arg(skip)]
     pub bsd_threads_as_processes: bool,
 
     /// BSD 风格 c: 显示真实命令名
-    #[arg(skip)]
     pub bsd_true_command: bool,
 
     /// BSD 风格 e: 在命令后显示环境变量
-    #[arg(skip)]
     pub bsd_show_env: bool,
 
     /// BSD 风格 n: 显示数字 UID 和 WCHAN
-    #[arg(skip)]
     pub bsd_numeric: bool,
 
     /// BSD 风格 k: 排序键
-    #[arg(skip)]
     pub bsd_sort: Option<String>,
 
     /// BSD 风格 p: 按 PID 选择
-    #[arg(skip)]
     pub bsd_pid: Vec<i32>,
 
     /// BSD 风格 t: 按终端选择
-    #[arg(skip)]
     pub bsd_tty: Vec<String>,
 
     /// BSD 风格 U: 按用户选择
-    #[arg(skip)]
     pub bsd_user: Vec<String>,
 
     /// BSD 风格 o: 自定义格式
-    #[arg(skip)]
     pub bsd_format: Option<String>,
 
     /// BSD 风格 m: 显示线程
-    #[arg(skip)]
     pub bsd_show_threads: bool,
 
     /// BSD 风格 w: 宽输出（用于 personality 检测）
-    #[arg(skip)]
     pub bsd_wide: bool,
 
     /// BSD 风格 T: 当前终端（用于区分 -T 和 T）
-    #[arg(skip)]
     pub bsd_current_terminal: bool,
 
     // ==================== AI-Ready结构化输出选项 ====================
     /// 输出JSON格式 (--json)
-    #[arg(long = "json", conflicts_with = "yaml")]
     pub json: bool,
 
     /// 输出YAML格式 (--yaml)
-    #[arg(long = "yaml", conflicts_with = "json")]
     pub yaml: bool,
 
     /// 美化JSON输出 (--pretty, 仅与--json一起使用)
-    #[arg(long = "pretty", requires = "json")]
     pub pretty: bool,
 
     /// 显示Schema版本和定义 (--schema-version)
-    #[arg(long = "schema-version")]
     pub schema_version: bool,
+}
+
+impl Cli {
+    pub fn try_parse() -> Result<Self, String> {
+        let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+        Self::try_parse_from(args)
+    }
+
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let mut cli = Cli::default();
+        let mut raw_args: Vec<String> = iter.into_iter()
+            .map(|s| s.into().into_string().unwrap_or_default())
+            .collect();
+            
+        if raw_args.is_empty() { return Ok(cli); }
+        let _program = raw_args.remove(0);
+
+        let mut i = 0;
+        while i < raw_args.len() {
+            let arg = raw_args[i].clone();
+            
+            if arg.starts_with("--") {
+                if arg == "--" {
+                    cli.bsd_args.extend(raw_args[i+1..].iter().cloned());
+                    break;
+                }
+                
+                let mut parts = arg[2..].splitn(2, '=');
+                let key = parts.next().unwrap();
+                let val_opt = parts.next().map(|s| s.to_string());
+                
+                macro_rules! get_val {
+                    () => {
+                        if let Some(v) = val_opt { v }
+                        else if i + 1 < raw_args.len() {
+                            i += 1;
+                            raw_args[i].clone()
+                        } else {
+                            return Err(format!("option '--{}' requires an argument", key));
+                        }
+                    }
+                }
+
+                match key {
+                    "deselect" => cli.deselect = true,
+                    "Group" => cli.real_group.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "group" => cli.effective_group.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "pid" => cli.pid.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "ppid" => cli.ppid.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "quick-pid" => cli.quick_pid.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "sid" => cli.sid.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "tty" => cli.tty.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "user" => cli.effective_user.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "User" => cli.real_user.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "container" => cli.container.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "pod" => cli.pod.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "namespace" => cli.namespace_filter.extend(get_val!().split(',').map(|s| s.to_string())),
+                    "no-container" => cli.no_container = true,
+                    "forest" => cli.forest = true,
+                    "format" => cli.format = Some(get_val!()),
+                    "sort" => cli.sort = Some(get_val!()),
+                    "cumulative" => cli.cumulative = true,
+                    "no-headers" => cli.no_headers = true,
+                    "headers" => cli.repeat_headers = true,
+                    "cols" | "columns" | "width" => {
+                        let v = get_val!();
+                        cli.width = Some(v.parse().map_err(|_| format!("invalid value for '--{}'", key))?);
+                    }
+                    "help" => {
+                        if let Some(v) = val_opt {
+                            cli.help = Some(v);
+                        } else if i + 1 < raw_args.len() && !raw_args[i+1].starts_with('-') {
+                            i += 1;
+                            cli.help = Some(raw_args[i].clone());
+                        } else {
+                            cli.help = Some("".to_string());
+                        }
+                        return Err("DisplayHelp".to_string());
+                    }
+                    "version" => {
+                        cli.version = true;
+                        return Err("DisplayVersion".to_string());
+                    }
+                    "json" => cli.json = true,
+                    "yaml" => cli.yaml = true,
+                    "pretty" => cli.pretty = true,
+                    "schema-version" => cli.schema_version = true,
+                    _ => {
+                        eprintln!("error: unknown gnu long option");
+                        crate::cli::print_error_usage();
+                        std::process::exit(1);
+                    }
+                }
+            } else if arg.starts_with('-') && arg.len() > 1 {
+                let mut chars = arg.chars().peekable();
+                chars.next(); // skip '-'
+                
+                while let Some(c) = chars.next() {
+                    macro_rules! get_val_short {
+                        () => {
+                            {
+                                let rest: String = chars.clone().collect();
+                                if !rest.is_empty() {
+                                    // consume rest
+                                    while chars.next().is_some() {}
+                                    rest
+                                } else if i + 1 < raw_args.len() {
+                                    i += 1;
+                                    raw_args[i].clone()
+                                } else {
+                                    return Err(format!("option requires an argument -- '{}'", c));
+                                }
+                            }
+                        }
+                    }
+
+                    match c {
+                        'A' => cli.all_a = true,
+                        'e' => cli.all_e = true,
+                        'a' => cli.all_with_tty = true,
+                        'd' => cli.all_no_leaders = true,
+                        'N' => cli.deselect = true,
+                        'T' => cli.current_terminal = true,
+                        'F' => cli.extra_full = true,
+                        'f' => cli.full = true,
+                        'H' => cli.hierarchy = true,
+                        'j' => cli.jobs = true,
+                        'l' => cli.long = true,
+                        'L' => cli.show_lwp = true,
+                        'm' => cli.show_threads = true,
+                        'c' => cli.show_class = true,
+                        'S' => cli.show_all_tty = true,
+                        'w' => cli.wide = cli.wide.saturating_add(1),
+                        'V' => {
+                            cli.version = true;
+                            return Err("DisplayVersion".to_string());
+                        }
+                        
+                        'C' => { let v = get_val_short!(); cli.command.extend(v.split(',').map(|s| s.to_string())); },
+                        'G' => { let v = get_val_short!(); cli.real_group.extend(v.split(',').map(|s| s.to_string())); },
+                        'g' => { let v = get_val_short!(); cli.effective_group.extend(v.split(',').map(|s| s.to_string())); },
+                        'p' => { let v = get_val_short!(); cli.pid.extend(v.split(',').map(|s| s.to_string())); },
+                        'q' => { let v = get_val_short!(); cli.quick_pid.extend(v.split(',').map(|s| s.to_string())); },
+                        's' => { let v = get_val_short!(); cli.sid.extend(v.split(',').map(|s| s.to_string())); },
+                        't' => { let v = get_val_short!(); cli.tty.extend(v.split(',').map(|s| s.to_string())); },
+                        'u' => { let v = get_val_short!(); cli.effective_user.extend(v.split(',').map(|s| s.to_string())); },
+                        'U' => { let v = get_val_short!(); cli.real_user.extend(v.split(',').map(|s| s.to_string())); },
+                        'o' => { let v = get_val_short!(); cli.format = Some(v); },
+                        'O' => { let v = get_val_short!(); cli.format_preload = Some(v); },
+                        
+                        _ => {
+                            eprintln!("error: unsupported SysV option");
+                            crate::cli::print_error_usage();
+                            std::process::exit(1);
+                        }
+                    }
+                }
+            } else {
+                cli.bsd_args.push(arg);
+            }
+            i += 1;
+        }
+
+        Ok(cli)
+    }
 }
 
 /// 解析命令行参数
@@ -348,31 +423,16 @@ pub fn parse() -> Cli {
             cli
         }
         Err(e) => {
-            // 检查是否是未知参数错误
-            if e.kind() == ErrorKind::UnknownArgument {
-                // 尝试从错误信息中提取参数
-                // Clap 默认错误格式: "error: unexpected argument '<ARG>' found"
-                let msg = e.to_string();
-                // 简单的字符串匹配来提取参数
-                // 注意：这依赖于 clap 的错误消息格式
-                let arg_marker = "argument '";
-                if let Some(start_idx) = msg.find(arg_marker) {
-                    let rest = &msg[start_idx + arg_marker.len()..];
-                    if let Some(end_idx) = rest.find("' found") {
-                        let arg = &rest[..end_idx];
-
-                        if arg.starts_with("--") {
-                            eprintln!("error: unknown gnu long option");
-                        } else {
-                            eprintln!("error: unsupported SysV option");
-                        }
-                        print_error_usage();
-                        std::process::exit(1);
-                    }
-                }
+            if e == "DisplayHelp" {
+                print_help(Some(""));
+                std::process::exit(0);
+            } else if e == "DisplayVersion" {
+                print_version();
+                std::process::exit(0);
+            } else {
+                eprintln!("ps: {}", e);
+                std::process::exit(1);
             }
-            // 其他错误使用默认处理
-            e.exit();
         }
     }
 }
@@ -383,12 +443,26 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
-    let mut cli = Cli::parse_from(iter);
-    parse_bsd_args(&mut cli);
-    cli
+    match Cli::try_parse_from(iter) {
+        Ok(mut cli) => {
+            parse_bsd_args(&mut cli);
+            cli
+        }
+        Err(e) => {
+            if e == "DisplayHelp" {
+                print_help(Some(""));
+                std::process::exit(0);
+            } else if e == "DisplayVersion" {
+                print_version();
+                std::process::exit(0);
+            } else {
+                eprintln!("ps: {}", e);
+                std::process::exit(1);
+            }
+        }
+    }
 }
 
-/// 解析 BSD 风格参数
 fn parse_bsd_args(cli: &mut Cli) {
     let args = cli.bsd_args.clone();
     let mut i = 0;

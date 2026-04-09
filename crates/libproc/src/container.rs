@@ -34,8 +34,6 @@
 //! ```
 
 // 移除了 regex 依赖，使用原生字符串匹配
-#[cfg(feature = "serde")]
-use serde::Serialize;
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -350,9 +348,7 @@ fn extract_hex_64(line: &str, prefix: &str, suffix: &str) -> Option<String> {
 
 /// 辅助函数：提取 Pod UID (8-4-4-4-12 格式)
 fn extract_pod_uid(line: &str, prefix: &str) -> Option<String> {
-    if let Some(start) = line.find(prefix) {
-        let uid_start = start + prefix.len();
-        
+    if line.contains(prefix) {
         // 我们需要搜索可能的 UUID 位置，因为前面可能有一些前缀，比如 kubepods-besteffort-pod
         // 最简单的方法是直接在整行中搜索有效的 UUID 模式
         for i in 0..line.len().saturating_sub(35) {
@@ -372,7 +368,7 @@ fn extract_pod_uid(line: &str, prefix: &str) -> Option<String> {
     }
     
     // 如果没有找到带连字符的，尝试不带连字符的 32 位格式
-    if let Some(start) = line.find(prefix) {
+    if line.contains(prefix) {
         for i in 0..line.len().saturating_sub(31) {
             let uid = &line[i..i+32];
             if is_hex(uid) && !uid.contains('-') {

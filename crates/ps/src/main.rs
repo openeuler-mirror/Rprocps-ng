@@ -244,7 +244,11 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
             name: ProcessList::schema_name().to_string(),
             version: ProcessList::schema_version().to_string(),
         },
-        timestamp: chrono::Utc::now().to_rfc3339(),
+        timestamp: {
+            let sys_time = std::time::SystemTime::now();
+            let duration = sys_time.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+            format!("{}", duration.as_secs())
+        },
         metadata,
         data: process_list,
     };
@@ -258,8 +262,7 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
         }
         .map_err(|e| format!("JSON serialization failed: {}", e))
     } else {
-        serde_yaml::to_string(&output)
-            .map_err(|e| format!("YAML serialization failed: {}", e))
+        Err("YAML output is disabled to reduce binary size. Please use --json instead.".to_string())
     };
     
     match result {

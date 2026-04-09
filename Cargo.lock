@@ -626,14 +626,11 @@ dependencies = [
 name = "ps"
 version = "1.0.0"
 dependencies = [
- "chrono",
- "clap",
  "compat-test",
  "libc",
  "libproc",
  "serde",
  "serde_json",
- "serde_yaml",
  "terminal_size",
  "thiserror 1.0.69",
 ]
