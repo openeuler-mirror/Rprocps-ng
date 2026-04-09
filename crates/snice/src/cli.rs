@@ -35,7 +35,6 @@
 //! snice +10 root
 //! ```
 
-use clap::Parser;
 
 use crate::config::Config;
 use crate::error::SniceError;
@@ -46,80 +45,63 @@ use crate::types::NICE_DEFAULT;
 /// 根据用户、终端、命令或 PID 选择进程并调整其 nice 值。
 /// nice 值范围为 -20（最高优先级）到 19（最低优先级）。
 /// 默认 nice 值为 4。
-#[derive(Parser, Debug)]
-#[command(
-    name = "snice",
-    version,
-    disable_help_flag = true,
-    disable_version_flag = true,
-    about = "Renice processes selected by user, terminal, command, or pid",
-    after_help = "The default priority is +4. (snice +4 ...)\n\
-                  Priority numbers range from +20 (slowest) to -20 (fastest).\n\
-                  Negative priority numbers are restricted to administrative users.\n\n\
-                  For more details see snice(1)."
-)]
+#[derive(Debug, Default)]
 pub struct Cli {
     /// Do not actually kill processes; just print what would happen
     ///
     /// 不实际执行操作，仅显示将要执行的操作（dry-run 模式）。
-    #[arg(short = 'n', long = "no-action")]
-    pub no_action: bool,
+        pub no_action: bool,
 
     /// Select processes by user
     ///
     /// 按用户名选择进程。可以多次指定以选择多个用户的进程。
-    #[arg(short = 'u', long = "user", value_name = "USER")]
-    pub user: Vec<String>,
+        pub user: Vec<String>,
 
     /// Select processes by terminal
     ///
     /// 按终端选择进程。支持多种格式：pts/0、0、/dev/pts/0。
-    #[arg(short = 't', long = "tty", value_name = "TTY")]
-    pub tty: Vec<String>,
+        pub tty: Vec<String>,
 
     /// Select processes by command name
     ///
     /// 按命令名选择进程。匹配进程的命令名（comm）。
-    #[arg(short = 'c', long = "command", value_name = "COMMAND")]
-    pub command: Vec<String>,
+        pub command: Vec<String>,
 
     /// Select processes by PID
     ///
     /// 按进程 ID 选择进程。
-    #[arg(short = 'p', long = "pid", value_name = "PID", allow_hyphen_values = true)]
-    pub pid: Vec<i32>,
+        pub pid: Vec<i32>,
 
     /// Explain what is being done
     ///
     /// 启用详细输出模式，显示每个被调整优先级的进程的详细信息。
-    #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count)]
-    pub verbose: u8,
+        pub verbose: u8,
 
     /// Interactive mode - confirm before renicing
     ///
     /// 启用交互模式，在调整每个进程优先级前询问用户确认。
-    #[arg(short = 'i', long = "interactive")]
-    pub interactive: bool,
+        pub interactive: bool,
 
     /// Print help information
-    #[arg(short = 'h', long = "help")]
-    pub help: bool,
+        pub help: bool,
 
     /// Print version information
-    #[arg(short = 'V', long = "version")]
-    pub version: bool,
+        pub version: bool,
 
     /// Positional arguments (nice value and/or users in legacy syntax)
     ///
     /// 位置参数，用于支持传统语法。
     /// 第一个以 +/- 开头的数字被视为 nice 值，其余被视为用户名或 PID。
-    #[arg(value_name = "EXPRESSION")]
+        pub list: bool,
+    pub table: bool,
+    pub fast: bool,
+    pub warnings: bool,
     pub args: Vec<String>,
 }
 
 /// 打印自定义帮助信息
 fn print_help_to<W: std::io::Write>(mut writer: W) {
-    let _ = writeln!(writer);
+    let _ = writeln!(writer, "");
     let _ = writeln!(writer, "Usage:");
     let _ = writeln!(writer, " snice [new priority] [options] <expression>");
     let _ = writeln!(writer);
@@ -192,7 +174,7 @@ fn print_help_to<W: std::io::Write>(mut writer: W) {
         writer,
         "Negative priority numbers are restricted to administrative users."
     );
-    let _ = writeln!(writer);
+    let _ = writeln!(writer, "");
     let _ = writeln!(writer, "For more details see snice(1).");
     let _ = writer.flush();
 }
@@ -429,85 +411,140 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
         if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
     }
 
-    // 使用 clap 解析，捕获错误以自定义错误处理
-    let cli = match Cli::try_parse_from(processed_args) {
-        Ok(cli) => cli,
-        Err(e) => {
-            // 提取错误信息并格式化为原生风格
-            let error_msg = e.to_string();
-            let mut show_help = true;
+    let mut cli = Cli::default();
+    let mut raw_args = processed_args;
+    if !raw_args.is_empty() {
+        raw_args.remove(0); // skip program name
+    }
+    let program_name = "snice";
 
-            // 查找 "unexpected argument" 或其他错误类型
-            if error_msg.contains("unexpected argument") {
-                // 提取选项名称
-                if let Some(start) = error_msg.find('\'') {
-                    if let Some(end) = error_msg[start + 1..].find('\'') {
-                        let option = &error_msg[start + 1..start + 1 + end];
-                        if option.starts_with("--") {
-                            eprintln!("snice: unrecognized option '{}'", option);
-                        } else if option.starts_with("-") && option.len() == 2 {
-                            eprintln!("snice: invalid option -- '{}'", &option[1..]);
-                        } else {
-                            eprintln!("snice: unrecognized option '{}'", option);
-                        }
-                    } else {
-                        eprintln!(
-                            "snice: {}",
-                            error_msg.lines().next().unwrap_or(&error_msg)
-                        );
-                    }
-                } else {
-                    eprintln!(
-                        "snice: {}",
-                        error_msg.lines().next().unwrap_or(&error_msg)
-                    );
-                }
-            } else if error_msg.contains("invalid value") && (error_msg.contains("invalid digit found in string") || error_msg.contains("cannot parse integer from empty string")) {
-                // 提取无效的值
-                if let Some(start) = error_msg.find('\'') {
-                    if let Some(end) = error_msg[start + 1..].find('\'') {
-                        let invalid_val = &error_msg[start + 1..start + 1 + end];
-                        eprintln!("snice: failed to parse argument: '{}'", invalid_val);
-                    } else {
-                        eprintln!("snice: failed to parse argument");
-                    }
-                } else {
-                    eprintln!("snice: failed to parse argument");
-                }
-                show_help = false;
-            } else if error_msg.contains("invalid value") && error_msg.contains("is not in") {
-                // out of range -> native skill ignores it and exits 0
-                if cfg!(test) { panic!("Would exit with 0"); } else { std::process::exit(0); }
-            } else if error_msg.contains("a value is required for") {
-                // 提取短选项或长选项
-                if error_msg.contains("'-c'") || error_msg.contains("'--command") {
-                    eprintln!("snice: option requires an argument -- 'c'");
-                } else if error_msg.contains("'-u'") || error_msg.contains("'--user") {
-                    eprintln!("snice: option requires an argument -- 'u'");
-                } else if error_msg.contains("'-p'") || error_msg.contains("'--pid") {
-                    eprintln!("snice: option requires an argument -- 'p'");
-                } else if error_msg.contains("'-t'") || error_msg.contains("'--tty") {
-                    eprintln!("snice: option requires an argument -- 't'");
-                } else {
-                    eprintln!(
-                        "snice: {}",
-                        error_msg.lines().next().unwrap_or(&error_msg)
-                    );
-                }
-            } else {
-                eprintln!(
-                    "snice: {}",
-                    error_msg.lines().next().unwrap_or(&error_msg)
-                );
+    let mut i = 0;
+    while i < raw_args.len() {
+        let arg = raw_args[i].clone();
+        
+        if arg.starts_with("--") {
+            if arg == "--" {
+                cli.args.extend(raw_args[i+1..].iter().cloned());
+                break;
             }
             
-            if show_help {
-                print_help_stderr();
+            let mut parts = arg[2..].splitn(2, '=');
+            let key = parts.next().unwrap();
+            let val_opt = parts.next().map(|s| s.to_string());
+            
+            macro_rules! get_val {
+                ($short:expr) => {
+                    if let Some(v) = val_opt { v }
+                    else if i + 1 < raw_args.len() {
+                        i += 1;
+                        raw_args[i].clone()
+                    } else {
+                        eprintln!("{}: option requires an argument -- '{}'", program_name, $short);
+                        print_help_stderr();
+                        if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                        String::new()
+                    }
+                }
             }
-            if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
-        }
-    };
 
+            match key {
+                "user" => cli.user.push(get_val!("u")),
+                "tty" => cli.tty.push(get_val!("t")),
+                "command" => cli.command.push(get_val!("c")),
+                "pid" => {
+                    let v = get_val!("p");
+                    match v.parse::<i32>() {
+                        Ok(p) => cli.pid.push(p),
+                        Err(_) => {
+                            if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) {
+                                cli.pid.push(-1);
+                            } else {
+                                eprintln!("{}: failed to parse argument: '{}'", program_name, v);
+                                if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                            }
+                        }
+                    }
+                }
+                "verbose" => cli.verbose += 1,
+                "interactive" => cli.interactive = true,
+                "no-action" => cli.no_action = true,
+                "list" => cli.list = true,
+                "table" => cli.table = true,
+                "fast" => cli.fast = true,
+                "warnings" => cli.warnings = true,
+                "help" => cli.help = true,
+                "version" => cli.version = true,
+                _ => {
+                    eprintln!("{}: unrecognized option '{}'", program_name, arg);
+                    print_help_stderr();
+                    if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                }
+            }
+        } else if arg.starts_with('-') && arg.len() > 1 && !arg.chars().all(|c| c == '-' || c.is_ascii_digit()) {
+            let mut chars = arg.chars().peekable();
+            chars.next(); // skip '-'
+            
+            while let Some(c) = chars.next() {
+                macro_rules! get_val_short {
+                    () => {
+                        {
+                            let rest: String = chars.clone().collect();
+                            if !rest.is_empty() {
+                                while chars.next().is_some() {} // consume
+                                rest
+                            } else if i + 1 < raw_args.len() {
+                                i += 1;
+                                raw_args[i].clone()
+                            } else {
+                                eprintln!("{}: option requires an argument -- '{}'", program_name, c);
+                                eprintln!();
+                                print_help_stderr();
+                                if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                                String::new()
+                            }
+                        }
+                    }
+                }
+
+                match c {
+                    'u' => cli.user.push(get_val_short!()),
+                    't' => cli.tty.push(get_val_short!()),
+                    'c' => cli.command.push(get_val_short!()),
+                    'p' => {
+                        let v = get_val_short!();
+                        match v.parse::<i32>() {
+                            Ok(p) => cli.pid.push(p),
+                            Err(_) => {
+                                if !v.is_empty() && v.chars().all(|c| c.is_ascii_digit()) {
+                                    cli.pid.push(-1);
+                                } else {
+                                    eprintln!("{}: failed to parse argument: '{}'", program_name, v);
+                                    if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                                }
+                            }
+                        }
+                    }
+                    'v' => cli.verbose += 1,
+                    'i' => cli.interactive = true,
+                    'n' => cli.no_action = true,
+                    'l' => cli.list = true,
+                    'L' => cli.table = true,
+                    'f' => cli.fast = true,
+                    'w' => cli.warnings = true,
+                    'h' => cli.help = true,
+                    'V' => cli.version = true,
+                    _ => {
+                        eprintln!("{}: invalid option -- '{}'", program_name, c);
+                        print_help_stderr();
+                        if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
+                    }
+                }
+            }
+        } else {
+            cli.args.push(arg);
+        }
+        i += 1;
+    }
     // 处理帮助标志
     if cli.help {
         print_help();
@@ -526,7 +563,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
             eprintln!("snice: no process selection criteria");
             if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
         }
-        users.push(user.clone());
+        users.push(user.to_string());
     }
 
     let mut ttys = Vec::new();
@@ -554,7 +591,7 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
             let value_str = if let Some(stripped) = arg.strip_prefix('+') {
                 stripped
             } else {
-                arg.as_str()
+                arg
             };
             // 尝试解析为整数
             if let Ok(value) = value_str.parse::<i32>() {
