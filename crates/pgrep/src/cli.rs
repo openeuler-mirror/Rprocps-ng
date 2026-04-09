@@ -2,142 +2,148 @@
 //!
 //! 使用 clap 解析 pgrep 命令行参数，与 procps-ng 版本完全兼容。
 
-use clap::Parser;
-
 use crate::config::Config;
 use crate::error::PgrepError;
 
 /// pgrep 命令行参数
-#[derive(Parser, Debug, Default)]
-#[command(
-    name = "pgrep",
-    version,
-    about = "look up processes based on name and other attributes",
-    after_help = "For more details see pgrep(1).",
-    disable_help_flag = true
-)]
+#[derive(Debug, Default, Clone)]
 pub struct Cli {
-    /// 显示进程名和 PID
-    #[arg(short = 'l', long = "list-name")]
     pub list_name: bool,
-
-    /// 显示完整命令行和 PID
-    #[arg(short = 'a', long = "list-full")]
     pub list_full: bool,
-
-    /// 输出分隔符
-    #[arg(short = 'd', long = "delimiter", value_name = "DELIM")]
     pub delimiter: Option<String>,
-
-    /// 匹配完整命令行
-    #[arg(short = 'f', long = "full")]
     pub full: bool,
-
-    /// 精确匹配进程名
-    #[arg(short = 'x', long = "exact")]
     pub exact: bool,
-
-    /// 忽略大小写匹配
-    #[arg(short = 'i', long = "ignore-case")]
     pub ignore_case: bool,
-
-    /// 仅选择最新的匹配进程
-    #[arg(short = 'n', long = "newest")]
     pub newest: bool,
-
-    /// 仅选择最旧的匹配进程
-    #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
-
-    /// 选择启动超过指定秒数的进程
-    #[arg(short = 'O', long = "older", value_name = "seconds")]
     pub older: Option<u64>,
-
-    /// 显示匹配进程数量而非 PID
-    #[arg(short = 'c', long = "count")]
     pub count: bool,
-
-    /// 反向匹配：选择不匹配的进程
-    #[arg(short = 'v', long = "inverse")]
     pub inverse: bool,
-
-    /// 列出所有 TID
-    #[arg(short = 'w', long = "lightweight")]
     pub lightweight: bool,
-
-    /// 按有效用户过滤
-    #[arg(short = 'u', long = "euid", value_name = "EUID")]
     pub euid: Option<String>,
-
-    /// 按真实用户过滤
-    #[arg(short = 'U', long = "uid", value_name = "UID")]
     pub uid: Option<String>,
-
-    /// 按进程组过滤
-    #[arg(short = 'g', long = "pgroup", value_name = "PGRP")]
     pub pgroup: Option<String>,
-
-    /// 按真实组 ID 过滤
-    #[arg(short = 'G', long = "group", value_name = "GID")]
     pub group: Option<String>,
-
-    /// 按终端过滤
-    #[arg(short = 't', long = "terminal", value_name = "TERM")]
     pub terminal: Option<String>,
-
-    /// 按父进程过滤
-    #[arg(short = 'P', long = "parent", value_name = "PPID")]
     pub parent: Option<String>,
-
-    /// 按会话过滤
-    #[arg(short = 's', long = "session", value_name = "SID")]
     pub session: Option<String>,
-
-    /// 按运行状态过滤
-    ///
-    /// 有效状态：D（不可中断睡眠）、I（空闲）、R（运行）、S（可中断睡眠）、
-    /// T（停止）、t（跟踪停止）、W（分页）、X（死亡）、Z（僵尸）
-    #[arg(short = 'r', long = "runstates", value_name = "STATE")]
     pub runstates: Option<String>,
-
-    /// 排除祖先进程
-    #[arg(short = 'A', long = "ignore-ancestors")]
     pub ignore_ancestors: bool,
-
-    /// 从文件读取 PID
-    #[arg(short = 'F', long = "pidfile", value_name = "file")]
     pub pidfile: Option<String>,
-
-    /// PID 文件未锁定时失败
-    #[arg(short = 'L', long = "logpidfile")]
     pub logpidfile: bool,
-
-    /// 匹配 cgroup v2 名称
-    #[arg(long = "cgroup", value_name = "grp,...")]
     pub cgroup: Option<String>,
-
-    /// 匹配同一命名空间的进程
-    #[arg(long = "ns", value_name = "PID")]
     pub ns: Option<i32>,
-
-    /// 指定命名空间类型
-    ///
-    /// 有效值：ipc, mnt, net, pid, user, uts
-    #[arg(long = "nslist", value_name = "ns,...")]
     pub nslist: Option<String>,
-
-    /// 指定信号（供 pkill 使用）
-    #[arg(long = "signal", value_name = "sig", allow_hyphen_values = true)]
     pub signal: Option<String>,
-
-    /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
-
-    /// 匹配模式（正则表达式）
-    #[arg(value_name = "PATTERN")]
     pub pattern: Option<String>,
 }
+
+impl Cli {
+    pub fn try_parse() -> Result<Self, String> {
+        Self::try_parse_from(std::env::args_os())
+    }
+
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        let mut iter = iter.into_iter();
+        let _program_name = iter.next();
+
+        let mut raw_args: Vec<std::ffi::OsString> = iter.map(Into::into).collect();
+        let mut cli = Cli::default();
+
+        let pos_args = if let Some(idx) = raw_args.iter().position(|a| a == "--") {
+            let pos = raw_args.split_off(idx);
+            pos.into_iter().skip(1).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+
+        let mut pico = pico_args::Arguments::from_vec(raw_args);
+
+        if pico.contains(["-V", "--version"]) {
+            return Err("DisplayVersion".to_string());
+        }
+
+        cli.list_name = pico.contains(["-l", "--list-name"]);
+        cli.list_full = pico.contains(["-a", "--list-full"]);
+        cli.full = pico.contains(["-f", "--full"]);
+        cli.exact = pico.contains(["-x", "--exact"]);
+        cli.ignore_case = pico.contains(["-i", "--ignore-case"]);
+        cli.newest = pico.contains(["-n", "--newest"]);
+        cli.oldest = pico.contains(["-o", "--oldest"]);
+        cli.count = pico.contains(["-c", "--count"]);
+        cli.inverse = pico.contains(["-v", "--inverse"]);
+        cli.lightweight = pico.contains(["-w", "--lightweight"]);
+        cli.ignore_ancestors = pico.contains(["-A", "--ignore-ancestors"]);
+        cli.logpidfile = pico.contains(["-L", "--logpidfile"]);
+        cli.help = pico.contains(["-h", "--help"]);
+
+        macro_rules! extract_opt {
+            ($pico:ident, $keys:expr) => {
+                match $pico.opt_value_from_str($keys) {
+                    Ok(val) => val,
+                    Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+        }
+
+        cli.delimiter = extract_opt!(pico, ["-d", "--delimiter"]);
+        cli.euid = extract_opt!(pico, ["-u", "--euid"]);
+        cli.uid = extract_opt!(pico, ["-U", "--uid"]);
+        cli.pgroup = extract_opt!(pico, ["-g", "--pgroup"]);
+        cli.group = extract_opt!(pico, ["-G", "--group"]);
+        cli.terminal = extract_opt!(pico, ["-t", "--terminal"]);
+        cli.parent = extract_opt!(pico, ["-P", "--parent"]);
+        cli.session = extract_opt!(pico, ["-s", "--session"]);
+        cli.runstates = extract_opt!(pico, ["-r", "--runstates"]);
+        cli.pidfile = extract_opt!(pico, ["-F", "--pidfile"]);
+        cli.cgroup = extract_opt!(pico, "--cgroup");
+        cli.nslist = extract_opt!(pico, "--nslist");
+        cli.signal = extract_opt!(pico, "--signal");
+        
+        let older_str: Option<String> = extract_opt!(pico, ["-O", "--older"]);
+        if let Some(s) = older_str {
+            cli.older = Some(s.parse::<u64>().map_err(|_| format!("invalid argument: '{}'", s))?);
+        }
+        
+        let ns_str: Option<String> = extract_opt!(pico, "--ns");
+        if let Some(s) = ns_str {
+            cli.ns = Some(s.parse::<i32>().map_err(|_| format!("invalid argument: '{}'", s))?);
+        }
+
+        let mut remaining = pico.finish();
+        remaining.extend(pos_args);
+
+        let mut args = Vec::new();
+        for arg in remaining {
+            let arg_str = arg.into_string().map_err(|_| "invalid argument".to_string())?;
+            if arg_str.starts_with("--") && arg_str.len() > 2 {
+                return Err(format!("unrecognized option '{}'", arg_str));
+            } else if arg_str.starts_with("-") && arg_str.len() == 2 {
+                return Err(format!("invalid option -- '{}'", arg_str.chars().nth(1).unwrap()));
+            }
+            args.push(arg_str);
+        }
+
+        if args.len() > 1 {
+            return Err(format!("invalid option -- '{}'", args[1]));
+        }
+
+        if !args.is_empty() {
+            cli.pattern = Some(args[0].clone());
+        }
+
+        Ok(cli)
+    }
+}
+
+
+
 
 /// 解析结果
 #[derive(Debug)]
@@ -150,35 +156,38 @@ pub enum ParseResult {
 
 /// 解析命令行参数
 pub fn parse() -> Result<ParseResult, PgrepError> {
-    // 使用 try_parse 来捕获 clap 的错误
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
-            // 处理版本显示
-            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+            if e == "DisplayVersion" {
                 print_version();
                 std::process::exit(0);
             }
-            // 将 clap 错误转换为 procps-ng 兼容的错误消息
-            let err = convert_clap_error(&e);
-            // 输出错误消息
+            
+            let err = if e.starts_with("unrecognized option") {
+                PgrepError::UnrecognizedOption(e.replace("unrecognized option ", "").replace("'", ""))
+            } else if e.starts_with("invalid option --") {
+                PgrepError::InvalidOption(e.replace("invalid option -- ", "").replace("'", ""))
+            } else if e.starts_with("option requires an argument") {
+                PgrepError::OptionRequiresArgument(e.replace("option requires an argument -- ", "").replace("'", ""))
+            } else {
+                PgrepError::InvalidArgument(e)
+            };
+
             let msg = err.to_string();
             if !msg.is_empty() {
                 eprintln!("{}", msg);
             }
-            // 输出空行，然后输出帮助信息到 stderr（与 procps-ng 保持一致）
             eprintln!();
             print_help_to_stderr();
             return Err(err);
         }
     };
 
-    // 处理帮助选项
     if cli.help {
         return Ok(ParseResult::Help);
     }
 
-    // 验证必须有模式参数或过滤条件
     validate_pattern_required(&cli)?;
 
     Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
@@ -186,9 +195,7 @@ pub fn parse() -> Result<ParseResult, PgrepError> {
 
 /// 验证必须有模式参数
 fn validate_pattern_required(cli: &Cli) -> Result<(), PgrepError> {
-    // 如果没有模式参数，且没有任何过滤条件，则报错
     if cli.pattern.is_none() {
-        // 检查是否有任何过滤条件
         let has_filter = cli.euid.is_some()
             || cli.uid.is_some()
             || cli.pgroup.is_some()
@@ -205,116 +212,7 @@ fn validate_pattern_required(cli: &Cli) -> Result<(), PgrepError> {
             return Err(PgrepError::NoMatchingCriteria);
         }
     }
-
     Ok(())
-}
-
-/// 将 clap 错误转换为 procps-ng 兼容的错误消息
-fn convert_clap_error(e: &clap::Error) -> PgrepError {
-    use clap::error::ErrorKind;
-
-    match e.kind() {
-        ErrorKind::UnknownArgument => {
-            // 提取无效选项名称
-            // clap 错误消息格式: "error: unexpected argument 'xxx' found"
-            let msg = e.to_string();
-            if let Some(opt) = extract_invalid_option(&msg) {
-                if opt.starts_with("--") {
-                    // 长选项: "pgrep: unrecognized option 'xxx'"
-                    PgrepError::UnrecognizedOption(opt)
-                } else {
-                    // 短选项: "pgrep: invalid option -- 'x'"
-                    let short = opt.trim_start_matches('-');
-                    PgrepError::InvalidOption(short.to_string())
-                }
-            } else {
-                PgrepError::InvalidArgument(msg)
-            }
-        }
-        ErrorKind::InvalidValue => {
-            // 缺少必需参数值（clap 4.x 使用 InvalidValue）
-            let msg = e.to_string();
-            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
-                PgrepError::OptionRequiresArgument(opt)
-            } else {
-                PgrepError::InvalidArgument(msg)
-            }
-        }
-        ErrorKind::MissingRequiredArgument => {
-            // 缺少必需参数
-            let msg = e.to_string();
-            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
-                PgrepError::OptionRequiresArgument(opt)
-            } else {
-                PgrepError::InvalidArgument(msg)
-            }
-        }
-        _ => {
-            // 其他错误 - 尝试提取选项名称
-            let msg = e.to_string();
-            if let Some(opt) = extract_option_name_for_missing_arg(&msg) {
-                PgrepError::OptionRequiresArgument(opt)
-            } else {
-                PgrepError::InvalidArgument(msg)
-            }
-        }
-    }
-}
-
-/// 从 clap 错误消息中提取无效选项名称
-fn extract_invalid_option(msg: &str) -> Option<String> {
-    // 匹配 "unexpected argument 'xxx'" 或 "unexpected argument '--xxx'"
-    if let Some(start) = msg.find("unexpected argument '") {
-        let rest = &msg[start + 21..];
-        if let Some(end) = rest.find('\'') {
-            return Some(rest[..end].to_string());
-        }
-    }
-    None
-}
-
-/// 从 clap 错误消息中提取缺少参数的选项名称
-fn extract_option_name_for_missing_arg(msg: &str) -> Option<String> {
-    // 匹配 "a value is required for '--xxx <YYY>'" 或 "a value is required for '-x <YYY>'"
-    if let Some(start) = msg.find("a value is required for '") {
-        let rest = &msg[start + 25..];
-        if let Some(end) = rest.find('\'') {
-            let opt = &rest[..end];
-            // 提取短选项字符
-            if opt.starts_with("--delimiter") || opt.starts_with("-d") {
-                return Some("d".to_string());
-            } else if opt.starts_with("--older") || opt.starts_with("-O") {
-                return Some("O".to_string());
-            } else if opt.starts_with("--euid") || opt.starts_with("-u") {
-                return Some("u".to_string());
-            } else if opt.starts_with("--uid") || opt.starts_with("-U") {
-                return Some("U".to_string());
-            } else if opt.starts_with("--group") || opt.starts_with("-G") {
-                return Some("G".to_string());
-            } else if opt.starts_with("--pgroup") || opt.starts_with("-g") {
-                return Some("g".to_string());
-            } else if opt.starts_with("--parent") || opt.starts_with("-P") {
-                return Some("P".to_string());
-            } else if opt.starts_with("--session") || opt.starts_with("-s") {
-                return Some("s".to_string());
-            } else if opt.starts_with("--terminal") || opt.starts_with("-t") {
-                return Some("t".to_string());
-            } else if opt.starts_with("--runstates") || opt.starts_with("-r") {
-                return Some("r".to_string());
-            } else if opt.starts_with("--pidfile") || opt.starts_with("-F") {
-                return Some("F".to_string());
-            } else if opt.starts_with("--signal") {
-                return Some("signal".to_string());
-            } else if opt.starts_with("--ns") {
-                return Some("ns".to_string());
-            } else if opt.starts_with("--nslist") {
-                return Some("nslist".to_string());
-            } else if opt.starts_with("--cgroup") {
-                return Some("cgroup".to_string());
-            }
-        }
-    }
-    None
 }
 
 /// 从参数迭代器解析命令行参数（用于测试）
@@ -324,16 +222,13 @@ where
     T: Into<std::ffi::OsString> + Clone,
 {
     let cli = Cli::try_parse_from(args).map_err(|e| PgrepError::InvalidArgument(e.to_string()))?;
-
-    // 处理帮助选项
     if cli.help {
         return Ok(ParseResult::Help);
     }
-
     Config::from_cli(&cli).map(|c| ParseResult::Config(Box::new(c)))
 }
 
-/// 打印帮助信息（格式与 procps-ng pgrep 一致）
+
 pub fn print_help() {
     print!(
         "

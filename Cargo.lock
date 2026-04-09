@@ -538,10 +538,10 @@ dependencies = [
 name = "pgrep"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "libc",
  "libproc",
+ "pico-args",
  "regex",
  "tempfile",
  "thiserror 1.0.69",
@@ -557,9 +557,9 @@ checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
 name = "pidof"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "libproc",
+ "pico-args",
  "thiserror 1.0.69",
 ]
 
