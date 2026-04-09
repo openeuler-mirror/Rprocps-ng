@@ -389,10 +389,10 @@ dependencies = [
 name = "kill"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "libc",
  "libproc",
+ "pico-args",
 ]
 
 [[package]]
@@ -409,7 +409,6 @@ dependencies = [
  "libc",
  "log",
  "lru",
- "once_cell",
  "serde",
  "serde_json",
  "serde_yaml",

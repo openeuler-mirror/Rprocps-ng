@@ -1,13 +1,13 @@
 //! ProcessData - 进程数据的内部存储结构
 
-use once_cell::sync::OnceCell;
+use std::sync::OnceLock;
 use std::path::PathBuf;
 #[cfg(feature = "container")]
 use crate::container::{ContainerMetadata, ContainerExtractor};
 
 /// 进程数据的内部存储
 ///
-/// 使用 OnceCell 实现懒加载和缓存。
+/// 使用 OnceLock 实现懒加载和缓存。
 /// 每个字段只在第一次访问时读取和解析，之后会被缓存。
 #[derive(Debug)]
 pub struct ProcessData {
@@ -15,41 +15,41 @@ pub struct ProcessData {
     pub pid: i32,
 
     /// /proc/[pid]/stat 的数据
-    stat: OnceCell<StatData>,
+    stat: OnceLock<StatData>,
 
     /// /proc/[pid]/status 的数据
-    status: OnceCell<StatusData>,
+    status: OnceLock<StatusData>,
 
     /// /proc/[pid]/cmdline 的数据
-    cmdline: OnceCell<Vec<String>>,
+    cmdline: OnceLock<Vec<String>>,
 
     /// /proc/[pid]/environ 的数据
-    environ: OnceCell<Vec<String>>,
+    environ: OnceLock<Vec<String>>,
 
     /// /proc/[pid]/comm 的数据
-    comm: OnceCell<String>,
+    comm: OnceLock<String>,
 
     /// /proc/[pid]/cwd 的数据
-    cwd: OnceCell<PathBuf>,
+    cwd: OnceLock<PathBuf>,
 
     /// /proc/[pid]/exe 的数据
-    exe: OnceCell<PathBuf>,
+    exe: OnceLock<PathBuf>,
 
     /// /proc/[pid]/io 的数据
-    io: OnceCell<IoData>,
+    io: OnceLock<IoData>,
 
     /// /proc/[pid]/statm 的数据
-    statm: OnceCell<StatmData>,
+    statm: OnceLock<StatmData>,
 
     /// 网络连接统计数据
-    net: OnceCell<NetData>,
+    net: OnceLock<NetData>,
 
     /// 线程信息数据
-    threads: OnceCell<ThreadsData>,
+    threads: OnceLock<ThreadsData>,
 
     /// 容器元数据 (惰性加载)
     #[cfg(feature = "container")]
-    container_metadata: OnceCell<Option<ContainerMetadata>>,
+    container_metadata: OnceLock<Option<ContainerMetadata>>,
 }
 
 impl ProcessData {
@@ -57,75 +57,141 @@ impl ProcessData {
     pub fn new(pid: i32) -> Self {
         Self {
             pid,
-            stat: OnceCell::new(),
-            status: OnceCell::new(),
-            cmdline: OnceCell::new(),
-            environ: OnceCell::new(),
-            comm: OnceCell::new(),
-            cwd: OnceCell::new(),
-            exe: OnceCell::new(),
-            io: OnceCell::new(),
-            statm: OnceCell::new(),
-            net: OnceCell::new(),
-            threads: OnceCell::new(),
+            stat: OnceLock::new(),
+            status: OnceLock::new(),
+            cmdline: OnceLock::new(),
+            environ: OnceLock::new(),
+            comm: OnceLock::new(),
+            cwd: OnceLock::new(),
+            exe: OnceLock::new(),
+            io: OnceLock::new(),
+            statm: OnceLock::new(),
+            net: OnceLock::new(),
+            threads: OnceLock::new(),
             #[cfg(feature = "container")]
-            container_metadata: OnceCell::new(),
+            container_metadata: OnceLock::new(),
         }
     }
 
     /// 获取或加载 stat 数据
     pub fn stat(&self) -> super::Result<&StatData> {
-        self.stat.get_or_try_init(|| StatData::load(self.pid))
+        if let Some(data) = self.stat.get() {
+            Ok(data)
+        } else {
+            let data = StatData::load(self.pid)?;
+            let _ = self.stat.set(data);
+            Ok(self.stat.get().unwrap())
+        }
     }
 
     /// 获取或加载 status 数据
     pub fn status(&self) -> super::Result<&StatusData> {
-        self.status.get_or_try_init(|| StatusData::load(self.pid))
+        if let Some(data) = self.status.get() {
+            Ok(data)
+        } else {
+            let data = StatusData::load(self.pid)?;
+            let _ = self.status.set(data);
+            Ok(self.status.get().unwrap())
+        }
     }
 
     /// 获取或加载 cmdline 数据
     pub fn cmdline(&self) -> super::Result<&Vec<String>> {
-        self.cmdline.get_or_try_init(|| load_cmdline(self.pid))
+        if let Some(data) = self.cmdline.get() {
+            Ok(data)
+        } else {
+            let data = load_cmdline(self.pid)?;
+            let _ = self.cmdline.set(data);
+            Ok(self.cmdline.get().unwrap())
+        }
     }
 
     /// 获取或加载 environ 数据
     pub fn environ(&self) -> super::Result<&Vec<String>> {
-        self.environ.get_or_try_init(|| load_environ(self.pid))
+        if let Some(data) = self.environ.get() {
+            Ok(data)
+        } else {
+            let data = load_environ(self.pid)?;
+            let _ = self.environ.set(data);
+            Ok(self.environ.get().unwrap())
+        }
     }
 
     /// 获取或加载 comm 数据
     pub fn comm(&self) -> super::Result<&String> {
-        self.comm.get_or_try_init(|| load_comm(self.pid))
+        if let Some(data) = self.comm.get() {
+            Ok(data)
+        } else {
+            let data = load_comm(self.pid)?;
+            let _ = self.comm.set(data);
+            Ok(self.comm.get().unwrap())
+        }
     }
 
     /// 获取或加载 cwd 数据
     pub fn cwd(&self) -> super::Result<&PathBuf> {
-        self.cwd.get_or_try_init(|| load_cwd(self.pid))
+        if let Some(data) = self.cwd.get() {
+            Ok(data)
+        } else {
+            let data = load_cwd(self.pid)?;
+            let _ = self.cwd.set(data);
+            Ok(self.cwd.get().unwrap())
+        }
     }
 
     /// 获取或加载 exe 数据
     pub fn exe(&self) -> super::Result<&PathBuf> {
-        self.exe.get_or_try_init(|| load_exe(self.pid))
+        if let Some(data) = self.exe.get() {
+            Ok(data)
+        } else {
+            let data = load_exe(self.pid)?;
+            let _ = self.exe.set(data);
+            Ok(self.exe.get().unwrap())
+        }
     }
 
     /// 获取或加载 io 数据
     pub fn io(&self) -> super::Result<&IoData> {
-        self.io.get_or_try_init(|| IoData::load(self.pid))
+        if let Some(data) = self.io.get() {
+            Ok(data)
+        } else {
+            let data = IoData::load(self.pid)?;
+            let _ = self.io.set(data);
+            Ok(self.io.get().unwrap())
+        }
     }
 
     /// 获取或加载 statm 数据
     pub fn statm(&self) -> super::Result<&StatmData> {
-        self.statm.get_or_try_init(|| StatmData::load(self.pid))
+        if let Some(data) = self.statm.get() {
+            Ok(data)
+        } else {
+            let data = StatmData::load(self.pid)?;
+            let _ = self.statm.set(data);
+            Ok(self.statm.get().unwrap())
+        }
     }
 
     /// 获取或加载网络数据
     pub fn net(&self) -> super::Result<&NetData> {
-        self.net.get_or_try_init(|| NetData::load(self.pid))
+        if let Some(data) = self.net.get() {
+            Ok(data)
+        } else {
+            let data = NetData::load(self.pid)?;
+            let _ = self.net.set(data);
+            Ok(self.net.get().unwrap())
+        }
     }
 
     /// 获取或加载线程数据
     pub fn threads(&self) -> super::Result<&ThreadsData> {
-        self.threads.get_or_try_init(|| ThreadsData::load(self.pid))
+        if let Some(data) = self.threads.get() {
+            Ok(data)
+        } else {
+            let data = ThreadsData::load(self.pid)?;
+            let _ = self.threads.set(data);
+            Ok(self.threads.get().unwrap())
+        }
     }
 
     /// 获取或加载容器元数据
