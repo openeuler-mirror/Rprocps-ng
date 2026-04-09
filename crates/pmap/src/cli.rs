@@ -18,184 +18,139 @@
 //! - `-h, --help`: 显示帮助信息
 //! - `-V, --version`: 显示版本信息
 
-use clap::Parser;
+use std::ffi::OsString;
+use pico_args::Arguments;
 
 /// 报告进程的内存映射
 ///
 /// pmap 命令用于显示进程的内存映射信息，支持多种输出格式。
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "pmap",
-    version,
-    about = "report memory map of a process",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
-    /// 显示扩展格式 (-x)
-    #[arg(short = 'x', long = "extended")]
     pub extended: bool,
-
-    /// 显示详细格式 (-X)
-    ///
-    /// WARNING: format changes according to /proc/PID/smaps
-    #[arg(short = 'X')]
     pub detailed: bool,
-
-    /// 显示内核提供的所有信息 (-XX)
-    ///
-    /// 此选项通过预处理转换为 --everything
-    #[arg(long = "everything", hide = true)]
     pub everything: bool,
-
-    /// 显示设备格式 (-d)
-    #[arg(short = 'd', long = "device")]
     pub device: bool,
-
-    /// 安静模式，不显示头部和尾部 (-q)
-    #[arg(short = 'q', long = "quiet")]
     pub quiet: bool,
-
-    /// 显示完整路径 (-p)
-    #[arg(short = 'p', long = "show-path")]
     pub show_path: bool,
-
-    /// 地址范围过滤 (-A)
-    ///
-    /// 格式: <low>[,<high>]
-    /// 地址可以是十进制或十六进制（0x 前缀）
-    #[arg(short = 'A', long = "range", value_name = "low[,high]")]
     pub range: Option<String>,
-
-    /// 读取默认 RC 文件 (-c)
-    #[arg(short = 'c', long = "read-rc")]
     pub read_rc: bool,
-
-    /// 从指定文件读取 RC (-C)
-    #[arg(short = 'C', long = "read-rc-from", value_name = "file")]
     pub read_rc_from: Option<String>,
-
-    /// 创建默认 RC 文件 (-n)
-    #[arg(short = 'n', long = "create-rc")]
     pub create_rc: bool,
-
-    /// 创建 RC 文件到指定路径 (-N)
-    #[arg(short = 'N', long = "create-rc-to", value_name = "file")]
     pub create_rc_to: Option<String>,
-
-    /// 显示帮助信息 (-h)
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
-
-    /// 显示版本信息 (-V)
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
-
-    /// 进程 ID 列表
-    #[arg(value_name = "PID")]
     pub pids: Vec<i32>,
 }
 
 impl Cli {
-    /// 解析命令行参数
-    ///
-    /// # 返回值
-    ///
-    /// 解析后的 Cli 结构体
     pub fn parse_args() -> Self {
-        Self::parse()
+        parse()
     }
 
-    /// 尝试解析命令行参数
-    ///
-    /// # 返回值
-    ///
-    /// 成功返回 Cli 结构体，失败返回 clap::Error
-    pub fn try_parse_args() -> Result<Self, clap::Error> {
-        Self::try_parse()
+    pub fn try_parse_args() -> Result<Self, String> {
+        try_parse()
     }
 }
 
-/// 解析命令行参数
-///
-/// 这是模块级别的便捷函数，等同于 `Cli::parse_args()`。
-///
-/// # 注意
-///
-/// 此函数会处理 -XX 特殊选项。由于 clap 不直接支持 -XX 这种格式，
-/// 我们需要在解析前预处理命令行参数。
 pub fn parse() -> Cli {
-    parse_from(std::env::args())
+    parse_from(std::env::args_os())
 }
 
-/// 尝试解析命令行参数
-///
-/// 这是模块级别的便捷函数，等同于 `Cli::try_parse_args()`。
-///
-/// # 返回值
-///
-/// 成功返回 Cli 结构体，失败返回 clap::Error
-pub fn try_parse() -> Result<Cli, clap::Error> {
-    try_parse_from(std::env::args())
+pub fn try_parse() -> Result<Cli, String> {
+    try_parse_from(std::env::args_os())
 }
 
-/// 从迭代器解析命令行参数
-///
-/// 此函数处理 -XX 特殊选项的预处理。
 pub fn parse_from<I, T>(args: I) -> Cli
 where
     I: IntoIterator<Item = T>,
-    T: Into<std::ffi::OsString> + Clone,
+    T: Into<OsString> + Clone,
 {
-    let args: Vec<String> = args
-        .into_iter()
-        .map(|s| s.into().to_string_lossy().into_owned())
-        .collect();
-
-    // 预处理 -XX 选项
-    let processed_args = preprocess_args(&args);
-    Cli::parse_from(processed_args)
+    try_parse_from(args).unwrap_or_else(|e| {
+        eprintln!("pmap: {}", e);
+        std::process::exit(1);
+    })
 }
 
-/// 尝试从迭代器解析命令行参数
-///
-/// 此函数处理 -XX 特殊选项的预处理。
-pub fn try_parse_from<I, T>(args: I) -> Result<Cli, clap::Error>
+pub fn try_parse_from<I, T>(args: I) -> Result<Cli, String>
 where
     I: IntoIterator<Item = T>,
-    T: Into<std::ffi::OsString> + Clone,
+    T: Into<OsString> + Clone,
 {
-    let args: Vec<String> = args
-        .into_iter()
-        .map(|s| s.into().to_string_lossy().into_owned())
-        .collect();
+    let mut iter = args.into_iter();
+    let _program_name = iter.next();
 
-    // 预处理 -XX 选项
-    let processed_args = preprocess_args(&args);
-    Cli::try_parse_from(processed_args)
-}
+    let mut raw_args: Vec<OsString> = iter.map(Into::into).collect();
+    let mut cli = Cli::default();
 
-/// 预处理命令行参数
-///
-/// 将 -XX 转换为 --everything 以便 clap 能够正确解析。
-/// 同时处理 -X 选项，确保它不会与 -XX 冲突。
-fn preprocess_args(args: &[String]) -> Vec<String> {
-    let mut result = Vec::with_capacity(args.len());
-    let mut i = 0;
+    let pos_args = if let Some(idx) = raw_args.iter().position(|a| a == "--") {
+        let pos = raw_args.split_off(idx);
+        pos.into_iter().skip(1).collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
 
-    while i < args.len() {
-        let arg = &args[i];
-
-        if arg == "-XX" {
-            // 将 -XX 转换为内部标记
-            result.push("--everything".to_string());
+    // Preprocess -XX to --everything
+    let mut processed_raw_args = Vec::new();
+    for arg in raw_args {
+        if let Some(s) = arg.to_str() {
+            if s == "-XX" {
+                processed_raw_args.push(OsString::from("--everything"));
+            } else {
+                processed_raw_args.push(arg);
+            }
         } else {
-            result.push(arg.clone());
+            processed_raw_args.push(arg);
         }
-        i += 1;
     }
 
-    result
+    let mut pico = Arguments::from_vec(processed_raw_args);
+
+    if pico.contains(["-V", "--version"]) {
+        return Err("DisplayVersion".to_string());
+    }
+
+    cli.help = pico.contains(["-h", "--help"]);
+    cli.extended = pico.contains(["-x", "--extended"]);
+    cli.detailed = pico.contains("-X");
+    cli.everything = pico.contains("--everything");
+    cli.device = pico.contains(["-d", "--device"]);
+    cli.quiet = pico.contains(["-q", "--quiet"]);
+    cli.show_path = pico.contains(["-p", "--show-path"]);
+    cli.read_rc = pico.contains(["-c", "--read-rc"]);
+    cli.create_rc = pico.contains(["-n", "--create-rc"]);
+
+    macro_rules! extract_opt {
+        ($pico:ident, $keys:expr) => {
+            match $pico.opt_value_from_str($keys) {
+                Ok(val) => val,
+                Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+    }
+
+    cli.range = extract_opt!(pico, ["-A", "--range"]);
+    cli.read_rc_from = extract_opt!(pico, ["-C", "--read-rc-from"]);
+    cli.create_rc_to = extract_opt!(pico, ["-N", "--create-rc-to"]);
+
+    let mut remaining = pico.finish();
+    remaining.extend(pos_args);
+
+    let mut pids = Vec::new();
+    for arg in remaining {
+        let arg_str = arg.into_string().map_err(|_| "invalid argument".to_string())?;
+        if arg_str.starts_with("--") && arg_str.len() > 2 {
+            return Err(format!("unrecognized option '{}'", arg_str));
+        } else if arg_str.starts_with("-") && arg_str.len() == 2 {
+            return Err(format!("invalid option -- '{}'", arg_str.chars().nth(1).unwrap()));
+        }
+        
+        let pid = arg_str.parse::<i32>().map_err(|_| format!("invalid PID: '{}'", arg_str))?;
+        pids.push(pid);
+    }
+
+    cli.pids = pids;
+    Ok(cli)
 }
 
 /// 打印帮助信息到标准错误（不带前导空行和Usage后的空行）
@@ -297,7 +252,7 @@ mod tests {
     use super::*;
 
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
         let mut full_args = vec!["pmap"];
         full_args.extend(args);
         try_parse_from(full_args)
@@ -504,14 +459,16 @@ mod tests {
 
     #[test]
     fn test_parse_version_short() {
-        let cli = parse_args(&["-V"]).unwrap();
-        assert!(cli.version);
+        let result = parse_args(&["-V"]);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "DisplayVersion");
     }
 
     #[test]
     fn test_parse_version_long() {
-        let cli = parse_args(&["--version"]).unwrap();
-        assert!(cli.version);
+        let result = parse_args(&["--version"]);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "DisplayVersion");
     }
 
     // ==================== 组合选项测试 ====================
@@ -614,31 +571,6 @@ mod tests {
         print_version();
     }
 
-    #[test]
-    fn test_preprocess_args_xx() {
-        let args = vec!["pmap".to_string(), "-XX".to_string(), "1234".to_string()];
-        let processed = preprocess_args(&args);
-        assert_eq!(processed, vec!["pmap", "--everything", "1234"]);
-    }
-
-    #[test]
-    fn test_preprocess_args_no_xx() {
-        let args = vec!["pmap".to_string(), "-x".to_string(), "1234".to_string()];
-        let processed = preprocess_args(&args);
-        assert_eq!(processed, vec!["pmap", "-x", "1234"]);
-    }
-
-    #[test]
-    fn test_preprocess_args_x_and_xx() {
-        let args = vec![
-            "pmap".to_string(),
-            "-X".to_string(),
-            "-XX".to_string(),
-            "1234".to_string(),
-        ];
-        let processed = preprocess_args(&args);
-        assert_eq!(processed, vec!["pmap", "-X", "--everything", "1234"]);
-    }
 }
 
 // ==================== 兼容层 ====================
