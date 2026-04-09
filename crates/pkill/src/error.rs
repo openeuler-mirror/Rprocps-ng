@@ -147,6 +147,15 @@ pub enum PkillError {
     #[error("pkill: invalid group name: {0}")]
     InvalidGroup(String),
 
+    #[error("pkill: unrecognized option '{0}'")]
+    UnrecognizedOption(String),
+
+    #[error("pkill: invalid option -- '{0}'")]
+    InvalidOption(String),
+
+    #[error("pkill: option requires an argument -- '{0}'")]
+    OptionRequiresArgument(String),
+
     /// 无效的参数
     ///
     /// 当用户提供的参数无效时返回此错误。
@@ -330,6 +339,9 @@ impl PkillError {
             | PkillError::InvalidSignal(_)
             | PkillError::InvalidUser(_)
             | PkillError::InvalidGroup(_)
+            | PkillError::UnrecognizedOption(_)
+            | PkillError::InvalidOption(_)
+            | PkillError::OptionRequiresArgument(_)
             | PkillError::InvalidArgument(_)
             | PkillError::NoMatchingCriteria
             | PkillError::MutuallyExclusiveOptions => exit_code::SYNTAX_ERROR,

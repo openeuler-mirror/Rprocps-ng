@@ -33,138 +33,142 @@
 //! - `-h, --help`: 显示帮助信息
 //! - `-V, --version`: 显示版本信息
 
-use clap::Parser;
+use std::ffi::OsString;
+use pico_args::Arguments;
 
 use crate::config::Config;
 use crate::error::{PkillError, Result};
 use crate::types::Signal;
 
 /// pkill 命令行参数
-///
-/// 根据名称和其他属性向进程发送信号。
-#[derive(Parser, Debug, Default)]
-#[command(
-    name = "pkill",
-    version,
-    disable_help_flag = true,    // 禁用默认 help，使用自定义格式对齐原生 pkill
-    disable_version_flag = false, // 保留默认 version
-)]
+#[derive(Debug, Default, Clone)]
 pub struct Cli {
-    /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
-
-    /// 要发送的信号（数字或名称）
-    #[arg(long = "signal", value_name = "sig")]
     pub signal: Option<String>,
-
-    /// 仅向有信号处理器的进程发送信号
-    #[arg(short = 'H', long = "require-handler")]
     pub require_handler: bool,
-
-    /// 使用 sigqueue 发送信号并传递整数值
-    #[arg(
-        short = 'q',
-        long = "queue",
-        value_name = "value",
-        allow_hyphen_values = true
-    )]
     pub queue: Option<String>,
-
-    /// 显示被信号影响的进程
-    #[arg(short = 'e', long = "echo")]
     pub echo: bool,
-
-    /// 输出匹配进程数量
-    #[arg(short = 'c', long = "count")]
     pub count: bool,
-
-    /// 匹配完整命令行
-    #[arg(short = 'f', long = "full")]
     pub full: bool,
-
-    /// 按进程组过滤
-    #[arg(short = 'g', long = "pgroup", value_name = "PGID,...")]
     pub pgroup: Option<String>,
-
-    /// 按真实组 ID 过滤
-    #[arg(short = 'G', long = "group", value_name = "GID,...")]
     pub group: Option<String>,
-
-    /// 大小写不敏感匹配
-    #[arg(short = 'i', long = "ignore-case")]
     pub ignore_case: bool,
-
-    /// 仅选择最新进程
-    #[arg(short = 'n', long = "newest")]
     pub newest: bool,
-
-    /// 仅选择最旧进程
-    #[arg(short = 'o', long = "oldest")]
     pub oldest: bool,
-
-    /// 仅选择启动超过指定秒数的进程
-    #[arg(short = 'O', long = "older", value_name = "seconds")]
     pub older: Option<u64>,
-
-    /// 按父进程 ID 过滤
-    #[arg(short = 'P', long = "parent", value_name = "PPID,...")]
     pub parent: Option<String>,
-
-    /// 按会话 ID 过滤
-    #[arg(short = 's', long = "session", value_name = "SID,...")]
     pub session: Option<String>,
-
-    /// 按终端过滤
-    #[arg(short = 't', long = "terminal", value_name = "tty,...")]
     pub terminal: Option<String>,
-
-    /// 按有效用户 ID 过滤
-    #[arg(short = 'u', long = "euid", value_name = "ID,...")]
     pub euid: Option<String>,
-
-    /// 按真实用户 ID 过滤
-    #[arg(short = 'U', long = "uid", value_name = "ID,...")]
     pub uid: Option<String>,
-
-    /// 精确匹配进程名
-    #[arg(short = 'x', long = "exact")]
     pub exact: bool,
-
-    /// 从文件读取 PID
-    #[arg(short = 'F', long = "pidfile", value_name = "file")]
     pub pidfile: Option<String>,
-
-    /// PID 文件未锁定时失败
-    #[arg(short = 'L', long = "logpidfile")]
     pub logpidfile: bool,
-
-    /// 按运行状态过滤
-    #[arg(short = 'r', long = "runstates", value_name = "state")]
     pub runstates: Option<String>,
-
-    /// 排除祖先进程
-    #[arg(short = 'A', long = "ignore-ancestors")]
     pub ignore_ancestors: bool,
-
-    /// 按 cgroup v2 名称过滤
-    #[arg(long = "cgroup", value_name = "name,...")]
     pub cgroup: Option<String>,
-
-    /// 按命名空间过滤
-    #[arg(long = "ns", value_name = "PID")]
     pub ns: Option<i32>,
-
-    /// 指定 --ns 检查的命名空间类型
-    #[arg(long = "nslist", value_name = "ns,...")]
     pub nslist: Option<String>,
-
-    /// 匹配模式
-    #[arg(value_name = "pattern")]
     pub pattern: Option<String>,
 }
 
-/// 打印版本信息
+impl Cli {
+    pub fn try_parse_from<I, T>(iter: I) -> std::result::Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<OsString> + Clone,
+    {
+        let mut iter = iter.into_iter();
+        let _program_name = iter.next();
+
+        let mut raw_args: Vec<OsString> = iter.map(Into::into).collect();
+        let mut cli = Cli::default();
+
+        let pos_args = if let Some(idx) = raw_args.iter().position(|a| a == "--") {
+            let pos = raw_args.split_off(idx);
+            pos.into_iter().skip(1).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+
+        let mut pico = Arguments::from_vec(raw_args);
+
+        if pico.contains(["-V", "--version"]) {
+            return Err("DisplayVersion".to_string());
+        }
+
+        cli.help = pico.contains(["-h", "--help"]);
+        cli.require_handler = pico.contains(["-H", "--require-handler"]);
+        cli.echo = pico.contains(["-e", "--echo"]);
+        cli.count = pico.contains(["-c", "--count"]);
+        cli.full = pico.contains(["-f", "--full"]);
+        cli.ignore_case = pico.contains(["-i", "--ignore-case"]);
+        cli.newest = pico.contains(["-n", "--newest"]);
+        cli.oldest = pico.contains(["-o", "--oldest"]);
+        cli.exact = pico.contains(["-x", "--exact"]);
+        cli.logpidfile = pico.contains(["-L", "--logpidfile"]);
+        cli.ignore_ancestors = pico.contains(["-A", "--ignore-ancestors"]);
+
+        macro_rules! extract_opt {
+            ($pico:ident, $keys:expr) => {
+                match $pico.opt_value_from_str($keys) {
+                    Ok(val) => val,
+                    Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+        }
+
+        cli.signal = extract_opt!(pico, "--signal");
+        cli.queue = extract_opt!(pico, ["-q", "--queue"]);
+        cli.pgroup = extract_opt!(pico, ["-g", "--pgroup"]);
+        cli.group = extract_opt!(pico, ["-G", "--group"]);
+        cli.parent = extract_opt!(pico, ["-P", "--parent"]);
+        cli.session = extract_opt!(pico, ["-s", "--session"]);
+        cli.terminal = extract_opt!(pico, ["-t", "--terminal"]);
+        cli.euid = extract_opt!(pico, ["-u", "--euid"]);
+        cli.uid = extract_opt!(pico, ["-U", "--uid"]);
+        cli.pidfile = extract_opt!(pico, ["-F", "--pidfile"]);
+        cli.runstates = extract_opt!(pico, ["-r", "--runstates"]);
+        cli.cgroup = extract_opt!(pico, "--cgroup");
+        cli.nslist = extract_opt!(pico, "--nslist");
+        
+        let older_str: Option<String> = extract_opt!(pico, ["-O", "--older"]);
+        if let Some(s) = older_str {
+            cli.older = Some(s.parse::<u64>().map_err(|_| format!("invalid argument: '{}'", s))?);
+        }
+        
+        let ns_str: Option<String> = extract_opt!(pico, "--ns");
+        if let Some(s) = ns_str {
+            cli.ns = Some(s.parse::<i32>().map_err(|_| format!("invalid argument: '{}'", s))?);
+        }
+
+        let mut remaining = pico.finish();
+        remaining.extend(pos_args);
+
+        let mut args = Vec::new();
+        for arg in remaining {
+            let arg_str = arg.into_string().map_err(|_| "invalid argument".to_string())?;
+            if arg_str.starts_with("--") && arg_str.len() > 2 {
+                return Err(format!("unrecognized option '{}'", arg_str));
+            } else if arg_str.starts_with("-") && arg_str.len() == 2 {
+                return Err(format!("invalid option -- '{}'", arg_str.chars().nth(1).unwrap()));
+            }
+            args.push(arg_str);
+        }
+
+        if args.len() > 1 {
+            return Err(format!("invalid option -- '{}'", args[1]));
+        }
+
+        if !args.is_empty() {
+            cli.pattern = Some(args[0].clone());
+        }
+
+        Ok(cli)
+    }
+}
+
 pub fn print_version() {
     println!("pkill from Rprocps-ng {}", env!("CARGO_PKG_VERSION"));
 }
@@ -468,12 +472,27 @@ pub fn parse_from(args: Vec<String>) -> Result<Config> {
     let cli = match Cli::try_parse_from(processed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            // 处理版本显示
-            if e.kind() == clap::error::ErrorKind::DisplayVersion {
+            if e == "DisplayVersion" {
                 print_version();
                 std::process::exit(0);
             }
-            return Err(PkillError::InvalidArgument(e.to_string()));
+            let err = if e.starts_with("unrecognized option") {
+                PkillError::UnrecognizedOption(e.replace("unrecognized option ", "").replace("'", ""))
+            } else if e.starts_with("invalid option --") {
+                PkillError::InvalidOption(e.replace("invalid option -- ", "").replace("'", ""))
+            } else if e.starts_with("option requires an argument") {
+                PkillError::OptionRequiresArgument(e.replace("option requires an argument -- ", "").replace("'", ""))
+            } else {
+                PkillError::InvalidArgument(e)
+            };
+
+            let msg = err.to_string();
+            if !msg.is_empty() {
+                eprintln!("{}", msg);
+            }
+            eprintln!();
+            print_help_stderr();
+            return Err(err);
         }
     };
 
