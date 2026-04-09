@@ -236,9 +236,7 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
     }
     
     // 构建进程列表包装器
-    let process_list = ProcessList {
-        processes: ai_processes,
-    };
+    let process_list = ProcessList { processes: ai_processes };
     
     // 构建顶层输出结构
     let output = Output {
@@ -292,7 +290,7 @@ fn convert_to_ai_ready(p: &ps::types::ProcessInfo) -> Result<libproc::ProcessInf
         ppid: p.ppid,
         comm: p.comm.clone(),
         cmdline,
-        state,
+        state: state.to_string(),
         vsize_bytes: p.vsize,
         rss_bytes: p.rss * 1024, // RSS通常以KB为单位,转换为字节
         cpu_ticks: p.utime + p.stime,
@@ -309,22 +307,22 @@ fn convert_to_ai_ready(p: &ps::types::ProcessInfo) -> Result<libproc::ProcessInf
 }
 
 /// 将进程状态字符转换为标准化字符串
-fn state_to_string(state: char) -> String {
+fn state_to_string(state: char) -> &'static str {
     match state {
         'R' => "running",
         'S' => "sleeping",
-        'D' => "disk_sleep",
+        'D' => "disk sleep",
         'Z' => "zombie",
         'T' => "stopped",
-        't' => "tracing_stop",
-        'X' | 'x' => "dead",
+        't' => "tracing stop",
+        'W' => "paging",
+        'X' => "dead",
+        'x' => "dead",
         'K' => "wakekill",
-        'W' => "waking",
-        'P' => "parked",
+        'P' => "parked", // Note: Some older kernels use W for parked, some use P
         'I' => "idle",
         _ => "unknown",
     }
-    .to_string()
 }
 
 /// 处理线程显示

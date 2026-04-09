@@ -6,10 +6,9 @@
 //! # 示例
 //!
 //! ```no_run
-//! use clap::Parser;
 //! use free::cli::Cli;
 //!
-//! let cli = Cli::parse();
+//! let cli = Cli::try_parse().unwrap();
 //! if cli.help {
 //!     free::cli::print_upstream_help();
 //! }

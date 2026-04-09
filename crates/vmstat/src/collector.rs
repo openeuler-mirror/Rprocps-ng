@@ -115,7 +115,8 @@ impl VmStatCollector {
         // 计算已用交换空间
         let swap_total = *meminfo.get("SwapTotal").unwrap_or(&0);
         let swap_free = *meminfo.get("SwapFree").unwrap_or(&0);
-        let swap_used = swap_total.saturating_sub(swap_free);
+        let swap_cached = *meminfo.get("SwapCached").unwrap_or(&0);
+        let swap_used = swap_total.saturating_sub(swap_free).saturating_sub(swap_cached);
 
         // 读取 boot time
         let boot_time = stat_data.get("btime").copied().unwrap_or(0);
@@ -161,49 +162,49 @@ impl VmStatCollector {
     /// 采集内存统计表
     ///
     /// 返回 /proc/meminfo 中的所有字段
-    pub fn collect_memory_stats(&self) -> Result<Vec<(String, u64)>> {
+    pub fn collect_memory_stats(&self) -> Result<Vec<(&'static str, u64)>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
             VmstatError::Io(std::io::Error::other(format!("读取 meminfo 失败: {}", e)))
         })?;
 
         // 将 MemInfoData 转换为键值对列表
         let stats = vec![
-            ("MemTotal".to_string(), meminfo.mem_total),
-            ("MemFree".to_string(), meminfo.mem_free),
-            ("MemAvailable".to_string(), meminfo.mem_available),
-            ("Buffers".to_string(), meminfo.buffers),
-            ("Cached".to_string(), meminfo.cached),
-            ("SwapCached".to_string(), meminfo.swap_cached),
-            ("Active".to_string(), meminfo.active),
-            ("Inactive".to_string(), meminfo.inactive),
-            ("Active(anon)".to_string(), meminfo.active_anon),
-            ("Inactive(anon)".to_string(), meminfo.inactive_anon),
-            ("Active(file)".to_string(), meminfo.active_file),
-            ("Inactive(file)".to_string(), meminfo.inactive_file),
-            ("SwapTotal".to_string(), meminfo.swap_total),
-            ("SwapFree".to_string(), meminfo.swap_free),
-            ("Dirty".to_string(), meminfo.dirty),
-            ("Writeback".to_string(), meminfo.writeback),
-            ("AnonPages".to_string(), meminfo.anon_pages),
-            ("Mapped".to_string(), meminfo.mapped),
-            ("Shmem".to_string(), meminfo.shmem),
-            ("Slab".to_string(), meminfo.slab),
-            ("SReclaimable".to_string(), meminfo.sreclaimable),
-            ("SUnreclaim".to_string(), meminfo.sunreclaim),
-            ("KernelStack".to_string(), meminfo.kernel_stack),
-            ("PageTables".to_string(), meminfo.page_tables),
-            ("CommitLimit".to_string(), meminfo.commit_limit),
-            ("Committed_AS".to_string(), meminfo.committed_as),
+            ("MemTotal", meminfo.mem_total),
+            ("MemFree", meminfo.mem_free),
+            ("MemAvailable", meminfo.mem_available),
+            ("Buffers", meminfo.buffers),
+            ("Cached", meminfo.cached),
+            ("SwapCached", meminfo.swap_cached),
+            ("Active", meminfo.active),
+            ("Inactive", meminfo.inactive),
+            ("Active(anon)", meminfo.active_anon),
+            ("Inactive(anon)", meminfo.inactive_anon),
+            ("Active(file)", meminfo.active_file),
+            ("Inactive(file)", meminfo.inactive_file),
+            ("SwapTotal", meminfo.swap_total),
+            ("SwapFree", meminfo.swap_free),
+            ("Dirty", meminfo.dirty),
+            ("Writeback", meminfo.writeback),
+            ("AnonPages", meminfo.anon_pages),
+            ("Mapped", meminfo.mapped),
+            ("Shmem", meminfo.shmem),
+            ("Slab", meminfo.slab),
+            ("SReclaimable", meminfo.sreclaimable),
+            ("SUnreclaim", meminfo.sunreclaim),
+            ("KernelStack", meminfo.kernel_stack),
+            ("PageTables", meminfo.page_tables),
+            ("CommitLimit", meminfo.commit_limit),
+            ("Committed_AS", meminfo.committed_as),
         ];
 
         let mut stats = stats;
         if meminfo.high_total > 0 {
-            stats.push(("HighTotal".to_string(), meminfo.high_total));
-            stats.push(("HighFree".to_string(), meminfo.high_free));
+            stats.push(("HighTotal", meminfo.high_total));
+            stats.push(("HighFree", meminfo.high_free));
         }
         if meminfo.low_total > 0 {
-            stats.push(("LowTotal".to_string(), meminfo.low_total));
-            stats.push(("LowFree".to_string(), meminfo.low_free));
+            stats.push(("LowTotal", meminfo.low_total));
+            stats.push(("LowFree", meminfo.low_free));
         }
 
         Ok(stats)
@@ -384,11 +385,11 @@ impl VmStatCollector {
     }
 
     /// 读取 /proc/stat
-    fn read_stat(&self) -> Result<HashMap<String, u64>> {
+    fn read_stat(&self) -> Result<HashMap<&'static str, u64>> {
         let path = self.proc_path.join("stat");
         let content = fs::read_to_string(&path)?;
 
-        let mut data = HashMap::new();
+        let mut data: HashMap<&'static str, u64> = HashMap::new();
 
         for line in content.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
@@ -399,31 +400,31 @@ impl VmStatCollector {
             match parts[0] {
                 "cpu" if parts.len() >= 11 => {
                     // cpu  user nice system idle iowait irq softirq steal guest guest_nice
-                    data.insert("user".to_string(), parts[1].parse().unwrap_or(0));
-                    data.insert("nice".to_string(), parts[2].parse().unwrap_or(0));
-                    data.insert("system".to_string(), parts[3].parse().unwrap_or(0));
-                    data.insert("idle".to_string(), parts[4].parse().unwrap_or(0));
-                    data.insert("iowait".to_string(), parts[5].parse().unwrap_or(0));
-                    data.insert("irq".to_string(), parts[6].parse().unwrap_or(0));
-                    data.insert("softirq".to_string(), parts[7].parse().unwrap_or(0));
-                    data.insert("steal".to_string(), parts[8].parse().unwrap_or(0));
-                    data.insert("guest".to_string(), parts[9].parse().unwrap_or(0));
-                    data.insert("guest_nice".to_string(), parts[10].parse().unwrap_or(0));
+                    data.insert("user", parts[1].parse().unwrap_or(0));
+                    data.insert("nice", parts[2].parse().unwrap_or(0));
+                    data.insert("system", parts[3].parse().unwrap_or(0));
+                    data.insert("idle", parts[4].parse().unwrap_or(0));
+                    data.insert("iowait", parts[5].parse().unwrap_or(0));
+                    data.insert("irq", parts[6].parse().unwrap_or(0));
+                    data.insert("softirq", parts[7].parse().unwrap_or(0));
+                    data.insert("steal", parts[8].parse().unwrap_or(0));
+                    data.insert("guest", parts[9].parse().unwrap_or(0));
+                    data.insert("guest_nice", parts[10].parse().unwrap_or(0));
                 }
                 "procs_running" if parts.len() >= 2 => {
-                    data.insert("procs_running".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("procs_running", parts[1].parse().unwrap_or(0));
                 }
                 "procs_blocked" if parts.len() >= 2 => {
-                    data.insert("procs_blocked".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("procs_blocked", parts[1].parse().unwrap_or(0));
                 }
                 "intr" if parts.len() >= 2 => {
-                    data.insert("intr".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("intr", parts[1].parse().unwrap_or(0));
                 }
                 "ctxt" if parts.len() >= 2 => {
-                    data.insert("ctxt".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("ctxt", parts[1].parse().unwrap_or(0));
                 }
                 "btime" if parts.len() >= 2 => {
-                    data.insert("btime".to_string(), parts[1].parse().unwrap_or(0));
+                    data.insert("btime", parts[1].parse().unwrap_or(0));
                 }
                 _ => {}
             }
@@ -433,17 +434,23 @@ impl VmStatCollector {
     }
 
     /// 读取 /proc/vmstat
-    fn read_vmstat(&self) -> Result<HashMap<String, u64>> {
+    fn read_vmstat(&self) -> Result<HashMap<&'static str, u64>> {
         let path = self.proc_path.join("vmstat");
         let content = fs::read_to_string(&path)?;
 
-        let mut data = HashMap::new();
+        let mut data: HashMap<&'static str, u64> = HashMap::new();
 
         for line in content.lines() {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 2 {
                 if let Ok(value) = parts[1].parse::<u64>() {
-                    data.insert(parts[0].to_string(), value);
+                    match parts[0] {
+                        "pgpgin" => { data.insert("pgpgin", value); },
+                        "pgpgout" => { data.insert("pgpgout", value); },
+                        "pswpin" => { data.insert("pswpin", value); },
+                        "pswpout" => { data.insert("pswpout", value); },
+                        _ => {} // 我们只记录这 4 个指标，其他的忽略，实现 Zero Allocation
+                    }
                 }
             }
         }
@@ -452,22 +459,24 @@ impl VmStatCollector {
     }
 
     /// 读取 /proc/meminfo
-    fn read_meminfo(&self) -> Result<HashMap<String, u64>> {
+    fn read_meminfo(&self) -> Result<HashMap<&'static str, u64>> {
         let meminfo = self.sysinfo.meminfo().map_err(|e| {
             VmstatError::Io(std::io::Error::other(format!("读取 meminfo 失败: {}", e)))
         })?;
 
-        let mut data = HashMap::new();
-        data.insert("MemTotal".to_string(), meminfo.mem_total);
-        data.insert("MemFree".to_string(), meminfo.mem_free);
-        data.insert("MemAvailable".to_string(), meminfo.mem_available);
-        data.insert("Buffers".to_string(), meminfo.buffers);
-        data.insert("Cached".to_string(), meminfo.cached);
-        data.insert("SwapTotal".to_string(), meminfo.swap_total);
-        data.insert("SwapFree".to_string(), meminfo.swap_free);
-        data.insert("Active".to_string(), meminfo.active);
-        data.insert("Inactive".to_string(), meminfo.inactive);
-        data.insert("SReclaimable".to_string(), meminfo.sreclaimable);
+        let mut data: HashMap<&'static str, u64> = HashMap::new();
+        data.insert("MemTotal", meminfo.mem_total);
+        data.insert("MemFree", meminfo.mem_free);
+        data.insert("MemAvailable", meminfo.mem_available);
+        data.insert("Buffers", meminfo.buffers);
+        data.insert("Cached", meminfo.cached);
+        data.insert("SwapTotal", meminfo.swap_total);
+        data.insert("SwapFree", meminfo.swap_free);
+        data.insert("Active", meminfo.active);
+        data.insert("Inactive", meminfo.inactive);
+        data.insert("SReclaimable", meminfo.sreclaimable);
+        // SwapCached 在计算 swpd 时需要
+        data.insert("SwapCached", meminfo.swap_cached);
 
         Ok(data)
     }
@@ -485,7 +494,8 @@ impl VmStatCollector {
                 swpd: meminfo
                     .get("SwapTotal")
                     .unwrap_or(&0)
-                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0)),
+                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0))
+                    .saturating_sub(*meminfo.get("SwapCached").unwrap_or(&0)),
                 free: *meminfo.get("MemFree").unwrap_or(&0),
                 buff: *meminfo.get("Buffers").unwrap_or(&0),
                 cache: meminfo.get("Cached").unwrap_or(&0)
@@ -578,7 +588,8 @@ impl VmStatCollector {
                 swpd: meminfo
                     .get("SwapTotal")
                     .unwrap_or(&0)
-                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0)),
+                    .saturating_sub(*meminfo.get("SwapFree").unwrap_or(&0))
+                    .saturating_sub(*meminfo.get("SwapCached").unwrap_or(&0)),
                 free: *meminfo.get("MemFree").unwrap_or(&0),
                 buff: *meminfo.get("Buffers").unwrap_or(&0),
                 cache: meminfo.get("Cached").unwrap_or(&0)
@@ -724,7 +735,7 @@ mod tests {
         assert!(!stats.is_empty());
 
         // 检查是否包含关键字段
-        let has_mem_total = stats.iter().any(|(k, _)| k == "MemTotal");
+        let has_mem_total = stats.iter().any(|(k, _)| *k == "MemTotal");
         assert!(has_mem_total);
     }
 

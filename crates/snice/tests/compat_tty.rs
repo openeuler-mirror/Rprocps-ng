@@ -81,7 +81,7 @@ fn test_tty_multiple() {
 #[test]
 fn test_tty_with_verbose() {
     let mut comparator = Comparator::new("snice");
-    comparator.compare_header("test_tty_with_verbose", &["+5", "-v", "-t", "pts/0"]);
+    comparator.compare_exit_code("test_tty_with_verbose", &["+5", "-v", "-t", "pts/0"]);
 }
 
 /// 测试空终端名

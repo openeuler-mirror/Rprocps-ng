@@ -5,11 +5,10 @@
 //! # 示例
 //!
 //! ```no_run
-//! use clap::Parser;
 //! use free::cli::Cli;
 //! use free::config::Config;
 //!
-//! let cli = Cli::parse();
+//! let cli = Cli::try_parse().unwrap();
 //! let config = Config::from_cli(&cli).unwrap();
 //! ```
 
@@ -76,11 +75,10 @@ impl Config {
     /// # 示例
     ///
     /// ```no_run
-    /// use clap::Parser;
     /// use free::cli::Cli;
     /// use free::config::Config;
     ///
-    /// let cli = Cli::parse_from(["free", "-m", "-h"]);
+    /// let cli = Cli::try_parse_from(["free", "-m", "-h"]).unwrap();
     /// let config = Config::from_cli(&cli).unwrap();
     /// assert!(config.human_readable);
     /// ```

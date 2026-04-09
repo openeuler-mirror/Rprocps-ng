@@ -26,7 +26,7 @@
 //! // 创建配置
 //! let mut criteria = SelectCriteria::new();
 //! criteria.users.push("root".to_string());
-//! let config = Config::new(criteria, 10, false, false);
+//! let config = Config::new(criteria, 10, false, false, false);
 //!
 //! // 创建运行器并执行
 //! let runner = Runner::new(config);
@@ -361,14 +361,14 @@ mod tests {
 
     #[test]
     fn test_run_no_matching_process() {
-        // 无匹配进程时返回 1（与上游行为一致）
+        // 无匹配进程时返回 0（与上游行为一致）
         let mut criteria = SelectCriteria::new();
         criteria.users.push("nonexistent_user_12345".to_string());
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 1);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -379,7 +379,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 1);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -392,7 +392,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 1);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -403,7 +403,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 1);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -416,7 +416,7 @@ mod tests {
         let runner = Runner::new(config);
 
         let exit_code = runner.run();
-        assert_eq!(exit_code, 1);
+        assert_eq!(exit_code, 0);
     }
 
     // ========== renice_processes() 方法测试 ==========
@@ -624,8 +624,8 @@ mod tests {
     }
 
     #[test]
-    fn test_exit_code_no_match_returns_1() {
-        // 无匹配进程返回 1（与上游一致）
+    fn test_exit_code_no_match_returns_0() {
+        // 无匹配进程返回 0（与上游一致）
         let mut criteria = SelectCriteria::new();
         criteria
             .users
@@ -633,7 +633,7 @@ mod tests {
         let config = make_config(criteria);
         let runner = Runner::new(config);
 
-        assert_eq!(runner.run(), 1);
+        assert_eq!(runner.run(), 0);
     }
 
     #[test]

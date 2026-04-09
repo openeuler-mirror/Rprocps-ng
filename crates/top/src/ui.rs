@@ -215,15 +215,18 @@ impl TopUI {
         };
 
         // 渲染进程列表
+        let mut line_buffer = String::with_capacity(120);
         for process in processes.iter().take(available_lines) {
-            let line = self.formatter.format_process(
+            line_buffer.clear();
+            self.formatter.format_process(
                 process,
                 config.show_cmdline,
                 config.show_container_id,
                 config.show_pod_name,
-                config.show_namespace
+                config.show_namespace,
+                &mut line_buffer
             );
-            self.write_line(&line)?;
+            self.write_line(&line_buffer)?;
         }
 
         // 刷新输出
@@ -658,7 +661,8 @@ mod tests {
         let formatter = create_test_formatter();
         let ui = TopUI::new(formatter).unwrap();
         let process = create_test_process();
-        let line = ui.formatter().format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        ui.formatter().format_process(&process, false, false, false, false, &mut line);
         assert!(line.contains("19339"));
         assert!(line.contains("dev"));
     }
@@ -704,7 +708,8 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let mut process = create_test_process();
         process.command = "a".repeat(200);
-        let line = ui.formatter().format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        ui.formatter().format_process(&process, false, false, false, false, &mut line);
         // 长命令应该被截断
         assert!(line.len() <= 200);
     }
@@ -715,7 +720,8 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let mut process = create_test_process();
         process.user = "verylongusername".to_string();
-        let line = ui.formatter().format_process(&process, false, false, false, false);
+        let mut line = String::new();
+        ui.formatter().format_process(&process, false, false, false, false, &mut line);
         // 用户名应该被截断到 9 字符
         assert!(line.contains("verylongu"));
     }
@@ -729,8 +735,10 @@ mod tests {
         let ui = TopUI::new(formatter).unwrap();
         let process = create_test_process();
 
-        let line_without_cmdline = ui.formatter().format_process(&process, false, false, false, false);
-        let line_with_cmdline = ui.formatter().format_process(&process, true, false, false, false);
+        let mut line_without_cmdline = String::new();
+        ui.formatter().format_process(&process, false, false, false, false, &mut line_without_cmdline);
+        let mut line_with_cmdline = String::new();
+        ui.formatter().format_process(&process, true, false, false, false, &mut line_with_cmdline);
 
         // 不显示命令行时只显示命令名
         assert!(line_without_cmdline.contains("node"));
