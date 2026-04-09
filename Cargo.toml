@@ -32,8 +32,9 @@ serde_json = { version = "1.0", default-features = false, features = ["alloc"] }
 opt-level = "z"
 lto = "fat"
 codegen-units = 1
-strip = true
+strip = "symbols"
 panic = "abort"
 
 [profile.release.package."*"]
 opt-level = "z"
+strip = "symbols"
