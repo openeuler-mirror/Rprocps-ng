@@ -27,12 +27,14 @@ fn main() {
 /// - 1: 未找到匹配进程或参数错误（与原生 pidof 兼容）
 fn run() -> i32 {
     // 1. 解析命令行参数
-    let cli_args = match cli::try_parse() {
+    let cli_args = match cli::Cli::try_parse() {
         Ok(args) => args,
         Err(e) => {
-            // 将 clap 错误转换为 procps-ng 兼容的错误消息
+            if e == "DisplayVersion" {
+                cli::print_version();
+                return 0;
+            }
             handle_parse_error(&e);
-            // 原生 pidof 在参数错误时返回 1，而不是 2
             return 1;
         }
     };
@@ -81,7 +83,7 @@ fn get_program_path() -> String {
 /// # 参数
 ///
 /// - `e`: clap 解析错误
-fn handle_parse_error(e: &clap::Error) {
+fn handle_parse_error(e: &str) {
     let msg = e.to_string();
     let program_path = get_program_path();
 

@@ -29,112 +29,108 @@
 //! }
 //! ```
 
-use clap::Parser;
+use std::ffi::OsString;
+use pico_args::Arguments;
 
 /// pidof - 查找正在运行的程序的进程 ID
-#[derive(Parser, Debug, Clone, Default)]
-#[command(
-    name = "pidof",
-    version,
-    about = "find the process ID of a running program",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
-    /// 仅返回一个 PID
-    #[arg(short = 's', long = "single-shot")]
     pub single_shot: bool,
-
-    /// 仅返回相同根目录的进程
-    #[arg(short = 'c', long = "check-root")]
     pub check_root: bool,
-
-    /// 静默模式，仅设置退出码
-    #[arg(short = 'q')]
     pub quiet: bool,
-
-    /// 包含内核工作线程
-    #[arg(short = 'w', long = "with-workers")]
     pub with_workers: bool,
-
-    /// 同时匹配脚本
-    #[arg(short = 'x')]
     pub scripts: bool,
-
-    /// 排除指定 PID（支持逗号分隔）
-    #[arg(short = 'o', long = "omit-pid", value_name = "PID,...")]
     pub omit_pid: Vec<String>,
-
-    /// 包含线程
-    #[arg(short = 't', long = "lightweight")]
     pub lightweight: bool,
-
-    /// 自定义分隔符
-    #[arg(short = 'S', long = "separator", value_name = "SEP")]
     pub separator: Option<String>,
-
-    /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
-
-    /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
-
-    /// 要查找的程序名
-    #[arg(value_name = "program")]
     pub programs: Vec<String>,
 }
 
 impl Cli {
-    /// 解析命令行参数
-    ///
-    /// # 返回值
-    ///
-    /// 解析后的 Cli 结构体
     pub fn parse_args() -> Self {
-        Self::parse()
+        parse()
     }
 
-    /// 尝试解析命令行参数，返回 Result
-    ///
-    /// # 返回值
-    ///
-    /// 成功时返回 Cli 结构体，失败时返回 clap::Error
-    pub fn try_parse_args() -> Result<Self, clap::Error> {
+    pub fn try_parse() -> Result<Self, String> {
+        Self::try_parse_from(std::env::args_os())
+    }
+
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<OsString> + Clone,
+    {
+        let mut iter = iter.into_iter();
+        let _program_name = iter.next();
+
+        let mut raw_args: Vec<OsString> = iter.map(Into::into).collect();
+        let mut cli = Cli::default();
+
+        let pos_args = if let Some(idx) = raw_args.iter().position(|a| a == "--") {
+            let pos = raw_args.split_off(idx);
+            pos.into_iter().skip(1).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+
+        let mut pico = Arguments::from_vec(raw_args);
+
+        cli.single_shot = pico.contains(["-s", "--single-shot"]);
+        cli.check_root = pico.contains(["-c", "--check-root"]);
+        cli.quiet = pico.contains("-q");
+        cli.with_workers = pico.contains(["-w", "--with-workers"]);
+        cli.scripts = pico.contains("-x");
+        cli.lightweight = pico.contains(["-t", "--lightweight"]);
+        cli.help = pico.contains(["-h", "--help"]);
+        cli.version = pico.contains(["-V", "--version"]);
+
+        macro_rules! extract_opt {
+            ($pico:ident, $keys:expr) => {
+                match $pico.opt_value_from_str($keys) {
+                    Ok(val) => val,
+                    Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
+        }
+
+        cli.separator = extract_opt!(pico, ["-S", "--separator"]);
+
+        // Handle multiple -o options
+        while let Some(pid) = extract_opt!(pico, ["-o", "--omit-pid"]) {
+            cli.omit_pid.push(pid);
+        }
+
+        let mut remaining = pico.finish();
+        remaining.extend(pos_args);
+
+        let mut programs = Vec::new();
+        for arg in remaining {
+            let arg_str = arg.into_string().map_err(|_| "invalid argument".to_string())?;
+            if arg_str.starts_with("--") && arg_str.len() > 2 {
+                return Err(format!("unrecognized option '{}'", arg_str));
+            } else if arg_str.starts_with("-") && arg_str.len() == 2 {
+                return Err(format!("invalid option -- '{}'", arg_str.chars().nth(1).unwrap()));
+            }
+            programs.push(arg_str);
+        }
+
+        cli.programs = programs;
+        Ok(cli)
+    }
+
+    pub fn try_parse_args() -> Result<Self, String> {
         Self::try_parse()
     }
 }
 
-/// 解析命令行参数
-///
-/// 这是模块级别的便捷函数，等同于 `Cli::parse_args()`。
-///
-/// # 返回值
-///
-/// 解析后的 Cli 结构体
-///
-/// # 示例
-///
-/// ```no_run
-/// use pidof::cli;
-///
-/// let cli = cli::parse();
-/// println!("Programs: {:?}", cli.programs);
-/// ```
 pub fn parse() -> Cli {
-    Cli::parse_args()
-}
-
-/// 尝试解析命令行参数
-///
-/// 与 `parse()` 不同，此函数在解析失败时返回错误而不是退出程序。
-///
-/// # 返回值
-///
-/// 成功时返回 Cli 结构体，失败时返回 clap::Error
-pub fn try_parse() -> Result<Cli, clap::Error> {
-    Cli::try_parse_args()
+    Cli::try_parse().unwrap_or_else(|e| {
+        eprintln!("pidof: {}", e);
+        std::process::exit(1);
+    })
 }
 
 /// 打印帮助信息到标准输出
@@ -208,10 +204,8 @@ pub fn print_version() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
-
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
         let mut full_args = vec!["pidof"];
         full_args.extend(args);
         Cli::try_parse_from(full_args)
