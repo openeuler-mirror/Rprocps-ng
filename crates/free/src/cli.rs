@@ -14,7 +14,41 @@
 //! }
 //! ```
 
-use clap::{Arg, ArgAction, ArgGroup, Command};
+use pico_args::Arguments;
+
+/// 展开短选项组合
+///
+/// 将类似 `-mwt` 展开为 `-m`, `-w`, `-t`，
+/// 将类似 `-c5` 展开为 `-c`, `5`，
+/// 以及混合的 `-mwtc5` 展开为 `-m`, `-w`, `-t`, `-c`, `5`。
+/// 对于 `free` 命令，只有 `-c` 和 `-s` 可以带参数。
+fn expand_short_options(args: impl IntoIterator<Item = std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    let mut expanded = Vec::new();
+    for arg in args {
+        let arg_str = arg.to_string_lossy();
+        if arg_str.starts_with("--") {
+            expanded.push(arg);
+        } else if arg_str.starts_with('-') && arg_str.len() > 2 {
+            let chars: Vec<char> = arg_str.chars().collect();
+            let mut i = 1;
+            while i < chars.len() {
+                let ch = chars[i];
+                expanded.push(std::ffi::OsString::from(format!("-{}", ch)));
+                if ch == 'c' || ch == 's' {
+                    if i + 1 < chars.len() {
+                        let value: String = chars[i + 1..].iter().collect();
+                        expanded.push(std::ffi::OsString::from(value));
+                    }
+                    break;
+                }
+                i += 1;
+            }
+        } else {
+            expanded.push(arg);
+        }
+    }
+    expanded
+}
 
 /// free 命令行参数
 ///
@@ -76,8 +110,8 @@ pub struct Cli {
     /// 以单行格式输出
     pub line: bool,
 
-    /// 每 N 秒重复输出一次
-    pub refresh_interval: Option<f64>,
+    /// 每 N 秒重复输出一次（由于避免引入 f64，存储为毫秒数）
+    pub refresh_interval_ms: Option<u64>,
 
     /// 输出 N 次后退出
     pub count: Option<i64>,
@@ -91,71 +125,116 @@ pub struct Cli {
 
 impl Cli {
     /// 解析命令行参数
-    pub fn try_parse() -> Result<Self, clap::Error> {
+    pub fn try_parse() -> Result<Self, String> {
         Self::try_parse_from(std::env::args_os())
     }
 
     /// 从指定的迭代器解析命令行参数
-    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, clap::Error>
+    pub fn try_parse_from<I, T>(iter: I) -> Result<Self, String>
     where
         I: IntoIterator<Item = T>,
         T: Into<std::ffi::OsString> + Clone,
     {
-        let matches = Command::new("free")
-            .disable_help_flag(true)
-            .disable_version_flag(true)
-            .group(ArgGroup::new("unit").multiple(false))
-            .arg(Arg::new("bytes").short('b').long("bytes").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("kibi").short('k').long("kibi").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("mebi").short('m').long("mebi").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("gibi").short('g').long("gibi").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("tebi").long("tebi").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("pebi").long("pebi").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("kilo").long("kilo").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("mega").long("mega").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("giga").long("giga").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("tera").long("tera").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("peta").long("peta").action(ArgAction::SetTrue).group("unit"))
-            .arg(Arg::new("si").long("si").action(ArgAction::SetTrue))
-            .arg(Arg::new("human").short('h').long("human").action(ArgAction::SetTrue))
-            .arg(Arg::new("wide").short('w').long("wide").action(ArgAction::SetTrue))
-            .arg(Arg::new("total").short('t').long("total").action(ArgAction::SetTrue))
-            .arg(Arg::new("lohi").short('l').long("lohi").action(ArgAction::SetTrue))
-            .arg(Arg::new("committed").short('v').long("committed").action(ArgAction::SetTrue))
-            .arg(Arg::new("line").short('L').long("line").action(ArgAction::SetTrue))
-            .arg(Arg::new("seconds").short('s').long("seconds").allow_hyphen_values(true).num_args(1))
-            .arg(Arg::new("count").short('c').long("count").allow_hyphen_values(true).num_args(1))
-            .arg(Arg::new("help").long("help").action(ArgAction::SetTrue))
-            .arg(Arg::new("version").short('V').long("version").action(ArgAction::SetTrue))
-            .try_get_matches_from(iter)?;
+        let mut iter = iter.into_iter();
+        let _program_name = iter.next(); // Skip program name
+
+        let args = iter.map(Into::into);
+        let expanded = expand_short_options(args);
+        let mut matches = Arguments::from_vec(expanded);
 
         let mut cli = Cli::default();
-        cli.bytes = matches.get_flag("bytes");
-        cli.kibi = matches.get_flag("kibi");
-        cli.mebi = matches.get_flag("mebi");
-        cli.gibi = matches.get_flag("gibi");
-        cli.tebi = matches.get_flag("tebi");
-        cli.pebi = matches.get_flag("pebi");
-        cli.kilo = matches.get_flag("kilo");
-        cli.mega = matches.get_flag("mega");
-        cli.giga = matches.get_flag("giga");
-        cli.tera = matches.get_flag("tera");
-        cli.peta = matches.get_flag("peta");
-        cli.si = matches.get_flag("si");
-        cli.human_readable = matches.get_flag("human");
-        cli.wide = matches.get_flag("wide");
-        cli.total = matches.get_flag("total");
-        cli.lohi = matches.get_flag("lohi");
-        cli.committed = matches.get_flag("committed");
-        cli.line = matches.get_flag("line");
-        cli.help = matches.get_flag("help");
-        cli.version = matches.get_flag("version");
+        cli.bytes = matches.contains(["-b", "--bytes"]);
+        cli.kibi = matches.contains(["-k", "--kibi"]);
+        cli.mebi = matches.contains(["-m", "--mebi"]);
+        cli.gibi = matches.contains(["-g", "--gibi"]);
+        cli.tebi = matches.contains("--tebi");
+        cli.pebi = matches.contains("--pebi");
+        cli.kilo = matches.contains("--kilo");
+        cli.mega = matches.contains("--mega");
+        cli.giga = matches.contains("--giga");
+        cli.tera = matches.contains("--tera");
+        cli.peta = matches.contains("--peta");
+        cli.si = matches.contains("--si");
+        cli.human_readable = matches.contains(["-h", "--human"]);
+        cli.wide = matches.contains(["-w", "--wide"]);
+        cli.total = matches.contains(["-t", "--total"]);
+        cli.lohi = matches.contains(["-l", "--lohi"]);
+        cli.committed = matches.contains(["-v", "--committed"]);
+        cli.line = matches.contains(["-L", "--line"]);
+        cli.help = matches.contains("--help");
+        cli.version = matches.contains(["-V", "--version"]);
 
-        if let Some(s) = matches.get_one::<String>("seconds") {
-            cli.refresh_interval = s.parse::<f64>().ok();
+        let sec_val: Result<Option<String>, _> = matches.opt_value_from_str(["-s", "--seconds"]);
+        match sec_val {
+            Ok(Some(s)) => {
+                let s_trim = s.trim();
+                let mut is_negative = false;
+                let num_str = if s_trim.starts_with('-') {
+                    is_negative = true;
+                    &s_trim[1..]
+                } else {
+                    s_trim
+                };
+                
+                let ms = if let Some((int_part, frac_part)) = num_str.split_once('.') {
+                    let secs: u64 = int_part.parse().map_err(|_| format!("invalid argument: '{}'", s))?;
+                    let mut frac_str = frac_part.to_string();
+                    if frac_str.len() > 3 {
+                        frac_str.truncate(3);
+                    } else {
+                        while frac_str.len() < 3 {
+                            frac_str.push('0');
+                        }
+                    }
+                    let millis: u64 = frac_str.parse().map_err(|_| format!("invalid argument: '{}'", s))?;
+                    secs.saturating_mul(1000).saturating_add(millis)
+                } else {
+                    let secs: u64 = num_str.parse().map_err(|_| format!("invalid argument: '{}'", s))?;
+                    secs.saturating_mul(1000)
+                };
+                
+                cli.refresh_interval_ms = Some(if is_negative { 0 } else { ms });
+            }
+            Ok(None) => {}
+            Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+            Err(e) => return Err(e.to_string()),
         }
-        if let Some(c) = matches.get_one::<String>("count") {
-            cli.count = c.parse::<i64>().ok();
+
+        let count_val: Result<Option<String>, _> = matches.opt_value_from_str(["-c", "--count"]);
+        match count_val {
+            Ok(Some(s)) => {
+                cli.count = Some(s.parse::<i64>().map_err(|_| format!("invalid argument: '{}'", s))?);
+            }
+            Ok(None) => {}
+            Err(pico_args::Error::OptionWithoutAValue(opt)) => return Err(format!("option requires an argument -- '{}'", opt.trim_start_matches('-'))),
+            Err(e) => return Err(e.to_string()),
+        }
+
+        let remaining = matches.finish();
+        for arg in remaining {
+            let arg_str = arg.to_string_lossy();
+            if arg_str.starts_with("--") {
+                return Err(format!("unrecognized option '{}'", arg_str));
+            } else if arg_str.starts_with('-') && arg_str.len() == 2 {
+                let opt_char = arg_str.chars().nth(1).unwrap();
+                return Err(format!("invalid option -- '{}'", opt_char));
+            } else if arg_str == "-s" || arg_str == "--seconds" {
+                return Err("option requires an argument -- 's'".to_string());
+            } else if arg_str == "-c" || arg_str == "--count" {
+                return Err("option requires an argument -- 'c'".to_string());
+            } else {
+                return Err(format!("unexpected argument '{}'", arg_str));
+            }
+        }
+
+        // Mutual exclusion check for units
+        let unit_flags = [
+            cli.bytes, cli.kibi, cli.mebi, cli.gibi, cli.tebi, cli.pebi,
+            cli.kilo, cli.mega, cli.giga, cli.tera, cli.peta,
+        ];
+        let set_units = unit_flags.iter().filter(|&&x| x).count();
+        if set_units > 1 {
+            return Err("ArgumentConflict".to_string());
         }
 
         Ok(cli)
@@ -277,7 +356,7 @@ mod tests {
         assert!(!cli.lohi);
         assert!(!cli.committed);
         assert!(!cli.line);
-        assert!(cli.refresh_interval.is_none());
+        assert!(cli.refresh_interval_ms.is_none());
         assert!(cli.count.is_none());
         assert!(!cli.help);
         assert!(!cli.version);
@@ -422,10 +501,10 @@ mod tests {
     fn test_repeat_options() {
         // seconds
         let cli = Cli::try_parse_from(["free", "-s", "2"]).unwrap();
-        assert_eq!(cli.refresh_interval, Some(2.0));
+        assert_eq!(cli.refresh_interval_ms, Some(2000));
 
         let cli = Cli::try_parse_from(["free", "--seconds", "1.5"]).unwrap();
-        assert_eq!(cli.refresh_interval, Some(1.5));
+        assert_eq!(cli.refresh_interval_ms, Some(1500));
 
         // count
         let cli = Cli::try_parse_from(["free", "-c", "5"]).unwrap();
@@ -436,7 +515,7 @@ mod tests {
 
         // 组合使用
         let cli = Cli::try_parse_from(["free", "-s", "2", "-c", "5"]).unwrap();
-        assert_eq!(cli.refresh_interval, Some(2.0));
+        assert_eq!(cli.refresh_interval_ms, Some(2000));
         assert_eq!(cli.count, Some(5));
     }
 
@@ -445,11 +524,11 @@ mod tests {
     fn test_negative_and_zero_values() {
         // 负数间隔
         let cli = Cli::try_parse_from(["free", "-s", "-1"]).unwrap();
-        assert_eq!(cli.refresh_interval, Some(-1.0));
+        assert_eq!(cli.refresh_interval_ms, Some(0));
 
         // 零间隔
         let cli = Cli::try_parse_from(["free", "-s", "0"]).unwrap();
-        assert_eq!(cli.refresh_interval, Some(0.0));
+        assert_eq!(cli.refresh_interval_ms, Some(0));
 
         // 负数计数
         let cli = Cli::try_parse_from(["free", "-c", "-5"]).unwrap();
