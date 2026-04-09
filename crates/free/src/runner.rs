@@ -149,7 +149,7 @@ impl Runner {
                 if !self.config.line {
                     writeln!(writer)?;
                 }
-                thread::sleep(Duration::from_secs_f64(self.config.interval));
+                thread::sleep(Duration::from_millis(self.config.interval_ms));
             }
         }
 
@@ -180,7 +180,7 @@ impl Runner {
                 writeln!(writer)?;
             }
 
-            thread::sleep(Duration::from_secs_f64(self.config.interval));
+            thread::sleep(Duration::from_millis(self.config.interval_ms));
         }
     }
 }
@@ -321,7 +321,7 @@ mod tests {
     fn test_run_mode_loop_with_count_one() {
         let config = Config {
             mode: RunMode::LoopWithCount(1),
-            interval: 0.01, // 使用很短的间隔以加快测试
+            interval_ms: 10, // 使用很短的间隔以加快测试
             ..Config::default()
         };
         let mut runner = Runner::new(config);
@@ -335,7 +335,7 @@ mod tests {
     fn test_run_mode_loop_with_count_two() {
         let config = Config {
             mode: RunMode::LoopWithCount(2),
-            interval: 0.01, // 使用很短的间隔以加快测试
+            interval_ms: 10, // 使用很短的间隔以加快测试
             ..Config::default()
         };
         let mut runner = Runner::new(config);

@@ -329,55 +329,55 @@ impl FreeFormatter {
         let bytes = value_kib.saturating_mul(1024);
 
         if self.config.si {
-            self.humanize_si(bytes as f64)
+            self.humanize_si(bytes)
         } else {
-            self.humanize_binary(bytes as f64)
+            self.humanize_binary(bytes)
         }
     }
 
     /// SI 单位人类可读格式
     ///
     /// 使用 1000 进制转换，后缀为 K, M, G, T, P。
-    fn humanize_si(&self, bytes: f64) -> String {
-        const K: f64 = 1_000.0;
-        const M: f64 = 1_000_000.0;
-        const G: f64 = 1_000_000_000.0;
-        const T: f64 = 1_000_000_000_000.0;
-        const P: f64 = 1_000_000_000_000_000.0;
+    fn humanize_si(&self, bytes: u64) -> String {
+        const K: u64 = 1_000;
+        const M: u64 = 1_000_000;
+        const G: u64 = 1_000_000_000;
+        const T: u64 = 1_000_000_000_000;
+        const P: u64 = 1_000_000_000_000_000;
 
         if bytes >= P {
-            Self::format_human_value(bytes / P, "P")
+            Self::format_human_value(bytes, P, "P")
         } else if bytes >= T {
-            Self::format_human_value(bytes / T, "T")
+            Self::format_human_value(bytes, T, "T")
         } else if bytes >= G {
-            Self::format_human_value(bytes / G, "G")
+            Self::format_human_value(bytes, G, "G")
         } else if bytes >= M {
-            Self::format_human_value(bytes / M, "M")
+            Self::format_human_value(bytes, M, "M")
         } else {
-            Self::format_human_value(bytes / K, "K")
+            Self::format_human_value(bytes, K, "K")
         }
     }
 
     /// 二进制单位人类可读格式
     ///
     /// 使用 1024 进制转换，后缀为 Ki, Mi, Gi, Ti, Pi。
-    fn humanize_binary(&self, bytes: f64) -> String {
-        const K: f64 = 1024.0;
-        const M: f64 = 1024.0 * 1024.0;
-        const G: f64 = 1024.0 * 1024.0 * 1024.0;
-        const T: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0;
-        const P: f64 = 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0;
+    fn humanize_binary(&self, bytes: u64) -> String {
+        const K: u64 = 1024;
+        const M: u64 = 1024 * 1024;
+        const G: u64 = 1024 * 1024 * 1024;
+        const T: u64 = 1024 * 1024 * 1024 * 1024;
+        const P: u64 = 1024 * 1024 * 1024 * 1024 * 1024;
 
         if bytes >= P {
-            Self::format_human_value(bytes / P, "Pi")
+            Self::format_human_value(bytes, P, "Pi")
         } else if bytes >= T {
-            Self::format_human_value(bytes / T, "Ti")
+            Self::format_human_value(bytes, T, "Ti")
         } else if bytes >= G {
-            Self::format_human_value(bytes / G, "Gi")
+            Self::format_human_value(bytes, G, "Gi")
         } else if bytes >= M {
-            Self::format_human_value(bytes / M, "Mi")
+            Self::format_human_value(bytes, M, "Mi")
         } else {
-            Self::format_human_value(bytes / K, "Ki")
+            Self::format_human_value(bytes, K, "Ki")
         }
     }
 
@@ -389,12 +389,15 @@ impl FreeFormatter {
     ///
     /// 注意：原生 free 命令在显示整数时使用向下取整（floor），
     /// 而在显示一位小数时使用标准舍入。
-    fn format_human_value(value: f64, suffix: &str) -> String {
-        if value < 10.0 {
-            format!("{:.1}{}", value, suffix)
+    fn format_human_value(bytes: u64, divisor: u64, suffix: &str) -> String {
+        let value_times_100 = (bytes as u128 * 100) / (divisor as u128);
+        if value_times_100 < 1000 {
+            // value < 10.0, print with 1 decimal place, rounding to nearest
+            let rounded_times_10 = (value_times_100 + 5) / 10;
+            format!("{}.{}{}", rounded_times_10 / 10, rounded_times_10 % 10, suffix)
         } else {
-            // 使用 floor 向下取整以匹配原生 free 的行为
-            format!("{:.0}{}", value.floor(), suffix)
+            // value >= 10.0, use floor
+            format!("{}{}", bytes / divisor, suffix)
         }
     }
 }

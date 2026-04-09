@@ -24,8 +24,8 @@ use crate::types::{RunMode, Unit};
 pub struct Config {
     /// 运行模式
     pub mode: RunMode,
-    /// 刷新间隔（秒）
-    pub interval: f64,
+    /// 刷新间隔（毫秒）
+    pub interval_ms: u64,
     /// 单位
     pub unit: Unit,
     /// 是否使用人类可读格式
@@ -48,7 +48,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             mode: RunMode::Once,
-            interval: 1.0,
+            interval_ms: 1000,
             unit: Unit::default(),
             human_readable: false,
             si: false,
@@ -87,14 +87,14 @@ impl Config {
         let mode = Self::determine_run_mode(cli);
 
         // 确定刷新间隔
-        let interval = cli.refresh_interval.unwrap_or(1.0).max(0.0);
+        let interval_ms = cli.refresh_interval_ms.unwrap_or(1000);
 
         // 确定单位
         let unit = Self::determine_unit(cli);
 
         Ok(Self {
             mode,
-            interval,
+            interval_ms,
             unit,
             human_readable: cli.human_readable,
             si: cli.si,
@@ -110,10 +110,10 @@ impl Config {
     ///
     /// 根据 -s/--seconds 和 -c/--count 选项确定运行模式。
     fn determine_run_mode(cli: &Cli) -> RunMode {
-        let interval = cli.refresh_interval.unwrap_or(0.0);
+        let interval_ms = cli.refresh_interval_ms.unwrap_or(0);
         let count = cli.count.unwrap_or(0);
 
-        match (interval > 0.0, count > 0) {
+        match (interval_ms > 0, count > 0) {
             // 有间隔和计数
             (true, true) => RunMode::LoopWithCount(count as usize),
             // 仅有间隔，无限循环
@@ -170,7 +170,7 @@ mod tests {
     fn test_config_default() {
         let config = Config::default();
         assert_eq!(config.mode, RunMode::Once);
-        assert_eq!(config.interval, 1.0);
+        assert_eq!(config.interval_ms, 1000);
         assert_eq!(config.unit, Unit::Kibi);
         assert!(!config.human_readable);
         assert!(!config.si);
@@ -318,7 +318,7 @@ mod tests {
         let cli = Cli::try_parse_from(["free", "-s", "2"]).unwrap();
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, RunMode::LoopInfinite);
-        assert_eq!(config.interval, 2.0);
+        assert_eq!(config.interval_ms, 2000);
     }
 
     /// 测试带间隔和计数的循环模式
@@ -327,7 +327,7 @@ mod tests {
         let cli = Cli::try_parse_from(["free", "-s", "2", "-c", "5"]).unwrap();
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, RunMode::LoopWithCount(5));
-        assert_eq!(config.interval, 2.0);
+        assert_eq!(config.interval_ms, 2000);
     }
 
     /// 测试仅有计数的循环模式
@@ -336,7 +336,7 @@ mod tests {
         let cli = Cli::try_parse_from(["free", "-c", "3"]).unwrap();
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, RunMode::LoopWithCount(3));
-        assert_eq!(config.interval, 1.0); // 默认间隔
+        assert_eq!(config.interval_ms, 1000); // 默认间隔
     }
 
     /// 测试计数为 1 时为单次执行
@@ -353,7 +353,7 @@ mod tests {
         let cli = Cli::try_parse_from(["free", "-s", "-1"]).unwrap();
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, RunMode::Once);
-        assert_eq!(config.interval, 0.0); // 负数被转换为 0
+        assert_eq!(config.interval_ms, 0); // 负数被转换为 0
     }
 
     /// 测试零间隔被忽略
