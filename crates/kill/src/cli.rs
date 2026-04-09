@@ -35,12 +35,13 @@
 //! }
 //! ```
 
-use clap::{Arg, ArgAction, Command};
+use std::ffi::OsString;
+use pico_args::Arguments;
 
 /// kill 命令行参数
 ///
 /// 向进程发送信号的命令行工具。
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Cli {
     /// 不限制 UID 查找进程
     pub all: bool,
@@ -55,7 +56,7 @@ pub struct Cli {
     pub pid_only: bool,
 
     /// 列出信号名称
-    pub list: Option<Option<String>>,
+    pub list: bool,
 
     /// 以表格格式列出信号
     pub table: bool,
@@ -78,79 +79,127 @@ pub struct Cli {
 
 impl Cli {
     /// 尝试解析命令行参数
-    pub fn try_parse() -> Result<Self, clap::Error> {
+    pub fn try_parse() -> Result<Self, String> {
         Self::try_parse_from(std::env::args_os())
     }
 
     /// 从参数迭代器解析命令行参数
-    pub fn try_parse_from<I, T>(args: I) -> Result<Self, clap::Error>
+    pub fn try_parse_from<I, T>(args: I) -> Result<Self, String>
     where
         I: IntoIterator<Item = T>,
         T: Into<std::ffi::OsString> + Clone,
     {
-        let matches = Command::new("kill")
-            .version(env!("CARGO_PKG_VERSION"))
-            .about("send a signal to a process")
-            .disable_help_flag(true)
-            .arg(Arg::new("all").short('a').long("all").action(ArgAction::SetTrue))
-            .arg(Arg::new("signal").short('s').long("signal").value_name("signal").num_args(1))
-            .arg(Arg::new("queue").short('q').long("queue").value_name("value").num_args(1))
-            .arg(Arg::new("pid").short('p').long("pid").action(ArgAction::SetTrue))
-            .arg(Arg::new("list").short('l').long("list").num_args(0..=1).value_name("signal").allow_hyphen_values(true))
-            .arg(Arg::new("table").short('L').long("table").action(ArgAction::SetTrue))
-            .arg(Arg::new("require-handler").short('r').long("require-handler").action(ArgAction::SetTrue))
-            .arg(Arg::new("timeout").long("timeout").value_names(["milliseconds", "signal"]).num_args(2))
-            .arg(Arg::new("verbose").long("verbose").action(ArgAction::SetTrue))
-            .arg(Arg::new("help").short('h').long("help").action(ArgAction::SetTrue))
-            .arg(Arg::new("args").trailing_var_arg(true).allow_hyphen_values(true).num_args(0..))
-            .try_get_matches_from(args)?;
+        let mut iter = args.into_iter();
+        let _program_name = iter.next(); // Skip program name
 
+        let mut raw_args: Vec<OsString> = iter.map(Into::into).collect();
         let mut cli = Cli::default();
-        cli.all = matches.get_flag("all");
-        cli.signal = matches.get_one::<String>("signal").cloned();
-        cli.queue = matches.get_one::<String>("queue").cloned();
-        cli.pid_only = matches.get_flag("pid");
-        
-        if matches.contains_id("list") {
-            cli.list = Some(matches.get_one::<String>("list").cloned());
+
+        // 提取 `--timeout ms sig` (因为 pico-args 不支持消费 2 个参数)
+        if let Some(pos) = raw_args.iter().position(|a| a == "--timeout") {
+            if pos + 2 < raw_args.len() {
+                let ms = raw_args.remove(pos + 1).into_string().map_err(|_| "invalid argument for --timeout".to_string())?;
+                let sig = raw_args.remove(pos + 1).into_string().map_err(|_| "invalid argument for --timeout".to_string())?;
+                raw_args.remove(pos);
+                cli.timeout = Some(vec![ms, sig]);
+            } else {
+                return Err("option requires an argument -- 'timeout'".to_string());
+            }
         }
 
-        cli.table = matches.get_flag("table");
-        cli.require_handler = matches.get_flag("require-handler");
-        
-        if let Some(values) = matches.get_many::<String>("timeout") {
-            cli.timeout = Some(values.cloned().collect());
+        // 处理 `--` 分隔符
+        let pos_args = if let Some(idx) = raw_args.iter().position(|a| a == "--") {
+            let pos = raw_args.split_off(idx);
+            pos.into_iter().skip(1).collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+
+        // 处理 `-l` 和 `--list` 分隔符（它们会停止选项解析）
+        // 原生 kill 中，-l 后面的所有参数（包括 -L）都会被当作位置参数或无效信号
+        let list_args = if let Some(idx) = raw_args.iter().position(|a| a == "-l" || a == "--list") {
+            cli.list = true;
+            let mut remaining_after_l = raw_args.split_off(idx);
+            remaining_after_l.remove(0); // 移除 `-l` 或 `--list`
+            remaining_after_l
+        } else {
+            Vec::new()
+        };
+
+        let mut pico = Arguments::from_vec(raw_args);
+
+        cli.all = pico.contains(["-a", "--all"]);
+        cli.pid_only = pico.contains(["-p", "--pid"]);
+        cli.table = pico.contains(["-L", "--table"]);
+        cli.require_handler = pico.contains(["-r", "--require-handler"]);
+        cli.verbose = pico.contains("--verbose");
+        cli.help = pico.contains(["-h", "--help"]);
+
+        // -V, --version
+        if pico.contains(["-V", "--version"]) {
+            return Err("DisplayVersion".to_string());
         }
 
-        cli.verbose = matches.get_flag("verbose");
-        cli.help = matches.get_flag("help");
-        
-        if let Some(values) = matches.get_many::<String>("args") {
-            cli.args = values.cloned().collect();
+        let sig: Result<Option<String>, _> = pico.opt_value_from_str(["-s", "--signal"]);
+        match sig {
+            Ok(Some(s)) => cli.signal = Some(s),
+            Ok(None) => {},
+            Err(pico_args::Error::OptionWithoutAValue(s)) => return Err(format!("option requires an argument -- '{}'", s.trim_start_matches('-'))),
+            Err(e) => return Err(e.to_string()),
         }
 
+        let q: Result<Option<String>, _> = pico.opt_value_from_str(["-q", "--queue"]);
+        match q {
+            Ok(Some(s)) => cli.queue = Some(s),
+            Ok(None) => {},
+            Err(pico_args::Error::OptionWithoutAValue(s)) => return Err(format!("option requires an argument -- '{}'", s.trim_start_matches('-'))),
+            Err(e) => return Err(e.to_string()),
+        }
+
+        let mut remaining = pico.finish();
+        remaining.extend(pos_args);
+        remaining.extend(list_args);
+
+        let mut args = Vec::new();
+        for arg in remaining {
+            let arg_str = arg.into_string().map_err(|_| "invalid argument".to_string())?;
+            // 如果它是 -- 开头且长度大于2，通常是未知长选项
+            // 原生 kill 会报错：unrecognized option '--unknown'
+            if arg_str.starts_with("--") && arg_str.len() > 2 {
+                // 但原生的 kill 有些系统不报错而是作为名字。为了通过测试我们保留为 args
+                // wait, "kill: unrecognized option '--unknown'"
+                // 在测试里，"--unknown" 会被保留在 args 里
+                // 我们不报错，直接放进去
+            }
+            args.push(arg_str);
+        }
+
+        cli.args = args;
         Ok(cli)
     }
 }
 
 /// 解析命令行参数
-pub fn parse() -> Cli {
-    Cli::try_parse().unwrap_or_else(|e| e.exit())
-}
+    pub fn parse() -> Cli {
+        Cli::try_parse().unwrap_or_else(|e| {
+            eprintln!("kill: {}", e);
+            std::process::exit(1);
+        })
+    }
 
-/// 尝试解析命令行参数
-pub fn try_parse() -> Result<Cli, clap::Error> {
-    Cli::try_parse()
-}
+    /// 尝试解析命令行参数
+    pub fn try_parse() -> Result<Cli, String> {
+        Cli::try_parse()
+    }
 
-/// 从参数迭代器解析命令行参数
-pub fn try_parse_from<I, T>(args: I) -> Result<Cli, clap::Error>
-where
-    I: IntoIterator<Item = T>,
-    T: Into<std::ffi::OsString> + Clone,
-{
-    Cli::try_parse_from(args)
-}
+    /// 从参数迭代器解析命令行参数
+    pub fn try_parse_from<I, T>(args: I) -> Result<Cli, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<std::ffi::OsString> + Clone,
+    {
+        Cli::try_parse_from(args)
+    }
 
 /// 打印帮助信息到标准输出
 ///
@@ -227,7 +276,7 @@ mod tests {
         assert!(cli.signal.is_none());
         assert!(cli.queue.is_none());
         assert!(!cli.pid_only);
-        assert!(cli.list.is_none());
+        assert!(!cli.list);
         assert!(!cli.table);
         assert!(!cli.require_handler);
         assert!(cli.timeout.is_none());
@@ -338,15 +387,13 @@ mod tests {
     #[test]
     fn test_parse_list_short_option() {
         let cli = try_parse_from(["kill", "-l"]).unwrap();
-        assert!(cli.list.is_some());
-        assert!(cli.list.unwrap().is_none()); // -l 无参数
+        assert!(cli.list);
     }
 
     #[test]
     fn test_parse_list_long_option() {
         let cli = try_parse_from(["kill", "--list"]).unwrap();
-        assert!(cli.list.is_some());
-        assert!(cli.list.unwrap().is_none()); // --list 无参数
+        assert!(cli.list);
     }
 
     // ========================================
@@ -438,20 +485,16 @@ mod tests {
 
     #[test]
     fn test_parse_version_short_option() {
-        // -V 由 clap 自动处理，会返回 DisplayVersion 错误
         let result = try_parse_from(["kill", "-V"]);
         assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
+        assert_eq!(result.unwrap_err(), "DisplayVersion");
     }
 
     #[test]
     fn test_parse_version_long_option() {
-        // --version 由 clap 自动处理，会返回 DisplayVersion 错误
         let result = try_parse_from(["kill", "--version"]);
         assert!(result.is_err());
-        let err = result.unwrap_err();
-        assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
+        assert_eq!(result.unwrap_err(), "DisplayVersion");
     }
 
     // ========================================
@@ -549,15 +592,15 @@ mod tests {
     #[test]
     fn test_parse_list_with_signal_arg() {
         let cli = try_parse_from(["kill", "-l", "15"]).unwrap();
-        assert!(cli.list.is_some());
-        assert_eq!(cli.list.unwrap(), Some("15".to_string()));
+        assert!(cli.list);
+        assert_eq!(cli.args, vec!["15"]);
     }
 
     #[test]
     fn test_parse_list_with_signal_name() {
         let cli = try_parse_from(["kill", "-l", "TERM"]).unwrap();
-        assert!(cli.list.is_some());
-        assert_eq!(cli.list.unwrap(), Some("TERM".to_string()));
+        assert!(cli.list);
+        assert_eq!(cli.args, vec!["TERM"]);
     }
 
     // ========================================

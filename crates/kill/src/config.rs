@@ -198,13 +198,10 @@ impl Config {
     fn determine_operation(cli: &Cli) -> Operation {
         if cli.table {
             Operation::ListSignalsTable
-        } else if let Some(ref list_opt) = cli.list {
+        } else if cli.list {
             // -l 选项被使用
-            // 如果 -l 有直接参数（如 -l 15 或 -l=15），使用该参数
-            if let Some(ref signal) = list_opt {
-                Operation::QuerySignal(signal.clone())
-            } else if let Some(arg) = cli.args.first() {
-                // 如果 -l 没有直接参数，但 args 中有参数，使用第一个参数
+            if let Some(arg) = cli.args.first() {
+                // 如果 -l 后面有参数，使用第一个参数
                 Operation::QuerySignal(arg.clone())
             } else {
                 Operation::ListSignals
