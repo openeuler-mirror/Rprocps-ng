@@ -24,11 +24,30 @@
 //! - 名称: `SIGTERM`, `TERM`, `SIGKILL`, `KILL`
 //! - 短格式: `-9`, `-TERM`, `-KILL`（通过预处理转换为 `-s 9` 等）
 
-use clap::Parser;
 
 use crate::config::Config;
 use crate::error::SkillError;
 use crate::types::Signal;
+
+#[derive(Debug, Default)]
+pub struct Cli {
+    pub signal: Option<String>,
+    pub user: Vec<String>,
+    pub tty: Vec<String>,
+    pub command: Vec<String>,
+    pub pid: Vec<i32>,
+    pub verbose: u8,
+    pub interactive: bool,
+    pub no_action: bool,
+    pub list: bool,
+    pub table: bool,
+    pub fast: bool,
+    pub warnings: bool,
+    pub help: bool,
+    pub version_flag: bool,
+    pub args: Vec<String>,
+}
+
 
 /// 自定义帮助信息
 const HELP_MESSAGE: &str = "\
@@ -72,78 +91,6 @@ For more details see skill(1).
 /// skill - 按条件向进程发送信号
 ///
 /// 根据用户、终端、命令或 PID 选择进程并发送信号。
-#[derive(Parser, Debug)]
-#[command(
-    name = "skill",
-    version,
-    disable_help_flag = true,
-    disable_version_flag = true,
-    override_usage = "skill [signal] [options] <expression>",
-    about = "",
-    long_about = None,
-    after_help = ""
-)]
-pub struct Cli {
-    /// Signal to send (name or number) - internal use only, populated by preprocess_args
-    #[arg(skip)]
-    signal: Option<String>,
-
-    /// Select processes by user
-    #[arg(short = 'u', long = "user", value_name = "USER", hide = true)]
-    pub user: Vec<String>,
-
-    /// Select processes by terminal
-    #[arg(short = 't', long = "tty", value_name = "TTY", hide = true)]
-    pub tty: Vec<String>,
-
-    /// Select processes by command name
-    #[arg(short = 'c', long = "command", value_name = "COMMAND", hide = true)]
-    pub command: Vec<String>,
-
-    /// Select processes by PID
-    #[arg(short = 'p', long = "pid", value_name = "PID", hide = true)]
-    pub pid: Vec<i32>,
-
-    /// Explain what is being done
-    #[arg(short = 'v', long = "verbose", action = clap::ArgAction::Count)]
-    pub verbose: u8,
-
-    /// Interactive mode - confirm before sending signal
-    #[arg(short = 'i', long = "interactive", hide = true)]
-    pub interactive: bool,
-
-    /// Do not actually send signals, just print what would happen
-    #[arg(short = 'n', long = "no-action", hide = true)]
-    pub no_action: bool,
-
-    /// List all signal names
-    #[arg(short = 'l', long = "list", hide = true)]
-    pub list: bool,
-
-    /// List all signal names in a nice table
-    #[arg(short = 'L', long = "table", hide = true)]
-    pub table: bool,
-
-    /// Fast mode (not implemented)
-    #[arg(short = 'f', long = "fast", hide = true)]
-    pub fast: bool,
-
-    /// Enable warnings (not implemented)
-    #[arg(short = 'w', long = "warnings", hide = true)]
-    pub warnings: bool,
-
-    /// Display help and exit
-    #[arg(short = 'h', long = "help", hide = true)]
-    pub help: bool,
-
-    /// Output version information and exit
-    #[arg(short = 'V', long = "version", hide = true)]
-    pub version_flag: bool,
-
-    /// Positional arguments (users, terminals, commands, or PIDs in legacy syntax)
-    #[arg(value_name = "EXPRESSION", hide = true)]
-    pub args: Vec<String>,
-}
 
 /// 预处理命令行参数，提取传统信号格式并返回处理后的参数和信号
 ///
@@ -218,46 +165,7 @@ fn preprocess_args(args: Vec<String>) -> (Vec<String>, Option<String>, Option<St
     (result, signal, missing_arg_opt)
 }
 
-/// 从 clap 错误信息中提取选项名称和类型
-fn extract_option_from_error(err_msg: &str) -> Option<(String, bool)> {
-    // 尝试匹配 "unexpected argument '...'" 格式
-    if let Some(start) = err_msg.find('\'') {
-        if let Some(end) = err_msg[start + 1..].find('\'') {
-            let opt = &err_msg[start + 1..start + 1 + end];
-            // 处理 "-- -s" 这种格式（clap 的错误信息）
-            if opt.starts_with("-- -") {
-                let actual_opt = &opt[3..]; // 跳过 "-- "
-                if actual_opt.len() == 2
-                    && actual_opt.starts_with('-')
-                    && !actual_opt.starts_with("--")
-                {
-                    return Some((actual_opt[1..].to_string(), false));
-                }
-            }
-            // 处理 "--option" 格式
-            if opt.starts_with("--") {
-                return Some((opt.to_string(), true));
-            }
-            // 处理 "-o" 格式
-            if opt.starts_with('-') && opt.len() == 2 {
-                return Some((opt[1..].to_string(), false));
-            }
-        }
-    }
-    None
-}
 
-/// 从 clap 错误信息中提取无效的参数值
-fn extract_invalid_value(err_msg: &str) -> Option<String> {
-    // 尝试匹配 "invalid value 'xxx'" 格式
-    if let Some(start) = err_msg.find("invalid value '") {
-        let start = start + "invalid value '".len();
-        if let Some(end) = err_msg[start..].find('\'') {
-            return Some(err_msg[start..start + end].to_string());
-        }
-    }
-    None
-}
 
 /// 检查字符串是否是信号格式（数字或信号名称）
 fn is_signal_format(s: &str) -> bool {
@@ -387,99 +295,136 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SkillError> {
         std::process::exit(1);
     }
 
-    // 使用 clap 解析，捕获错误以自定义错误信息
-    let mut cli = match Cli::try_parse_from(processed_args) {
-        Ok(cli) => cli,
-        Err(e) => {
-            // 检查是否是缺少参数的错误
-            let err_msg = e.to_string();
-            if err_msg.contains("requires a value") || err_msg.contains("wasn't provided") {
-                // 提取需要参数的选项名称
-                // clap 的错误信息格式类似: "error: a value is required for '--pid <PID>' but none was supplied"
-                // 或 "error: the following required arguments were not provided: ..."
-                if let Some(opt_start) = err_msg.find("'--") {
-                    if let Some(opt_end) = err_msg[opt_start + 1..].find('\'') {
-                        let opt = &err_msg[opt_start + 1..opt_start + 1 + opt_end];
-                        // 提取长选项的短形式
-                        if opt.starts_with("--") {
-                            let opt_name = opt
-                                .trim_start_matches("--")
-                                .split_whitespace()
-                                .next()
-                                .unwrap_or("");
-                            // 映射长选项到短选项
-                            let short_opt = match opt_name {
-                                "pid" => "p",
-                                "user" => "u",
-                                "tty" => "t",
-                                "command" => "c",
-                                _ => opt_name,
-                            };
-                            eprintln!(
-                                "{}: option requires an argument -- '{}'",
-                                program_name, short_opt
-                            );
-                            eprintln!();
-                            eprint!("{}", HELP_MESSAGE);
-                            eprintln!();
-                            std::process::exit(1);
-                        }
+    let mut cli = Cli::default();
+    let mut raw_args = processed_args;
+    if !raw_args.is_empty() {
+        raw_args.remove(0); // skip program name
+    }
+
+    let mut i = 0;
+    while i < raw_args.len() {
+        let arg = raw_args[i].clone();
+        
+        if arg.starts_with("--") {
+            if arg == "--" {
+                cli.args.extend(raw_args[i+1..].iter().cloned());
+                break;
+            }
+            
+            let mut parts = arg[2..].splitn(2, '=');
+            let key = parts.next().unwrap();
+            let val_opt = parts.next().map(|s| s.to_string());
+            
+            macro_rules! get_val {
+                ($short:expr) => {
+                    if let Some(v) = val_opt { v }
+                    else if i + 1 < raw_args.len() {
+                        i += 1;
+                        raw_args[i].clone()
+                    } else {
+                        eprintln!("{}: option requires an argument -- '{}'", program_name, $short);
+                        eprintln!();
+                        eprint!("{}", HELP_MESSAGE);
+                        eprintln!();
+                        std::process::exit(1);
                     }
-                } else if let Some(opt_start) = err_msg.find("'-") {
-                    if let Some(opt_end) = err_msg[opt_start + 1..].find('\'') {
-                        let opt = &err_msg[opt_start + 1..opt_start + 1 + opt_end];
-                        if opt.starts_with('-') && opt.len() == 2 {
-                            eprintln!(
-                                "{}: option requires an argument -- '{}'",
-                                program_name,
-                                &opt[1..]
-                            );
-                            eprintln!();
-                            eprint!("{}", HELP_MESSAGE);
-                            eprintln!();
+                }
+            }
+
+            match key {
+                "user" => cli.user.push(get_val!("u")),
+                "tty" => cli.tty.push(get_val!("t")),
+                "command" => cli.command.push(get_val!("c")),
+                "pid" => {
+                    let v = get_val!("p");
+                    match v.parse::<i32>() {
+                        Ok(p) => cli.pid.push(p),
+                        Err(_) => {
+                            eprintln!("skill: failed to parse argument: '{}'", v);
                             std::process::exit(1);
                         }
                     }
                 }
-            }
-            // 检查是否是无法识别的选项错误
-            if err_msg.contains("unexpected argument") || err_msg.contains("unrecognized") {
-                // 提取选项名称和类型
-                if let Some((opt, is_long)) = extract_option_from_error(&err_msg) {
-                    if is_long {
-                        eprintln!("{}: unrecognized option '{}'", program_name, opt);
-                    } else {
-                        eprintln!("{}: invalid option -- '{}'", program_name, opt);
-                    }
+                "verbose" => cli.verbose += 1,
+                "interactive" => cli.interactive = true,
+                "no-action" => cli.no_action = true,
+                "list" => cli.list = true,
+                "table" => cli.table = true,
+                "fast" => cli.fast = true,
+                "warnings" => cli.warnings = true,
+                "help" => cli.help = true,
+                "version" => cli.version_flag = true,
+                _ => {
+                    eprintln!("{}: unrecognized option '--{}'", program_name, key);
                     eprintln!();
                     eprint!("{}", HELP_MESSAGE);
                     eprintln!();
                     std::process::exit(1);
                 }
             }
-            // 检查是否是参数解析错误（如无效的数字格式）
-            if err_msg.contains("invalid value") || err_msg.contains("invalid digit") {
-                // 提取无效的参数值
-                if let Some(invalid_arg) = extract_invalid_value(&err_msg) {
-                    eprintln!("skill: failed to parse argument: '{}'", invalid_arg);
-                    std::process::exit(1);
+        } else if arg.starts_with('-') && arg.len() > 1 {
+            let mut chars = arg.chars().peekable();
+            chars.next(); // skip '-'
+            
+            while let Some(c) = chars.next() {
+                macro_rules! get_val_short {
+                    () => {
+                        {
+                            let rest: String = chars.clone().collect();
+                            if !rest.is_empty() {
+                                while chars.next().is_some() {} // consume
+                                rest
+                            } else if i + 1 < raw_args.len() {
+                                i += 1;
+                                raw_args[i].clone()
+                            } else {
+                                eprintln!("{}: option requires an argument -- '{}'", program_name, c);
+                                eprintln!();
+                                eprintln!("{}", HELP_MESSAGE);
+                                eprintln!();
+                                std::process::exit(1);
+                            }
+                        }
+                    }
+                }
+
+                match c {
+                    'u' => cli.user.push(get_val_short!()),
+                    't' => cli.tty.push(get_val_short!()),
+                    'c' => cli.command.push(get_val_short!()),
+                    'p' => {
+                        let v = get_val_short!();
+                        match v.parse::<i32>() {
+                            Ok(p) => cli.pid.push(p),
+                            Err(_) => {
+                                eprintln!("skill: failed to parse argument: '{}'", v);
+                                std::process::exit(1);
+                            }
+                        }
+                    }
+                    'v' => cli.verbose += 1,
+                    'i' => cli.interactive = true,
+                    'n' => cli.no_action = true,
+                    'l' => cli.list = true,
+                    'L' => cli.table = true,
+                    'f' => cli.fast = true,
+                    'w' => cli.warnings = true,
+                    'h' => cli.help = true,
+                    'V' => cli.version_flag = true,
+                    _ => {
+                        eprintln!("{}: invalid option -- '{}'", program_name, c);
+                        eprintln!();
+                        eprint!("{}", HELP_MESSAGE);
+                        eprintln!();
+                        std::process::exit(1);
+                    }
                 }
             }
-            // 检查是否是帮助或版本选项
-            if e.kind() == clap::error::ErrorKind::DisplayHelp {
-                print_help();
-                std::process::exit(0);
-            }
-            if e.kind() == clap::error::ErrorKind::DisplayVersion {
-                print_version();
-                std::process::exit(0);
-            }
-
-            // 其他错误，使用默认处理
-            e.exit();
+        } else {
+            cli.args.push(arg);
         }
-    };
-
+        i += 1;
+    }
     // 设置从传统格式提取的信号
     if let Some(sig) = extracted_signal {
         cli.signal = Some(sig);
@@ -1088,21 +1033,6 @@ mod tests {
         assert_eq!(config.signal.name, "HUP");
     }
 
-    #[test]
-    fn test_extract_invalid_value() {
-        // 测试提取无效值
-        let err_msg =
-            "error: invalid value 'invalid' for '--pid <PID>': invalid digit found in string";
-        assert_eq!(extract_invalid_value(err_msg), Some("invalid".to_string()));
-
-        let err_msg2 =
-            "error: invalid value 'abc' for '--pid <PID>': invalid digit found in string";
-        assert_eq!(extract_invalid_value(err_msg2), Some("abc".to_string()));
-
-        // 测试没有无效值的情况
-        let err_msg3 = "some other error message";
-        assert_eq!(extract_invalid_value(err_msg3), None);
-    }
 
     // === TTY 验证测试 ===
 
