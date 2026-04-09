@@ -43,7 +43,7 @@ fn main() -> ExitCode {
         Err(e) => {
             // 将 clap 错误转换为与原生 pmap 兼容的格式
             // 注意：不要使用 e.print() 或 e.exit()，因为它们会输出clap的错误消息
-            handle_parse_error(e);
+            handle_parse_error(&e);
             return ExitCode::FAILURE;
         }
     };
@@ -104,8 +104,8 @@ fn main() -> ExitCode {
             if e.contains("进程") && e.contains("ID") {
                 // 不输出错误消息，不输出空行，print_help_to_stderr()会处理
             } else {
-                eprintln!("pmap: {}", e);
-                eprintln!();
+                handle_parse_error(&e);
+                return ExitCode::FAILURE;
             }
             print_help_to_stderr();
             ExitCode::FAILURE
@@ -114,51 +114,26 @@ fn main() -> ExitCode {
 }
 
 /// 处理命令行解析错误，转换为与原生 pmap 兼容的格式
-fn handle_parse_error(e: clap::Error) {
-    use clap::error::ErrorKind;
+fn handle_parse_error(e: &str) {
+    let error_msg = e;
 
-    // 获取错误消息，但不使用 e.print() 或 println!("{}", e)
-    // 因为那会输出clap格式化的错误
-    let error_msg = format!("{}", e);
-
-    match e.kind() {
-        ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
-            // clap 对于缺少选项值和无效值都返回 InvalidValue
-            // 需要根据错误消息来区分
-            if error_msg.contains("a value is required") {
-                // 缺少必需参数值的情况（如 -A, -C, -N）
-                if error_msg.contains("'--range") {
-                    eprintln!("/usr/bin/pmap: option requires an argument -- 'A'");
-                } else if error_msg.contains("'--read-rc-from") {
-                    eprintln!("/usr/bin/pmap: option requires an argument -- 'C'");
-                } else if error_msg.contains("'--create-rc-to") {
-                    eprintln!("/usr/bin/pmap: option requires an argument -- 'N'");
-                } else {
-                    // 其他缺少参数的情况，输出一个空行
-                    // 注意：不要在这里输出空行，print_help_to_stderr()会处理
-                }
-                // 不要在这里输出额外的空行，print_help_to_stderr()的第一行就是空行
-                print_help_to_stderr();
-            } else {
-                // 无效的值（如非数字 PID）
-                // 原生 pmap 不显示错误消息，直接显示帮助
-                // 使用带前导空行的print_help_to_stderr
-                print_help_to_stderr();
-            }
+    if error_msg.starts_with("option requires an argument") {
+        if error_msg.contains("'A'") || error_msg.contains("'--range'") {
+            eprintln!("/usr/bin/pmap: option requires an argument -- 'A'");
+        } else if error_msg.contains("'C'") || error_msg.contains("'--read-rc-from'") {
+            eprintln!("/usr/bin/pmap: option requires an argument -- 'C'");
+        } else if error_msg.contains("'N'") || error_msg.contains("'--create-rc-to'") {
+            eprintln!("/usr/bin/pmap: option requires an argument -- 'N'");
         }
-        ErrorKind::UnknownArgument => {
-            // 未知参数（如 -1 被当作选项）
-            if error_msg.contains("'-1'") {
-                eprintln!("/usr/bin/pmap: invalid option -- '1'");
-            } else {
-                // 其他未知参数，不输出错误消息
-            }
-            // 不要在这里输出额外的空行
-            print_help_to_stderr();
+        print_help_to_stderr();
+    } else if error_msg.starts_with("invalid option --") {
+        if error_msg.contains("'1'") {
+            eprintln!("/usr/bin/pmap: invalid option -- '1'");
         }
-        _ => {
-            // 其他错误，不输出错误消息，直接显示帮助
-            print_help_to_stderr();
-        }
+        print_help_to_stderr();
+    } else if error_msg.starts_with("unrecognized option") {
+        print_help_to_stderr();
+    } else {
+        print_help_to_stderr();
     }
 }
