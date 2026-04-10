@@ -27,7 +27,6 @@
 //! let cli = cli::Cli::parse_args();
 //! ```
 
-use clap::Parser;
 
 /// 默认的 sysctl 配置文件路径
 pub const DEFAULT_SYSCTL_CONF: &str = "/etc/sysctl.conf";
@@ -51,191 +50,159 @@ pub const SYSTEM_SYSCTL_DIRS: &[&str] = &[
     "/lib/sysctl.d",
 ];
 
-/// sysctl 命令行参数结构
-///
-/// 使用 clap derive 宏定义命令行参数。
-#[derive(Clone, Debug, Parser)]
-#[command(
-    name = "sysctl",
-    about = "configure kernel parameters at runtime",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Clone, Debug, Default)]
 pub struct Cli {
-    /// 显示所有内核参数
-    ///
-    /// 对应 `-a, --all` 选项
-    #[arg(short = 'a', long = "all")]
     pub all: bool,
-
-    /// 显示所有内核参数（与 -a 相同）
-    ///
-    /// 对应 `-A` 选项
-    #[arg(short = 'A', hide = true)]
     pub all_alias_a: bool,
-
-    /// 显示所有内核参数（与 -a 相同）
-    ///
-    /// 对应 `-X` 选项
-    #[arg(short = 'X', hide = true)]
     pub all_alias_x: bool,
-
-    /// 包含已弃用的参数
-    ///
-    /// 对应 `--deprecated` 选项
-    #[arg(long = "deprecated")]
     pub deprecated: bool,
-
-    /// 仅显示参数值
-    ///
-    /// 对应 `-n, --values` 选项
-    #[arg(short = 'n', long = "values")]
     pub values: bool,
-
-    /// 仅显示参数名
-    ///
-    /// 对应 `-N, --names` 选项
-    #[arg(short = 'N', long = "names")]
     pub names: bool,
-
-    /// 二进制输出（不添加换行符）
-    ///
-    /// 对应 `-b, --binary` 选项
-    #[arg(short = 'b', long = "binary")]
     pub binary: bool,
-
-    /// 写入参数值
-    ///
-    /// 对应 `-w, --write` 选项
-    #[arg(short = 'w', long = "write")]
     pub write: bool,
-
-    /// 从文件加载配置
-    ///
-    /// 对应 `-p, --load` 选项
-    /// 如果不指定文件路径，默认使用 /etc/sysctl.conf
-    /// 可以多次使用此选项来加载多个配置文件
-    #[arg(short = 'p', long = "load", num_args = 0..=1, default_missing_value = "", action = clap::ArgAction::Append)]
     pub load: Vec<String>,
-
-    /// 从文件加载配置（与 -p 相同）
-    ///
-    /// 对应 `-f` 选项
-    #[arg(short = 'f', hide = true, num_args = 0..=1, default_missing_value = "", action = clap::ArgAction::Append)]
     pub load_alias: Vec<String>,
-
-    /// 从系统目录加载所有配置
-    ///
-    /// 对应 `--system` 选项
-    #[arg(long = "system")]
     pub system: bool,
-
-    /// 选择匹配表达式的设置
-    ///
-    /// 对应 `-r, --pattern` 选项
-    /// 可以多次使用，但只有最后一个会生效（与原生 sysctl 行为一致）
-    #[arg(short = 'r', long = "pattern", value_name = "PATTERN", action = clap::ArgAction::Append)]
     pub pattern: Vec<String>,
-
-    /// 忽略未知键的错误
-    ///
-    /// 对应 `-e, --ignore` 选项
-    #[arg(short = 'e', long = "ignore")]
     pub ignore: bool,
-
-    /// 静默模式
-    ///
-    /// 对应 `-q, --quiet` 选项
-    #[arg(short = 'q', long = "quiet")]
     pub quiet: bool,
-
-    /// 模拟运行
-    ///
-    /// 对应 `--dry-run` 选项
-    #[arg(long = "dry-run")]
     pub dry_run: bool,
-
-    /// 不执行任何操作（兼容性选项）
-    ///
-    /// 对应 `-o` 选项
-    #[arg(short = 'o', hide = true)]
     pub obsolete_o: bool,
-
-    /// 不执行任何操作（兼容性选项）
-    ///
-    /// 对应 `-x` 选项
-    #[arg(short = 'x', hide = true)]
     pub obsolete_x: bool,
-
-    /// 显示帮助信息（与 -h 相同）
-    ///
-    /// 对应 `-d` 选项
-    #[arg(short = 'd', hide = true)]
     pub help_alias: bool,
-
-    /// 显示帮助信息
-    ///
-    /// 对应 `-h, --help` 选项
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
-
-    /// 显示版本信息
-    ///
-    /// 对应 `-V, --version` 选项
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
-
-    /// 参数列表
-    ///
-    /// 可以是参数名（用于读取）或 name=value 格式（用于写入）
-    #[arg(trailing_var_arg = true)]
     pub params: Vec<String>,
 }
 
+
+/// sysctl 命令行参数结构
+///
+/// 使用 clap derive 宏定义命令行参数。
+
 impl Cli {
-    /// 解析命令行参数
-    ///
-    /// 从 `std::env::args()` 读取参数并解析。
-    ///
-    /// # 返回值
-    ///
-    /// 返回解析后的 `Cli` 结构
     pub fn parse_args() -> Self {
-        Self::parse()
+        let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+        Self::parse_from_args(args)
     }
 
-    /// 从参数迭代器解析
-    ///
-    /// # 参数
-    ///
-    /// * `args` - 参数迭代器
-    ///
-    /// # 返回值
-    ///
-    /// 返回解析后的 `Cli` 结构
     pub fn parse_from_args<I, T>(args: I) -> Self
     where
         I: IntoIterator<Item = T>,
         T: Into<std::ffi::OsString> + Clone,
     {
-        Self::parse_from(args)
+        Self::try_parse_from_args(args).unwrap_or_else(|_| std::process::exit(1))
     }
 
-    /// 尝试从参数迭代器解析
-    ///
-    /// # 参数
-    ///
-    /// * `args` - 参数迭代器
-    ///
-    /// # 返回值
-    ///
-    /// 成功返回 `Ok(Cli)`，失败返回 `Err(clap::Error)`
-    pub fn try_parse_from_args<I, T>(args: I) -> Result<Self, clap::Error>
+    pub fn try_parse_from_args<I, T>(args: I) -> Result<Self, String>
     where
         I: IntoIterator<Item = T>,
         T: Into<std::ffi::OsString> + Clone,
     {
-        Self::try_parse_from(args)
+        // 兼容原有的预处理逻辑：将 args 转成 Vec<OsString>
+        let mut args_vec: Vec<std::ffi::OsString> = args.into_iter().map(|s| s.into()).collect();
+        if !args_vec.is_empty() {
+            args_vec.remove(0);
+        }
+        let mut pico = pico_args::Arguments::from_vec(args_vec);
+
+        let mut cli = Cli::default();
+
+        // 帮助与版本
+        if pico.contains(["-h", "--help"]) { cli.help = true; }
+        if pico.contains("-d") { cli.help_alias = true; }
+        if pico.contains(["-V", "--version"]) { cli.version = true; }
+
+        // 布尔型参数
+        if pico.contains(["-a", "--all"]) { cli.all = true; }
+        if pico.contains("-A") { cli.all_alias_a = true; }
+        if pico.contains("-X") { cli.all_alias_x = true; }
+        if pico.contains("--deprecated") { cli.deprecated = true; }
+        if pico.contains(["-n", "--values"]) { cli.values = true; }
+        if pico.contains(["-N", "--names"]) { cli.names = true; }
+        if pico.contains(["-b", "--binary"]) { cli.binary = true; }
+        
+        // 写模式
+        while pico.contains(["-w", "--write"]) { cli.write = true; }
+        
+        if pico.contains("--system") { cli.system = true; }
+        if pico.contains(["-e", "--ignore"]) { cli.ignore = true; }
+        if pico.contains(["-q", "--quiet"]) { cli.quiet = true; }
+        if pico.contains("--dry-run") { cli.dry_run = true; }
+        if pico.contains("-o") { cli.obsolete_o = true; }
+        if pico.contains("-x") { cli.obsolete_x = true; }
+
+        // 由于 pico-args 对带可选值的短选项（如 `-p`）支持较为局限，
+        // 且它不支持像 sysctl 这样重复出现选项带值的做法（除非手动循环处理），
+        // 我们可以利用 pico_args 的 opt_value_from_str 手动循环提取：
+        
+        // `pico-args` opt_value_from_str() will return an error if `-p` is present but has no value.
+        // We must suppress the error and treat it as no value, or parse it manually.
+        // Let's just handle it manually using `pico_args`'s underlying args.
+        loop {
+            let res = pico.opt_value_from_str::<_, String>(["-p", "--load"]);
+            match res {
+                Ok(Some(val)) => cli.load.push(val),
+                Ok(None) => break,
+                Err(pico_args::Error::OptionWithoutAValue(_)) => {
+                    // Option was found but had no value, we need to consume it manually
+                    if pico.contains("-p") || pico.contains("--load") {
+                        cli.load.push("".to_string());
+                    } else {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        while pico.contains("-p") || pico.contains("--load") {
+            cli.load.push("".to_string());
+        }
+
+        // --load=/custom/path.conf will be parsed as an unknown option if we don't handle it
+        // Wait, pico-args automatically handles --load=xxx for opt_value_from_str IF the `eq-separator` feature is enabled.
+        // We added pico-args with `eq-separator`!
+        
+        loop {
+            let res = pico.opt_value_from_str::<_, String>("-f");
+            match res {
+                Ok(Some(val)) => cli.load_alias.push(val),
+                Ok(None) => break,
+                Err(pico_args::Error::OptionWithoutAValue(_)) => {
+                    if pico.contains("-f") {
+                        cli.load_alias.push("".to_string());
+                    } else {
+                        break;
+                    }
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        while pico.contains("-f") {
+            cli.load_alias.push("".to_string());
+        }
+
+        // 提取 --pattern / -r
+        while let Some(val) = pico.opt_value_from_str::<_, String>(["-r", "--pattern"]).map_err(|e| e.to_string())? {
+            cli.pattern.push(val);
+        }
+
+        // 解析剩余的未知选项（必须报错，否则不兼容）
+        let free_args = pico.finish();
+        for arg in &free_args {
+            let s = arg.to_string_lossy();
+            if s.starts_with('-') && s != "-" {
+                if s.starts_with("--") {
+                    return Err(format!("unrecognized option '{}'", s));
+                } else {
+                    return Err(format!("invalid option -- '{}'", &s[1..2]));
+                }
+            }
+        }
+
+        cli.params = free_args.into_iter().map(|s: std::ffi::OsString| s.to_string_lossy().to_string()).collect();
+
+        Ok(cli)
     }
 
     /// 检查是否请求显示所有参数
@@ -473,45 +440,6 @@ pub fn parse_key_value(s: &str) -> Option<(String, String)> {
     Some((normalized_name, value))
 }
 
-/// 格式化 clap 错误消息，使其与原生 sysctl 的格式一致
-///
-/// # 参数
-///
-/// * `err` - clap 错误对象
-///
-/// # 返回值
-///
-/// 返回格式化后的错误消息字符串
-fn format_clap_error(err: &clap::Error) -> String {
-    use clap::error::ErrorKind;
-
-    match err.kind() {
-        ErrorKind::UnknownArgument => {
-            // 从错误消息中提取选项名称
-            let err_str = err.to_string();
-            // clap 的错误消息格式类似 "error: unexpected argument '--unknown' found"
-            // 或 "error: unexpected argument '-Z' found"
-            if let Some(start) = err_str.find('\'') {
-                if let Some(end) = err_str[start + 1..].find('\'') {
-                    let option = &err_str[start + 1..start + 1 + end];
-                    if option.starts_with("--") {
-                        return format!("sysctl: unrecognized option '{}'", option);
-                    } else if option.starts_with('-') && option.len() == 2 {
-                        let opt_char = &option[1..];
-                        return format!("sysctl: invalid option -- '{}'", opt_char);
-                    }
-                }
-            }
-            // 如果无法解析，返回通用错误消息
-            "sysctl: invalid option".to_string()
-        }
-        ErrorKind::MissingRequiredArgument => "sysctl: option requires an argument".to_string(),
-        _ => {
-            // 其他错误类型，使用通用格式
-            format!("sysctl: {}", err)
-        }
-    }
-}
 
 /// 解析命令行参数并构建 Config
 ///
@@ -531,8 +459,8 @@ fn format_clap_error(err: &clap::Error) -> String {
 /// let config = cli::parse().expect("Failed to parse arguments");
 /// ```
 pub fn parse() -> Result<crate::config::Config, crate::error::SysctlError> {
-    let args: Vec<String> = std::env::args().collect();
-    parse_from(&args)
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    parse_from(args)
 }
 
 /// 预处理命令行参数
@@ -658,18 +586,14 @@ where
     use crate::config::Config;
     use crate::error::SysctlError;
 
-    // 预处理参数，移除重复的 -w/--write 选项
+    // 预处理参数，移除重复的 -w/--write 选项并分解合并的短选项，使得 pico_args 能够处理
     let preprocessed_args = preprocess_args(args);
 
-    let cli = match Cli::try_parse_from(&preprocessed_args) {
+    let cli = match Cli::try_parse_from_args(&preprocessed_args) {
         Ok(cli) => cli,
         Err(e) => {
-            // 当解析失败时，先输出错误消息到 stderr，然后输出帮助信息（与原生 sysctl 行为一致）
-            // 将 clap 的错误消息转换为与原生 sysctl 一致的格式
-            let error_msg = format_clap_error(&e);
-            eprintln!("{}", error_msg);
+            eprintln!("sysctl: {}", e);
             print_help();
-            // 返回特殊的解析错误，退出码为 0（与原生 sysctl 一致）
             return Err(SysctlError::ParseWithHelp);
         }
     };

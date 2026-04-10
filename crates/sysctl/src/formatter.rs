@@ -225,7 +225,7 @@ impl SysctlFormatter {
     /// let err = SysctlError::PermissionDenied { key: "kernel.hostname".to_string() };
     /// assert_eq!(
     ///     formatter.format_error(&err),
-    ///     "sysctl: permission denied on key 'kernel.hostname'"
+    ///     "sysctl: permission denied reading key 'kernel.hostname'"
     /// );
     /// ```
     pub fn format_error(&self, error: &SysctlError) -> String {

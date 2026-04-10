@@ -16,12 +16,13 @@ path = "src/main.rs"
 
 [dependencies]
 libproc = { path = "../libproc", default-features = false }
-clap = { version = "4.5", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
 regex = { version = "1.10", default-features = false, features = ["std", "perf-dfa"] }
 libc = "0.2"
 thiserror = "1.0"
+pico-args = { version = "0.5.0", features = ["eq-separator"] }
 
 [dev-dependencies]
 tempfile = "3"
 proptest = "1.4"
 compat-test = { path = "../compat-test" }
+pico-args = { version = "0.5.0", features = ["eq-separator"] }
