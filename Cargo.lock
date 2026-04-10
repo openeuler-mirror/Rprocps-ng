@@ -954,10 +954,10 @@ dependencies = [
 name = "sysctl"
 version = "1.0.0"
 dependencies = [
- "clap",
  "compat-test",
  "libc",
  "libproc",
+ "pico-args",
  "proptest",
  "regex",
  "tempfile",
