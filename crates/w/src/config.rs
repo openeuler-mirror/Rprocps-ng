@@ -70,3 +70,63 @@ impl Default for Config {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cli_from_args(args: &[&str]) -> Cli {
+        let mut full_args = vec!["w".to_string()];
+        full_args.extend(args.iter().map(|s| s.to_string()));
+        Cli::try_parse_from(full_args).unwrap()
+    }
+
+    #[test]
+    fn test_config_default() {
+        let cli = cli_from_args(&[]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, OutputFormat::Standard);
+        assert!(config.show_header);
+        assert!(config.show_from);
+        assert!(!config.show_ip);
+        assert!(!config.old_style);
+        assert!(!config.no_current);
+        assert!(config.user_filter.is_empty());
+    }
+
+    #[test]
+    fn test_config_short_format() {
+        let cli = cli_from_args(&["-s"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.format, OutputFormat::Short);
+    }
+
+    #[test]
+    fn test_config_no_header() {
+        let cli = cli_from_args(&["-h"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert!(!config.show_header);
+    }
+
+    #[test]
+    fn test_config_toggle_from() {
+        let cli = cli_from_args(&["-f"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        // 默认是 true，传入 -f 应该是 false
+        assert!(!config.show_from);
+    }
+
+    #[test]
+    fn test_config_user_filter() {
+        let cli = cli_from_args(&["root", "user1"]);
+        let config = Config::from_cli(&cli).unwrap();
+
+        assert_eq!(config.user_filter.len(), 2);
+        assert_eq!(config.user_filter[0], "root");
+        assert_eq!(config.user_filter[1], "user1");
+    }
+}

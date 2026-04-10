@@ -254,11 +254,20 @@ impl WatchRunner {
             ExitCondition::OnError => output.exit_code != 0,
 
             // 输出发生变化时退出
-            ExitCondition::OnChange => !changes.is_empty(),
+            ExitCondition::OnChange => {
+                if self.previous_output.is_some() {
+                    !changes.is_empty()
+                } else {
+                    false
+                }
+            }
 
             // 连续指定次数无变化时退出
             ExitCondition::OnNoChange(required_cycles) => {
-                if changes.is_empty() {
+                if self.previous_output.is_none() {
+                    // 第一次执行，无法比较变化，直接返回 false
+                    false
+                } else if changes.is_empty() {
                     // 无变化，增加计数
                     self.no_change_count += 1;
                     // 检查是否达到要求的次数
@@ -547,21 +556,21 @@ impl WatchRunner {
             ExitCondition::UserInterrupt => 0,
             ExitCondition::OnError => {
                 if output.exit_code != 0 {
-                    3 // 命令返回非零退出码
+                    8 // 命令返回非零退出码 (procps-ng watch 返回 8)
                 } else {
                     0
                 }
             }
             ExitCondition::OnChange => {
                 if !changes.is_empty() {
-                    7 // 输出发生变化
+                    0 // 输出发生变化，属于正常退出 (procps-ng watch 返回 0)
                 } else {
                     0
                 }
             }
             ExitCondition::OnNoChange(_) => {
                 if self.no_change_count >= 1 {
-                    8 // 输出连续无变化
+                    0 // 输出连续无变化，属于正常退出 (procps-ng watch 返回 0)
                 } else {
                     0
                 }
@@ -967,6 +976,7 @@ mod tests {
         config.exit_condition = ExitCondition::OnChange;
 
         let mut runner = WatchRunner::new(config).unwrap();
+        runner.previous_output = Some("old".to_string());
 
         let output = CommandOutput {
             stdout: "test".to_string(),
@@ -992,6 +1002,7 @@ mod tests {
         config.exit_condition = ExitCondition::OnNoChange(3);
 
         let mut runner = WatchRunner::new(config).unwrap();
+        runner.previous_output = Some("old".to_string());
 
         let output = CommandOutput {
             stdout: "test".to_string(),
@@ -1020,6 +1031,7 @@ mod tests {
         config.exit_condition = ExitCondition::OnNoChange(3);
 
         let mut runner = WatchRunner::new(config).unwrap();
+        runner.previous_output = Some("old".to_string());
 
         let output = CommandOutput {
             stdout: "test".to_string(),
@@ -1058,6 +1070,7 @@ mod tests {
         config.exit_condition = ExitCondition::OnNoChange(1);
 
         let mut runner = WatchRunner::new(config).unwrap();
+        runner.previous_output = Some("old".to_string());
 
         let output = CommandOutput {
             stdout: "test".to_string(),
@@ -1106,6 +1119,7 @@ mod tests {
         // OnChange 条件
         config.exit_condition = ExitCondition::OnChange;
         let mut runner = WatchRunner::new(config.clone()).unwrap();
+        runner.previous_output = Some("old".to_string());
         assert!(!runner.should_exit(&output_success, &[]));
         assert!(runner.should_exit(&output_success, &changes));
 
@@ -1359,7 +1373,7 @@ mod tests {
         };
 
         let exit_code = runner.get_exit_code(&output, &[]);
-        assert_eq!(exit_code, 3);
+        assert_eq!(exit_code, 8);
     }
 
     #[test]
@@ -1402,8 +1416,12 @@ mod tests {
             change_type: crate::types::ChangeType::Modified,
         }];
 
+        // 为了触发 OnChange 的 exit code，previous_output 必须是 Some
+        let mut runner = runner;
+        runner.previous_output = Some("old".to_string());
+
         let exit_code = runner.get_exit_code(&output, &changes);
-        assert_eq!(exit_code, 7);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -1423,7 +1441,7 @@ mod tests {
         };
 
         let exit_code = runner.get_exit_code(&output, &[]);
-        assert_eq!(exit_code, 8);
+        assert_eq!(exit_code, 0);
     }
 
     #[test]
@@ -1460,19 +1478,20 @@ mod tests {
         config.exit_condition = ExitCondition::OnError;
         let runner = WatchRunner::new(config.clone()).unwrap();
         assert_eq!(runner.get_exit_code(&output_success, &[]), 0);
-        assert_eq!(runner.get_exit_code(&output_error, &[]), 3);
+        assert_eq!(runner.get_exit_code(&output_error, &[]), 8);
 
         // OnChange
         config.exit_condition = ExitCondition::OnChange;
-        let runner = WatchRunner::new(config.clone()).unwrap();
+        let mut runner = WatchRunner::new(config.clone()).unwrap();
         assert_eq!(runner.get_exit_code(&output_success, &[]), 0);
-        assert_eq!(runner.get_exit_code(&output_success, &changes), 7);
+        runner.previous_output = Some("old".to_string());
+        assert_eq!(runner.get_exit_code(&output_success, &changes), 0);
 
         // OnNoChange
         config.exit_condition = ExitCondition::OnNoChange(2);
         let mut runner = WatchRunner::new(config).unwrap();
         runner.no_change_count = 2;
-        assert_eq!(runner.get_exit_code(&output_success, &[]), 8);
+        assert_eq!(runner.get_exit_code(&output_success, &[]), 0);
     }
 
     // cleanup() 测试
