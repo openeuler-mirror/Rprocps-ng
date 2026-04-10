@@ -53,11 +53,7 @@ impl Cli {
         let mut args = Arguments::from_vec(args_vec);
         let mut cli = Cli::default();
 
-        if args.contains(["-h", "--no-header"]) {
-            cli.no_header = true;
-        }
-
-        // help 和 no-header 在 -h 上有冲突，但是上游 w 的 -h 是 no-header，--help 才是帮助
+        // Check for help and version first
         if args.contains("--help") {
             cli.help = true;
             return Ok(cli);
@@ -68,6 +64,10 @@ impl Cli {
             return Ok(cli);
         }
 
+        if args.contains(["-h", "--no-header"]) {
+            cli.no_header = true;
+        }
+
         cli.short = args.contains(["-s", "--short"]);
         cli.from = args.contains(["-f", "--from"]);
         cli.no_current = args.contains(["-u", "--no-current"]);
@@ -76,17 +76,41 @@ impl Cli {
 
         let remaining = args.finish();
         
-        // 任何剩余的参数都被视为要过滤的用户
+        // 任何剩余的参数都被视为要过滤的用户，除非它是以 - 开头的未知选项
         for arg in remaining {
             let arg_str = arg.to_string_lossy().to_string();
-            if arg_str.starts_with("-") {
-                return Err(format!("invalid option -- '{}'", arg_str.trim_start_matches('-').chars().next().unwrap_or(' ')));
+            if arg_str.starts_with("-") && arg_str != "-" {
+                if arg_str.starts_with("--") {
+                    return Err(format!("unrecognized option '{}'", arg_str));
+                } else {
+                    let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("invalid option -- '{}'", short));
+                }
             }
             cli.users.push(arg_str);
         }
 
         Ok(cli)
     }
+}
+
+pub fn print_help_to_stderr() {
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!(" w [options] [user]");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -h, --no-header     do not print header");
+    eprintln!(" -u, --no-current    ignore current process username");
+    eprintln!(" -s, --short         short format");
+    eprintln!(" -f, --from          show remote hostname field");
+    eprintln!(" -o, --old-style     old style output");
+    eprintln!(" -i, --ip-addr       display IP address instead of hostname (if possible)");
+    eprintln!();
+    eprintln!("     --help     display this help and exit");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see w(1).");
 }
 
 /// 解析命令行参数并返回配置
@@ -98,7 +122,8 @@ pub fn parse() -> Result<Config, WError> {
         Ok(cli) => cli,
         Err(error_msg) => {
             eprintln!("w: {}", error_msg);
-            return Err(WError::InvalidArgument(error_msg));
+            print_help_to_stderr();
+            std::process::exit(1);
         }
     };
 

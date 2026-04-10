@@ -31,8 +31,49 @@ where
     if !args_iter.is_empty() && args_iter[0].to_string_lossy().contains("watch") {
         args_iter.remove(0);
     }
-    
-    let mut parser = pico_args::Arguments::from_vec(args_iter);
+
+    // 分离 watch 的选项和 command。
+    // watch 会在遇到第一个非选项参数时停止解析选项，后面的所有参数都是 command 的一部分。
+    // 例外情况：如果前一个参数是需要值的选项（如 -n, -q, -d 等），那么这个参数是选项的值，不是 command 的开始。
+    let mut watch_args = Vec::new();
+    let mut command_args = Vec::new();
+    let mut expect_value = false;
+
+    for arg in args_iter {
+        let arg_str = arg.to_string_lossy();
+        if !command_args.is_empty() {
+            // 已经进入 command 模式
+            command_args.push(arg);
+        } else if expect_value {
+            // 当前参数是前一个选项的值
+            watch_args.push(arg);
+            expect_value = false;
+        } else if arg_str.starts_with('-') && arg_str != "-" {
+            // 是一个选项
+            watch_args.push(arg.clone());
+            // 检查这个选项是否需要值
+            // 长选项如果带有 '=' 则自身包含了值，不需要后续参数
+            if arg_str.starts_with("--") {
+                if !arg_str.contains('=') && matches!(arg_str.as_ref(), "--interval" | "--differences" | "--equexit") {
+                    expect_value = true;
+                }
+            } else {
+                // 短选项：可能连写（如 -n1），也可能分开（如 -n 1）
+                let short_opt = arg_str.trim_start_matches('-');
+                if short_opt.starts_with('n') || short_opt.starts_with('q') || short_opt.starts_with('d') {
+                    // 如果刚好只有这个字母（如 "-n"），那么下一个参数就是值
+                    if short_opt.len() == 1 {
+                        expect_value = true;
+                    }
+                }
+            }
+        } else {
+            // 第一个非选项参数，标志着 command 的开始
+            command_args.push(arg);
+        }
+    }
+
+    let mut parser = pico_args::Arguments::from_vec(watch_args);
 
     // 检查帮助和版本标志
     if parser.contains(["-h", "--help"]) {
@@ -109,8 +150,16 @@ where
 
     // 提取剩余参数作为命令
     let remaining = parser.finish();
-    if !remaining.is_empty() {
-        config.command = remaining.into_iter().map(|s| s.to_string_lossy().to_string()).collect();
+    // 剩下的任何以 - 开头的都是未识别的选项
+    for arg in remaining {
+        let arg_str = arg.to_string_lossy();
+        if arg_str.starts_with('-') && arg_str != "-" {
+            return Err(format!("unrecognized option '{}'", arg_str));
+        }
+    }
+
+    if !command_args.is_empty() {
+        config.command = command_args.into_iter().map(|s| s.to_string_lossy().to_string()).collect();
     }
 
     // 验证配置

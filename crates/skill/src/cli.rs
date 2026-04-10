@@ -85,8 +85,7 @@ The default signal is TERM. Use -l or -L to list available signals.
 Particularly useful signals include HUP, INT, KILL, STOP, CONT, and 0.
 Alternate signals may be specified in three ways: -SIGKILL -KILL -9
 
-For more details see skill(1).
-";
+For more details see skill(1).";
 
 /// skill - 按条件向进程发送信号
 ///

@@ -162,7 +162,12 @@ impl Cli {
         let remaining = args.finish();
         if !remaining.is_empty() {
             let unknown = remaining[0].to_string_lossy();
-            return Err(format!("top: unrecognized option '{}'", unknown));
+            if unknown.starts_with("--") {
+                return Err(format!("top: unrecognized option '{}'", unknown));
+            } else {
+                let short = unknown.trim_start_matches('-').chars().next().unwrap_or(' ');
+                return Err(format!("top: invalid option -- '{}'", short));
+            }
         }
 
         Ok(cli)

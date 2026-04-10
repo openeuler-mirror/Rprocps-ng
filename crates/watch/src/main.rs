@@ -95,7 +95,10 @@ fn main() {
             } else {
                 // 其他解析错误
                 eprintln!("watch: {}", e);
-                eprintln!("Try 'watch --help' for more information.");
+                eprintln!();
+                println!("Usage:");
+                println!(" watch [options] command");
+                println!();
                 std::process::exit(1);
             }
         }

@@ -47,8 +47,13 @@ pub fn parse() -> Result<Cli, String> {
     
     for arg in remaining {
         let arg_str = arg.to_string_lossy();
-        if arg_str.starts_with('-') {
-            return Err(format!("pwdx: invalid option -- '{}'", arg_str));
+        if arg_str.starts_with('-') && arg_str != "-" {
+            if arg_str.starts_with("--") {
+                return Err(format!("pwdx: unrecognized option '{}'", arg_str));
+            } else {
+                let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                return Err(format!("pwdx: invalid option -- '{}'", short));
+            }
         }
         
         match arg_str.parse::<i32>() {
@@ -136,8 +141,13 @@ mod tests {
         
         for arg in remaining {
             let arg_str = arg.to_string_lossy();
-            if arg_str.starts_with('-') {
-                return Err(format!("pwdx: invalid option -- '{}'", arg_str));
+            if arg_str.starts_with('-') && arg_str != "-" {
+                if arg_str.starts_with("--") {
+                    return Err(format!("pwdx: unrecognized option '{}'", arg_str));
+                } else {
+                    let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("pwdx: invalid option -- '{}'", short));
+                }
             }
             
             match arg_str.parse::<i32>() {

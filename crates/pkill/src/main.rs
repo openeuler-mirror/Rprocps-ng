@@ -72,8 +72,19 @@ fn main() -> ExitCode {
             let code = e.exit_code();
             // 对于互斥选项错误，帮助信息已经打印过了，不需要额外输出
             if !matches!(e, pkill::error::PkillError::MutuallyExclusiveOptions) {
-                // 输出错误信息到标准错误
-                eprintln!("{e}");
+                // 检查是否是选项解析错误（已在 cli.rs 中处理过输出）
+                let is_opt_error = matches!(
+                    e,
+                    pkill::error::PkillError::InvalidOption(_)
+                        | pkill::error::PkillError::UnrecognizedOption(_)
+                        | pkill::error::PkillError::OptionRequiresArgument(_)
+                );
+                
+                if !is_opt_error {
+                    // 输出错误信息到标准错误
+                    eprintln!("{e}");
+                }
+                
                 // 对于无效信号错误，输出帮助信息（与原生 pkill 一致）
                 if matches!(e, pkill::error::PkillError::InvalidSignal(_)) {
                     cli::print_help_stderr();
