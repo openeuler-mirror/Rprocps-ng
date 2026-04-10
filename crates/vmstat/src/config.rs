@@ -151,7 +151,6 @@ impl Default for Config {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     #[test]
     fn test_config_default() {
@@ -166,9 +165,15 @@ mod tests {
         assert!(config.partition.is_none());
     }
 
+    fn cli_from_args(args: &[&str]) -> Cli {
+        let mut full_args = vec!["vmstat".to_string()];
+        full_args.extend(args.iter().map(|s| s.to_string()));
+        Cli::try_parse_from(full_args).unwrap()
+    }
+
     #[test]
     fn test_config_from_cli_default() {
-        let cli = Cli::parse_from(["vmstat"]);
+        let cli = cli_from_args(&[]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::Default);
         assert!(!config.active);
@@ -176,7 +181,7 @@ mod tests {
 
     #[test]
     fn test_config_from_cli_with_options() {
-        let cli = Cli::parse_from(["vmstat", "-a", "-w", "-t"]);
+        let cli = cli_from_args(&["-a", "-w", "-t"]);
         let config = Config::from_cli(&cli).unwrap();
         assert!(config.active);
         assert!(config.wide);
@@ -185,28 +190,28 @@ mod tests {
 
     #[test]
     fn test_config_memory_stats_mode() {
-        let cli = Cli::parse_from(["vmstat", "-s"]);
+        let cli = cli_from_args(&["-s"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::MemoryStats);
     }
 
     #[test]
     fn test_config_disk_stats_mode() {
-        let cli = Cli::parse_from(["vmstat", "-d"]);
+        let cli = cli_from_args(&["-d"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::DiskStats);
     }
 
     #[test]
     fn test_config_disk_summary_mode() {
-        let cli = Cli::parse_from(["vmstat", "-D"]);
+        let cli = cli_from_args(&["-D"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::DiskSummary);
     }
 
     #[test]
     fn test_config_partition_mode() {
-        let cli = Cli::parse_from(["vmstat", "-p", "sda1"]);
+        let cli = cli_from_args(&["-p", "sda1"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::PartitionStats);
         assert_eq!(config.partition, Some("sda1".to_string()));
@@ -214,21 +219,21 @@ mod tests {
 
     #[test]
     fn test_config_slab_mode() {
-        let cli = Cli::parse_from(["vmstat", "-m"]);
+        let cli = cli_from_args(&["-m"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.mode, OutputMode::SlabInfo);
     }
 
     #[test]
     fn test_config_with_delay() {
-        let cli = Cli::parse_from(["vmstat", "2"]);
+        let cli = cli_from_args(&["2"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.interval, Some(2.0));
     }
 
     #[test]
     fn test_config_with_delay_and_count() {
-        let cli = Cli::parse_from(["vmstat", "2", "5"]);
+        let cli = cli_from_args(&["2", "5"]);
         let config = Config::from_cli(&cli).unwrap();
         assert_eq!(config.interval, Some(2.0));
         assert_eq!(config.count, Some(5));
@@ -236,7 +241,7 @@ mod tests {
 
     #[test]
     fn test_config_multiple_modes_error() {
-        let cli = Cli::parse_from(["vmstat", "-s", "-d"]);
+        let cli = cli_from_args(&["-s", "-d"]);
         let result = Config::from_cli(&cli);
         assert!(result.is_err());
         assert!(matches!(
@@ -247,7 +252,7 @@ mod tests {
 
     #[test]
     fn test_config_invalid_delay() {
-        let cli = Cli::parse_from(["vmstat", "0"]);
+        let cli = cli_from_args(&["0"]);
         let result = Config::from_cli(&cli);
         assert!(result.is_err());
     }

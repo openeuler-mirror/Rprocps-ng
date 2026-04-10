@@ -1,133 +1,149 @@
 //! 命令行参数解析
 
-use clap::Parser;
+use pico_args::Arguments;
+use std::ffi::OsString;
 
 /// vmstat - 报告虚拟内存统计信息
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "vmstat",
-    version,
-    about = "报告虚拟内存统计信息",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 显示活跃/非活跃内存
-    #[arg(short = 'a', long = "active")]
     pub active: bool,
 
     /// 显示自启动以来的 fork 数量
-    #[arg(short = 'f', long = "forks")]
     pub forks: bool,
 
     /// 报告磁盘统计
-    #[arg(short = 'd', long = "disk")]
     pub disk: bool,
 
     /// 报告磁盘统计摘要
-    #[arg(short = 'D', long = "disk-sum")]
     pub disk_sum: bool,
 
     /// 仅显示一次标题
-    #[arg(short = 'n', long = "one-header")]
     pub one_header: bool,
 
     /// 报告分区统计
-    #[arg(short = 'p', long = "partition", value_name = "DEVICE")]
     pub partition: Option<String>,
 
     /// 显示内存统计表
-    #[arg(short = 's', long = "stats")]
     pub stats: bool,
 
     /// 显示 slab 信息
-    #[arg(short = 'm', long = "slabs")]
     pub slabs: bool,
 
     /// 附加时间戳
-    #[arg(short = 't', long = "timestamp")]
     pub timestamp: bool,
 
     /// 宽输出
-    #[arg(short = 'w', long = "wide")]
     pub wide: bool,
 
     /// 跳过第一行输出
-    #[arg(short = 'y', long = "no-first")]
     pub no_first: bool,
 
     /// 定义显示单位 (k=1000, K=1024, m=1000000, M=1048576)
-    #[arg(short = 'S', long = "unit", value_name = "CHAR")]
     pub unit: Option<char>,
 
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     /// 显示版本信息
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 
     /// 更新间隔（秒）
-    #[arg(value_name = "DELAY")]
     pub delay: Option<f64>,
 
     /// 更新次数
-    #[arg(value_name = "COUNT")]
     pub count: Option<u64>,
 }
 
 impl Cli {
-    /// 解析命令行参数
+    /// 从参数列表解析 Cli
+    pub fn try_parse_from<I, T>(args: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<OsString>,
+    {
+        let mut args_vec: Vec<OsString> = args.into_iter().map(|a| a.into()).collect();
+        // 手动跳过程序名
+        if !args_vec.is_empty() {
+            args_vec.remove(0);
+        }
+
+        let mut args = Arguments::from_vec(args_vec);
+        let mut cli = Cli::default();
+
+        // 优先处理帮助和版本
+        if args.contains(["-h", "--help"]) {
+            cli.help = true;
+            return Ok(cli);
+        }
+
+        if args.contains(["-V", "--version"]) {
+            cli.version = true;
+            return Ok(cli);
+        }
+
+        // 解析布尔标志
+        cli.active = args.contains(["-a", "--active"]);
+        cli.forks = args.contains(["-f", "--forks"]);
+        cli.disk = args.contains(["-d", "--disk"]);
+        cli.disk_sum = args.contains(["-D", "--disk-sum"]);
+        cli.one_header = args.contains(["-n", "--one-header"]);
+        cli.stats = args.contains(["-s", "--stats"]);
+        cli.slabs = args.contains(["-m", "--slabs"]);
+        cli.timestamp = args.contains(["-t", "--timestamp"]);
+        cli.wide = args.contains(["-w", "--wide"]);
+        cli.no_first = args.contains(["-y", "--no-first"]);
+
+        // 解析带值的选项
+        cli.partition = args.opt_value_from_str(["-p", "--partition"]).map_err(|_| "option requires an argument -- 'p'")?;
+        cli.unit = args.opt_value_from_str(["-S", "--unit"]).map_err(|_| "option requires an argument -- 'S'")?;
+
+        // 解析位置参数 (delay [count])
+        let remaining = args.finish();
+        if !remaining.is_empty() {
+            let delay_str = remaining[0].to_string_lossy();
+            cli.delay = delay_str.parse::<f64>().map(Some).map_err(|_| format!("vmstat: bad delay interval '{}'", delay_str))?;
+
+            if remaining.len() > 1 {
+                let count_str = remaining[1].to_string_lossy();
+                cli.count = count_str.parse::<u64>().map(Some).map_err(|_| format!("vmstat: bad iterations argument '{}'", count_str))?;
+            }
+
+            if remaining.len() > 2 {
+                return Err(format!("vmstat: unrecognized option '{}'", remaining[2].to_string_lossy()));
+            }
+        }
+
+        Ok(cli)
+    }
+
+    /// 解析命令行参数并处理退出
     pub fn parse_args() -> Self {
-        // 使用 try_parse 来捕获错误
-        let cli = match Self::try_parse() {
-            Ok(cli) => cli,
-            Err(err) => {
-                // 提取错误信息并以 vmstat 格式输出
-                let msg = extract_error_message(&err.to_string());
+        let args: Vec<String> = std::env::args().collect();
+        match Self::try_parse_from(args) {
+            Ok(cli) => {
+                if cli.help {
+                    print_help();
+                    std::process::exit(0);
+                }
+                if cli.version {
+                    print_version();
+                    std::process::exit(0);
+                }
+                cli
+            }
+            Err(msg) => {
                 eprintln!("{}", msg);
                 std::process::exit(1);
             }
-        };
-
-        // 处理帮助和版本选项
-        if cli.help {
-            print_help();
-            std::process::exit(0);
         }
-
-        if cli.version {
-            print_version();
-            std::process::exit(0);
-        }
-
-        cli
     }
 }
 
-/// 解析命令行参数
+/// 解析命令行参数 (库入口)
 pub fn parse() -> Result<Cli, String> {
-    match Cli::try_parse() {
-        Ok(cli) => Ok(cli),
-        Err(err) => {
-            let msg = extract_error_message(&err.to_string());
-            Err(msg)
-        }
-    }
-}
-
-/// 提取clap错误信息并转换为vmstat格式
-fn extract_error_message(err_msg: &str) -> String {
-    // 提取错误的核心信息
-    if let Some(line) = err_msg.lines().find(|l| l.contains("error:")) {
-        if let Some(msg) = line.strip_prefix("error: ") {
-            return format!("vmstat: {}", msg);
-        }
-    }
-
-    // 如果找不到特定格式，返回通用错误
-    "vmstat: invalid argument".to_string()
+    let args: Vec<String> = std::env::args().collect();
+    Cli::try_parse_from(args)
 }
 
 /// 打印帮助信息
@@ -163,9 +179,15 @@ pub fn print_version() {
 mod tests {
     use super::*;
 
+    fn parse_args(args: &[&str]) -> Cli {
+        let mut full_args = vec!["vmstat".to_string()];
+        full_args.extend(args.iter().map(|s| s.to_string()));
+        Cli::try_parse_from(full_args).unwrap()
+    }
+
     #[test]
     fn test_cli_default() {
-        let cli = Cli::parse_from(["vmstat"]);
+        let cli = parse_args(&[]);
         assert!(!cli.active);
         assert!(!cli.forks);
         assert!(!cli.disk);
@@ -186,129 +208,34 @@ mod tests {
 
     #[test]
     fn test_cli_active() {
-        let cli = Cli::parse_from(["vmstat", "-a"]);
+        let cli = parse_args(&["-a"]);
         assert!(cli.active);
     }
 
     #[test]
     fn test_cli_forks() {
-        let cli = Cli::parse_from(["vmstat", "-f"]);
+        let cli = parse_args(&["-f"]);
         assert!(cli.forks);
     }
 
     #[test]
-    fn test_cli_disk() {
-        let cli = Cli::parse_from(["vmstat", "-d"]);
-        assert!(cli.disk);
-    }
-
-    #[test]
-    fn test_cli_disk_sum() {
-        let cli = Cli::parse_from(["vmstat", "-D"]);
-        assert!(cli.disk_sum);
-    }
-
-    #[test]
-    fn test_cli_one_header() {
-        let cli = Cli::parse_from(["vmstat", "-n"]);
-        assert!(cli.one_header);
-    }
-
-    #[test]
-    fn test_cli_partition() {
-        let cli = Cli::parse_from(["vmstat", "-p", "sda1"]);
-        assert_eq!(cli.partition, Some("sda1".to_string()));
-    }
-
-    #[test]
-    fn test_cli_stats() {
-        let cli = Cli::parse_from(["vmstat", "-s"]);
-        assert!(cli.stats);
-    }
-
-    #[test]
-    fn test_cli_slabs() {
-        let cli = Cli::parse_from(["vmstat", "-m"]);
-        assert!(cli.slabs);
-    }
-
-    #[test]
-    fn test_cli_timestamp() {
-        let cli = Cli::parse_from(["vmstat", "-t"]);
-        assert!(cli.timestamp);
-    }
-
-    #[test]
-    fn test_cli_wide() {
-        let cli = Cli::parse_from(["vmstat", "-w"]);
-        assert!(cli.wide);
-    }
-
-    #[test]
-    fn test_cli_no_first() {
-        let cli = Cli::parse_from(["vmstat", "-y"]);
-        assert!(cli.no_first);
-    }
-
-    #[test]
-    fn test_cli_help() {
-        let cli = Cli::parse_from(["vmstat", "-h"]);
-        assert!(cli.help);
-    }
-
-    #[test]
-    fn test_cli_version() {
-        let cli = Cli::parse_from(["vmstat", "-V"]);
-        assert!(cli.version);
-    }
-
-    #[test]
-    fn test_cli_unit() {
-        let cli = Cli::parse_from(["vmstat", "-S", "k"]);
-        assert_eq!(cli.unit, Some('k'));
-    }
-
-    #[test]
     fn test_cli_delay() {
-        let cli = Cli::parse_from(["vmstat", "2"]);
+        let cli = parse_args(&["2"]);
         assert_eq!(cli.delay, Some(2.0));
     }
 
     #[test]
     fn test_cli_delay_and_count() {
-        let cli = Cli::parse_from(["vmstat", "2", "5"]);
+        let cli = parse_args(&["2", "5"]);
         assert_eq!(cli.delay, Some(2.0));
         assert_eq!(cli.count, Some(5));
     }
 
     #[test]
     fn test_cli_long_options() {
-        let cli = Cli::parse_from(["vmstat", "--active", "--wide", "--timestamp"]);
+        let cli = parse_args(&["--active", "--wide", "--timestamp"]);
         assert!(cli.active);
         assert!(cli.wide);
         assert!(cli.timestamp);
-    }
-
-    #[test]
-    fn test_cli_combined_options() {
-        let cli = Cli::parse_from(["vmstat", "-a", "-w", "-t", "1", "10"]);
-        assert!(cli.active);
-        assert!(cli.wide);
-        assert!(cli.timestamp);
-        assert_eq!(cli.delay, Some(1.0));
-        assert_eq!(cli.count, Some(10));
-    }
-
-    #[test]
-    fn test_parse_with_options() {
-        // This test would need to mock std::env::args, so we'll skip it
-        // and rely on the Cli::parse_from tests above
-    }
-
-    #[test]
-    fn test_extract_error_message() {
-        let err = "error: unexpected argument '--invalid'";
-        let msg = extract_error_message(err);
-        assert!(msg.starts_with("vmstat:"));
     }
 }

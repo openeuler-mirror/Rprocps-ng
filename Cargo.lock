@@ -1125,9 +1125,9 @@ name = "vmstat"
 version = "1.0.0"
 dependencies = [
  "chrono",
- "clap",
  "compat-test",
  "libproc",
+ "pico-args",
  "thiserror 2.0.17",
 ]
 
