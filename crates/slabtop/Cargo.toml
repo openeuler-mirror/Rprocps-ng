@@ -3,7 +3,7 @@ name = "slabtop"
 version = "1.0.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
-authors = ["Rprocps-ng Contributors"]
+authors = ["gongnan"]
 description = "Display kernel slab cache information in real time"
 repository = "https://gitee.com/openeuler/Rprocps-ng"
 

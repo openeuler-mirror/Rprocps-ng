@@ -3,7 +3,7 @@ name = "top"
 version = "1.0.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
-authors = ["Rprocps-ng Contributors"]
+authors = ["gongnan"]
 description = "Display Linux processes"
 repository = "https://gitee.com/openeuler/Rprocps-ng"
 

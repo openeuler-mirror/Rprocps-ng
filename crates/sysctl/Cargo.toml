@@ -4,7 +4,7 @@ version = "1.0.0"
 edition = "2021"
 license = "GPL-2.0-or-later"
 description = "A Rust implementation of the sysctl command for reading and writing kernel parameters"
-authors = ["Rprocps-ng Contributors"]
+authors = ["gongnan"]
 
 [lib]
 name = "sysctl"
