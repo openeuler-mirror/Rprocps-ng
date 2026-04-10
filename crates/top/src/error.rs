@@ -41,7 +41,7 @@ pub enum TopError {
     /// 无效用户
     ///
     /// 指定的用户名不存在或无效
-    #[error("无效用户: {0}")]
+    #[error("top: Invalid user")]
     InvalidUser(String),
 
     /// 无效 PID
@@ -53,7 +53,7 @@ pub enum TopError {
     /// 无效选项
     ///
     /// 命令行选项无效或参数错误
-    #[error("无效选项: {0}")]
+    #[error("top: {0}")]
     InvalidOption(String),
 
     /// libproc 错误
@@ -374,7 +374,7 @@ mod tests {
     #[test]
     fn test_display_invalid_user() {
         let err = TopError::InvalidUser("nonexistent".to_string());
-        assert_eq!(err.to_string(), "无效用户: nonexistent");
+        assert_eq!(err.to_string(), "top: Invalid user");
     }
 
     #[test]
@@ -386,7 +386,7 @@ mod tests {
     #[test]
     fn test_display_invalid_option() {
         let err = TopError::InvalidOption("unknown option -x".to_string());
-        assert_eq!(err.to_string(), "无效选项: unknown option -x");
+        assert_eq!(err.to_string(), "top: unknown option -x");
     }
 
     #[test]

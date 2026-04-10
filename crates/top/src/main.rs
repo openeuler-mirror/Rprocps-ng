@@ -45,7 +45,7 @@ fn main() -> ExitCode {
     let config = match Config::from_cli(&cli_result) {
         Ok(config) => config,
         Err(e) => {
-            eprintln!("top: {}", e);
+            eprintln!("{}", e);
             return ExitCode::from(e.exit_code() as u8);
         }
     };

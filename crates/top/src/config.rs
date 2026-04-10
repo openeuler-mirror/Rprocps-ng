@@ -111,9 +111,19 @@ impl Config {
                 .collect::<Result<Vec<_>, _>>()?;
         }
 
-        // 用户过滤
-        config.user_filter = cli.filter_euser.clone();
-        config.any_user_filter = cli.filter_any_user.clone();
+        // 用户过滤 - 验证用户是否存在
+        if let Some(ref user) = cli.filter_euser {
+            if !user_exists(user) {
+                return Err(TopError::InvalidUser(user.clone()));
+            }
+            config.user_filter = Some(user.clone());
+        }
+        if let Some(ref user) = cli.filter_any_user {
+            if !user_exists(user) {
+                return Err(TopError::InvalidUser(user.clone()));
+            }
+            config.any_user_filter = Some(user.clone());
+        }
 
         // 显示选项
         config.show_threads = cli.threads;
@@ -130,17 +140,17 @@ impl Config {
         }
         if let Some(ref field) = cli.sort_field {
             config.sort_key = SortKey::from_field_name(field)
-                .ok_or_else(|| TopError::InvalidOption(format!("无效排序字段: {}", field)))?;
+                .ok_or_else(|| TopError::InvalidOption(format!("unrecognized field name '{}'", field)))?;
         }
 
         // 内存单位
         if let Some(c) = cli.scale_summary_mem {
             config.summary_mem_scale = MemoryScale::from_char(c)
-                .ok_or_else(|| TopError::InvalidOption(format!("无效内存单位: {}", c)))?;
+                .ok_or_else(|| TopError::InvalidOption(format!("bad memory scaling arg '{}'", c)))?;
         }
         if let Some(c) = cli.scale_task_mem {
             config.task_mem_scale = MemoryScale::from_char(c)
-                .ok_or_else(|| TopError::InvalidOption(format!("无效内存单位: {}", c)))?;
+                .ok_or_else(|| TopError::InvalidOption(format!("bad memory scaling arg '{}'", c)))?;
         }
 
         // 容器感知选项
@@ -154,10 +164,26 @@ impl Config {
     }
 }
 
+/// 验证用户是否存在
+///
+/// 使用 libc::getpwnam 检查用户名是否存在于系统中
+fn user_exists(username: &str) -> bool {
+    use std::ffi::CString;
+
+    let c_username = match CString::new(username) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+
+    unsafe {
+        let pwd = libc::getpwnam(c_username.as_ptr());
+        !pwd.is_null()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     /// 辅助函数：从参数列表创建 Cli
     fn cli_from_args(args: &[&str]) -> Cli {
