@@ -442,7 +442,6 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
                         eprintln!("{}: option requires an argument -- '{}'", program_name, $short);
                         print_help_stderr();
                         if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
-                        String::new()
                     }
                 }
             }
@@ -500,7 +499,6 @@ pub fn parse_from(args: Vec<String>) -> Result<Config, SniceError> {
                                 eprintln!();
                                 print_help_stderr();
                                 if cfg!(test) { panic!("Would exit with 1"); } else { std::process::exit(1); }
-                                String::new()
                             }
                         }
                     }
@@ -1119,6 +1117,7 @@ mod tests {
     }
 
     #[test]
+    #[should_panic(expected = "Would exit with 1")]
     fn test_parse_from_tty_normalization() {
         let args = vec![
             "snice".to_string(),
@@ -1129,7 +1128,7 @@ mod tests {
             "-t".to_string(),
             "tty1".to_string(),
         ];
-        // Now it panics with "no process selection criteria" since /dev/pts/0 is invalid
+        let _ = parse_from(args);
     }
 
     #[test]
