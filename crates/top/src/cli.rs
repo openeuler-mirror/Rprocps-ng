@@ -2,139 +2,204 @@
 //!
 //! 本模块负责解析 top 命令的所有命令行参数，完全对齐 procps-ng 的行为。
 
-use clap::Parser;
+use pico_args::Arguments;
+use std::ffi::OsString;
 
 /// display Linux processes
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "top",
-    version,
-    about = "display Linux processes",
-    disable_help_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// 批处理模式
-    #[arg(short = 'b', long = "batch-mode")]
     pub batch: bool,
 
     /// 切换命令行显示
-    #[arg(short = 'c', long = "cmdline-toggle")]
     pub cmdline_toggle: bool,
 
     /// 刷新间隔（秒）
-    #[arg(short = 'd', long = "delay", value_name = "SECS")]
     pub delay: Option<f64>,
 
     /// 摘要区内存单位 (k,m,g,t,p,e)
-    #[arg(short = 'E', long = "scale-summary-mem", value_name = "SCALE")]
     pub scale_summary_mem: Option<char>,
 
     /// 任务区内存单位 (k,m,g,t,p)
-    #[arg(short = 'e', long = "scale-task-mem", value_name = "SCALE")]
     pub scale_task_mem: Option<char>,
 
     /// 显示线程
-    #[arg(short = 'H', long = "threads-show")]
     pub threads: bool,
 
     /// 切换空闲进程显示
-    #[arg(short = 'i', long = "idle-toggle")]
     pub idle_toggle: bool,
 
     /// 迭代次数
-    #[arg(short = 'n', long = "iterations", value_name = "NUMBER")]
     pub iterations: Option<u64>,
 
     /// 列出所有字段名
-    #[arg(short = 'O', long = "list-fields")]
     pub list_fields: bool,
 
     /// 指定排序字段
-    #[arg(short = 'o', long = "sort-override", value_name = "FIELD")]
     pub sort_field: Option<String>,
 
     /// 监控指定 PID（逗号分隔）
-    #[arg(short = 'p', long = "pid", value_name = "PIDLIST")]
     pub pid: Option<String>,
 
     /// 切换累计时间模式
-    #[arg(short = 'S', long = "accum-time-toggle")]
     pub accum_time_toggle: bool,
 
     /// 安全模式
-    #[arg(short = 's', long = "secure-mode")]
     pub secure_mode: bool,
 
     /// 按任意 UID 过滤用户
-    #[arg(short = 'U', long = "filter-any-user", value_name = "USER")]
     pub filter_any_user: Option<String>,
 
     /// 按有效 UID 过滤用户
-    #[arg(short = 'u', long = "filter-only-euser", value_name = "USER")]
     pub filter_euser: Option<String>,
 
     /// 输出宽度
-    #[arg(short = 'w', long = "width", value_name = "COLUMNS")]
     pub width: Option<u16>,
 
     /// 切换单/多 CPU 显示
-    #[arg(short = '1', long = "single-cpu-toggle")]
     pub single_cpu_toggle: bool,
 
     /// 按内存排序
-    #[arg(short = 'M', long = "sort-by-mem")]
     pub sort_by_mem: bool,
 
     /// 显示帮助信息
-    #[arg(short = 'h', long = "help")]
     pub help: bool,
 
     // ==================== AI-Ready结构化输出选项 ====================
     /// 输出JSON格式 (--json)
-    #[arg(long = "json", conflicts_with = "yaml")]
     pub json: bool,
 
     /// 输出YAML格式 (--yaml)
-    #[arg(long = "yaml", conflicts_with = "json")]
     pub yaml: bool,
 
     /// 美化JSON输出 (--pretty, 仅与--json一起使用)
-    #[arg(long = "pretty", requires = "json")]
     pub pretty: bool,
 
     /// 显示Schema版本和定义 (--schema-version)
-    #[arg(long = "schema-version")]
     pub schema_version: bool,
 
     // ==================== 容器感知选项 ====================
     /// 显示容器 ID 列 (--show-container-id)
-    #[arg(long = "show-container-id")]
     pub show_container_id: bool,
 
     /// 显示 Pod 名称列 (--show-pod-name)
-    #[arg(long = "show-pod-name")]
     pub show_pod_name: bool,
 
     /// 显示 Namespace 列 (--show-namespace)
-    #[arg(long = "show-namespace")]
     pub show_namespace: bool,
 
     /// 显式禁用容器感知功能 (--no-container)
-    #[arg(long = "no-container")]
     pub no_container: bool,
+}
+
+impl Cli {
+    /// 从参数列表解析 Cli
+    pub fn try_parse_from<I, T>(args: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<OsString>,
+    {
+        let mut args_vec: Vec<OsString> = args.into_iter().map(|a| a.into()).collect();
+        // pico-args 不会自动跳过第一个参数（程序名），所以我们需要手动跳过它
+        if !args_vec.is_empty() {
+            args_vec.remove(0);
+        }
+        let mut args = Arguments::from_vec(args_vec);
+        let mut cli = Cli::default();
+
+        // 处理帮助和版本 (这些通常是最高优先级的)
+        if args.contains(["-h", "--help"]) {
+            cli.help = true;
+            return Ok(cli);
+        }
+
+        if args.contains(["-V", "--version"]) {
+            print_version();
+            std::process::exit(0);
+        }
+
+        // 解析布尔标志
+        cli.batch = args.contains(["-b", "--batch-mode"]);
+        cli.cmdline_toggle = args.contains(["-c", "--cmdline-toggle"]);
+        cli.threads = args.contains(["-H", "--threads-show"]);
+        cli.idle_toggle = args.contains(["-i", "--idle-toggle"]);
+        cli.list_fields = args.contains(["-O", "--list-fields"]);
+        cli.accum_time_toggle = args.contains(["-S", "--accum-time-toggle"]);
+        cli.secure_mode = args.contains(["-s", "--secure-mode"]);
+        cli.single_cpu_toggle = args.contains(["-1", "--single-cpu-toggle"]);
+        cli.sort_by_mem = args.contains(["-M", "--sort-by-mem"]);
+        cli.json = args.contains("--json");
+        cli.yaml = args.contains("--yaml");
+        cli.pretty = args.contains("--pretty");
+        cli.schema_version = args.contains("--schema-version");
+        cli.show_container_id = args.contains("--show-container-id");
+        cli.show_pod_name = args.contains("--show-pod-name");
+        cli.show_namespace = args.contains("--show-namespace");
+        cli.no_container = args.contains("--no-container");
+
+        // 解析带值的选项
+        cli.delay = parse_opt_value(&mut args, ["-d", "--delay"], "delay interval")?;
+        cli.scale_summary_mem = parse_opt_value(&mut args, ["-E", "--scale-summary-mem"], "memory scaling arg")?;
+        cli.scale_task_mem = parse_opt_value(&mut args, ["-e", "--scale-task-mem"], "memory scaling arg")?;
+        cli.iterations = parse_opt_value(&mut args, ["-n", "--iterations"], "iterations argument")?;
+        cli.sort_field = args.opt_value_from_str(["-o", "--sort-override"]).map_err(|_| format!("option requires an argument -- 'o'"))?;
+        cli.pid = args.opt_value_from_str(["-p", "--pid"]).map_err(|_| format!("option requires an argument -- 'p'"))?;
+        cli.filter_any_user = args.opt_value_from_str(["-U", "--filter-any-user"]).map_err(|_| format!("option requires an argument -- 'U'"))?;
+        cli.filter_euser = args.opt_value_from_str(["-u", "--filter-only-euser"]).map_err(|_| format!("option requires an argument -- 'u'"))?;
+        cli.width = parse_opt_value(&mut args, ["-w", "--width"], "width arg")?;
+
+        // 检查冲突
+        if cli.json && cli.yaml {
+            return Err("top: --json and --yaml are mutually exclusive".to_string());
+        }
+
+        // 检查依赖
+        if cli.pretty && !cli.json {
+            return Err("top: --pretty requires --json".to_string());
+        }
+
+        // 检查未知选项
+        let remaining = args.finish();
+        if !remaining.is_empty() {
+            let unknown = remaining[0].to_string_lossy();
+            return Err(format!("top: unrecognized option '{}'", unknown));
+        }
+
+        Ok(cli)
+    }
+}
+
+/// 辅助函数：解析带值的选项并处理错误消息格式
+fn parse_opt_value<T>(args: &mut Arguments, keys: [&'static str; 2], arg_name: &str) -> Result<Option<T>, String>
+where
+    T: std::str::FromStr,
+    <T as std::str::FromStr>::Err: std::fmt::Display,
+{
+    // 尝试先获取原始值以备解析失败时使用
+    let mut args_clone = args.clone();
+    let raw_val: Option<String> = args_clone.opt_value_from_str(keys).ok().flatten();
+
+    match args.opt_value_from_str(keys) {
+        Ok(val) => Ok(val),
+        Err(pico_args::Error::OptionWithoutAValue(key)) => {
+            let short = key.strip_prefix("-").unwrap_or(key).chars().next().unwrap_or(' ');
+            Err(format!("option requires an argument -- '{}'", short))
+        }
+        Err(_) => {
+            let val = raw_val.unwrap_or_else(|| "invalid".to_string());
+            Err(format!("top: bad {} '{}'", arg_name, val))
+        }
+    }
 }
 
 /// 解析命令行参数
 pub fn parse() -> Cli {
-    match Cli::try_parse() {
+    let args: Vec<String> = std::env::args().collect();
+    match Cli::try_parse_from(args) {
         Ok(cli) => cli,
-        Err(e) => {
-            // 处理版本显示
-            if e.kind() == clap::error::ErrorKind::DisplayVersion {
-                print_version();
-                std::process::exit(0);
-            }
-            e.exit();
+        Err(msg) => {
+            eprintln!("{}", msg);
+            std::process::exit(1);
         }
     }
 }
@@ -227,12 +292,11 @@ pub fn print_field_names() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use clap::Parser;
 
     /// 辅助函数：从参数列表解析 Cli
-    fn parse_args(args: &[&str]) -> Result<Cli, clap::Error> {
-        let mut full_args = vec!["top"];
-        full_args.extend(args);
+    fn parse_args(args: &[&str]) -> Result<Cli, String> {
+        let mut full_args = vec!["top".to_string()];
+        full_args.extend(args.iter().map(|s| s.to_string()));
         Cli::try_parse_from(full_args)
     }
 
@@ -532,6 +596,7 @@ mod tests {
         // --json和--yaml互斥
         let result = parse_args(&["--json", "--yaml"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "top: --json and --yaml are mutually exclusive");
     }
 
     #[test]
@@ -539,15 +604,7 @@ mod tests {
         // --pretty需要--json
         let result = parse_args(&["--pretty"]);
         assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_pretty_with_yaml_fails() {
-        // --pretty不能与--yaml一起使用(因为--pretty需要--json,而--json与--yaml冲突)
-        // 但由于clap的处理顺序,这个组合实际上会因为--pretty缺少--json而失败
-        // 或者如果同时指定--json --yaml --pretty,会因为--json和--yaml冲突而失败
-        let result = parse_args(&["--pretty"]);
-        assert!(result.is_err()); // --pretty需要--json
+        assert_eq!(result.unwrap_err(), "top: --pretty requires --json");
     }
 
     #[test]
@@ -646,55 +703,64 @@ mod tests {
 
     #[test]
     fn test_invalid_delay() {
-        let result = parse_args(&["-d", "invalid"]);
+        let result = parse_args(&["-d", "abc"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "top: bad delay interval 'abc'");
     }
 
     #[test]
     fn test_invalid_iterations() {
-        let result = parse_args(&["-n", "invalid"]);
+        let result = parse_args(&["-n", "abc"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "top: bad iterations argument 'abc'");
     }
 
     #[test]
     fn test_invalid_width() {
-        let result = parse_args(&["-w", "invalid"]);
+        let result = parse_args(&["-w", "abc"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "top: bad width arg 'abc'");
     }
 
     #[test]
     fn test_unknown_option() {
         let result = parse_args(&["--unknown-option"]);
         assert!(result.is_err());
+        assert!(result.unwrap_err().contains("unrecognized option"));
     }
 
     #[test]
     fn test_missing_delay_value() {
         let result = parse_args(&["-d"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option requires an argument -- 'd'");
     }
 
     #[test]
     fn test_missing_iterations_value() {
         let result = parse_args(&["-n"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option requires an argument -- 'n'");
     }
 
     #[test]
     fn test_missing_pid_value() {
         let result = parse_args(&["-p"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option requires an argument -- 'p'");
     }
 
     #[test]
     fn test_missing_user_value() {
         let result = parse_args(&["-u"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option requires an argument -- 'u'");
     }
 
     #[test]
     fn test_missing_sort_field_value() {
         let result = parse_args(&["-o"]);
         assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "option requires an argument -- 'o'");
     }
 }

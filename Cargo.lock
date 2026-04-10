@@ -1078,10 +1078,12 @@ name = "top"
 version = "1.0.0"
 dependencies = [
  "chrono",
- "clap",
+ "compat-test",
  "crossterm",
  "libc",
  "libproc",
+ "pico-args",
+ "proptest",
  "serde",
  "serde_json",
  "serde_yaml",
