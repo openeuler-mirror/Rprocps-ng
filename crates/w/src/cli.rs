@@ -1,67 +1,102 @@
 //! 命令行参数解析模块
 //!
-//! 使用 clap 定义 w 命令的所有命令行选项。
+//! 使用 pico-args 定义 w 命令的所有命令行选项。
 
-use clap::Parser;
+use pico_args::Arguments;
+use std::ffi::OsString;
 
 use crate::config::Config;
 use crate::error::WError;
 
 /// w - 显示当前登录用户及其活动
-#[derive(Parser, Debug, Clone)]
-#[command(
-    name = "w",
-    version,
-    about = "Show who is logged on and what they are doing",
-    disable_help_flag = true,
-    disable_version_flag = true
-)]
+#[derive(Debug, Clone, Default)]
 pub struct Cli {
     /// Do not print header
-    #[arg(short = 'h', long = "no-header")]
     pub no_header: bool,
 
     /// Short format
-    #[arg(short = 's', long = "short")]
     pub short: bool,
 
     /// Toggle FROM field
-    #[arg(short = 'f', long = "from")]
     pub from: bool,
 
     /// Ignore current process username
-    #[arg(short = 'u', long = "no-current")]
     pub no_current: bool,
 
     /// Display IP address instead of hostname
-    #[arg(short = 'i', long = "ip-addr")]
     pub ip_addr: bool,
 
     /// Old style output
-    #[arg(short = 'o', long = "old-style")]
     pub old_style: bool,
 
     /// Print help information
-    #[arg(long = "help")]
     pub help: bool,
 
     /// Print version information
-    #[arg(short = 'V', long = "version")]
     pub version: bool,
 
     /// Users to show
-    #[arg(value_name = "user")]
     pub users: Vec<String>,
+}
+
+impl Cli {
+    pub fn try_parse_from<I, T>(args: I) -> Result<Self, String>
+    where
+        I: IntoIterator<Item = T>,
+        T: Into<OsString>,
+    {
+        let mut args_vec: Vec<OsString> = args.into_iter().map(|a| a.into()).collect();
+        if !args_vec.is_empty() {
+            args_vec.remove(0); // 跳过程序名
+        }
+
+        let mut args = Arguments::from_vec(args_vec);
+        let mut cli = Cli::default();
+
+        if args.contains(["-h", "--no-header"]) {
+            cli.no_header = true;
+        }
+
+        // help 和 no-header 在 -h 上有冲突，但是上游 w 的 -h 是 no-header，--help 才是帮助
+        if args.contains("--help") {
+            cli.help = true;
+            return Ok(cli);
+        }
+
+        if args.contains(["-V", "--version"]) {
+            cli.version = true;
+            return Ok(cli);
+        }
+
+        cli.short = args.contains(["-s", "--short"]);
+        cli.from = args.contains(["-f", "--from"]);
+        cli.no_current = args.contains(["-u", "--no-current"]);
+        cli.ip_addr = args.contains(["-i", "--ip-addr"]);
+        cli.old_style = args.contains(["-o", "--old-style"]);
+
+        let remaining = args.finish();
+        
+        // 任何剩余的参数都被视为要过滤的用户
+        for arg in remaining {
+            let arg_str = arg.to_string_lossy().to_string();
+            if arg_str.starts_with("-") {
+                return Err(format!("invalid option -- '{}'", arg_str.trim_start_matches('-').chars().next().unwrap_or(' ')));
+            }
+            cli.users.push(arg_str);
+        }
+
+        Ok(cli)
+    }
 }
 
 /// 解析命令行参数并返回配置
 pub fn parse() -> Result<Config, WError> {
+    let args: Vec<String> = std::env::args().collect();
+    
     // 尝试解析命令行参数
-    let cli = match Cli::try_parse() {
+    let cli = match Cli::try_parse_from(args) {
         Ok(cli) => cli,
-        Err(e) => {
-            // 提取错误信息并转换为 w 格式
-            let error_msg = extract_error_message(&e);
+        Err(error_msg) => {
             eprintln!("w: {}", error_msg);
             return Err(WError::InvalidArgument(error_msg));
         }
@@ -82,21 +117,6 @@ pub fn parse() -> Result<Config, WError> {
     Config::from_cli(&cli)
 }
 
-/// 提取 clap 错误信息
-fn extract_error_message(error: &clap::Error) -> String {
-    let error_str = error.to_string();
-
-    // 提取实际的错误信息，去掉 clap 的格式化
-    if let Some(line) = error_str.lines().next() {
-        // 移除 "error: " 前缀
-        if let Some(msg) = line.strip_prefix("error: ") {
-            return msg.to_string();
-        }
-        return line.to_string();
-    }
-
-    error_str
-}
 
 /// 打印帮助信息
 pub fn print_help() {
