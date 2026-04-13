@@ -2,7 +2,7 @@
 name = "snice"
 version = "1.0.0"
 edition = "2021"
-authors = ["Rprocps-ng Contributors"]
+authors = ["gongnan"]
 description = "Renice processes by user, terminal, or command"
 license = "GPL-2.0-or-later"
 
