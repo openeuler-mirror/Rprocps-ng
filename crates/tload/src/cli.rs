@@ -42,6 +42,7 @@ impl Cli {
             Ok(cli) => cli,
             Err(e) => {
                 eprintln!("{}", e);
+                print_help_to_stderr();
                 std::process::exit(1);
             }
         }
@@ -61,26 +62,76 @@ impl Cli {
 
         let help = pico_args.contains(["-h", "--help"]);
         let version = pico_args.contains(["-V", "--version"]);
-        
-        let delay = pico_args
-            .opt_value_from_str(["-d", "--delay"])
-            .map_err(|e| format!("tload: invalid delay value: {}", e))?
-            .unwrap_or(5);
 
-        let scale = pico_args
-            .opt_value_from_str(["-s", "--scale"])
-            .map_err(|e| format!("tload: invalid scale value: {}", e))?;
+        let mut check_args = pico_args.clone();
+        let _ = check_args.opt_value_from_str::<_, String>(["-d", "--delay"]);
+        let _ = check_args.opt_value_from_str::<_, String>(["-s", "--scale"]);
+        // 任何剩下的带有 '-' 的参数都被认为是未识别选项
+        for arg in check_args.finish().iter() {
+            let arg_str = arg.to_string_lossy();
+            if arg_str.starts_with('-') && arg_str != "-" {
+                if arg_str.starts_with("--") {
+                    return Err(format!("tload: unrecognized option '{}'", arg_str));
+                } else {
+                    let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("tload: invalid option -- '{}'", short));
+                }
+            }
+        }
+        // 由于 pico_args 解析失败或者遇到不认识的参数都会抛出，这里如果遇到错误，我们只抛出第一个解析到的错误
+        let delay = match pico_args.opt_value_from_str::<_, u64>(["-d", "--delay"]) {
+            Ok(val) => val.unwrap_or(5),
+            Err(pico_args::Error::OptionWithoutAValue(key)) => {
+                let short = key.strip_prefix("-").unwrap_or(key).chars().next().unwrap_or(' ');
+                return Err(format!("tload: option requires an argument -- '{}'", short));
+            }
+            Err(pico_args::Error::Utf8ArgumentParsingFailed { value, .. }) => {
+                if value.starts_with("--") {
+                    return Err(format!("tload: unrecognized option '{}'", value));
+                } else if value.starts_with("-") {
+                    let short = value.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("tload: invalid option -- '{}'", short));
+                }
+                return Err(format!("tload: invalid delay value: {}", value));
+            }
+            Err(_) => return Err("tload: failed to parse argument".to_string()),
+        };
+
+        let scale = match pico_args.opt_value_from_str::<_, u32>(["-s", "--scale"]) {
+            Ok(val) => val,
+            Err(pico_args::Error::OptionWithoutAValue(key)) => {
+                let short = key.strip_prefix("-").unwrap_or(key).chars().next().unwrap_or(' ');
+                return Err(format!("tload: option requires an argument -- '{}'", short));
+            }
+            Err(pico_args::Error::Utf8ArgumentParsingFailed { value, .. }) => {
+                if value.starts_with("--") {
+                    return Err(format!("tload: unrecognized option '{}'", value));
+                } else if value.starts_with("-") {
+                    let short = value.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("tload: invalid option -- '{}'", short));
+                }
+                return Err(format!("tload: invalid scale value: {}", value));
+            }
+            Err(_) => return Err("tload: failed to parse argument".to_string()),
+        };
 
         let mut tty = None;
-        for arg in pico_args.finish() {
+        let remaining = pico_args.finish();
+        for arg in remaining.iter() {
             let arg_str = arg.to_string_lossy();
-            if arg_str.starts_with('-') {
-                return Err(format!("tload: invalid option -- '{}'", arg_str));
-            }
-            if tty.is_none() {
-                tty = Some(arg_str.into_owned());
+            if arg_str.starts_with('-') && arg_str != "-" {
+                if arg_str.starts_with("--") {
+                    return Err(format!("tload: unrecognized option '{}'", arg_str));
+                } else {
+                    let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("tload: invalid option -- '{}'", short));
+                }
             } else {
-                return Err("tload: too many arguments".to_string());
+                if tty.is_none() {
+                    tty = Some(arg_str.into_owned());
+                } else {
+                    return Err("tload: too many arguments".to_string());
+                }
             }
         }
 
