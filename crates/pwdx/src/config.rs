@@ -122,8 +122,8 @@ mod tests {
 
     #[test]
     fn test_from_real_cli_args() {
-        let mut full_args: Vec<std::ffi::OsString> = vec!["pwdx".into(), "1234".into(), "5678".into()];
-        let mut pico_args = pico_args::Arguments::from_vec(full_args.into_iter().skip(1).collect());
+        let full_args: Vec<std::ffi::OsString> = vec!["pwdx".into(), "1234".into(), "5678".into()];
+        let pico_args = pico_args::Arguments::from_vec(full_args.into_iter().skip(1).collect());
         let mut pids = Vec::new();
         for arg in pico_args.finish() {
             if let Ok(pid) = arg.to_string_lossy().parse::<i32>() {
