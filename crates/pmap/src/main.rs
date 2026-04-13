@@ -115,25 +115,6 @@ fn main() -> ExitCode {
 
 /// 处理命令行解析错误，转换为与原生 pmap 兼容的格式
 fn handle_parse_error(e: &str) {
-    let error_msg = e;
-
-    if error_msg.starts_with("option requires an argument") {
-        if error_msg.contains("'A'") || error_msg.contains("'--range'") {
-            eprintln!("/usr/bin/pmap: option requires an argument -- 'A'");
-        } else if error_msg.contains("'C'") || error_msg.contains("'--read-rc-from'") {
-            eprintln!("/usr/bin/pmap: option requires an argument -- 'C'");
-        } else if error_msg.contains("'N'") || error_msg.contains("'--create-rc-to'") {
-            eprintln!("/usr/bin/pmap: option requires an argument -- 'N'");
-        }
-        print_help_to_stderr();
-    } else if error_msg.starts_with("invalid option --") {
-        if error_msg.contains("'1'") {
-            eprintln!("/usr/bin/pmap: invalid option -- '1'");
-        }
-        print_help_to_stderr();
-    } else if error_msg.starts_with("unrecognized option") {
-        print_help_to_stderr();
-    } else {
-        print_help_to_stderr();
-    }
+    eprintln!("pmap: {}", e);
+    print_help_to_stderr();
 }

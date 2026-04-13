@@ -100,17 +100,32 @@ impl Cli {
 
         // 解析位置参数 (delay [count])
         let remaining = args.finish();
-        if !remaining.is_empty() {
-            let delay_str = remaining[0].to_string_lossy();
+        
+        let mut positional_args = Vec::new();
+        for arg in remaining {
+            let arg_str = arg.to_string_lossy().to_string();
+            if arg_str.starts_with('-') && arg_str != "-" {
+                if arg_str.starts_with("--") {
+                    return Err(format!("vmstat: unrecognized option '{}'", arg_str));
+                } else {
+                    let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                    return Err(format!("vmstat: invalid option -- '{}'", short));
+                }
+            }
+            positional_args.push(arg_str);
+        }
+
+        if !positional_args.is_empty() {
+            let delay_str = &positional_args[0];
             cli.delay = delay_str.parse::<f64>().map(Some).map_err(|_| format!("vmstat: bad delay interval '{}'", delay_str))?;
 
-            if remaining.len() > 1 {
-                let count_str = remaining[1].to_string_lossy();
+            if positional_args.len() > 1 {
+                let count_str = &positional_args[1];
                 cli.count = count_str.parse::<u64>().map(Some).map_err(|_| format!("vmstat: bad iterations argument '{}'", count_str))?;
             }
 
-            if remaining.len() > 2 {
-                return Err(format!("vmstat: unrecognized option '{}'", remaining[2].to_string_lossy()));
+            if positional_args.len() > 2 {
+                return Err(format!("vmstat: unrecognized option '{}'", positional_args[2]));
             }
         }
 

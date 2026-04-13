@@ -28,42 +28,7 @@ pub struct Cli {
     pub since: bool,
 }
 
-/// 验证参数是否有效
-fn validate_args() -> Result<(), String> {
-    let args: Vec<String> = std::env::args().collect();
 
-    // 跳过程序名
-    for arg in args.iter().skip(1) {
-        if arg.is_empty() {
-            return Err("Empty argument".to_string());
-        }
-
-        // 检查长选项
-        if let Some(long_opt) = arg.strip_prefix("--") {
-            if !matches!(long_opt, "help" | "version" | "pretty" | "since") {
-                return Err(format!("unrecognized option '{arg}'"));
-            }
-        }
-        // 检查短选项
-        else if let Some(short_opts) = arg.strip_prefix('-') {
-            if short_opts.is_empty() {
-                return Err("Invalid option '-'".to_string());
-            }
-
-            for ch in short_opts.chars() {
-                if !matches!(ch, 'h' | 'V' | 'p' | 's') {
-                    return Err(format!("invalid option -- '{ch}'"));
-                }
-            }
-        }
-        // 不允许位置参数
-        else {
-            return Err(format!("unexpected argument: {arg}"));
-        }
-    }
-
-    Ok(())
-}
 
 /// 解析命令行参数
 ///
@@ -83,20 +48,26 @@ fn validate_args() -> Result<(), String> {
 /// }
 /// ```
 pub fn parse() -> Cli {
-    // 先验证参数
-    if let Err(err) = validate_args() {
-        if err.starts_with("invalid option -- ") {
-            println!("uptime: {err}");
-        }
-        print_help();
-        std::process::exit(1);
-    }
-
     let mut args = Arguments::from_env();
     let help = args.contains(["-h", "--help"]);
     let version = args.contains(["-V", "--version"]);
     let pretty = args.contains(["-p", "--pretty"]);
     let since = args.contains(["-s", "--since"]);
+
+    let remaining = args.finish();
+    for arg in remaining {
+        let arg_str = arg.to_string_lossy();
+        if arg_str.starts_with('-') && arg_str != "-" {
+            if arg_str.starts_with("--") {
+                eprintln!("uptime: unrecognized option '{}'", arg_str);
+            } else {
+                let short = arg_str.trim_start_matches('-').chars().next().unwrap_or(' ');
+                eprintln!("uptime: invalid option -- '{}'", short);
+            }
+            print_help_to_stderr();
+            std::process::exit(1);
+        }
+    }
 
     Cli {
         help,
@@ -104,6 +75,20 @@ pub fn parse() -> Cli {
         pretty,
         since,
     }
+}
+
+pub fn print_help_to_stderr() {
+    eprintln!();
+    eprintln!("Usage:");
+    eprintln!(" uptime [options]");
+    eprintln!();
+    eprintln!("Options:");
+    eprintln!(" -p, --pretty   show uptime in pretty format");
+    eprintln!(" -h, --help     display this help and exit");
+    eprintln!(" -s, --since    system up since");
+    eprintln!(" -V, --version  output version information and exit");
+    eprintln!();
+    eprintln!("For more details see uptime(1).");
 }
 
 /// 打印帮助信息
