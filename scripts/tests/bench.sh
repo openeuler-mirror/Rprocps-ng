@@ -1,23 +1,67 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
-TARGET_DIR="./target/release"
+# 确保在 release 目录下执行
+cargo build --release
 
-echo "=== Rprocps-ng vs 原生性能对比 ==="
+# 准备测试命令字典，每个命令配置一个非交互且能快速返回的常用参数
+declare -A CMDS
+CMDS=(
+    ["free"]="-h"
+    ["uptime"]=""
+    ["vmstat"]="1 1"
+    ["w"]=""
+    ["ps"]="aux"
+    ["top"]="-b -n 1"
+    ["sysctl"]="-a"
+    ["pmap"]="1"
+    ["pwdx"]="1"
+    ["pidof"]="systemd"
+    ["pgrep"]="systemd"
+    ["pkill"]="-0 systemd"
+    ["kill"]="-0 1"
+    ["skill"]="-0 systemd"
+    ["snice"]="-n 0 1"
+    ["slabtop"]="-o"
+    # tload 和 watch 主要是无限循环监控工具，我们使用 -V 测其启动和解析速度
+    ["tload"]="-V"
+    ["watch"]="-V"
+)
 
-echo -e "\n[1] 轻量级执行测试 (free)"
-echo "Rprocps-ng:"
-time $TARGET_DIR/free > /dev/null
-echo "原生 procps-ng:"
-time free > /dev/null
+echo "| 工具 | 测试命令 | 系统原生 (C) | Rprocps-ng (Rust) | 对比结果 |"
+echo "| --- | --- | --- | --- | --- |"
 
-echo -e "\n[2] 高开销格式化与系统遍历测试 (top -b -n 1)"
-echo "Rprocps-ng:"
-time $TARGET_DIR/top -b -n 1 > /dev/null
-echo "原生 procps-ng:"
-time top -b -n 1 > /dev/null
+for tool in "${!CMDS[@]}"; do
+    args="${CMDS[$tool]}"
+    
+    sys_path=$(which $tool 2>/dev/null)
+    if [ -z "$sys_path" ]; then
+        sys_path="/sbin/$tool"
+    fi
+    
+    if [ ! -x "$sys_path" ]; then
+        sys_path="/usr/sbin/$tool"
+    fi
 
-echo -e "\n[3] 进程全量遍历测试 (ps aux)"
-echo "Rprocps-ng:"
-time $TARGET_DIR/ps aux > /dev/null
-echo "原生 procps-ng:"
-time ps aux > /dev/null
+    if [ -x "$sys_path" ] && [ -x "target/release/$tool" ]; then
+        # 运行 hyperfine 并提取 json 数据
+        # 这里重定向 stdout 到 /dev/null 以防屏幕刷屏
+        ./hyperfine -N -i --warmup 3 -r 20 --export-json "res_${tool}.json" "$sys_path $args >/dev/null" "target/release/$tool $args >/dev/null" > /dev/null 2>&1
+        
+        if [ -f "res_${tool}.json" ]; then
+            # 解析 json
+            sys_mean=$(cat "res_${tool}.json" | grep -oP '"mean":\s*([0-9.]+)' | head -n 1 | awk -F':' '{printf "%.2f", $2 * 1000}')
+            rust_mean=$(cat "res_${tool}.json" | grep -oP '"mean":\s*([0-9.]+)' | tail -n 1 | awk -F':' '{printf "%.2f", $2 * 1000}')
+            
+            if (( $(echo "$sys_mean < $rust_mean" | bc -l) )); then
+                cmp="原生快"
+            else
+                cmp="Rust快"
+            fi
+            
+            echo "| \`$tool\` | \`$tool $args\` | ~${sys_mean}ms | ~${rust_mean}ms | $cmp |"
+        fi
+    fi
+done
+
+# 清理临时文件
+rm -f res_*.json
