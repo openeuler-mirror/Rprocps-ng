@@ -90,8 +90,8 @@ top_cmd() {
     fi
 }
 
-echo "$ top -b -n 1 -o ctid | head -20"
-top_cmd -b -n 1 -o ctid 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
+echo "$ top -b -n 1 --show-container-id | head -20"
+top_cmd -b -n 1 --show-container-id 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
 
 echo ""
 echo "Step 6: AI-Ready JSON 输出"

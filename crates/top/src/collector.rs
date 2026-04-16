@@ -23,7 +23,6 @@ use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use libproc::{
-    container::ContainerExtractor,
     read_loadavg, read_stat, read_uptime, Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority,
     ProcInfo, RssBytes, ShrBytes, State, Stime, SysInfo, Utime, VsizeBytes,
 };

@@ -464,7 +464,7 @@ impl Formatter {
     /// 4. **默认格式特殊处理**：
     ///    - PID 列使用 7 字符宽度（与原生 ps 一致）
     ///    - TTY 列使用 9 字符宽度（与原生 ps 一致）
-    fn calculate_widths(&self, processes: &[ProcessInfo]) -> Vec<usize> {
+    pub fn calculate_widths(&self, processes: &[ProcessInfo]) -> Vec<usize> {
         // 初始宽度：使用表头长度和默认宽度的最大值
         let mut widths: Vec<usize> = self
             .columns
@@ -1792,7 +1792,7 @@ impl Formatter {
     /// # 返回值
     ///
     /// 格式化后的字段值字符串
-    fn format_field(&self, process: &ProcessInfo, specifier: &FormatSpecifier) -> String {
+    pub fn format_field(&self, process: &ProcessInfo, specifier: &FormatSpecifier) -> String {
         match specifier {
             FormatSpecifier::Pid => {
                 if process.hide_pid {

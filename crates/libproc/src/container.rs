@@ -1301,12 +1301,31 @@ pub fn reset_container_aware_for_test() {
     CONTAINER_AWARE_DISABLED.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
+/// 空操作提取器 (当容器感知禁用时使用)
+struct EmptyContainerExtractor;
+
+impl ContainerExtractor for EmptyContainerExtractor {
+    fn extract(&self, _pid: i32) -> Result<ContainerMetadata, ExtractionError> {
+        Ok(ContainerMetadata::empty())
+    }
+
+    fn is_containerized(&self, _pid: i32) -> Result<bool, ExtractionError> {
+        Ok(false)
+    }
+}
+
+static EMPTY_EXTRACTOR: EmptyContainerExtractor = EmptyContainerExtractor;
+
 /// 获取全局容器元数据提取器
 ///
 /// 第一次调用时初始化,后续调用返回同一实例。
 /// 仅在容器感知功能启用时返回有效的提取器,否则返回空操作提取器。
-pub fn get_container_extractor() -> &'static DefaultContainerExtractor {
-    CONTAINER_EXTRACTOR.get_or_init(DefaultContainerExtractor::new)
+pub fn get_container_extractor() -> &'static dyn ContainerExtractor {
+    if is_container_aware_enabled() {
+        CONTAINER_EXTRACTOR.get_or_init(DefaultContainerExtractor::new)
+    } else {
+        &EMPTY_EXTRACTOR
+    }
 }
 
 #[cfg(test)]

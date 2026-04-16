@@ -56,12 +56,6 @@ pub enum InputAction {
     ToggleCmdline,
     /// 切换空闲进程显示 (i)
     ToggleIdle,
-    /// 切换容器 ID 列显示 (C)
-    ToggleContainerId,
-    /// 切换 Pod 名称列显示 (K)
-    TogglePodName,
-    /// 切换 Namespace 列显示 (L)
-    ToggleNamespace,
     /// 请求输入延迟值
     PromptDelay,
     /// 请求输入用户名
@@ -231,11 +225,6 @@ impl InputHandler {
 
             // 切换空闲进程显示 (i)
             KeyCode::Char('i') => InputAction::ToggleIdle,
-
-            // 切换容器列显示 (C, K, L)
-            KeyCode::Char('C') => InputAction::ToggleContainerId,
-            KeyCode::Char('K') => InputAction::TogglePodName,
-            KeyCode::Char('L') => InputAction::ToggleNamespace,
 
             // 按用户过滤 (u)
             KeyCode::Char('u') => InputAction::PromptUser,
