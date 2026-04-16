@@ -244,8 +244,10 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
         
         for p in &processes {
             let mut row = Vec::with_capacity(formatter.columns().len());
-            for column in formatter.columns().iter() {
-                let value = formatter.format_field(p, &column.specifier);
+            for (i, column) in formatter.columns().iter().enumerate() {
+                // 如果宽度计算为 0，意味着不受限；如果是有限宽度，需要截断
+                let max_width = widths.get(i).copied().unwrap_or(column.width);
+                let value = formatter.format_field_truncated(p, &column.specifier, max_width);
                 // 尝试将数字字符串解析为真正的数字类型以保持 JSON 类型正确，否则保留字符串
                 if let Ok(num) = value.parse::<i64>() {
                     row.push(serde_json::json!(num));

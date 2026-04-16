@@ -1782,6 +1782,26 @@ impl Formatter {
         out
     }
 
+    /// 获取截断或填充后的字段值（用于 json 模式时只需截断无需填充）
+    pub fn format_field_truncated(&self, process: &ProcessInfo, specifier: &FormatSpecifier, max_width: usize) -> String {
+        let value = self.format_field(process, specifier);
+        
+        // 只有命令列或者明确受限的列需要截断
+        let is_command = matches!(
+            specifier,
+            FormatSpecifier::Args
+                | FormatSpecifier::Comm
+                | FormatSpecifier::Cmd
+                | FormatSpecifier::CmdFull
+        );
+        
+        if is_command && max_width > 0 && value.len() > max_width {
+            value[..max_width].to_string()
+        } else {
+            value
+        }
+    }
+
     /// 格式化单个字段
     ///
     /// # 参数
