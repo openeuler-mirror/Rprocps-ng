@@ -34,7 +34,9 @@
 
 use std::process::ExitCode;
 
+use ps::formatter::Formatter;
 use ps::{cli, Config, Runner};
+
 
 /// 最大进程数限制,防止内存耗尽
 const MAX_PROCESSES: usize = 100_000;
@@ -59,6 +61,18 @@ fn main() -> ExitCode {
     // 在工具启动时读取环境变量并设置全局标志
     libproc::init_container_awareness();
     
+    // 如果用户显式指定了包含容器相关字段的输出格式或过滤条件,则自动启用容器感知
+    let has_container_output = {
+        let fmt = cli_args.format.as_deref().unwrap_or("").to_lowercase();
+        let fmt_preload = cli_args.format_preload.as_deref().unwrap_or("").to_lowercase();
+        fmt.contains("ctid") || fmt.contains("pod") || fmt.contains("namespace") ||
+        fmt_preload.contains("ctid") || fmt_preload.contains("pod") || fmt_preload.contains("namespace")
+    };
+    
+    if has_container_output || !cli_args.container.is_empty() || !cli_args.pod.is_empty() || !cli_args.namespace_filter.is_empty() {
+        libproc::enable_container_aware();
+    }
+
     // 如果用户显式指定了 --no-container,禁用容器感知功能
     if cli_args.no_container {
         libproc::disable_container_aware();
@@ -154,8 +168,6 @@ fn print_schema_version() {
 
 /// 运行结构化输出模式
 fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, String> {
-    use libproc::schema::{collect_system_metadata, DataSchema, Output, SchemaMetadata};
-    use libproc::{ProcessInfo, ProcessList};
     
     // 记录开始时间
     let start_time = std::time::Instant::now();
@@ -193,8 +205,8 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
     let sorter = ps::sorter::Sorter::new(config.sort.keys.clone());
     sorter.sort(&mut processes);
     
-    // 计算采集耗时
-    let duration_ms = start_time.elapsed().as_millis() as u64;
+    // 计算采集耗时（保留以便将来分析或调试，目前不输出到 JSON）
+    let _duration_ms = start_time.elapsed().as_millis() as u64;
     
     // 检查进程数是否超过限制
     let total_processes = processes.len();
@@ -209,56 +221,47 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
         ));
     }
     
-    // 转换为AI-Ready格式
-    let ai_processes: Vec<ProcessInfo> = processes
-        .iter()
-        .filter_map(|p| {
-            // 使用libproc的Process类型需要从ProcessInfo转换
-            // 这里我们需要创建一个临时的Process对象
-            // 但由于架构限制,我们直接构建ProcessInfo
-            match convert_to_ai_ready(p) {
-                Ok(info) => Some(info),
-                Err(e) => {
-                    eprintln!("Warning: Failed to convert process {}: {}", p.pid, e);
-                    None
+    // 计算实际列宽
+    let formatter = Formatter::new(config.format.clone(), config.output.clone())
+        .map_err(|e| format!("Failed to initialize formatter: {}", e))?;
+    let widths = formatter.calculate_widths(&processes);
+
+    // 获取表头
+    let header_line = formatter.format_header(&widths);
+    let _headers: Vec<String> = header_line
+        .split_whitespace()
+        .map(|s: &str| s.to_string())
+        .collect();
+
+    // 根据用户要求，直接输出纯值的进程数据数组，丢弃外层对象和键名
+    // 并在输出的第一行加上表头数组 (动态计算与文本输出一致的表头)
+    let result = if is_json {
+        let mut output_array = Vec::with_capacity(processes.len() + 1);
+        
+        // 生成表头数组
+        let headers: Vec<String> = formatter.columns().iter().map(|col: &ps::formatter::Column| col.display_header().to_string()).collect();
+        output_array.push(serde_json::json!(headers));
+        
+        for p in &processes {
+            let mut row = Vec::with_capacity(formatter.columns().len());
+            for column in formatter.columns().iter() {
+                let value = formatter.format_field(p, &column.specifier);
+                // 尝试将数字字符串解析为真正的数字类型以保持 JSON 类型正确，否则保留字符串
+                if let Ok(num) = value.parse::<i64>() {
+                    row.push(serde_json::json!(num));
+                } else if let Ok(num) = value.parse::<f64>() {
+                    row.push(serde_json::json!(num));
+                } else {
+                    row.push(serde_json::json!(value));
                 }
             }
-        })
-        .collect();
-    
-    // 构建系统元数据
-    let mut metadata = collect_system_metadata();
-    metadata.collection_metadata.collection_duration_ms = duration_ms;
-    
-    // 如果有异常,添加到元数据中
-    if !anomalies.is_empty() {
-        metadata.collection_metadata.anomalies = Some(anomalies);
-    }
-    
-    // 构建进程列表包装器
-    let process_list = ProcessList { processes: ai_processes };
-    
-    // 构建顶层输出结构
-    let output = Output {
-        schema: SchemaMetadata {
-            name: ProcessList::schema_name().to_string(),
-            version: ProcessList::schema_version().to_string(),
-        },
-        timestamp: {
-            let sys_time = std::time::SystemTime::now();
-            let duration = sys_time.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
-            format!("{}", duration.as_secs())
-        },
-        metadata,
-        data: process_list,
-    };
-    
-    // 序列化输出
-    let result = if is_json {
+            output_array.push(serde_json::json!(row));
+        }
+
         if pretty {
-            serde_json::to_string_pretty(&output)
+            serde_json::to_string_pretty(&output_array)
         } else {
-            serde_json::to_string(&output)
+            serde_json::to_string(&output_array)
         }
         .map_err(|e| format!("JSON serialization failed: {}", e))
     } else {
@@ -271,60 +274,6 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
             Ok(!(has_list_selection && no_matches))
         }
         Err(e) => Err(e),
-    }
-}
-
-/// 转换ps::types::ProcessInfo到libproc::ProcessInfo
-fn convert_to_ai_ready(p: &ps::types::ProcessInfo) -> Result<libproc::ProcessInfo, String> {
-    use libproc::ProcessInfo;
-    
-    // 将进程状态字符转换为标准化字符串
-    let state = state_to_string(p.state.to_char());
-    
-    // 构建命令行字符串
-    let cmdline = if !p.cmdline.is_empty() {
-        p.cmdline.join(" ")
-    } else {
-        format!("[{}]", p.comm)
-    };
-    
-    Ok(ProcessInfo {
-        pid: p.pid,
-        ppid: p.ppid,
-        comm: p.comm.clone(),
-        cmdline,
-        state: state.to_string(),
-        vsize_bytes: p.vsize,
-        rss_bytes: p.rss * 1024, // RSS通常以KB为单位,转换为字节
-        cpu_ticks: p.utime + p.stime,
-        utime_ticks: p.utime,
-        stime_ticks: p.stime,
-        start_time: p.start_time,
-        uid: p.euid,
-        gid: p.egid,
-        container_id: None,
-        pod_name: None,
-        namespace: None,
-        container_runtime: None,
-    })
-}
-
-/// 将进程状态字符转换为标准化字符串
-fn state_to_string(state: char) -> &'static str {
-    match state {
-        'R' => "running",
-        'S' => "sleeping",
-        'D' => "disk sleep",
-        'Z' => "zombie",
-        'T' => "stopped",
-        't' => "tracing stop",
-        'W' => "paging",
-        'X' => "dead",
-        'x' => "dead",
-        'K' => "wakekill",
-        'P' => "parked", // Note: Some older kernels use W for parked, some use P
-        'I' => "idle",
-        _ => "unknown",
     }
 }
 

@@ -208,15 +208,6 @@ impl Runner {
             InputAction::ToggleIdle => {
                 self.config.show_idle = !self.config.show_idle;
             }
-            InputAction::ToggleContainerId => {
-                self.config.show_container_id = !self.config.show_container_id;
-            }
-            InputAction::TogglePodName => {
-                self.config.show_pod_name = !self.config.show_pod_name;
-            }
-            InputAction::ToggleNamespace => {
-                self.config.show_namespace = !self.config.show_namespace;
-            }
             InputAction::PromptDelay => {
                 if !self.config.secure_mode {
                     let input = ui.prompt("Change delay from 3.0 to: ")?;

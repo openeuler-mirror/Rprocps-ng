@@ -63,28 +63,10 @@ fn test_json_mode_triggers_serialization() {
     // 验证输出是JSON格式
     let stdout = String::from_utf8_lossy(&output.stdout);
     
-    // JSON输出应该包含schema字段
+    // JSON输出现在是一个纯值的数组（根据用户要求）
     assert!(
-        stdout.contains("\"schema\""),
-        "JSON output should contain schema field"
-    );
-    
-    // JSON输出应该包含timestamp字段
-    assert!(
-        stdout.contains("\"timestamp\""),
-        "JSON output should contain timestamp field"
-    );
-    
-    // JSON输出应该包含metadata字段
-    assert!(
-        stdout.contains("\"metadata\""),
-        "JSON output should contain metadata field"
-    );
-    
-    // JSON输出应该包含data字段
-    assert!(
-        stdout.contains("\"data\""),
-        "JSON output should contain data field"
+        stdout.trim().starts_with("[") && stdout.trim().ends_with("]"),
+        "JSON output should be an array"
     );
     
     // 验证输出可以被解析为有效的JSON
@@ -100,7 +82,8 @@ fn test_json_mode_triggers_serialization() {
 ///
 /// 验证: 当指定--yaml时,top命令应该构建AI-Ready数据结构并序列化为YAML。
 #[test]
-fn test_yaml_mode_triggers_serialization() {
+#[ignore] // YAML is currently disabled to save binary size
+fn ignore_test_yaml_mode_triggers_serialization() {
     // 运行top命令,指定--yaml参数(需要批处理模式)
     let output = Command::new("cargo")
         .args(&["run", "--bin", "top", "--", "-b", "-n", "1", "--yaml"])

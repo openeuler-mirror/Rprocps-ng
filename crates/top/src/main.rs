@@ -18,6 +18,11 @@ fn main() -> ExitCode {
     // 在工具启动时读取环境变量并设置全局标志
     libproc::init_container_awareness();
     
+    // 优先处理显式启用的命令行参数
+    if cli_result.show_container_id || cli_result.show_pod_name || cli_result.show_namespace {
+        libproc::enable_container_aware();
+    }
+
     // 如果用户显式指定了 --no-container,禁用容器感知功能
     if cli_result.no_container {
         libproc::disable_container_aware();
@@ -90,8 +95,7 @@ fn print_schema_version() {
 
 /// 运行结构化输出模式
 fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
-    use libproc::schema::{collect_system_metadata, DataSchema, Output, SchemaMetadata};
-    use libproc::{ProcessInfo, ProcessList};
+    use libproc::ProcessInfo;
     use top::collector::SystemCollector;
     
     // 记录开始时间
@@ -100,57 +104,105 @@ fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
     // 创建采集器
     let mut collector = SystemCollector::new();
     
+    // 对于结构化输出，我们希望提取所有可用的容器元数据，而不受 UI 显示开关的限制
+    let mut collect_config = config.clone();
+    collect_config.show_container_id = true;
+    collect_config.show_pod_name = true;
+    collect_config.show_namespace = true;
+
     // 采集进程数据
     let processes = collector
-        .collect_processes(config)
+        .collect_processes(&collect_config)
         .map_err(|e| format!("Failed to collect processes: {}", e))?;
     
-    // 计算采集耗时
-    let duration_ms = start_time.elapsed().as_millis() as u64;
+    // 计算采集耗时（保留以便将来分析或调试，目前不输出到 JSON）
+    let _duration_ms = start_time.elapsed().as_millis() as u64;
     
     // 转换为AI-Ready格式
-    let ai_processes: Vec<ProcessInfo> = processes
-        .iter()
-        .filter_map(|p| match convert_to_ai_ready(p) {
-            Ok(info) => Some(info),
-            Err(e) => {
-                eprintln!("Warning: Failed to convert process {}: {}", p.pid, e);
-                None
-            }
-        })
-        .collect();
+    // 丢弃旧的 convert_to_ai_ready，直接在这里格式化为 json 数组
     
-    // 构建系统元数据
-    let mut metadata = collect_system_metadata();
-    metadata.collection_metadata.collection_duration_ms = duration_ms;
+    let formatter = top::formatter::TopFormatter::new(config.width.unwrap_or(120), config.summary_mem_scale, config.task_mem_scale);
+    let header_line = formatter.format_header(config.show_container_id, config.show_pod_name, config.show_namespace);
+    let headers: Vec<String> = header_line.split_whitespace().map(|s| s.to_string()).collect();
     
-    // 构建进程列表包装器
-    let process_list = ProcessList {
-        processes: ai_processes,
-    };
-    
-    // 构建顶层输出结构
-    let output = Output {
-        schema: SchemaMetadata {
-            name: ProcessList::schema_name().to_string(),
-            version: ProcessList::schema_version().to_string(),
-        },
-        timestamp: chrono::Utc::now().to_rfc3339(),
-        metadata,
-        data: process_list,
-    };
-    
-    // 序列化输出
+    // 根据用户要求，直接输出纯值的进程数据数组，丢弃外层对象和键名
+    // 并在输出的第一行加上表头数组 (动态计算与文本输出一致的表头)
     let result = if cli.json {
+        let mut output_array = Vec::with_capacity(processes.len() + 1);
+        output_array.push(serde_json::json!(headers));
+        
+        for p in &processes {
+            let mut row = Vec::new();
+            
+            // 为了完全对齐 top 的输出列，我们需要按照 formatter 里的顺序取值
+            // PID USER PR NI VIRT RES SHR S %CPU %MEM TIME+ COMMAND
+            row.push(serde_json::json!(p.pid));
+            
+            let user = if p.user.len() > 9 { &p.user[..9] } else { &p.user };
+            row.push(serde_json::json!(user));
+            
+            row.push(serde_json::json!(p.priority));
+            row.push(serde_json::json!(p.nice));
+            
+            // 内存由于带了单位，直接提取格式化后的值（TopFormatter 的 format_memory_value 私有，但我们可以用 formatter 提供的完整格式化方法来提取。不过最简单的是直接获取各个值）
+            // 但是我们要的不是带单位的字符串，而是原始数值，以保留 JSON 的数值特性
+            row.push(serde_json::json!(p.virt * 1024)); // Bytes
+            row.push(serde_json::json!(p.res * 1024));
+            row.push(serde_json::json!(p.shr * 1024));
+            
+            row.push(serde_json::json!(p.state.to_string()));
+            
+            let cpu = (p.cpu_percent * 10.0).trunc() / 10.0;
+            row.push(serde_json::json!(cpu));
+            
+            let mem = (p.mem_percent * 10.0).trunc() / 10.0;
+            row.push(serde_json::json!(mem));
+            
+            // 时间转换
+            let total_secs = p.time.as_secs();
+            let centisecs = p.time.subsec_millis() / 10;
+            let hours = total_secs / 3600;
+            let minutes = (total_secs % 3600) / 60;
+            let seconds = total_secs % 60;
+            let time_str = if hours >= 24 {
+                let days = hours / 24;
+                let hours = hours % 24;
+                format!("{}+{:02}:{:02}", days, hours, minutes)
+            } else if hours > 0 {
+                format!("{:>3}:{:02}:{:02}", hours, minutes, seconds)
+            } else {
+                format!("{:>3}:{:02}.{:02}", minutes, seconds, centisecs)
+            };
+            row.push(serde_json::json!(time_str.trim()));
+            
+            if config.show_container_id {
+                row.push(serde_json::json!(p.container_id));
+            }
+            if config.show_pod_name {
+                row.push(serde_json::json!(p.pod_name));
+            }
+            if config.show_namespace {
+                row.push(serde_json::json!(p.namespace));
+            }
+            
+            let command = if config.show_cmdline && !p.cmdline.is_empty() {
+                p.cmdline.join(" ")
+            } else {
+                p.command.clone()
+            };
+            row.push(serde_json::json!(command));
+            
+            output_array.push(serde_json::json!(row));
+        }
+
         if cli.pretty {
-            serde_json::to_string_pretty(&output)
+            serde_json::to_string_pretty(&output_array)
         } else {
-            serde_json::to_string(&output)
+            serde_json::to_string(&output_array)
         }
         .map_err(|e| format!("JSON serialization failed: {}", e))
     } else {
-        serde_yaml::to_string(&output)
-            .map_err(|e| format!("YAML serialization failed: {}", e))
+        Err("YAML output is disabled to reduce binary size. Please use --json instead.".to_string())
     };
     
     match result {
@@ -159,60 +211,5 @@ fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
             Ok(())
         }
         Err(e) => Err(e),
-    }
-}
-
-/// 转换top::types::ProcessInfo到libproc::ProcessInfo
-fn convert_to_ai_ready(p: &top::types::ProcessInfo) -> Result<libproc::ProcessInfo, String> {
-    use libproc::ProcessInfo;
-    
-    // 将进程状态字符转换为标准化字符串
-    let state = state_to_string(p.state);
-    
-    // 构建命令行字符串
-    let cmdline = if !p.cmdline.is_empty() {
-        p.cmdline.join(" ")
-    } else {
-        format!("[{}]", p.command)
-    };
-    
-    // top的内存单位是KiB,需要转换为字节
-    Ok(ProcessInfo {
-        pid: p.pid,
-        ppid: 0, // top的ProcessInfo没有ppid,使用0作为占位符
-        comm: p.command.clone(),
-        cmdline,
-        state: state.to_string(),
-        vsize_bytes: p.virt * 1024, // KiB -> bytes
-        rss_bytes: p.res * 1024,    // KiB -> bytes
-        cpu_ticks: (p.time.as_secs_f64() * 100.0) as u64, // 假设100 Hz
-        utime_ticks: 0, // top不单独提供utime
-        stime_ticks: 0, // top不单独提供stime
-        start_time: 0,  // top不提供start_time
-        uid: 0,         // top不提供uid
-        gid: 0,         // top不提供gid
-        container_id: None,
-        pod_name: None,
-        namespace: None,
-        container_runtime: None,
-    })
-}
-
-/// 将进程状态字符转换为标准化字符串
-fn state_to_string(state: char) -> &'static str {
-    match state {
-        'R' => "running",
-        'S' => "sleeping",
-        'D' => "disk sleep",
-        'Z' => "zombie",
-        'T' => "stopped",
-        't' => "tracing stop",
-        'W' => "paging",
-        'X' => "dead",
-        'x' => "dead",
-        'K' => "wakekill",
-        'P' => "parked",
-        'I' => "idle",
-        _ => "unknown",
     }
 }

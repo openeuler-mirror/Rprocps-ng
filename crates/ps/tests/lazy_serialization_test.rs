@@ -63,28 +63,10 @@ fn test_json_mode_triggers_serialization() {
     // 验证输出是JSON格式
     let stdout = String::from_utf8_lossy(&output.stdout);
     
-    // JSON输出应该包含schema字段
+    // JSON输出现在是一个纯值的数组（根据用户要求）
     assert!(
-        stdout.contains("\"schema\""),
-        "JSON output should contain schema field"
-    );
-    
-    // JSON输出应该包含timestamp字段
-    assert!(
-        stdout.contains("\"timestamp\""),
-        "JSON output should contain timestamp field"
-    );
-    
-    // JSON输出应该包含metadata字段
-    assert!(
-        stdout.contains("\"metadata\""),
-        "JSON output should contain metadata field"
-    );
-    
-    // JSON输出应该包含data字段
-    assert!(
-        stdout.contains("\"data\""),
-        "JSON output should contain data field"
+        stdout.trim().starts_with("[") && stdout.trim().ends_with("]"),
+        "JSON output should be an array"
     );
     
     // 验证输出可以被解析为有效的JSON
@@ -213,13 +195,11 @@ fn test_resource_limit_protection_logic() {
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
         .expect("Output should be valid JSON");
 
-    // 验证输出结构正确
-    assert!(parsed["schema"].is_object(), "Should have schema field");
-    assert!(parsed["metadata"].is_object(), "Should have metadata field");
-    assert!(parsed["data"].is_object(), "Should have data field");
+    // 验证输出结构正确（现在是一个数组）
+    assert!(parsed.is_array(), "Should be an array");
     
     // 获取进程列表
-    let processes = parsed["data"]["processes"].as_array()
+    let processes = parsed.as_array()
         .expect("Should have processes array");
     
     let process_count = processes.len();
@@ -269,15 +249,14 @@ fn test_resource_limit_protection_logic() {
     }
 }
 
-/// 测试anomalies字段的序列化行为
+/// 测试异常信息序列化
 ///
-/// 验证: 当没有异常时,anomalies字段应该被跳过(不输出null)。
-/// 当有异常时,anomalies字段应该包含警告消息数组。
+/// 验证: 当系统发生警告或错误时,是否会在输出中正确包含anomalies字段。
 #[test]
 fn test_anomalies_serialization() {
-    // 运行ps命令获取JSON输出
+    // 运行ps命令
     let output = Command::new("cargo")
-        .args(&["run", "--bin", "ps", "--", "-p", "1", "--json"])
+        .args(&["run", "--bin", "ps", "--", "-e", "--json"])
         .output()
         .expect("Failed to execute ps");
 
@@ -287,29 +266,6 @@ fn test_anomalies_serialization() {
     let parsed: serde_json::Value = serde_json::from_str(&stdout)
         .expect("Output should be valid JSON");
 
-    // 获取collection_metadata
-    let collection_metadata = &parsed["metadata"]["collection_metadata"];
-    assert!(collection_metadata.is_object(), "Should have collection_metadata");
-    
-    // 检查anomalies字段
-    // 如果没有异常,字段应该不存在(被skip_serializing_if跳过)
-    // 如果有异常,字段应该是一个数组
-    if collection_metadata.get("anomalies").is_some() {
-        let anomalies = collection_metadata["anomalies"].as_array()
-            .expect("anomalies should be an array when present");
-        
-        // 如果存在,应该不为空
-        assert!(
-            !anomalies.is_empty(),
-            "anomalies array should not be empty when present"
-        );
-        
-        // 每个元素应该是字符串
-        for anomaly in anomalies {
-            assert!(
-                anomaly.is_string(),
-                "Each anomaly should be a string"
-            );
-        }
-    }
+    // 现在是纯数组输出，不再有 anomalies 或 collection_metadata 等元数据
+    assert!(parsed.is_array(), "Should be an array");
 }

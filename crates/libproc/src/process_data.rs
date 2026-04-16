@@ -3,7 +3,7 @@
 use std::sync::OnceLock;
 use std::path::PathBuf;
 #[cfg(feature = "container")]
-use crate::container::{ContainerMetadata, ContainerExtractor};
+use crate::container::ContainerMetadata;
 
 /// 进程数据的内部存储
 ///

@@ -416,9 +416,9 @@ mod tests {
 
 /// AI-Ready进程信息结构
 ///
-/// 用于结构化输出(JSON/YAML)的进程信息,遵循AI-Ready数据标准化规范。
-/// 所有字段使用snake_case命名,内存字段使用*_bytes后缀,CPU时间使用*_ticks后缀。
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+/// 用于结构化输出(JSON/YAML)的进程信息。
+/// 按照用户要求，丢弃键名和对象结构，序列化为纯值数组:
+/// [uid, pid, cpu, rss, state, start, comm]
 #[derive(Clone, Debug)]
 pub struct ProcessInfo {
     /// 进程ID
@@ -442,6 +442,9 @@ pub struct ProcessInfo {
     /// 物理内存大小 (字节)
     pub rss_bytes: u64,
     
+    /// CPU 使用率 (百分比，如 3.5 表示 3.5%)
+    pub cpu_percent: f64,
+    
     /// 总CPU时间 (ticks)
     pub cpu_ticks: u64,
     
@@ -453,6 +456,9 @@ pub struct ProcessInfo {
     
     /// 启动时间 (自系统启动以来的ticks)
     pub start_time: u64,
+    
+    /// 用户名
+    pub user: String,
     
     /// 有效用户ID
     pub uid: u32,
@@ -475,6 +481,26 @@ pub struct ProcessInfo {
     /// 容器运行时类型 (如 "docker", "containerd")
     #[cfg(feature = "container")]
     pub container_runtime: Option<String>,
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for ProcessInfo {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeTuple;
+        // 数组长度为7: [user, pid, cpu, rss, state, start, comm]
+    let mut seq = serializer.serialize_tuple(7)?;
+    seq.serialize_element(&self.user)?;
+    seq.serialize_element(&self.pid)?;
+    seq.serialize_element(&self.cpu_percent)?;
+    seq.serialize_element(&self.rss_bytes)?;
+    seq.serialize_element(&self.state)?;
+    seq.serialize_element(&self.start_time)?;
+    seq.serialize_element(&self.comm)?;
+    seq.end()
+    }
 }
 
 impl Process {
@@ -507,12 +533,14 @@ impl Process {
         let state = Self::state_to_string(state_char);
         let vsize_bytes = self.get::<VsizeBytes>()?;
         let rss_bytes = self.get::<RssBytes>()?;
+        let cpu_percent = 0.0; // 默认值，通常由上层应用（如 ps/top）计算并传入
         let utime_ticks = self.get::<Utime>()?;
         let stime_ticks = self.get::<Stime>()?;
         let cpu_ticks = utime_ticks + stime_ticks;
         let start_time = self.get::<Starttime>()?;
         let uid = self.get::<Euid>()?;
         let gid = self.get::<Egid>()?;
+        let user = uid.to_string(); // 默认回退使用 UID 字符串
         
         Ok(ProcessInfo {
             pid,
@@ -522,10 +550,12 @@ impl Process {
             state: state.to_string(),
             vsize_bytes,
             rss_bytes,
+            cpu_percent,
             cpu_ticks,
             utime_ticks,
             stime_ticks,
             start_time,
+            user,
             uid,
             gid,
             #[cfg(feature = "container")]
@@ -757,25 +787,36 @@ mod ai_ready_tests {
     
     #[test]
     fn test_process_info_serialization() {
-        let info = ProcInfo::new();
-        let process = info.process(1).unwrap();
-        let ai_ready = process.to_ai_ready().unwrap();
+        let process_info = ProcessInfo {
+            pid: 1234,
+            ppid: 1,
+            comm: "test".to_string(),
+            cmdline: "test command".to_string(),
+            state: "running".to_string(),
+            vsize_bytes: 1024,
+            rss_bytes: 512,
+            cpu_percent: 12.3,
+            cpu_ticks: 100,
+            utime_ticks: 60,
+            stime_ticks: 40,
+            start_time: 1000,
+            user: "root".to_string(),
+            uid: 1000,
+            gid: 1000,
+            #[cfg(feature = "container")]
+            container_id: None,
+            #[cfg(feature = "container")]
+            pod_name: None,
+            #[cfg(feature = "container")]
+            namespace: None,
+            #[cfg(feature = "container")]
+            container_runtime: None,
+        };
         
-        // 测试JSON序列化
-        let json = serde_json::to_string(&ai_ready).unwrap();
-        assert!(json.contains("\"pid\":"));
-        assert!(json.contains("\"ppid\":"));
-        assert!(json.contains("\"comm\":"));
-        assert!(json.contains("\"state\":"));
-        assert!(json.contains("\"vsize_bytes\":"));
-        assert!(json.contains("\"rss_bytes\":"));
-        assert!(json.contains("\"cpu_ticks\":"));
-        assert!(json.contains("\"utime_ticks\":"));
-        assert!(json.contains("\"stime_ticks\":"));
-        
-        // 验证字段命名使用snake_case
-        assert!(!json.contains("\"vsizeBytes\":"));
-        assert!(!json.contains("\"rssBytes\":"));
+        let json = serde_json::to_string(&process_info).unwrap();
+        // The expected array format: [user, pid, cpu, rss, state, start, comm]
+        let expected = "[\"root\",1234,12.3,512,\"running\",1000,\"test\"]";
+        assert_eq!(json, expected);
     }
     
     #[test]
@@ -873,7 +914,6 @@ mod ai_ready_tests {
     
     #[test]
     fn test_container_metadata_serialization_with_data() {
-        // 创建一个包含容器元数据的ProcessInfo
         let process_info = ProcessInfo {
             pid: 1234,
             ppid: 1,
@@ -882,10 +922,12 @@ mod ai_ready_tests {
             state: "running".to_string(),
             vsize_bytes: 1024,
             rss_bytes: 512,
+            cpu_percent: 12.3,
             cpu_ticks: 100,
             utime_ticks: 60,
             stime_ticks: 40,
             start_time: 1000,
+            user: "root".to_string(),
             uid: 1000,
             gid: 1000,
             container_id: Some("a1b2c3d4e5f6".to_string()),
@@ -894,28 +936,14 @@ mod ai_ready_tests {
             container_runtime: Some("docker".to_string()),
         };
         
-        // 测试JSON序列化
         let json = serde_json::to_string(&process_info).unwrap();
-        
-        // 验证容器元数据字段存在
-        assert!(json.contains("\"container_id\":"));
-        assert!(json.contains("\"a1b2c3d4e5f6\""));
-        assert!(json.contains("\"pod_name\":"));
-        assert!(json.contains("\"test-pod\""));
-        assert!(json.contains("\"namespace\":"));
-        assert!(json.contains("\"default\""));
-        assert!(json.contains("\"container_runtime\":"));
-        assert!(json.contains("\"docker\""));
-        
-        // 验证字段命名使用snake_case
-        assert!(!json.contains("\"containerId\":"));
-        assert!(!json.contains("\"podName\":"));
-        assert!(!json.contains("\"containerRuntime\":"));
+        // Container fields are dropped, only 7 specific values are present
+        let expected = "[\"root\",1234,12.3,512,\"running\",1000,\"test\"]";
+        assert_eq!(json, expected);
     }
     
     #[test]
     fn test_container_metadata_serialization_without_data() {
-        // 创建一个不包含容器元数据的ProcessInfo (宿主机进程)
         let process_info = ProcessInfo {
             pid: 1234,
             ppid: 1,
@@ -924,10 +952,12 @@ mod ai_ready_tests {
             state: "running".to_string(),
             vsize_bytes: 1024,
             rss_bytes: 512,
+            cpu_percent: 12.3,
             cpu_ticks: 100,
             utime_ticks: 60,
             stime_ticks: 40,
             start_time: 1000,
+            user: "root".to_string(),
             uid: 1000,
             gid: 1000,
             container_id: None,
@@ -936,23 +966,13 @@ mod ai_ready_tests {
             container_runtime: None,
         };
         
-        // 测试JSON序列化
         let json = serde_json::to_string(&process_info).unwrap();
-        
-        // 验证容器元数据字段存在且为null (Requirements 10.5, 10.6)
-        assert!(json.contains("\"container_id\":null"));
-        assert!(json.contains("\"pod_name\":null"));
-        assert!(json.contains("\"namespace\":null"));
-        assert!(json.contains("\"container_runtime\":null"));
-        
-        // 验证基本字段仍然存在
-        assert!(json.contains("\"pid\":"));
-        assert!(json.contains("\"comm\":"));
+        let expected = "[\"root\",1234,12.3,512,\"running\",1000,\"test\"]";
+        assert_eq!(json, expected);
     }
     
     #[test]
     fn test_container_metadata_partial_data() {
-        // 创建一个部分包含容器元数据的ProcessInfo
         let process_info = ProcessInfo {
             pid: 1234,
             ppid: 1,
@@ -961,27 +981,22 @@ mod ai_ready_tests {
             state: "running".to_string(),
             vsize_bytes: 1024,
             rss_bytes: 512,
+            cpu_percent: 12.3,
             cpu_ticks: 100,
             utime_ticks: 60,
             stime_ticks: 40,
             start_time: 1000,
+            user: "root".to_string(),
             uid: 1000,
             gid: 1000,
             container_id: Some("a1b2c3d4e5f6".to_string()),
-            pod_name: None,  // Pod信息不可用
+            pod_name: None,
             namespace: None,
             container_runtime: Some("docker".to_string()),
         };
         
-        // 测试JSON序列化
         let json = serde_json::to_string(&process_info).unwrap();
-        
-        // 验证有值的字段存在
-        assert!(json.contains("\"container_id\":"));
-        assert!(json.contains("\"container_runtime\":"));
-        
-        // 验证无值的字段存在且为null (Requirements 10.5, 10.6)
-        assert!(json.contains("\"pod_name\":null"));
-        assert!(json.contains("\"namespace\":null"));
+        let expected = "[\"root\",1234,12.3,512,\"running\",1000,\"test\"]";
+        assert_eq!(json, expected);
     }
 }
