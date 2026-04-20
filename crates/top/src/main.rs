@@ -185,11 +185,7 @@ fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
                 row.push(serde_json::json!(p.namespace));
             }
             
-            let command = if config.show_cmdline && !p.cmdline.is_empty() {
-                p.cmdline.join(" ")
-            } else {
-                p.command.clone()
-            };
+            let command = formatter.format_command(p, config.show_cmdline, config.show_container_id, config.show_pod_name, config.show_namespace);
             row.push(serde_json::json!(command));
             
             output_array.push(serde_json::json!(row));

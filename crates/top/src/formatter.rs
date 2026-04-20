@@ -169,30 +169,8 @@ impl TopFormatter {
         header
     }
 
-    /// 格式化进程行
-    ///
-    /// # 参数
-    /// - `process`: 进程信息
-    /// - `show_cmdline`: 是否显示完整命令行
-    /// - `show_container_id`: 是否显示容器 ID 列
-    /// - `show_pod_name`: 是否显示 Pod 名称列
-    /// - `show_namespace`: 是否显示 Namespace 列
-    /// - `buffer`: 输出缓冲区
-    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool, buffer: &mut String) {
-        use std::fmt::Write;
-
-        let virt = format_memory_value(process.virt, self.task_mem_scale);
-        let res = format_memory_value(process.res, self.task_mem_scale);
-        let shr = format_memory_value(process.shr, self.task_mem_scale);
-        let time = format_time(process.time);
-
-        // 用户名截断到 9 字符
-        let user = if process.user.len() > 9 {
-            &process.user[..9]
-        } else {
-            &process.user
-        };
-
+    /// 获取命令可用宽度并格式化命令字符串
+    pub fn format_command(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool) -> String {
         // 命令显示
         let command = if show_cmdline && !process.cmdline.is_empty() {
             process.cmdline.join(" ")
@@ -222,11 +200,38 @@ impl TopFormatter {
         };
 
         // 截断命令
-        let command = if command.len() > cmd_width {
+        if command.len() > cmd_width {
             format!("{}+", &command[..cmd_width - 1])
         } else {
             command
+        }
+    }
+
+    /// 格式化进程行
+    ///
+    /// # 参数
+    /// - `process`: 进程信息
+    /// - `show_cmdline`: 是否显示完整命令行
+    /// - `show_container_id`: 是否显示容器 ID 列
+    /// - `show_pod_name`: 是否显示 Pod 名称列
+    /// - `show_namespace`: 是否显示 Namespace 列
+    /// - `buffer`: 输出缓冲区
+    pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool, buffer: &mut String) {
+        use std::fmt::Write;
+
+        let virt = format_memory_value(process.virt, self.task_mem_scale);
+        let res = format_memory_value(process.res, self.task_mem_scale);
+        let shr = format_memory_value(process.shr, self.task_mem_scale);
+        let time = format_time(process.time);
+
+        // 用户名截断到 9 字符
+        let user = if process.user.len() > 9 {
+            &process.user[..9]
+        } else {
+            &process.user
         };
+
+        let command = self.format_command(process, show_cmdline, show_container_id, show_pod_name, show_namespace);
 
         let _ = write!(
             buffer,
