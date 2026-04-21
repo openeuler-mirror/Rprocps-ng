@@ -14,7 +14,7 @@
 //! use top::formatter::TopFormatter;
 //! use top::types::MemoryScale;
 //!
-//! let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+//! let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
 //! let mut ui = TopUI::new(formatter).expect("创建 UI 失败");
 //! ui.init().expect("初始化终端失败");
 //! // ... 渲染操作 ...
@@ -71,7 +71,7 @@ impl TopUI {
     /// use top::formatter::TopFormatter;
     /// use top::types::MemoryScale;
     ///
-    /// let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+    /// let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
     /// let ui = TopUI::new(formatter).expect("创建 UI 失败");
     /// ```
     pub fn new(formatter: TopFormatter) -> Result<Self, TopError> {
@@ -251,13 +251,18 @@ impl TopUI {
             .map_err(|e| TopError::Terminal(format!("移动光标失败: {}", e)))?;
 
         // 截断超出宽度的部分
+        // 为了防止截断时切断了 ANSI 序列导致终端颜色泄露，
+        // 在这加上 \x1b[m 强制重置
         let truncated = if line.len() > self.width as usize {
-            &line[..self.width as usize]
+            format!("{}\x1b[m", &line[..self.width as usize])
         } else {
-            line
+            format!("{}\x1b[m", line)
         };
 
-        // 写入文本并清除到行末，但不输出换行符
+        // 对于带有背景色（如 Reverse 属性）的行，如果只是 Print 后跟 Clear(UntilNewLine)，
+        // 大多数终端不会用当前背景色去填充剩余的空白部分。
+        // 原生 top 的做法是：由格式化器直接输出足够多的空格填满终端宽度。
+        // 所以我们不需要也不应该在这里修改背景色填充逻辑，只需正常输出即可。
         execute!(self.stdout, Print(truncated), Clear(ClearType::UntilNewLine))
             .map_err(|e| TopError::Terminal(format!("写入行失败: {}", e)))?;
 
@@ -489,7 +494,7 @@ mod tests {
     // ==================== 辅助函数 ====================
 
     fn create_test_formatter() -> TopFormatter {
-        TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes)
+        TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false)
     }
 
     fn create_test_summary() -> SystemSummary {
@@ -758,7 +763,7 @@ mod tests {
     #[test]
     fn test_config_show_cmdline_affects_output() {
         // 使用更宽的格式化器以确保命令不被截断
-        let formatter = TopFormatter::new(200, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(200, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let ui = TopUI::new(formatter).unwrap();
         let process = create_test_process();
 

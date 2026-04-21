@@ -119,7 +119,7 @@ fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
     // 转换为AI-Ready格式
     // 丢弃旧的 convert_to_ai_ready，直接在这里格式化为 json 数组
     
-    let formatter = top::formatter::TopFormatter::new(config.width.unwrap_or(120), config.summary_mem_scale, config.task_mem_scale);
+    let formatter = top::formatter::TopFormatter::new(config.width.unwrap_or(120), config.summary_mem_scale, config.task_mem_scale, false);
     let header_line = formatter.format_header(config.show_container_id, config.show_pod_name, config.show_namespace);
     let headers: Vec<String> = header_line.split_whitespace().map(|s| s.to_string()).collect();
     

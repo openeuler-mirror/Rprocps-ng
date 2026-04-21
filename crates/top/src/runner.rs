@@ -66,7 +66,8 @@ impl Runner {
                 80
             }
         });
-        let formatter = TopFormatter::new(width, config.summary_mem_scale, config.task_mem_scale);
+        let interactive = config.mode == RunMode::Interactive;
+        let formatter = TopFormatter::new(width, config.summary_mem_scale, config.task_mem_scale, interactive);
 
         Self {
             config,
@@ -113,6 +114,7 @@ impl Runner {
             self.config.width.unwrap_or(80),
             self.config.summary_mem_scale,
             self.config.task_mem_scale,
+            true,
         ))?;
         let input_handler = InputHandler::new(self.config.secure_mode);
 

@@ -27,11 +27,13 @@ use std::time::Duration;
 /// 负责将系统摘要和进程信息格式化为与 procps-ng top 兼容的输出格式。
 pub struct TopFormatter {
     /// 输出宽度
-    width: u16,
+    pub width: u16,
     /// 摘要区内存单位
-    summary_mem_scale: MemoryScale,
+    pub summary_mem_scale: MemoryScale,
     /// 任务区内存单位
-    task_mem_scale: MemoryScale,
+    pub task_mem_scale: MemoryScale,
+    /// 是否交互模式
+    pub interactive: bool,
 }
 
 impl TopFormatter {
@@ -41,11 +43,12 @@ impl TopFormatter {
     /// - `width`: 输出宽度
     /// - `summary_scale`: 摘要区内存单位
     /// - `task_scale`: 任务区内存单位
-    pub fn new(width: u16, summary_scale: MemoryScale, task_scale: MemoryScale) -> Self {
+    pub fn new(width: u16, summary_scale: MemoryScale, task_scale: MemoryScale, interactive: bool) -> Self {
         Self {
             width,
             summary_mem_scale: summary_scale,
             task_mem_scale: task_scale,
+            interactive,
         }
     }
 
@@ -57,10 +60,23 @@ impl TopFormatter {
         let users_str = format_users(summary.users);
         let (load1, load5, load15) = summary.load_average;
 
-        format!(
-            "top - {} {}, {}, load average: {:.2}, {:.2}, {:.2}",
-            summary.current_time, uptime_str, users_str, load1, load5, load15
-        )
+        if self.interactive {
+            format!(
+                "top - {} up {}, {} user{},  load average: {:.2}, {:.2}, {:.2}",
+                summary.current_time,
+                uptime_str,
+                summary.users,
+                if summary.users == 1 { "" } else { "s" },
+                load1,
+                load5,
+                load15
+            )
+        } else {
+            format!(
+                "top - {} up {}, {}, load average: {:.2}, {:.2}, {:.2}",
+                summary.current_time, uptime_str, users_str, load1, load5, load15
+            )
+        }
     }
 
     /// 格式化任务统计行
@@ -68,10 +84,17 @@ impl TopFormatter {
     /// 格式: "Tasks: N total, N running, N sleeping, N stopped, N zombie"
     pub fn format_tasks_line(&self, summary: &SystemSummary) -> String {
         let tasks = &summary.tasks;
-        format!(
-            "Tasks: {:>3} total, {:>3} running, {:>3} sleeping, {:>3} stopped, {:>3} zombie",
-            tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
-        )
+        if self.interactive {
+            format!(
+                "Tasks: \x1b[1m{:>3}\x1b[m total, \x1b[1m{:>3}\x1b[m running, \x1b[1m{:>3}\x1b[m sleeping, \x1b[1m{:>3}\x1b[m stopped, \x1b[1m{:>3}\x1b[m zombie",
+                tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
+            )
+        } else {
+            format!(
+                "Tasks: {:>3} total, {:>3} running, {:>3} sleeping, {:>3} stopped, {:>3} zombie",
+                tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
+            )
+        }
     }
 
     /// 格式化 CPU 统计行
@@ -79,10 +102,17 @@ impl TopFormatter {
     /// 格式: "%Cpu(s): X.X us, X.X sy, X.X ni, X.X id, X.X wa, X.X hi, X.X si, X.X st"
     pub fn format_cpu_line(&self, summary: &SystemSummary) -> String {
         let cpu = &summary.cpu;
-        format!(
-            "%Cpu(s): {:>4.1} us, {:>4.1} sy, {:>4.1} ni, {:>4.1} id, {:>4.1} wa, {:>4.1} hi, {:>4.1} si, {:>4.1} st",
-            cpu.us, cpu.sy, cpu.ni, cpu.id, cpu.wa, cpu.hi, cpu.si, cpu.st
-        )
+        if self.interactive {
+            format!(
+                "%Cpu(s): \x1b[1m{:>4.1}\x1b[m us, \x1b[1m{:>4.1}\x1b[m sy, \x1b[1m{:>4.1}\x1b[m ni, \x1b[1m{:>4.1}\x1b[m id, \x1b[1m{:>4.1}\x1b[m wa, \x1b[1m{:>4.1}\x1b[m hi, \x1b[1m{:>4.1}\x1b[m si, \x1b[1m{:>4.1}\x1b[m st",
+                cpu.us, cpu.sy, cpu.ni, cpu.id, cpu.wa, cpu.hi, cpu.si, cpu.st
+            )
+        } else {
+            format!(
+                "%Cpu(s): {:>4.1} us, {:>4.1} sy, {:>4.1} ni, {:>4.1} id, {:>4.1} wa, {:>4.1} hi, {:>4.1} si, {:>4.1} st",
+                cpu.us, cpu.sy, cpu.ni, cpu.id, cpu.wa, cpu.hi, cpu.si, cpu.st
+            )
+        }
     }
 
     /// 格式化内存统计行
@@ -97,10 +127,17 @@ impl TopFormatter {
         let used = mem.used as f64 / divisor;
         let buff_cache = mem.buff_cache as f64 / divisor;
 
-        format!(
-            "{:>3} Mem : {:>8.1} total, {:>8.1} free, {:>8.1} used, {:>8.1} buff/cache",
-            unit_name, total, free, used, buff_cache
-        )
+        if self.interactive {
+            format!(
+                "{:>3} Mem : \x1b[1m{:>8.1}\x1b[m total, \x1b[1m{:>8.1}\x1b[m free, \x1b[1m{:>8.1}\x1b[m used, \x1b[1m{:>8.1}\x1b[m buff/cache     ",
+                unit_name, total, free, used, buff_cache
+            )
+        } else {
+            format!(
+                "{:>3} Mem : {:>8.1} total, {:>8.1} free, {:>8.1} used, {:>8.1} buff/cache     ",
+                unit_name, total, free, used, buff_cache
+            )
+        }
     }
 
     /// 格式化交换空间统计行
@@ -115,10 +152,17 @@ impl TopFormatter {
         let used = swap.used as f64 / divisor;
         let avail_mem = swap.avail_mem as f64 / divisor;
 
-        format!(
-            "{:>3} Swap: {:>8.1} total, {:>8.1} free, {:>8.1} used. {:>8.1} avail Mem",
-            unit_name, total, free, used, avail_mem
-        )
+        if self.interactive {
+            format!(
+                "{:>3} Swap: \x1b[1m{:>8.1}\x1b[m total, \x1b[1m{:>8.1}\x1b[m free, \x1b[1m{:>8.1}\x1b[m used. \x1b[1m{:>8.1}\x1b[m avail Mem ",
+                unit_name, total, free, used, avail_mem
+            )
+        } else {
+            format!(
+                "{:>3} Swap: {:>8.1} total, {:>8.1} free, {:>8.1} used. {:>8.1} avail Mem ",
+                unit_name, total, free, used, avail_mem
+            )
+        }
     }
 
     /// 格式化系统摘要（所有行）
@@ -166,6 +210,13 @@ impl TopFormatter {
         }
 
         header.push_str(&format!(" {}", "COMMAND"));
+        
+        // 补充空格直到充满整行宽度，以确保反白背景覆盖整行
+        let visible_len = header.chars().count();
+        if (self.width as usize) > visible_len {
+            header.push_str(&" ".repeat(self.width as usize - visible_len));
+        }
+
         header
     }
 
@@ -217,6 +268,10 @@ impl TopFormatter {
     /// - `show_namespace`: 是否显示 Namespace 列
     /// - `buffer`: 输出缓冲区
     pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool, buffer: &mut String) {
+        let is_running = process.state == 'R';
+        if self.interactive && is_running {
+            buffer.push_str("\x1b[1m");
+        }
         use std::fmt::Write;
 
         let virt = format_memory_value(process.virt, self.task_mem_scale, 7);
@@ -276,6 +331,10 @@ impl TopFormatter {
         }
 
         let _ = write!(buffer, " {}", command);
+
+        if self.interactive && is_running {
+            buffer.push_str("\x1b[m");
+        }
     }
 
     /// 格式化帮助屏幕
@@ -537,13 +596,13 @@ mod tests {
 
     #[test]
     fn test_formatter_new() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         assert_eq!(formatter.width(), 80);
     }
 
     #[test]
     fn test_formatter_set_width() {
-        let mut formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let mut formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         formatter.set_width(120);
         assert_eq!(formatter.width(), 120);
     }
@@ -552,7 +611,7 @@ mod tests {
 
     #[test]
     fn test_format_uptime_line_basic() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_uptime_line(&summary);
 
@@ -567,7 +626,7 @@ mod tests {
 
     #[test]
     fn test_format_uptime_line_multiple_users() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let mut summary = create_test_summary();
         summary.users = 5;
         let line = formatter.format_uptime_line(&summary);
@@ -579,7 +638,7 @@ mod tests {
 
     #[test]
     fn test_format_tasks_line_basic() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_tasks_line(&summary);
 
@@ -593,7 +652,7 @@ mod tests {
 
     #[test]
     fn test_format_tasks_line_with_zombies() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let mut summary = create_test_summary();
         summary.tasks.zombie = 3;
         let line = formatter.format_tasks_line(&summary);
@@ -605,7 +664,7 @@ mod tests {
 
     #[test]
     fn test_format_cpu_line_basic() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_cpu_line(&summary);
 
@@ -622,7 +681,7 @@ mod tests {
 
     #[test]
     fn test_format_cpu_line_values() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_cpu_line(&summary);
 
@@ -635,7 +694,7 @@ mod tests {
 
     #[test]
     fn test_format_memory_line_mib() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_memory_line(&summary);
 
@@ -648,7 +707,7 @@ mod tests {
 
     #[test]
     fn test_format_memory_line_gib() {
-        let formatter = TopFormatter::new(80, MemoryScale::Gibibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Gibibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_memory_line(&summary);
 
@@ -657,7 +716,7 @@ mod tests {
 
     #[test]
     fn test_format_memory_line_kib() {
-        let formatter = TopFormatter::new(80, MemoryScale::Kibibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Kibibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_memory_line(&summary);
 
@@ -668,7 +727,7 @@ mod tests {
 
     #[test]
     fn test_format_swap_line_basic() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let line = formatter.format_swap_line(&summary);
 
@@ -683,7 +742,7 @@ mod tests {
 
     #[test]
     fn test_format_summary_returns_five_lines() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let lines = formatter.format_summary(&summary);
 
@@ -692,7 +751,7 @@ mod tests {
 
     #[test]
     fn test_format_summary_line_order() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
         let lines = formatter.format_summary(&summary);
 
@@ -707,7 +766,7 @@ mod tests {
 
     #[test]
     fn test_format_header_contains_all_columns() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let header = formatter.format_header(false, false, false);
 
         assert!(header.contains("PID"));
@@ -728,7 +787,7 @@ mod tests {
 
     #[test]
     fn test_format_process_basic() {
-        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let process = create_test_process();
         let mut line = String::new();
         formatter.format_process(&process, false, false, false, false, &mut line);
@@ -744,7 +803,7 @@ mod tests {
 
     #[test]
     fn test_format_process_with_cmdline() {
-        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let process = create_test_process();
         let mut line = String::new();
         formatter.format_process(&process, true, false, false, false, &mut line);
@@ -754,7 +813,7 @@ mod tests {
 
     #[test]
     fn test_format_process_without_cmdline() {
-        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let process = create_test_process();
         let mut line = String::new();
         formatter.format_process(&process, false, false, false, false, &mut line);
@@ -765,7 +824,7 @@ mod tests {
 
     #[test]
     fn test_format_process_long_username() {
-        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(120, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let mut process = create_test_process();
         process.user = "verylongusername".to_string();
         let mut line = String::new();
@@ -780,7 +839,7 @@ mod tests {
 
     #[test]
     fn test_format_help_not_empty() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let help = formatter.format_help();
 
         assert!(!help.is_empty());
@@ -788,7 +847,7 @@ mod tests {
 
     #[test]
     fn test_format_help_contains_quit() {
-        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes);
+        let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let help = formatter.format_help();
         let help_text = help.join("\n");
 
