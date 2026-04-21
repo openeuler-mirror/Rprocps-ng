@@ -98,7 +98,7 @@ impl TopFormatter {
         let buff_cache = mem.buff_cache as f64 / divisor;
 
         format!(
-            "{} Mem : {:>8.1} total, {:>8.1} free, {:>8.1} used, {:>8.1} buff/cache",
+            "{:>3} Mem : {:>8.1} total, {:>8.1} free, {:>8.1} used, {:>8.1} buff/cache",
             unit_name, total, free, used, buff_cache
         )
     }
@@ -116,7 +116,7 @@ impl TopFormatter {
         let avail_mem = swap.avail_mem as f64 / divisor;
 
         format!(
-            "{} Swap: {:>8.1} total, {:>8.1} free, {:>8.1} used. {:>8.1} avail Mem",
+            "{:>3} Swap: {:>8.1} total, {:>8.1} free, {:>8.1} used. {:>8.1} avail Mem",
             unit_name, total, free, used, avail_mem
         )
     }
@@ -139,7 +139,7 @@ impl TopFormatter {
     /// 格式: "    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND"
     pub fn format_header(&self, show_container_id: bool, show_pod_name: bool, show_namespace: bool) -> String {
         let mut header = format!(
-            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5} {:>5} {:>9}",
+            "{:>7} {:<8} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5} {:>5} {:>9}",
             "PID",
             "USER",
             "PR",
@@ -180,7 +180,7 @@ impl TopFormatter {
 
         // 计算命令可用宽度
         let mut fixed_width =
-            7 + 1 + 9 + 1 + 3 + 1 + 3 + 1 + 7 + 1 + 6 + 1 + 6 + 1 + 1 + 1 + 5 + 1 + 5 + 1 + 9 + 1;
+            7 + 1 + 8 + 1 + 3 + 1 + 3 + 1 + 7 + 1 + 6 + 1 + 6 + 1 + 1 + 1 + 5 + 1 + 5 + 1 + 9 + 1;
 
         // 添加容器列宽度
         if show_container_id {
@@ -201,7 +201,7 @@ impl TopFormatter {
 
         // 截断命令
         if command.len() > cmd_width {
-            format!("{}+", &command[..cmd_width - 1])
+            command[..cmd_width].to_string()
         } else {
             command
         }
@@ -219,23 +219,23 @@ impl TopFormatter {
     pub fn format_process(&self, process: &ProcessInfo, show_cmdline: bool, show_container_id: bool, show_pod_name: bool, show_namespace: bool, buffer: &mut String) {
         use std::fmt::Write;
 
-        let virt = format_memory_value(process.virt, self.task_mem_scale);
-        let res = format_memory_value(process.res, self.task_mem_scale);
-        let shr = format_memory_value(process.shr, self.task_mem_scale);
+        let virt = format_memory_value(process.virt, self.task_mem_scale, 7);
+        let res = format_memory_value(process.res, self.task_mem_scale, 6);
+        let shr = format_memory_value(process.shr, self.task_mem_scale, 6);
         let time = format_time(process.time);
 
-        // 用户名截断到 9 字符
-        let user = if process.user.len() > 9 {
-            &process.user[..9]
+        // 用户名截断到 8 字符
+        let user = if process.user.len() > 8 {
+            format!("{}+", &process.user[..7])
         } else {
-            &process.user
+            process.user.clone()
         };
 
         let command = self.format_command(process, show_cmdline, show_container_id, show_pod_name, show_namespace);
 
         let _ = write!(
             buffer,
-            "{:>7} {:<9} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5.1} {:>5.1} {:>9}",
+            "{:>7} {:<8} {:>3} {:>3} {:>7} {:>6} {:>6} {} {:>5.1} {:>5.1} {:>9}",
             process.pid,
             user,
             format_priority(process.priority),
@@ -362,28 +362,43 @@ fn get_memory_unit_info(scale: MemoryScale) -> (&'static str, f64) {
 /// 格式化内存值（用于进程列表）
 ///
 /// 根据值大小自动选择合适的单位显示
-fn format_memory_value(kib: u64, scale: MemoryScale) -> String {
+fn format_memory_value(kib: u64, scale: MemoryScale, width: usize) -> String {
     let divisor = scale.divisor();
     let value = kib / divisor;
 
     // 根据任务区内存单位格式化
     match scale {
         MemoryScale::Kibibytes => {
-            // KiB 模式：自动选择单位
-            if kib >= 1024 * 1024 * 1024 {
-                // >= 1 TiB
-                format!("{:.1}t", kib as f64 / (1024.0 * 1024.0 * 1024.0))
-            } else if kib >= 1024 * 1024 {
-                // >= 1 GiB
-                format!("{:.1}g", kib as f64 / (1024.0 * 1024.0))
-            } else if kib >= 10 * 1024 {
-                // >= 10 MiB，显示为整数 m
-                format!("{}m", kib / 1024)
-            } else if kib >= 1024 {
-                // >= 1 MiB
-                format!("{:.1}m", kib as f64 / 1024.0)
+            // KiB 模式：如果能在指定宽度内显示，直接显示数字
+            let kib_str = kib.to_string();
+            if kib_str.len() <= width {
+                return kib_str;
+            }
+
+            // 如果超出宽度，则进行缩放
+            let units = ['m', 'g', 't', 'p', 'e'];
+            let mut val = kib as f64;
+            let mut unit_idx = 0;
+
+            while val >= 1000.0 && unit_idx < units.len() {
+                val /= 1024.0;
+                unit_idx += 1;
+            }
+
+            let unit = units.get(unit_idx.saturating_sub(1)).unwrap_or(&'e');
+            
+            // 根据原生 top 的习惯：< 100 的数值保留 1 位小数，>= 100 的数值取整
+            let formatted = if val < 100.0 {
+                format!("{:.1}{}", val, unit)
             } else {
-                format!("{}", kib)
+                format!("{:.0}{}", val, unit)
+            };
+
+            // 如果仍然超宽（极其罕见），强制转为整数
+            if formatted.len() > width {
+                format!("{:.0}{}", val, unit)
+            } else {
+                formatted
             }
         }
         _ => {
@@ -756,9 +771,9 @@ mod tests {
         let mut line = String::new();
         formatter.format_process(&process, false, false, false, false, &mut line);
 
-        // 用户名应该被截断到 9 字符
-        assert!(line.contains("verylongu"));
-        assert!(!line.contains("verylongusername"));
+        // 用户名应该被截断到 8 字符
+        assert!(line.contains("verylon+"));
+        assert!(!line.contains("verylongu"));
     }
 
     // ==================== format_help 测试 ====================
@@ -894,19 +909,19 @@ mod tests {
 
     #[test]
     fn test_format_memory_value_small() {
-        let result = format_memory_value(512, MemoryScale::Kibibytes);
+        let result = format_memory_value(512, MemoryScale::Kibibytes, 6);
         assert_eq!(result, "512");
     }
 
     #[test]
     fn test_format_memory_value_mib() {
-        let result = format_memory_value(2048, MemoryScale::Kibibytes);
-        assert!(result.contains("m"));
+        let result = format_memory_value(2048 * 1024, MemoryScale::Kibibytes, 6);
+        assert!(result.contains("g") || result.contains("m"));
     }
 
     #[test]
     fn test_format_memory_value_gib() {
-        let result = format_memory_value(2 * 1024 * 1024, MemoryScale::Kibibytes);
+        let result = format_memory_value(2 * 1024 * 1024, MemoryScale::Kibibytes, 6);
         assert!(result.contains("g"));
     }
 

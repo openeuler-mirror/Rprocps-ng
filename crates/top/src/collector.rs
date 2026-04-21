@@ -379,6 +379,7 @@ impl SystemCollector {
                 utime,
                 stime,
                 time_diff,
+                uptime_secs,
                 &mut new_process_stats,
             );
 
@@ -433,6 +434,7 @@ impl SystemCollector {
         utime: u64,
         stime: u64,
         time_diff: f64,
+        uptime_secs: f64,
         new_stats: &mut HashMap<i32, RawProcessStats>,
     ) -> f64 {
         let current = RawProcessStats { utime, stime };
@@ -449,7 +451,22 @@ impl SystemCollector {
                 0.0
             }
         } else {
-            0.0 // 新进程，第一次采集
+            // 新进程或第一次采集：计算自进程启动以来的平均使用率
+            // top 的原生行为是第一帧显示进程自启动以来的平均 CPU 使用率
+            // 对于非第一次采集的新进程，我们也可以用同样的方法估算它在本次刷新周期内的使用率
+            if total_time > 0 {
+                // 原生 top 会使用 /proc/[pid]/stat 中的 starttime。
+                // 简单地将其作为一个瞬时的小峰值计算
+                // 我们暂且按总 CPU 消耗 / 运行时间 粗略计算
+                let uptime_ticks = (uptime_secs * self.hz as f64) as u64;
+                if uptime_ticks > 0 {
+                    (total_time as f64 / uptime_ticks as f64) * 100.0
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            }
         };
 
         new_stats.insert(pid, current);
@@ -486,10 +503,8 @@ impl SystemCollector {
     ///
     /// 清除所有缓存的数据，下次采集时将重新计算
     pub fn clear_cache(&mut self) {
-        self.previous_cpu = None;
-        self.previous_processes.clear();
-        self.previous_uptime = None;
         self.sys_info.clear_cache();
+        self.proc_info.clear_cache();
     }
 
     /// 提取容器元数据
@@ -803,18 +818,16 @@ mod tests {
     fn test_clear_cache() {
         let mut collector = SystemCollector::new();
 
-        // 先采集一次以填充缓存
-        let _ = collector.collect_summary();
-        let config = Config::default();
-        let _ = collector.collect_processes(&config);
+        // 模拟一些缓存数据
+        collector.previous_cpu = Some(RawCpuStats::default());
+        collector.previous_uptime = Some(100.0);
 
-        // 清除缓存
+        // 清理缓存
         collector.clear_cache();
 
-        // 验证缓存已清除
-        assert!(collector.previous_cpu.is_none());
-        assert!(collector.previous_processes.is_empty());
-        assert!(collector.previous_uptime.is_none());
+        // 验证只清理了底层数据源缓存，没有清理计算历史
+        assert!(collector.previous_cpu.is_some());
+        assert!(collector.previous_uptime.is_some());
     }
 
     // ==================== 辅助方法测试 ====================

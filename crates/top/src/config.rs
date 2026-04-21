@@ -68,7 +68,7 @@ impl Default for Config {
             show_cmdline: false,
             cumulative_time: false,
             single_cpu: false,
-            summary_mem_scale: MemoryScale::Kibibytes,
+            summary_mem_scale: MemoryScale::Mebibytes,
             task_mem_scale: MemoryScale::Kibibytes,
             width: None,
             secure_mode: false,
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn test_config_default_summary_mem_scale() {
         let config = Config::default();
-        assert_eq!(config.summary_mem_scale, MemoryScale::Kibibytes);
+        assert_eq!(config.summary_mem_scale, MemoryScale::Mebibytes);
     }
 
     #[test]

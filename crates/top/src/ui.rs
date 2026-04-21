@@ -180,18 +180,18 @@ impl TopUI {
         processes: &[ProcessInfo],
         config: &Config,
     ) -> Result<(), TopError> {
-        // 清屏并移动光标到左上角
-        execute!(self.stdout, Clear(ClearType::All), MoveTo(0, 0))
-            .map_err(|e| TopError::Terminal(format!("清屏失败: {}", e)))?;
+        let mut y = 0;
 
         // 渲染系统摘要
         let summary_lines = self.formatter.format_summary(summary);
         for line in &summary_lines {
-            self.write_line(line)?;
+            self.write_line_clear(y, line)?;
+            y += 1;
         }
 
         // 空行
-        self.write_line("")?;
+        self.write_line_clear(y, "")?;
+        y += 1;
 
         // 渲染进程列表标题（高亮显示）
         let header = self.formatter.format_header(
@@ -201,15 +201,17 @@ impl TopUI {
         );
         execute!(self.stdout, SetAttribute(Attribute::Reverse))
             .map_err(|e| TopError::Terminal(format!("设置属性失败: {}", e)))?;
-        self.write_line(&header)?;
+        self.write_line_clear(y, &header)?;
+        y += 1;
         execute!(self.stdout, SetAttribute(Attribute::Reset), ResetColor)
             .map_err(|e| TopError::Terminal(format!("重置属性失败: {}", e)))?;
 
         // 计算可显示的进程数量
         // 摘要区 5 行 + 空行 1 行 + 标题 1 行 = 7 行
+        // 底部保留 1 行用于输入提示，同时避免最后一行输出换行符导致屏幕滚动
         let header_lines = 7;
-        let available_lines = if self.height > header_lines {
-            (self.height - header_lines) as usize
+        let available_lines = if self.height > header_lines + 1 {
+            (self.height - header_lines - 1) as usize
         } else {
             0
         };
@@ -226,13 +228,38 @@ impl TopUI {
                 config.show_namespace,
                 &mut line_buffer
             );
-            self.write_line(&line_buffer)?;
+            self.write_line_clear(y, &line_buffer)?;
+            y += 1;
         }
+
+        // 移动到当前进程列表之后的行，清除剩余的屏幕内容（如果进程数变少了，清除旧的残留行）
+        execute!(self.stdout, MoveTo(0, y), Clear(ClearType::FromCursorDown))
+            .map_err(|e| TopError::Terminal(format!("清除残留内容失败: {}", e)))?;
 
         // 刷新输出
         self.stdout
             .flush()
             .map_err(|e| TopError::Terminal(format!("刷新输出失败: {}", e)))?;
+
+        Ok(())
+    }
+
+    /// 写入一行文本，并在行尾清除到行末
+    fn write_line_clear(&mut self, y: u16, line: &str) -> Result<(), TopError> {
+        // 移动光标到指定行
+        execute!(self.stdout, MoveTo(0, y))
+            .map_err(|e| TopError::Terminal(format!("移动光标失败: {}", e)))?;
+
+        // 截断超出宽度的部分
+        let truncated = if line.len() > self.width as usize {
+            &line[..self.width as usize]
+        } else {
+            line
+        };
+
+        // 写入文本并清除到行末，但不输出换行符
+        execute!(self.stdout, Print(truncated), Clear(ClearType::UntilNewLine))
+            .map_err(|e| TopError::Terminal(format!("写入行失败: {}", e)))?;
 
         Ok(())
     }
@@ -723,7 +750,7 @@ mod tests {
         let mut line = String::new();
         ui.formatter().format_process(&process, false, false, false, false, &mut line);
         // 用户名应该被截断到 9 字符
-        assert!(line.contains("verylongu"));
+        assert!(line.contains("verylon+"));
     }
 
     // ==================== 配置相关测试 ====================

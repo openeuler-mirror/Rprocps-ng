@@ -56,7 +56,16 @@ impl Runner {
     /// let runner = Runner::new(config);
     /// ```
     pub fn new(config: Config) -> Self {
-        let width = config.width.unwrap_or(80);
+        let width = config.width.unwrap_or_else(|| {
+            if config.mode == crate::types::RunMode::Batch {
+                std::env::var("COLUMNS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(512)
+            } else {
+                80
+            }
+        });
         let formatter = TopFormatter::new(width, config.summary_mem_scale, config.task_mem_scale);
 
         Self {
@@ -75,6 +84,14 @@ impl Runner {
     /// * `0` - 成功
     /// * `1` - 发生错误
     pub fn run(&mut self) -> i32 {
+        // 先进行一次预采集（priming read）并休眠 200ms
+        // procps-ng 原生行为：无论批处理还是交互模式，第一帧的 %CPU 数据都不是自系统启动以来的平均值，
+        // 而是基于这 200ms 窗口期的真实瞬时增量。这样能避免长寿进程积累的巨大 CPU 时间导致排序失真。
+        self.collector.clear_cache();
+        let _ = self.collector.collect_summary();
+        let _ = self.collector.collect_processes(&self.config);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+
         let result = match self.config.mode {
             RunMode::Interactive => self.run_interactive(),
             RunMode::Batch => self.run_batch(),
@@ -128,6 +145,9 @@ impl Runner {
                     break;
                 }
             }
+
+            // 开始新的采集周期，清理缓存
+            self.collector.clear_cache();
 
             // 采集系统摘要
             let summary = self.collector.collect_summary()?;
@@ -475,6 +495,9 @@ impl Runner {
         let mut writer = stdout.lock();
 
         for i in 0..iterations {
+            // 开始新的采集周期，清理缓存
+            self.collector.clear_cache();
+
             // 采集系统摘要
             let summary = self.collector.collect_summary()?;
 
@@ -560,10 +583,21 @@ impl Runner {
                 SortKey::PodName => a.pod_name.cmp(&b.pod_name),
             };
 
-            if descending {
+            let final_cmp = if descending {
                 cmp.reverse()
             } else {
                 cmp
+            };
+
+            // 原生 top 在主要排序键相同时，默认退化为按 PID 升序排列
+            if final_cmp == std::cmp::Ordering::Equal {
+                if sort_key != SortKey::Pid {
+                    a.pid.cmp(&b.pid)
+                } else {
+                    std::cmp::Ordering::Equal
+                }
+            } else {
+                final_cmp
             }
         });
     }
