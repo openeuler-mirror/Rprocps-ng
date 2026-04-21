@@ -510,7 +510,7 @@ impl Runner {
                     self.config.show_namespace,
                     &mut buffer,
                 );
-                write!(writer, "{}\n", buffer)?;
+                writeln!(writer, "{}", buffer)?;
             }
 
             // 如果有多次迭代且不是最后一次，等待指定间隔

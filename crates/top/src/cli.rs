@@ -142,10 +142,10 @@ impl Cli {
         cli.scale_summary_mem = parse_opt_value(&mut args, ["-E", "--scale-summary-mem"], "memory scaling arg")?;
         cli.scale_task_mem = parse_opt_value(&mut args, ["-e", "--scale-task-mem"], "memory scaling arg")?;
         cli.iterations = parse_opt_value(&mut args, ["-n", "--iterations"], "iterations argument")?;
-        cli.sort_field = args.opt_value_from_str(["-o", "--sort-override"]).map_err(|_| format!("option requires an argument -- 'o'"))?;
-        cli.pid = args.opt_value_from_str(["-p", "--pid"]).map_err(|_| format!("option requires an argument -- 'p'"))?;
-        cli.filter_any_user = args.opt_value_from_str(["-U", "--filter-any-user"]).map_err(|_| format!("option requires an argument -- 'U'"))?;
-        cli.filter_euser = args.opt_value_from_str(["-u", "--filter-only-euser"]).map_err(|_| format!("option requires an argument -- 'u'"))?;
+        cli.sort_field = args.opt_value_from_str(["-o", "--sort-override"]).map_err(|_| "option requires an argument -- 'o'".to_string())?;
+        cli.pid = args.opt_value_from_str(["-p", "--pid"]).map_err(|_| "option requires an argument -- 'p'".to_string())?;
+        cli.filter_any_user = args.opt_value_from_str(["-U", "--filter-any-user"]).map_err(|_| "option requires an argument -- 'U'".to_string())?;
+        cli.filter_euser = args.opt_value_from_str(["-u", "--filter-only-euser"]).map_err(|_| "option requires an argument -- 'u'".to_string())?;
         cli.width = parse_opt_value(&mut args, ["-w", "--width"], "width arg")?;
 
         // 检查冲突

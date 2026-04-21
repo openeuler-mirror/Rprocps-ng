@@ -8,7 +8,6 @@
 
 use std::process::ExitCode;
 
-use libproc;
 use top::{cli, Config, Runner};
 
 fn main() -> ExitCode {
@@ -95,7 +94,6 @@ fn print_schema_version() {
 
 /// 运行结构化输出模式
 fn run_structured(config: &Config, cli: &cli::Cli) -> Result<(), String> {
-    use libproc::ProcessInfo;
     use top::collector::SystemCollector;
     
     // 记录开始时间

@@ -185,20 +185,12 @@ impl MemInfo {
         
         // 计算已用内存: total - available
         // 注意: 这里使用available而不是free,因为available考虑了可回收的缓存
-        let used_bytes = if available_bytes <= total_bytes {
-            total_bytes - available_bytes
-        } else {
-            0 // 防止下溢
-        };
+        let used_bytes = total_bytes.saturating_sub(available_bytes);
         
         // Swap信息
         let swap_total_bytes = self.swap_total * 1024;
         let swap_free_bytes = self.swap_free * 1024;
-        let swap_used_bytes = if swap_free_bytes <= swap_total_bytes {
-            swap_total_bytes - swap_free_bytes
-        } else {
-            0 // 防止下溢
-        };
+        let swap_used_bytes = swap_total_bytes.saturating_sub(swap_free_bytes);
         
         MemoryInfo {
             total_bytes,
