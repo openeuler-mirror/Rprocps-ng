@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use libproc::{
     read_loadavg, read_stat, read_uptime, Cmdline, Comm, Cstime, Cutime, Euid, Nice, Priority,
-    ProcInfo, RssBytes, ShrBytes, State, Stime, SysInfo, Utime, VsizeBytes,
+    ProcInfo, RssBytes, ShrBytes, Starttime, State, Stime, SysInfo, Utime, VsizeBytes,
 };
 
 use crate::config::Config;
@@ -363,6 +363,7 @@ impl SystemCollector {
             // 获取 CPU 时间
             let utime = process.try_get::<Utime>().unwrap_or(0);
             let stime = process.try_get::<Stime>().unwrap_or(0);
+            let starttime = process.try_get::<Starttime>().unwrap_or(0);
 
             // 如果启用累计时间模式，加上子进程时间
             let total_time = if config.cumulative_time {
@@ -378,6 +379,7 @@ impl SystemCollector {
                 pid,
                 utime,
                 stime,
+                starttime,
                 time_diff,
                 uptime_secs,
                 &mut new_process_stats,
@@ -433,6 +435,7 @@ impl SystemCollector {
         pid: i32,
         utime: u64,
         stime: u64,
+        starttime: u64,
         time_diff: f64,
         uptime_secs: f64,
         new_stats: &mut HashMap<i32, RawProcessStats>,
@@ -453,14 +456,14 @@ impl SystemCollector {
         } else {
             // 新进程或第一次采集：计算自进程启动以来的平均使用率
             // top 的原生行为是第一帧显示进程自启动以来的平均 CPU 使用率
-            // 对于非第一次采集的新进程，我们也可以用同样的方法估算它在本次刷新周期内的使用率
             if total_time > 0 {
                 // 原生 top 会使用 /proc/[pid]/stat 中的 starttime。
-                // 简单地将其作为一个瞬时的小峰值计算
-                // 我们暂且按总 CPU 消耗 / 运行时间 粗略计算
-                let uptime_ticks = (uptime_secs * self.hz as f64) as u64;
-                if uptime_ticks > 0 {
-                    (total_time as f64 / uptime_ticks as f64) * 100.0
+                let starttime_secs = starttime as f64 / self.hz as f64;
+                let process_uptime_secs = uptime_secs - starttime_secs;
+                
+                let process_uptime_ticks = (process_uptime_secs * self.hz as f64) as u64;
+                if process_uptime_ticks > 0 {
+                    (total_time as f64 / process_uptime_ticks as f64) * 100.0
                 } else {
                     0.0
                 }
