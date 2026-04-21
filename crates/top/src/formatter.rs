@@ -275,7 +275,7 @@ impl TopFormatter {
             let _ = write!(buffer, " {:<15}", ns_display);
         }
 
-        let _ = writeln!(buffer, " {}", command);
+        let _ = write!(buffer, " {}", command);
     }
 
     /// 格式化帮助屏幕
