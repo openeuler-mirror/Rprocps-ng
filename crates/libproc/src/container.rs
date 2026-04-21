@@ -336,10 +336,8 @@ fn extract_hex_64(line: &str, prefix: &str, suffix: &str) -> Option<String> {
         let id_start = start + prefix.len();
         if line.len() >= id_start + 64 {
             let id = &line[id_start..id_start + 64];
-            if is_hex(id) {
-                if suffix.is_empty() || line[id_start + 64..].starts_with(suffix) {
-                    return Some(id.to_string());
-                }
+            if is_hex(id) && (suffix.is_empty() || line[id_start + 64..].starts_with(suffix)) {
+                return Some(id.to_string());
             }
         }
     }
@@ -823,10 +821,10 @@ impl MountinfoParser {
     /// - `Ok(K8sMetadata)`: 成功解析,返回 Kubernetes 元数据 (可能为空)
     /// - `Err(ExtractionError)`: 解析失败
     pub fn parse_k8s_metadata_content(&self, content: &str) -> Result<K8sMetadata, ExtractionError> {
-        let mut metadata = K8sMetadata::default();
-
-        // 提取 Pod UID
-        metadata.pod_uid = extract_pod_uid(content, "/var/lib/kubelet/pods/");
+        let metadata = K8sMetadata {
+            pod_uid: extract_pod_uid(content, "/var/lib/kubelet/pods/"),
+            ..Default::default()
+        };
 
         // 注意: Pod 名称和 Namespace 通常不直接出现在 mountinfo 路径中
         // 这些信息需要通过 Pod UID 查询 Kubernetes API 或本地缓存获取
