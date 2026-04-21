@@ -126,8 +126,11 @@ impl DisplayManager {
     /// let manager = DisplayManager::new(config).unwrap();
     /// ```
     pub fn new(config: DisplayConfig) -> Result<Self, WatchError> {
-        let terminal = Terminal::new()?;
+        let mut terminal = Terminal::new()?;
         let terminal_size = terminal.size().unwrap_or((80, 24));
+
+        terminal.enter_alternate_screen()?;
+        terminal.hide_cursor()?;
 
         let state = DisplayState {
             current_output: String::new(),
@@ -174,24 +177,55 @@ impl DisplayManager {
     /// 生成标题栏文本，包含命令名称、间隔和当前时间。
     pub fn render_title(&self, command: &str, interval: f64) -> String {
         use chrono::Local;
+        use std::ffi::CStr;
 
         let (width, _) = self.state.terminal_size;
         let timestamp = Local::now().format("%a %b %e %H:%M:%S %Y").to_string();
 
-        // 截断过长的命令名
-        let max_cmd_len = width.saturating_sub(40).max(20) as usize;
-        let cmd_display = if command.len() > max_cmd_len {
-            let mut s = String::with_capacity(max_cmd_len);
-            s.push_str(&command[..max_cmd_len.saturating_sub(3)]);
+        let mut hostname = [0u8; 256];
+        let host_str = unsafe {
+            if libc::gethostname(hostname.as_mut_ptr() as *mut libc::c_char, hostname.len()) == 0 {
+                CStr::from_ptr(hostname.as_ptr() as *const libc::c_char)
+                    .to_str()
+                    .unwrap_or("localhost")
+            } else {
+                "localhost"
+            }
+        };
+
+        // Left part
+        let left_prefix = format!("Every {:.1}s: ", interval);
+        
+        // Right part
+        let right_part = format!("{}: {}", host_str, timestamp);
+
+        // Calculate space for command
+        let available_cmd_width = width
+            .saturating_sub(left_prefix.len() as u16)
+            .saturating_sub(right_part.len() as u16)
+            .saturating_sub(2); // Leave some space between cmd and right part
+        
+        let cmd_display = if command.len() > available_cmd_width as usize {
+            let mut s = String::with_capacity(available_cmd_width as usize);
+            s.push_str(&command[..available_cmd_width.saturating_sub(3) as usize]);
             s.push_str("...");
             s
         } else {
             command.to_string()
         };
 
-        let mut title = String::with_capacity(80 + cmd_display.len());
-        use std::fmt::Write;
-        let _ = write!(&mut title, "Every {:.1}s: {}    {}", interval, cmd_display, timestamp);
+        let left_part = format!("{}{}", left_prefix, cmd_display);
+
+        let mut title = String::with_capacity(width as usize);
+        title.push_str(&left_part);
+        
+        // Fill spaces
+        let padding = width.saturating_sub(left_part.len() as u16).saturating_sub(right_part.len() as u16);
+        for _ in 0..padding {
+            title.push(' ');
+        }
+        
+        title.push_str(&right_part);
         title
     }
 
@@ -199,13 +233,37 @@ impl DisplayManager {
     ///
     /// 处理输出内容，应用换行和截断规则。
     pub fn render_content(&self, content: &str) -> String {
-        let (width, _) = self.state.terminal_size;
+        let (width, height) = self.state.terminal_size;
+        
+        // Header is 2 lines if show_title is true, 0 otherwise
+        let header_lines = if self.config.show_title { 2 } else { 0 };
+        let max_lines = height.saturating_sub(header_lines) as usize;
+
+        let mut lines: Vec<String> = Vec::new();
 
         if self.config.wrap {
-            content.to_string()
+            for line in content.lines() {
+                if lines.len() >= max_lines {
+                    break;
+                }
+                
+                // For wrap, a single logical line can take multiple physical lines
+                let line_len = line.chars().count();
+                if line_len == 0 {
+                    lines.push(String::new());
+                } else {
+                    let mut chars = line.chars().peekable();
+                    while chars.peek().is_some() && lines.len() < max_lines {
+                        let chunk: String = chars.by_ref().take(width as usize).collect();
+                        lines.push(chunk);
+                    }
+                }
+            }
+            lines.join("\n")
         } else {
             content
                 .lines()
+                .take(max_lines)
                 .map(|line| {
                     if line.len() > width as usize {
                         &line[..width as usize]
@@ -258,20 +316,33 @@ impl DisplayManager {
 
     /// 渲染完整输出
     pub fn render(&mut self, command: &str, interval: f64, output: &str) -> Result<(), WatchError> {
-        self.terminal.clear()?;
-        self.terminal.move_cursor(0, 0)?;
+        let mut y = 0;
 
         if self.config.show_title {
             let title = self.render_title(command, interval);
-            self.terminal.write_line(&title)?;
-            self.terminal.write_line("")?;
+            self.terminal.move_cursor(0, y)?;
+            self.terminal.write(&title)?;
+            self.terminal.clear_until_new_line()?;
+            y += 1;
+            
+            self.terminal.move_cursor(0, y)?;
+            self.terminal.write("")?;
+            self.terminal.clear_until_new_line()?;
+            y += 1;
         }
 
         let content = self.render_content(output);
         let content = self.apply_diff_highlight(&content);
         let content = self.process_colors(&content);
 
-        self.terminal.write(&content)?;
+        for line in content.lines() {
+            self.terminal.move_cursor(0, y)?;
+            self.terminal.write(line)?;
+            self.terminal.clear_until_new_line()?;
+            y += 1;
+        }
+        
+        self.terminal.clear_from_cursor_down()?;
         self.terminal.flush()?;
 
         // 更新状态：只有在不是第一次运行时才设置 previous_output

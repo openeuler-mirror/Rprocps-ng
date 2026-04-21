@@ -150,16 +150,26 @@ where
 
     // 提取剩余参数作为命令
     let remaining = parser.finish();
-    // 剩下的任何以 - 开头的都是未识别的选项
+    let mut extra_commands = Vec::new();
+    
+    // 剩下的任何以 - 开头的都是未识别的选项，其他的作为额外的命令参数
     for arg in remaining {
         let arg_str = arg.to_string_lossy();
         if arg_str.starts_with('-') && arg_str != "-" {
             return Err(format!("unrecognized option '{}'", arg_str));
         }
+        extra_commands.push(arg);
     }
 
-    if !command_args.is_empty() {
-        config.command = command_args.into_iter().map(|s| s.to_string_lossy().to_string()).collect();
+    if !command_args.is_empty() || !extra_commands.is_empty() {
+        let mut final_command = Vec::new();
+        for cmd in command_args {
+            final_command.push(cmd.to_string_lossy().to_string());
+        }
+        for cmd in extra_commands {
+            final_command.push(cmd.to_string_lossy().to_string());
+        }
+        config.command = final_command;
     }
 
     // 验证配置

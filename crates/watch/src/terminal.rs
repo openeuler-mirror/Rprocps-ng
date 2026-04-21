@@ -216,6 +216,20 @@ impl Terminal {
         Ok(())
     }
 
+    /// 清除当前行光标之后的内容
+    pub fn clear_until_new_line(&mut self) -> Result<(), WatchError> {
+        execute!(self.stdout, Clear(ClearType::UntilNewLine))
+            .map_err(|e| WatchError::TerminalError("Failed to clear line", Some(e)))?;
+        Ok(())
+    }
+
+    /// 清除光标之后的屏幕内容
+    pub fn clear_from_cursor_down(&mut self) -> Result<(), WatchError> {
+        execute!(self.stdout, Clear(ClearType::FromCursorDown))
+            .map_err(|e| WatchError::TerminalError("Failed to clear from cursor down", Some(e)))?;
+        Ok(())
+    }
+
     /// 移动光标到指定位置
     ///
     /// # 参数
