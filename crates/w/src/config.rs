@@ -37,7 +37,7 @@ impl Config {
         Ok(Self {
             format,
             show_header: !cli.no_header,
-            show_from: !cli.from, // -f 切换 FROM 字段，默认显示
+            show_from: cli.from, // 默认不显示 FROM，-f 切换为显示
             show_ip: cli.ip_addr,
             old_style: cli.old_style,
             no_current: cli.no_current,
@@ -62,7 +62,7 @@ impl Default for Config {
         Self {
             format: OutputFormat::Standard,
             show_header: true,
-            show_from: true,
+            show_from: false,
             show_ip: false,
             old_style: false,
             no_current: false,
@@ -88,7 +88,7 @@ mod tests {
 
         assert_eq!(config.format, OutputFormat::Standard);
         assert!(config.show_header);
-        assert!(config.show_from);
+        assert!(!config.show_from);
         assert!(!config.show_ip);
         assert!(!config.old_style);
         assert!(!config.no_current);
@@ -116,8 +116,8 @@ mod tests {
         let cli = cli_from_args(&["-f"]);
         let config = Config::from_cli(&cli).unwrap();
 
-        // 默认是 true，传入 -f 应该是 false
-        assert!(!config.show_from);
+        // 默认是 false，传入 -f 应该是 true
+        assert!(config.show_from);
     }
 
     #[test]

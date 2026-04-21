@@ -485,6 +485,65 @@ impl VmStatCollector {
     fn initial_stats(&self, current: &RawStats) -> Result<VmStats> {
         let meminfo = self.read_meminfo()?;
 
+        // 读取 boot time (如果不存在，可以用 uptime，或者这里通过总 CPU tick 算一个近似 uptime)
+        // procps-ng 源码中，通常会读取 /proc/uptime 获取更精确的值。
+        let uptime_str = fs::read_to_string(self.proc_path.join("uptime")).unwrap_or_default();
+        let uptime: f64 = uptime_str.split_whitespace().next().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+
+        let cpu_total = current.cpu_user
+            + current.cpu_nice
+            + current.cpu_system
+            + current.cpu_idle
+            + current.cpu_iowait
+            + current.cpu_irq
+            + current.cpu_softirq
+            + current.cpu_steal;
+
+        let cpu = if cpu_total > 0 {
+            let guest = current.cpu_guest + current.cpu_guest_nice;
+            let mut user = current.cpu_user + current.cpu_nice;
+            if user >= guest {
+                user -= guest;
+            } else {
+                user = 0;
+            }
+            let system = current.cpu_system + current.cpu_irq + current.cpu_softirq;
+            let idle = current.cpu_idle;
+            let iowait = current.cpu_iowait;
+            let steal = current.cpu_steal;
+
+            CpuStats {
+                us: (user * 100) / cpu_total,
+                sy: (system * 100) / cpu_total,
+                id: (idle * 100) / cpu_total,
+                wa: (iowait * 100) / cpu_total,
+                st: (steal * 100) / cpu_total,
+                gu: (guest * 100) / cpu_total,
+            }
+        } else {
+            CpuStats {
+                us: 0, sy: 0, id: 100, wa: 0, st: 0, gu: 0,
+            }
+        };
+
+        // 从 vmstat 读取 pswpin/pswpout (单位是 page)
+        // Linux 内核页大小通常是 4KB，或者可以用 sysconf(_SC_PAGESIZE)
+        // procps-ng 是用 page size (通常 4096) 计算为 KB
+        let page_size = 4096; // 默认 4KB
+
+        let (si, so, bi, bo, in_, cs) = if uptime > 0.0 {
+            (
+                ((current.pswpin * page_size) as f64 / 1024.0 / uptime) as u64,
+                ((current.pswpout * page_size) as f64 / 1024.0 / uptime) as u64,
+                (current.pgpgin as f64 / uptime) as u64,
+                (current.pgpgout as f64 / uptime) as u64,
+                (current.interrupts as f64 / uptime) as u64,
+                if cpu_total > 0 { (current.context_switches as f64 / cpu_total as f64) as u64 } else { 0 },
+            )
+        } else {
+            (0, 0, 0, 0, 0, 0)
+        };
+
         Ok(VmStats {
             procs: ProcsStats {
                 running: current.procs_running,
@@ -503,20 +562,13 @@ impl VmStatCollector {
                 inactive: *meminfo.get("Inactive").unwrap_or(&0),
                 active: *meminfo.get("Active").unwrap_or(&0),
             },
-            swap: SwapStats { si: 0, so: 0 },
-            io: IoStats { bi: 0, bo: 0 },
+            swap: SwapStats { si, so },
+            io: IoStats { bi, bo },
             system: SystemStats {
-                interrupts: 0,
-                context_switches: 0,
+                interrupts: in_,
+                context_switches: cs,
             },
-            cpu: CpuStats {
-                us: 0,
-                sy: 0,
-                id: 100,
-                wa: 0,
-                st: 0,
-                gu: 0,
-            },
+            cpu,
         })
     }
 
@@ -533,7 +585,7 @@ impl VmStatCollector {
 
         // 计算 CPU 百分比
         let cpu = if cpu_total_delta > 0 {
-            let user_delta = current.cpu_user.saturating_sub(previous.cpu_user)
+            let mut user_delta = current.cpu_user.saturating_sub(previous.cpu_user)
                 + current.cpu_nice.saturating_sub(previous.cpu_nice);
             let system_delta = current.cpu_system.saturating_sub(previous.cpu_system)
                 + current.cpu_irq.saturating_sub(previous.cpu_irq)
@@ -545,6 +597,12 @@ impl VmStatCollector {
                 + current
                     .cpu_guest_nice
                     .saturating_sub(previous.cpu_guest_nice);
+
+            if user_delta >= guest_delta {
+                user_delta -= guest_delta;
+            } else {
+                user_delta = 0;
+            }
 
             CpuStats {
                 us: ((user_delta * 100) / cpu_total_delta),
@@ -579,6 +637,8 @@ impl VmStatCollector {
             .context_switches
             .saturating_sub(previous.context_switches);
 
+        let page_size = 4096; // 默认 4KB
+
         Ok(VmStats {
             procs: ProcsStats {
                 running: current.procs_running,
@@ -599,12 +659,12 @@ impl VmStatCollector {
             },
             swap: SwapStats {
                 si: if elapsed_secs > 0.0 {
-                    (pswpin_delta as f64 / elapsed_secs) as u64
+                    ((pswpin_delta * page_size) as f64 / 1024.0 / elapsed_secs) as u64
                 } else {
                     0
                 },
                 so: if elapsed_secs > 0.0 {
-                    (pswpout_delta as f64 / elapsed_secs) as u64
+                    ((pswpout_delta * page_size) as f64 / 1024.0 / elapsed_secs) as u64
                 } else {
                     0
                 },
