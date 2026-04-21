@@ -115,6 +115,8 @@ fn main() -> ExitCode {
 
 /// 处理命令行解析错误，转换为与原生 pmap 兼容的格式
 fn handle_parse_error(e: &str) {
-    eprintln!("pmap: {}", e);
+    if !e.starts_with("invalid PID:") {
+        eprintln!("pmap: {}", e);
+    }
     print_help_to_stderr();
 }
