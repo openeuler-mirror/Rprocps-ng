@@ -165,7 +165,11 @@ impl WFormatter {
         let from = session.from.as_deref().unwrap_or("-");
         let from = Self::truncate_field(from, 16);
         let login = Self::format_login_time(&session.login_time);
-        let idle = Self::format_idle(&session.idle);
+        let idle = if session.tty.starts_with(':') {
+            " ?xdm? ".to_string()
+        } else {
+            Self::format_idle(&session.idle)
+        };
         let jcpu = Self::format_cpu_time(&session.jcpu);
         let pcpu = Self::format_cpu_time_pcpu(&session.pcpu);
         let what = &session.what;
@@ -175,24 +179,24 @@ impl WFormatter {
             // 格式对齐系统 w 输出
             (OutputFormat::Standard, false) => {
                 format!(
-                    "{:<8} {:<9} {:>5}   {:>4}   {:>5}  {:>5} {}",
+                    "{:<9}{:<9}{}{:>7}{:>7}{:>7} {}",
                     user, tty, login, idle, jcpu, pcpu, what
                 )
             }
             // 标准格式，显示 FROM
             (OutputFormat::Standard, true) => {
                 format!(
-                    "{:<8} {:<8} {:<16} {:>5}   {:>4}   {:>5}  {:>5} {}",
+                    "{:<9}{:<9}{:<16}{}{:>7}{:>7}{:>7} {}",
                     user, tty, from, login, idle, jcpu, pcpu, what
                 )
             }
             // 短格式，不显示 FROM
             (OutputFormat::Short, false) => {
-                format!("{:<8} {:<9} {:>4}  {}", user, tty, idle, what)
+                format!("{:<9}{:<9}{:>7} {}", user, tty, idle, what)
             }
             // 短格式，显示 FROM
             (OutputFormat::Short, true) => {
-                format!("{:<8} {:<8} {:<16} {:>4}  {}", user, tty, from, idle, what)
+                format!("{:<9}{:<9}{:<16}{:>7} {}", user, tty, from, idle, what)
             }
         }
     }
@@ -222,7 +226,7 @@ impl WFormatter {
         // 判断是否是今天
         if login_dt.date_naive() == now.date_naive() {
             // 今天：显示 HH:MM
-            format!("{:02}:{:02}", login_dt.hour(), login_dt.minute())
+            format!(" {:02}:{:02}  ", login_dt.hour(), login_dt.minute())
         } else if now.signed_duration_since(login_dt).num_days() < 7 {
             // 本周内：显示 DayHH (如 Mon08)
             let day = match login_dt.weekday() {
@@ -234,7 +238,7 @@ impl WFormatter {
                 chrono::Weekday::Sat => "Sat",
                 chrono::Weekday::Sun => "Sun",
             };
-            format!("{}{:02}", day, login_dt.hour())
+            format!(" {}{:02}  ", day, login_dt.hour())
         } else {
             // 更早：显示 DDMonYY (如 21Nov24)
             let month = match login_dt.month() {
@@ -252,7 +256,7 @@ impl WFormatter {
                 12 => "Dec",
                 _ => "???",
             };
-            format!("{:02}{}{}", login_dt.day(), month, login_dt.year() % 100)
+            format!(" {:02}{}{:02}", login_dt.day(), month, login_dt.year() % 100)
         }
     }
 
@@ -282,17 +286,17 @@ impl WFormatter {
             let secs_f64 = idle.as_secs_f64();
             format!("{:.2}s", secs_f64)
         } else if secs < 3600 {
-            // 小于 1 小时：显示分:秒
+            // 小于 1 小时：显示分:秒，尾部带一个空格
             let mins = secs / 60;
             let s = secs % 60;
-            format!("{:>2}:{:02}", mins, s)
-        } else if secs < 86400 {
-            // 小于 1 天：显示时:分
+            format!("{:>2}:{:02} ", mins, s)
+        } else if secs < 172800 {
+            // 小于 2 天：显示时:分
             let hours = secs / 3600;
             let mins = (secs % 3600) / 60;
             format!("{:>2}:{:02}m", hours, mins)
         } else {
-            // 大于等于 1 天：显示天数
+            // 大于等于 2 天：显示天数
             let days = secs / 86400;
             format!("{}days", days)
         }
@@ -302,20 +306,18 @@ impl WFormatter {
     ///
     /// 格式：秒数带 s 后缀（如 "0.00s", "12.34s"）
     fn format_cpu_time(time: &Duration) -> String {
-        let secs = time.as_secs_f64();
-        format!("{:.2}s", secs)
+        Self::format_idle(time)
     }
 
     /// 格式化 CPU 时间（PCPU）
     ///
     /// 如果无法获取（为零），显示 "?"
-    /// 否则显示秒数带 s 后缀
+    /// 否则显示格式化时间
     fn format_cpu_time_pcpu(time: &Duration) -> String {
         if time.is_zero() {
-            "?".to_string()
+            "   ?   ".to_string()
         } else {
-            let secs = time.as_secs_f64();
-            format!("{:.2}s", secs)
+            Self::format_idle(time)
         }
     }
 
