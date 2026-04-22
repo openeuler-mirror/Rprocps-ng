@@ -236,11 +236,10 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
     // 根据用户要求，直接输出纯值的进程数据数组，丢弃外层对象和键名
     // 并在输出的第一行加上表头数组 (动态计算与文本输出一致的表头)
     let result = if is_json {
-        let mut output_array = Vec::with_capacity(processes.len() + 1);
+        let mut output_rows = Vec::with_capacity(processes.len());
         
         // 生成表头数组
         let headers: Vec<String> = formatter.columns().iter().map(|col: &ps::formatter::Column| col.display_header().to_string()).collect();
-        output_array.push(serde_json::json!(headers));
         
         for p in &processes {
             let mut row = Vec::with_capacity(formatter.columns().len());
@@ -257,13 +256,59 @@ fn run_structured(config: &Config, is_json: bool, pretty: bool) -> Result<bool, 
                     row.push(serde_json::json!(value));
                 }
             }
-            output_array.push(serde_json::json!(row));
+            output_rows.push(serde_json::json!(row));
         }
 
+        let sys_meta = libproc::schema::collect_system_metadata();
+
+        #[derive(serde::Serialize)]
+        struct SchemaInfo {
+            name: &'static str,
+            version: &'static str,
+        }
+
+        #[derive(serde::Serialize)]
+        struct MetadataInfo {
+            hostname: String,
+            kernel_version: String,
+            architecture: String,
+            execution_time_ms: u64,
+        }
+
+        #[derive(serde::Serialize)]
+        struct DataInfo {
+            headers: Vec<String>,
+            rows: Vec<serde_json::Value>,
+        }
+
+        #[derive(serde::Serialize)]
+        struct OutputJson {
+            schema: SchemaInfo,
+            metadata: MetadataInfo,
+            data: DataInfo,
+        }
+
+        let final_json = OutputJson {
+            schema: SchemaInfo {
+                name: "process_list",
+                version: "1.0.0",
+            },
+            metadata: MetadataInfo {
+                hostname: sys_meta.hostname,
+                kernel_version: sys_meta.kernel_version,
+                architecture: sys_meta.architecture,
+                execution_time_ms: _duration_ms,
+            },
+            data: DataInfo {
+                headers,
+                rows: output_rows,
+            },
+        };
+
         if pretty {
-            serde_json::to_string_pretty(&output_array)
+            serde_json::to_string_pretty(&final_json)
         } else {
-            serde_json::to_string(&output_array)
+            serde_json::to_string(&final_json)
         }
         .map_err(|e| format!("JSON serialization failed: {}", e))
     } else {
