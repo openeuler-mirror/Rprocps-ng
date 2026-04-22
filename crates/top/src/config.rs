@@ -86,6 +86,12 @@ impl Config {
     pub fn from_cli(cli: &Cli) -> Result<Self, TopError> {
         let mut config = Self::default();
 
+        // 如果输出不是终端，自动切换到批处理模式
+        use std::io::IsTerminal;
+        if !std::io::stdout().is_terminal() {
+            config.mode = RunMode::Batch;
+        }
+
         // 运行模式
         if cli.batch {
             config.mode = RunMode::Batch;

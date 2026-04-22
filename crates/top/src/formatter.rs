@@ -62,7 +62,7 @@ impl TopFormatter {
 
         if self.interactive {
             format!(
-                "top - {} up {}, {} user{},  load average: {:.2}, {:.2}, {:.2}",
+                "top - {} {}, {} user{},  load average: {:.2}, {:.2}, {:.2}",
                 summary.current_time,
                 uptime_str,
                 summary.users,
@@ -73,7 +73,7 @@ impl TopFormatter {
             )
         } else {
             format!(
-                "top - {} up {}, {}, load average: {:.2}, {:.2}, {:.2}",
+                "top - {} {}, {}, load average: {:.2}, {:.2}, {:.2}",
                 summary.current_time, uptime_str, users_str, load1, load5, load15
             )
         }

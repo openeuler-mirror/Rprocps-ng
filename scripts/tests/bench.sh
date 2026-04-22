@@ -45,7 +45,7 @@ for tool in "${!CMDS[@]}"; do
     if [ -x "$sys_path" ] && [ -x "target/release/$tool" ]; then
         # 运行 hyperfine 并提取 json 数据
         # 这里重定向 stdout 到 /dev/null 以防屏幕刷屏
-        ./hyperfine -N -i --warmup 3 -r 20 --export-json "res_${tool}.json" "$sys_path $args >/dev/null" "target/release/$tool $args >/dev/null" > /dev/null 2>&1
+        hyperfine -N -i --warmup 3 -r 20 --export-json "res_${tool}.json" "$sys_path $args" "target/release/$tool $args" > /dev/null 2>&1
         
         if [ -f "res_${tool}.json" ]; then
             # 解析 json
