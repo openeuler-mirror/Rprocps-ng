@@ -53,7 +53,7 @@ pub enum PmapError {
     /// 权限不足
     ///
     /// 无权访问指定进程的内存映射信息
-    #[error("权限不足: {0}")]
+    #[error("{0}")]
     PermissionDenied(String),
 }
 
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn test_display_permission_denied() {
         let err = PmapError::PermissionDenied("cannot access".to_string());
-        assert_eq!(err.to_string(), "权限不足: cannot access");
+        assert_eq!(err.to_string(), "cannot access");
     }
 
     // ==================== Error trait 测试 ====================
