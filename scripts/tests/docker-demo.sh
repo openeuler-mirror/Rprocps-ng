@@ -58,8 +58,8 @@ echo "Step 2: 使用 ps 显示容器信息"
 echo "----------------------------------------"
 
 # 显示所有进程的容器 ID (过滤显示 nginx 和 redis 容器进程)
-echo "$ ps -eo pid,user,comm,ctid | grep -E \"CTID|nginx|redis\""
-ps_cmd -eo pid,user,comm,ctid | grep -E "CTID|nginx|redis"
+echo "$ ps -eo pid,uid,comm,ctid | grep -E \"CTID|nginx|redis\""
+ps_cmd -eo pid,uid,comm,ctid | grep -E "CTID|nginx|redis"
 
 echo ""
 echo "Step 3: 过滤特定容器的进程"
@@ -90,8 +90,8 @@ top_cmd() {
     fi
 }
 
-echo "$ top -b -n 1 --show-container-id | head -20"
-top_cmd -b -n 1 --show-container-id 2>/dev/null | head -20 || echo "Note: top may not support container columns yet"
+echo "$ top -b -n 1 --show-container-id | grep -E \"CTID|nginx|redis\" | head -20"
+top_cmd -b -n 1 --show-container-id 2>/dev/null | grep -E "CTID|nginx|redis" | head -20 || echo "Note: top may not support container columns yet"
 
 echo ""
 echo "Step 6: AI-Ready JSON 输出"
