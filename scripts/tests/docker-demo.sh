@@ -57,9 +57,9 @@ echo ""
 echo "Step 2: 使用 ps 显示容器信息"
 echo "----------------------------------------"
 
-# 显示所有进程的容器 ID
-echo "$ ps -eo pid,user,comm,ctid"
-ps_cmd -eo pid,user,comm,ctid | head -20
+# 显示所有进程的容器 ID (过滤显示 nginx 和 redis 容器进程)
+echo "$ ps -eo pid,user,comm,ctid | grep -E \"CTID|nginx|redis\""
+ps_cmd -eo pid,user,comm,ctid | grep -E "CTID|nginx|redis"
 
 echo ""
 echo "Step 3: 过滤特定容器的进程"
@@ -100,8 +100,8 @@ echo "----------------------------------------"
 # 获取 nginx 容器主进程的 PID
 NGINX_PID=$(docker inspect -f '{{.State.Pid}}' rprocps-demo-nginx)
 
-echo "$ ps --ai-ready --format json -p $NGINX_PID"
-ps_cmd --ai-ready --format json -p "$NGINX_PID" 2>/dev/null || echo "Note: AI-Ready mode may not be implemented yet"
+echo "$ ps -p $NGINX_PID --json"
+ps_cmd -p "$NGINX_PID" --json 2>/dev/null || echo "Note: JSON output failed"
 
 echo ""
 echo "Step 7: 清理测试容器"

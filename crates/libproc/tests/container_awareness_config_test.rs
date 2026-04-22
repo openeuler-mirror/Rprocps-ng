@@ -1,3 +1,4 @@
+#![cfg(feature = "container")]
 //! 容器感知配置集成测试
 //!
 //! 测试容器感知功能的配置机制:
@@ -5,7 +6,7 @@
 //! 2. 配置文件 container_aware 选项
 //! 3. --no-container 命令行参数
 
-use libproc::{init_container_awareness, is_container_aware_enabled, enable_container_aware, disable_container_aware};
+use libproc::container::{init_container_awareness, is_container_aware_enabled, enable_container_aware, disable_container_aware};
 use std::env;
 
 // 在每个测试前重置状态
@@ -57,7 +58,7 @@ fn test_container_awareness_env_var_false() {
     init_container_awareness();
     
     // 应该禁用
-    assert!(!is_container_aware_enabled());
+    assert_eq!(is_container_aware_enabled(), false);
 }
 
 #[test]
