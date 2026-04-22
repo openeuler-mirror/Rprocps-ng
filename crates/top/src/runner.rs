@@ -512,16 +512,25 @@ impl Runner {
 
             // 输出系统摘要
             for line in self.formatter.format_summary(&summary) {
-                writeln!(writer, "{}", line)?;
+                if let Err(e) = writeln!(writer, "{}", line) {
+                    if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                    return Err(e.into());
+                }
             }
-            writeln!(writer)?;
+            if let Err(e) = writeln!(writer) {
+                if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                return Err(e.into());
+            }
 
             // 输出进程列表标题
-            writeln!(writer, "{}", self.formatter.format_header(
+            if let Err(e) = writeln!(writer, "{}", self.formatter.format_header(
                 self.config.show_container_id,
                 self.config.show_pod_name,
                 self.config.show_namespace
-            ))?;
+            )) {
+                if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                return Err(e.into());
+            }
 
             // 输出进程列表
             let mut buffer = String::with_capacity(120);
@@ -535,18 +544,30 @@ impl Runner {
                     self.config.show_namespace,
                     &mut buffer,
                 );
-                writeln!(writer, "{}", buffer)?;
+                if let Err(e) = writeln!(writer, "{}", buffer) {
+                    if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                    return Err(e.into());
+                }
             }
 
             // 如果有多次迭代且不是最后一次，等待指定间隔
             if i + 1 < iterations {
-                writeln!(writer)?;
-                writer.flush()?;
+                if let Err(e) = writeln!(writer) {
+                    if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                    return Err(e.into());
+                }
+                if let Err(e) = writer.flush() {
+                    if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+                    return Err(e.into());
+                }
                 std::thread::sleep(std::time::Duration::from_secs_f64(self.config.delay));
             }
         }
 
-        writer.flush()?;
+        if let Err(e) = writer.flush() {
+            if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
+            return Err(e.into());
+        }
         Ok(())
     }
 
