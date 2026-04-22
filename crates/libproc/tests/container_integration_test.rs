@@ -1,3 +1,4 @@
+#![cfg(feature = "container")]
 //! Integration tests for container awareness functionality
 //!
 //! These tests verify that the container metadata extraction works correctly

@@ -1074,9 +1074,14 @@ impl Formatter {
     /// 固定宽度列不会根据数据内容自动扩展列宽。
     /// 不同格式风格下，固定宽度列的定义可能不同。
     fn is_fixed_width_column(&self, column: &Column) -> bool {
+        // 如果用户在自定义格式中明确指定了宽度（如 user:10），则固定宽度
+        if self.format_config.style == FormatStyle::Custom && column.user_width.is_some() {
+            return true;
+        }
+
         match self.format_config.style {
-            // 自定义格式：所有列都使用固定宽度（不根据数据扩展）
-            FormatStyle::Custom => true,
+            // 自定义格式不再强制固定宽度，允许根据数据内容扩展（与原生 ps 一致）
+            FormatStyle::Custom => false,
 
             // 长格式：使用 FormatSpecifier 定义的固定宽度属性
             FormatStyle::Long => matches!(

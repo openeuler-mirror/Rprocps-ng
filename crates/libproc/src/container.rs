@@ -1251,6 +1251,12 @@ pub fn init_container_awareness() {
             || value.eq_ignore_ascii_case("yes")
             || value.eq_ignore_ascii_case("on");
         CONTAINER_AWARE_ENABLED.store(enabled, std::sync::atomic::Ordering::SeqCst);
+        // 如果环境变量显式禁用了，同时也要设置 DISABLED 标志
+        if !enabled {
+            CONTAINER_AWARE_DISABLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        } else {
+            CONTAINER_AWARE_DISABLED.store(false, std::sync::atomic::Ordering::SeqCst);
+        }
         if enabled {
             log::debug!("Container awareness enabled via {} environment variable", ENV_CONTAINER_AWARE);
         } else {
