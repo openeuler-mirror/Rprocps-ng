@@ -20,6 +20,7 @@
 //! ```
 
 use crate::types::{MemoryScale, ProcessInfo, SystemSummary};
+use crate::config::Config;
 use std::time::Duration;
 
 /// Top 输出格式化器
@@ -82,17 +83,23 @@ impl TopFormatter {
     /// 格式化任务统计行
     ///
     /// 格式: "Tasks: N total, N running, N sleeping, N stopped, N zombie"
-    pub fn format_tasks_line(&self, summary: &SystemSummary) -> String {
+    pub fn format_tasks_line(&self, summary: &SystemSummary, config: &Config) -> String {
         let tasks = &summary.tasks;
+        let label = if config.show_threads {
+            "Threads:"
+        } else {
+            "Tasks:"
+        };
+
         if self.interactive {
             format!(
-                "Tasks: \x1b[1m{:>3}\x1b[m total, \x1b[1m{:>3}\x1b[m running, \x1b[1m{:>3}\x1b[m sleeping, \x1b[1m{:>3}\x1b[m stopped, \x1b[1m{:>3}\x1b[m zombie",
-                tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
+                "{} \x1b[1m{:>3}\x1b[m total, \x1b[1m{:>3}\x1b[m running, \x1b[1m{:>3}\x1b[m sleeping, \x1b[1m{:>3}\x1b[m stopped, \x1b[1m{:>3}\x1b[m zombie",
+                label, tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
             )
         } else {
             format!(
-                "Tasks: {:>3} total, {:>3} running, {:>3} sleeping, {:>3} stopped, {:>3} zombie",
-                tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
+                "{} {:>3} total, {:>3} running, {:>3} sleeping, {:>3} stopped, {:>3} zombie",
+                label, tasks.total, tasks.running, tasks.sleeping, tasks.stopped, tasks.zombie
             )
         }
     }
@@ -168,10 +175,10 @@ impl TopFormatter {
     /// 格式化系统摘要（所有行）
     ///
     /// 返回包含所有摘要行的向量
-    pub fn format_summary(&self, summary: &SystemSummary) -> Vec<String> {
+    pub fn format_summary(&self, summary: &SystemSummary, config: &Config) -> Vec<String> {
         vec![
             self.format_uptime_line(summary),
-            self.format_tasks_line(summary),
+            self.format_tasks_line(summary, config),
             self.format_cpu_line(summary),
             self.format_memory_line(summary),
             self.format_swap_line(summary),
@@ -640,7 +647,8 @@ mod tests {
     fn test_format_tasks_line_basic() {
         let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
-        let line = formatter.format_tasks_line(&summary);
+        let config = crate::config::Config::default();
+        let line = formatter.format_tasks_line(&summary, &config);
 
         assert!(line.starts_with("Tasks:"));
         assert!(line.contains("127 total"));
@@ -655,7 +663,8 @@ mod tests {
         let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let mut summary = create_test_summary();
         summary.tasks.zombie = 3;
-        let line = formatter.format_tasks_line(&summary);
+        let config = crate::config::Config::default();
+        let line = formatter.format_tasks_line(&summary, &config);
 
         assert!(line.contains("3 zombie"));
     }
@@ -744,7 +753,8 @@ mod tests {
     fn test_format_summary_returns_five_lines() {
         let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
-        let lines = formatter.format_summary(&summary);
+        let config = Config::default();
+        let lines = formatter.format_summary(&summary, &config);
 
         assert_eq!(lines.len(), 5);
     }
@@ -753,7 +763,8 @@ mod tests {
     fn test_format_summary_line_order() {
         let formatter = TopFormatter::new(80, MemoryScale::Mebibytes, MemoryScale::Kibibytes, false);
         let summary = create_test_summary();
-        let lines = formatter.format_summary(&summary);
+        let config = Config::default();
+        let lines = formatter.format_summary(&summary, &config);
 
         assert!(lines[0].starts_with("top -"));
         assert!(lines[1].starts_with("Tasks:"));

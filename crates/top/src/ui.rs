@@ -183,7 +183,7 @@ impl TopUI {
         let mut y = 0;
 
         // 渲染系统摘要
-        let summary_lines = self.formatter.format_summary(summary);
+        let summary_lines = self.formatter.format_summary(summary, config);
         for line in &summary_lines {
             self.write_line_clear(y, line)?;
             y += 1;
@@ -684,7 +684,8 @@ mod tests {
         let formatter = create_test_formatter();
         let ui = TopUI::new(formatter).unwrap();
         let summary = create_test_summary();
-        let lines = ui.formatter().format_summary(&summary);
+        let config = create_test_config();
+        let lines = ui.formatter().format_summary(&summary, &config);
         assert_eq!(lines.len(), 5);
     }
 

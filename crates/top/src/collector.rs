@@ -193,16 +193,7 @@ impl SystemCollector {
 
     /// 获取当前时间字符串
     fn get_current_time_string(&self) -> String {
-        let now = SystemTime::now();
-        let duration = now.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
-        let secs = duration.as_secs();
-
-        // 计算时分秒
-        let hours = (secs % 86400) / 3600;
-        let minutes = (secs % 3600) / 60;
-        let seconds = secs % 60;
-
-        format!("{:02}:{:02}:{:02}", hours, minutes, seconds)
+        chrono::Local::now().format("%H:%M:%S").to_string()
     }
 
     /// 采集系统摘要
