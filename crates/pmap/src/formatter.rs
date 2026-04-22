@@ -86,7 +86,7 @@ impl OutputFormatter {
         }
     }
 
-    /// 格式化内存映射输出
+    /// 格式化内存映射输出（包含进程信息行）
     ///
     /// 根据配置的格式类型，将内存映射数据格式化为字符串输出。
     ///
@@ -99,13 +99,25 @@ impl OutputFormatter {
     ///
     /// 格式化后的字符串输出
     pub fn format(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+        let mut output = self.format_process_info_only(pid);
+        output.push_str(&self.format_mappings_only(pid, mappings));
+        output
+    }
+
+    /// 仅格式化进程信息行（PID: cmdline）
+    pub fn format_process_info_only(&self, pid: i32) -> String {
+        self.format_process_info(pid)
+    }
+
+    /// 仅格式化内存映射数据（不包含进程信息行）
+    pub fn format_mappings_only(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
         match self.format {
-            DisplayFormat::Default => self.format_default(pid, mappings),
-            DisplayFormat::Extended => self.format_extended(pid, mappings),
-            DisplayFormat::Detailed => self.format_detailed(pid, mappings),
-            DisplayFormat::Everything => self.format_everything(pid, mappings),
-            DisplayFormat::Device => self.format_device(pid, mappings),
-            DisplayFormat::Custom => self.format_custom(pid, mappings),
+            DisplayFormat::Default => self.format_default_mappings(pid, mappings),
+            DisplayFormat::Extended => self.format_extended_mappings(pid, mappings),
+            DisplayFormat::Detailed => self.format_detailed_mappings(pid, mappings),
+            DisplayFormat::Everything => self.format_everything_mappings(pid, mappings),
+            DisplayFormat::Device => self.format_device_mappings(pid, mappings),
+            DisplayFormat::Custom => self.format_custom_mappings(pid, mappings),
         }
     }
 
@@ -121,12 +133,9 @@ impl OutputFormatter {
         }
     }
 
-    /// 格式化默认格式输出
-    fn format_default(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    /// 格式化默认格式输出（不含进程信息行）
+    fn format_default_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
 
         // 输出每个映射
         for mapping in mappings {
@@ -270,12 +279,9 @@ impl OutputFormatter {
         }
     }
 
-    /// 格式化扩展格式输出
-    fn format_extended(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    /// 格式化扩展格式输出（不含进程信息行）
+    fn format_extended_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
 
         // 输出列标题（除非是安静模式）
         if !self.quiet {
@@ -328,12 +334,9 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化详细格式输出
-    fn format_detailed(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    /// 格式化详细格式输出（不含进程信息行）
+    fn format_detailed_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
 
         // 输出列标题（除非是安静模式）
         if !self.quiet {
@@ -492,12 +495,9 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化完整格式输出（-XX）
-    fn format_everything(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    /// 格式化完整格式输出（-XX，不含进程信息行）
+    fn format_everything_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
 
         // 输出列标题（除非是安静模式）
         if !self.quiet {
@@ -657,12 +657,9 @@ impl OutputFormatter {
         output
     }
 
-    /// 格式化设备格式输出（-d）
-    fn format_device(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    /// 格式化设备格式输出（-d，不含进程信息行）
+    fn format_device_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出，与原生 pmap 行为一致）
-        output.push_str(&self.format_process_info(pid));
 
         // 输出列标题（除非是安静模式）
         if !self.quiet {
@@ -752,15 +749,12 @@ impl OutputFormatter {
 
     // ==================== 自定义格式输出方法 ====================
 
-    /// 格式化自定义格式输出
+    /// 格式化自定义格式输出（不含进程信息行）
     ///
     /// 根据 RC 配置中启用的字段生成自定义输出格式。
     /// Address 始终作为第一列，Mapping 如果启用则作为最后一列。
-    fn format_custom(&self, pid: i32, mappings: &[MemoryMapping]) -> String {
+    fn format_custom_mappings(&self, _pid: i32, mappings: &[MemoryMapping]) -> String {
         let mut output = String::new();
-
-        // 输出进程信息行（始终输出）
-        output.push_str(&self.format_process_info(pid));
 
         // 获取 RC 配置
         let rc_config = match &self.rc_config {

@@ -171,7 +171,9 @@ impl Runner {
             ui.handle_resize()?;
 
             // 渲染界面
-            ui.render(&summary, &processes, &self.config)?;
+            if let Err(e) = ui.render(&summary, &processes, &self.config) {
+                return Err(e);
+            }
 
             iterations += 1;
 
@@ -511,7 +513,7 @@ impl Runner {
             self.sort_processes(&mut processes);
 
             // 输出系统摘要
-            for line in self.formatter.format_summary(&summary) {
+            for line in self.formatter.format_summary(&summary, &self.config) {
                 if let Err(e) = writeln!(writer, "{}", line) {
                     if e.kind() == std::io::ErrorKind::BrokenPipe { return Ok(()); }
                     return Err(e.into());

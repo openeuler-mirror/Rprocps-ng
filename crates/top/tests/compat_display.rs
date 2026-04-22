@@ -1,9 +1,10 @@
 //! top 显示模式兼容性测试
 //!
 //! 测试各种显示模式切换。
-//! 使用 compare_exit_code() 因为输出包含动态进程数据。
+//! 使用结构比较验证头部输出与退出码。
 
-use compat_test::Comparator;
+mod common;
+use common::compare_top_structure;
 
 /// 测试显示完整命令行 `-c`
 ///
@@ -14,8 +15,7 @@ use compat_test::Comparator;
 /// **Validates: Requirements 5.1**
 #[test]
 fn test_display_cmdline() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_cmdline", &["-b", "-n", "1", "-c"]);
+    compare_top_structure("test_display_cmdline", &["-b", "-n", "1", "-c"]);
 }
 
 /// 测试显示线程 `-H`
@@ -27,8 +27,7 @@ fn test_display_cmdline() {
 /// **Validates: Requirements 5.2**
 #[test]
 fn test_display_threads() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_threads", &["-b", "-n", "1", "-H"]);
+    compare_top_structure("test_display_threads", &["-b", "-n", "1", "-H"]);
 }
 
 /// 测试隐藏空闲进程 `-i`
@@ -40,8 +39,7 @@ fn test_display_threads() {
 /// **Validates: Requirements 5.3**
 #[test]
 fn test_display_idle_toggle() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_idle_toggle", &["-b", "-n", "1", "-i"]);
+    compare_top_structure("test_display_idle_toggle", &["-b", "-n", "1", "-i"]);
 }
 
 /// 测试显示累计时间 `-S`
@@ -53,8 +51,7 @@ fn test_display_idle_toggle() {
 /// **Validates: Requirements 5.4**
 #[test]
 fn test_display_accum_time() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_accum_time", &["-b", "-n", "1", "-S"]);
+    compare_top_structure("test_display_accum_time", &["-b", "-n", "1", "-S"]);
 }
 
 /// 测试单 CPU 显示 `-1`
@@ -66,8 +63,7 @@ fn test_display_accum_time() {
 /// **Validates: Requirements 5.5**
 #[test]
 fn test_display_single_cpu() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_single_cpu", &["-b", "-n", "1", "-1"]);
+    compare_top_structure("test_display_single_cpu", &["-b", "-n", "1", "-1"]);
 }
 
 /// 测试安全模式 `-s`
@@ -79,6 +75,5 @@ fn test_display_single_cpu() {
 /// **Validates: Requirements 11.1**
 #[test]
 fn test_display_secure_mode() {
-    let mut comparator = Comparator::new("top");
-    comparator.compare_exit_code("test_display_secure_mode", &["-b", "-n", "1", "-s"]);
+    compare_top_structure("test_display_secure_mode", &["-b", "-n", "1", "-s"]);
 }

@@ -141,9 +141,9 @@ impl PmapRunner {
 
         for pid in &self.config.pids {
             if let Err(e) = self.process_pid(*pid) {
-                // 只在非"进程不存在"错误时输出到stderr
-                // 原生pmap对于不存在的PID不输出错误消息
-                if !e.is_process_not_found() {
+                // 只在非"进程不存在"错误且非"权限不足"错误时输出到stderr
+                // 原生pmap对于不存在的PID和无权限的PID都不输出错误消息
+                if !e.is_process_not_found() && !e.is_permission_denied() {
                     eprintln!("pmap: {}: {}", pid, e);
                 }
                 has_error = true;
@@ -178,50 +178,11 @@ impl PmapRunner {
     /// - `Ok(())`: 处理成功
     /// - `Err(PmapError)`: 处理失败
     fn process_pid(&self, pid: i32) -> Result<()> {
-        // 1. 使用 Collector 收集内存映射数据
-        // 如果是自定义格式，根据 RcConfig 选择数据源
-        let mappings = if self.config.format == DisplayFormat::Custom {
-            if let Some(ref rc_config) = self.config.rc_config {
-                Collector::collect_with_rc_config(pid, rc_config)?
-            } else {
-                Collector::collect(pid, self.config.format)?
-            }
-        } else {
-            Collector::collect(pid, self.config.format)?
-        };
-
-        // 2. 使用 Collector 应用地址范围过滤
-        let filtered_mappings = Collector::filter(mappings, self.config.range.as_ref());
-
-        // 3. 生成并输出格式化结果
-        self.generate_output(pid, &filtered_mappings);
-
-        Ok(())
-    }
-
-    /// 生成并输出格式化结果
-    ///
-    /// 创建 OutputFormatter 实例，格式化内存映射数据并打印到标准输出。
-    ///
-    /// # 参数
-    ///
-    /// - `pid`: 进程 ID
-    /// - `mappings`: 内存映射列表
-    ///
-    /// # 输出行为
-    ///
-    /// - 根据配置的格式类型（Default, Extended, Detailed, Everything, Device, Custom）生成相应的输出
-    /// - 如果配置了 quiet 模式，不显示头部和尾部
-    /// - 如果配置了 show_path，显示完整路径，否则只显示文件名
-    /// - 如果是 Custom 格式，使用 RcConfig 中的配置生成自定义输出
-    fn generate_output(&self, pid: i32, mappings: &[MemoryMapping]) {
-        // 创建格式化器
+        // 创建格式化器以输出进程信息行
         let formatter = if self.config.format == DisplayFormat::Custom {
-            // 自定义格式：使用 RcConfig 创建格式化器
             if let Some(ref rc_config) = self.config.rc_config {
                 OutputFormatter::new_custom(rc_config, self.config.quiet)
             } else {
-                // 没有 RcConfig，回退到默认格式
                 OutputFormatter::new(
                     DisplayFormat::Default,
                     self.config.show_path,
@@ -232,10 +193,35 @@ impl PmapRunner {
             OutputFormatter::new(self.config.format, self.config.show_path, self.config.quiet)
         };
 
-        // 生成格式化输出
-        let output = formatter.format(pid, mappings);
+        // 1. 始终先输出进程信息行（即使后续因为权限不足失败）
+        print!("{}", formatter.format_process_info_only(pid));
 
-        // 打印到标准输出
+        // 2. 使用 Collector 收集内存映射数据
+        let mappings = match if self.config.format == DisplayFormat::Custom {
+            if let Some(ref rc_config) = self.config.rc_config {
+                Collector::collect_with_rc_config(pid, rc_config)
+            } else {
+                Collector::collect(pid, self.config.format)
+            }
+        } else {
+            Collector::collect(pid, self.config.format)
+        } {
+            Ok(m) => m,
+            Err(e) => return Err(e),
+        };
+
+        // 3. 使用 Collector 应用地址范围过滤
+        let filtered_mappings = Collector::filter(mappings, self.config.range.as_ref());
+
+        // 4. 生成并输出格式化结果的其余部分
+        self.generate_output_mappings_only(&formatter, pid, &filtered_mappings);
+
+        Ok(())
+    }
+
+    /// 生成并输出剩余格式化结果（不含进程信息行）
+    fn generate_output_mappings_only(&self, formatter: &OutputFormatter, pid: i32, mappings: &[MemoryMapping]) {
+        let output = formatter.format_mappings_only(pid, mappings);
         print!("{}", output);
     }
 
@@ -611,26 +597,26 @@ ShowPath
         assert!(result.is_err());
     }
 
-    // ==================== generate_output() 测试 ====================
+    // ==================== generate_output_mappings_only() 测试 ====================
 
     fn create_test_mapping() -> MemoryMapping {
         MemoryMapping {
             address_start: 0x400000,
-            address_end: 0x450000,
+            address_end: 0x401000,
             perms: "r-xp".to_string(),
             offset: 0,
             dev: "08:02".to_string(),
             inode: 12345,
-            pathname: "/bin/test".to_string(),
-            size: 320,
-            rss: 320,
-            pss: 320,
+            pathname: "/usr/bin/test".to_string(),
+            size: 4,
+            rss: 4,
+            pss: 4,
             pss_dirty: 0,
-            shared_clean: 0,
+            shared_clean: 4,
             shared_dirty: 0,
-            private_clean: 320,
+            private_clean: 0,
             private_dirty: 0,
-            referenced: 320,
+            referenced: 4,
             anonymous: 0,
             ksm: 0,
             lazy_free: 0,
@@ -654,7 +640,8 @@ ShowPath
         let runner = PmapRunner::new(config);
 
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -664,7 +651,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Extended, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -674,7 +662,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Detailed, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -684,7 +673,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Everything, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -694,7 +684,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Device, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -704,7 +695,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, true);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -717,7 +709,8 @@ ShowPath
         let mut mapping = create_test_mapping();
         mapping.pathname = "/usr/bin/test".to_string();
 
-        runner.generate_output(1234, &[mapping]);
+        let formatter = OutputFormatter::new(DisplayFormat::Default, true, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &[mapping]);
     }
 
     #[test]
@@ -726,7 +719,8 @@ ShowPath
         let runner = PmapRunner::new(config);
 
         let mappings: Vec<MemoryMapping> = vec![];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -735,14 +729,16 @@ ShowPath
 
         let mut config = Config::default();
         config.format = DisplayFormat::Custom;
-        config.rc_config = Some(RcConfig {
+        let rc_config = RcConfig {
             enabled_fields: vec![RcField::Perm, RcField::Size, RcField::Rss, RcField::Mapping],
             show_path: false,
-        });
+        };
+        config.rc_config = Some(rc_config.clone());
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new_custom(&rc_config, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
@@ -754,7 +750,8 @@ ShowPath
 
         let runner = PmapRunner::new(config);
         let mappings = vec![create_test_mapping()];
-        runner.generate_output(1234, &mappings);
+        let formatter = OutputFormatter::new(DisplayFormat::Default, false, false);
+        runner.generate_output_mappings_only(&formatter, 1234, &mappings);
     }
 
     #[test]
