@@ -63,12 +63,21 @@ fn test_json_mode_triggers_serialization() {
     // 验证输出是JSON格式
     let stdout = String::from_utf8_lossy(&output.stdout);
     
-    // JSON输出现在是一个纯值的数组（根据用户要求）
+    // JSON输出现在是一个包含 schema, metadata, data 的对象
+    // 而且字段顺序应该是 schema -> metadata -> data
     assert!(
-        stdout.trim().starts_with("[") && stdout.trim().ends_with("]"),
-        "JSON output should be an array"
+        stdout.trim().starts_with("{") && stdout.trim().ends_with("}"),
+        "JSON output should be an object"
     );
     
+    // 验证顺序
+    let schema_idx = stdout.find("\"schema\"").unwrap_or(usize::MAX);
+    let metadata_idx = stdout.find("\"metadata\"").unwrap_or(usize::MAX);
+    let data_idx = stdout.find("\"data\"").unwrap_or(usize::MAX);
+    
+    assert!(schema_idx < metadata_idx, "Schema should appear before metadata");
+    assert!(metadata_idx < data_idx, "Metadata should appear before data");
+
     // 验证输出可以被解析为有效的JSON
     let parsed: Result<serde_json::Value, _> = serde_json::from_str(&stdout);
     assert!(
@@ -76,6 +85,18 @@ fn test_json_mode_triggers_serialization() {
         "Output should be valid JSON: {:?}",
         parsed.err()
     );
+
+    if let Ok(value) = parsed {
+        assert!(value.get("schema").is_some(), "Should contain schema");
+        assert!(value.get("metadata").is_some(), "Should contain metadata");
+        assert!(value.get("data").is_some(), "Should contain data");
+        let data = &value["data"];
+        assert!(data.is_object(), "Data should be an object");
+        assert!(data.get("headers").is_some(), "Data should contain headers");
+        assert!(data.get("rows").is_some(), "Data should contain rows");
+        assert!(data["headers"].is_array(), "Headers should be an array");
+        assert!(data["rows"].is_array(), "Rows should be an array");
+    }
 }
 
 /// 测试YAML模式触发序列化
