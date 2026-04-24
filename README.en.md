@@ -9,7 +9,7 @@ Rprocps-ng is a modernized Rust implementation of the native `procps-ng` toolset
 - **100% Native Compatibility**: Command-line arguments, output formats, exit codes, and error messages are completely identical to the native `procps-ng`, serving as a seamless drop-in replacement.
 - **Memory Safety & High Performance**: Thanks to Rust's safety features, it fundamentally eliminates security vulnerabilities common in C versions, such as out-of-bounds memory access and invalid pointer dereferencing.
 - **Ultra Lightweight**: Adopting a minimalist architecture with no bloated dependencies. The total size of all 18 tools combined in Release mode is only about 8.0 MB.
-- **AI-Ready Data Output**: Core tools provide native structured data output (JSON/YAML) capabilities, offering high-precision, low-entropy standard data sources for AI large models and automated DevOps systems.
+- **AI-Ready Data Output**: Core tools provide native structured data output (JSON) capabilities, offering high-precision, low-entropy standard data sources for AI large models and automated DevOps systems.
 
 ## 📦 Included Tools
 
@@ -29,12 +29,6 @@ Traditional system monitoring tools are designed for human reading (including al
 ```bash
 # Get the system process list in JSON format
 ps -aux --json
-
-# Export system resource status in YAML format
-top -b -n 1 --yaml
-
-# Query Schema data definitions
-ps --schema-version
 ```
 
 ## 🛠️ Installation & Usage
